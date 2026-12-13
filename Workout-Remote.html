@@ -240,6 +240,19 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 body[data-view="home"] #mu-yt{position:absolute;right:auto;bottom:auto;height:auto;border-radius:12px}
 body[data-yt="1"] #st-link{display:none}
 body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)}
+
+/* characters: a live preview and one column of tap-to-change buttons for each of you */
+.kit-pv{justify-self:center;width:min(100%,340px);padding:0;border-radius:16px;border:1px solid var(--line);
+  background:radial-gradient(85% 75% at 50% 72%,color-mix(in srgb,var(--ok) 13%,transparent),transparent 72%),var(--panel)}
+.kit-pv canvas{display:block;width:100%;aspect-ratio:244/228}
+.kit-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kit-col{display:grid;gap:6px;align-content:start}
+.kit-col>b{padding:2px 0 4px;font:800 1.25rem/1 var(--display);letter-spacing:.06em;text-transform:uppercase;text-align:center;overflow-wrap:anywhere}
+.kit-col button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;min-height:52px;padding:7px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);text-align:left}
+.kit-col button i{grid-column:1/-1;font:700 .66rem/1 var(--display);font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.kit-col button span{font:600 .98rem/1.2 var(--body)}
+.kit-col button::after{content:"";width:14px;height:14px;border-radius:50%;background:var(--sw,transparent)}
+.kit-col button:active,.kit-pv:active{transform:scale(.985);filter:brightness(1.12)}
 </style>
 </head>
 <body data-role="remote">
@@ -280,6 +293,12 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
     <ul class="mu-list" id="mu-list" aria-label="Tracks in this playlist"></ul>
     <div class="mu-tools"><button id="mu-pldel" data-arm="0" hidden>Delete playlist</button></div>
     <p class="note" id="mu-note"></p>
+  </section>
+  <section class="sets kit" id="kit" aria-label="Characters">
+    <h3>Characters</h3>
+    <button class="kit-pv" id="kit-pv" aria-label="Preview of both characters. Tap to try the next celebration."><canvas id="kit-cv"></canvas></button>
+    <div class="kit-cols" id="kit-cols"></div>
+    <p class="note">Tap a button to change it. Tap the picture to see the outfits in each celebration. They turn up at the end of every session.</p>
   </section>
   <section class="sets" aria-label="Settings">
     <h3>Settings</h3>
@@ -632,7 +651,7 @@ const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
 const MENU = ['A','B','C','D','U','L','G','X','S1','S2','MF','MF2'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
-const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'list', p1:'Michael', p2:'Jenn'};
+const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'list', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0', k2:'1.2.0.0.0.0'};
 
 /* Spoken lines. Every string here exists as a recorded clip; {c:...} is a form cue, read only in coach mode. */
 const PH = {ready:'Get ready.', warm:'Warm-up.', rest:'Rest.', go:'Go!', last:'Last round.', sw:'Switch sides.', L:'Left side.', R:'Right side.',
@@ -1231,6 +1250,13 @@ const get = name => { const a = ALIAS[name]; return a ? {an: LIB[a[0]], side: a[
 const CEL = (() => {
 const TAU = Math.PI*2, GAP = 52, SC = [1,.945], SG = [1,-1];
 const SHIRT = ['#33d4bb','#ff6989'], HAIR = ['#624336','#ffcf53'];
+/* what each partner wears: shirt and trim colours, headwear, eyewear, neckwear, wristbands. Set from the app with dress(). */
+const PAL = ['#33d4bb','#ff6989','#ffc44d','#b9a6ff','#5aa9ff','#9be564','#ff8a3d','#eef2f8'];
+const KIT = [{s:0, c:2, h:0, e:0, n:0, w:0}, {s:1, c:2, h:0, e:0, n:0, w:0}];
+function dress(who, code){
+  const m = /^([0-7])\.([0-7])\.([0-7])\.([0-2])\.([0-4])\.([01])$/.exec(String(code)); if(!m || !KIT[who]) return;
+  const [s, c, h, e, n, w] = m.slice(1).map(Number); KIT[who] = {s, c, h, e, n, w}; SHIRT[who] = PAL[s];
+}
 const OUTFIT = new Set(['chest','core','delt']);
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const sm = u => { u = cl(u); return u*u*(3-2*u); };
@@ -1295,6 +1321,93 @@ function shadow(ctx, who, P){
   ctx.fillStyle = 'rgba(0,0,0,' + (.32*f).toFixed(3) + ')';
   ctx.beginPath(); ctx.ellipse(P.x, -2, 34*SC[who]*f, 3*f, 0, 0, 7); ctx.fill();
 }
+/* accessories */
+// Headwear, in the head's own frame: centre 0,0, radius 14, +y is up. From behind, a cap loses its brim.
+function headwear(ctx, who, front){
+  const k = KIT[who]; if(!k.h) return;
+  const c = PAL[k.c], dk = mix(c, COL.ink, .38);
+  const poly = pts => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); };
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+  if(k.h === 1){          // headband
+    ctx.beginPath(); ctx.moveTo(-13.7, 4.2); ctx.quadraticCurveTo(0, 9.2, 13.7, 4.2);
+    ctx.lineWidth = 5.6; ctx.strokeStyle = COL.ink; ctx.stroke(); ctx.lineWidth = 3.4; ctx.strokeStyle = c; ctx.stroke();
+  } else if(k.h === 2){   // cap
+    ctx.beginPath(); ctx.moveTo(-14.9, 5.4); ctx.bezierCurveTo(-15.4, 21.6, 15.4, 21.6, 14.9, 5.4); shape(ctx, c, 1.3);
+    if(front){ ctx.beginPath(); ctx.moveTo(-17, 5.6); ctx.quadraticCurveTo(0, .4, 17, 5.6); ctx.quadraticCurveTo(0, 9.4, -17, 5.6); shape(ctx, dk, 1.2); }
+    disc(ctx, 0, 16.6, 1.5, dk);
+  } else if(k.h === 3){   // beanie
+    ctx.beginPath(); ctx.moveTo(-15, 6); ctx.bezierCurveTo(-15.6, 25, 15.6, 25, 15, 6); shape(ctx, c, 1.3);
+    ctx.beginPath(); ctx.roundRect(-15.8, 3.2, 31.6, 5.8, 2.6); shape(ctx, dk, 1.2);
+    disc(ctx, 0, 21.6, 4.5, COL.ink); disc(ctx, 0, 21.6, 3.4, '#ffffff');
+  } else if(k.h === 4){   // crown
+    poly([[-11.5,9.5],[-13,21],[-6.5,15],[0,23.5],[6.5,15],[13,21],[11.5,9.5]]); shape(ctx, '#ffd24a', 1.3);
+    disc(ctx, 0, 13.3, 1.8, c); disc(ctx, -6.8, 12.3, 1.2, '#ffffff'); disc(ctx, 6.8, 12.3, 1.2, '#ffffff');
+  } else if(k.h === 5){   // party hat
+    poly([[-9.4,10.6],[1.2,35],[10,11.6]]); shape(ctx, c, 1.3);
+    ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(255,255,255,.85)';
+    ctx.beginPath(); ctx.moveTo(-4.8,19.3); ctx.lineTo(6,20.2); ctx.moveTo(-1.8,26.3); ctx.lineTo(3.5,26.8); ctx.stroke();
+    disc(ctx, 1.2, 35, 3.6, COL.ink); disc(ctx, 1.2, 35, 2.6, '#ffffff');
+  } else if(k.h === 6){   // bow
+    poly([[7,14],[-1.5,19.5],[-.5,9.5]]); shape(ctx, c, 1.2); poly([[7,14],[15.5,19.5],[14.5,9.5]]); shape(ctx, c, 1.2);
+    disc(ctx, 7, 14, 3, COL.ink); disc(ctx, 7, 14, 2, dk);
+  } else {                // cat ears
+    for(const s of [-1, 1]){ poly([[s*3.6,13.6],[s*11.8,25],[s*14,8.6]]); shape(ctx, c, 1.3); poly([[s*6.6,14.6],[s*11,21.4],[s*12.4,11.6]]); shape(ctx, '#ffd9e0', 0); }
+  }
+  ctx.restore();
+}
+// Glasses or shades, over the eyes. Same frame as the headwear.
+function eyewear(ctx, who){
+  const k = KIT[who]; if(!k.e) return;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if(k.e === 1){
+    for(const dx of [-5, 5]){ ctx.beginPath(); ctx.arc(dx, .5, 3.9, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.24)'; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = COL.ink; ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(-1.1, 1); ctx.quadraticCurveTo(0, 2, 1.1, 1); ctx.moveTo(-8.9, .9); ctx.lineTo(-13.4, 2.2); ctx.moveTo(8.9, .9); ctx.lineTo(13.4, 2.2);
+    ctx.lineWidth = 1.2; ctx.strokeStyle = COL.ink; ctx.stroke();
+  } else {
+    const lens = '#10182a';
+    ctx.beginPath(); ctx.moveTo(-1.4, 1.6); ctx.lineTo(1.4, 1.6); ctx.moveTo(-9.3, 1.8); ctx.lineTo(-13.6, 2.6); ctx.moveTo(9.3, 1.8); ctx.lineTo(13.6, 2.6);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = lens; ctx.stroke();
+    for(const dx of [-5.2, 5.2]){
+      ctx.beginPath(); ctx.roundRect(dx-4.3, -2.6, 8.6, 6, 2.4); ctx.fillStyle = lens; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(dx-2.5, 1.9); ctx.lineTo(dx-.3, 1.9); ctx.lineWidth = .9; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+// Neckwear and wristbands, in the body's frame. Painted after the body and before the head.
+function bodywear(ctx, who, J, front){
+  const k = KIT[who]; if(!k.n && !k.w) return;
+  const c = PAL[k.c], dk = mix(c, COL.ink, .38), gold = '#ffd24a';
+  const pt = (a, b) => [J.sh[0]+J.lat[0]*a-J.td[0]*b, J.sh[1]+J.lat[1]*a-J.td[1]*b];   // a across the shoulders, b down the chest
+  const run = (pts, w, col) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if(k.n === 2){          // gym towel round the neck
+    const pts = [pt(-9.6, 19), pt(-8.6, -.5), pt(8.6, -.5), pt(9.6, 19)];
+    run(pts, 9, COL.ink); run(pts, 6.6, '#f4f0e6');
+    ctx.lineCap = 'butt'; run([pt(-9.4, 13.4), pt(-9.5, 15.6)], 6.6, c); run([pt(9.4, 13.4), pt(9.5, 15.6)], 6.6, c); ctx.lineCap = 'round';
+    if(front){ run([J.sh, J.head], 10.5, COL.ink); run([J.sh, J.head], 7.5, COL.mid); }   // the neck goes back in front of it
+  } else if(front && k.n === 1){   // medal
+    const pts = [pt(-8, 1.5), pt(0, 19), pt(8, 1.5)], m = pt(0, 21.5);
+    run(pts, 4.8, COL.ink); run(pts, 2.8, c);
+    disc(ctx, m[0], m[1], 5.6, COL.ink); disc(ctx, m[0], m[1], 4.4, gold); disc(ctx, m[0], m[1], 2.2, '#fff1a8');
+  } else if(front && k.n === 3){   // chain
+    const a = pt(-8.5, 1.5), b = pt(8.5, 1.5), q = pt(0, 17), g = pt(0, 9.4);
+    for(const [w, col] of [[3.4, COL.ink], [1.8, gold]]){ ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(q[0], q[1], b[0], b[1]); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); }
+    disc(ctx, g[0], g[1], 2.9, COL.ink); disc(ctx, g[0], g[1], 2, gold);
+  } else if(front && k.n === 4){   // bow tie
+    const o = pt(0, 4.5);
+    for(const s of [-1, 1]){ const p1 = pt(s*8.2, .6), p2 = pt(s*8.2, 8.4); ctx.beginPath(); ctx.moveTo(o[0], o[1]); ctx.lineTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); shape(ctx, c, 1.2); }
+    disc(ctx, o[0], o[1], 2.9, COL.ink); disc(ctx, o[0], o[1], 2, dk);
+  }
+  if(k.w){
+    ctx.lineCap = 'butt';
+    for(const A of [J.AA, J.AB]){
+      const dx = A.E[0]-A.W[0], dy = A.E[1]-A.W[1], l = Math.hypot(dx, dy) || 1, p = u => [A.W[0]+dx/l*u, A.W[1]+dy/l*u];
+      run([p(.2), p(5.6)], 12, COL.ink); run([p(1), p(4.8)], 9.4, c);
+    }
+  }
+  ctx.restore();
+}
 function person(ctx, who, P, t){
   const her = who === 1, scale = SC[who], shirt = SHIRT[who], hair = HAIR[who];
   const turn = P.turn == null ? 1 : P.turn, front = turn >= 0 && !P.down;
@@ -1325,6 +1438,7 @@ function person(ctx, who, P, t){
     ctx.restore();
     ctx.fillStyle = shirt; ctx.beginPath(); ctx.ellipse(leg.A[0], leg.A[1]-5, 6, 4, 0, 0, TAU); ctx.fill();
   }
+  bodywear(ctx, who, J, front);
   ctx.save(); ctx.translate(x, y); ctx.rotate(-(N.t+N.hd)*R*.85);
   disc(ctx, 0, 0, 15.6, COL.ink); disc(ctx, 0, 0, 14, COL.near);
   if(!front){
@@ -1340,6 +1454,7 @@ function person(ctx, who, P, t){
       ctx.lineWidth = 1.7; ctx.strokeStyle = '#ffffff'; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(-9,7); ctx.quadraticCurveTo(-7,11,-2,11.5); ctx.stroke();
     }
+    headwear(ctx, who, false);
     ctx.restore(); ctx.restore(); return;
   }
   if(her){
@@ -1362,6 +1477,7 @@ function person(ctx, who, P, t){
     ctx.bezierCurveTo(-10,-17,-15,-9,-14,2); shape(ctx, hair, 1.1);
     ctx.beginPath(); ctx.ellipse(0, -7, 5.8, 2.9, 0, 0, TAU); ctx.fillStyle = COL.near; ctx.fill();
   }
+  headwear(ctx, who, true);
   ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.65; ctx.lineCap = 'round';
   const eyes = Array.isArray(P.eyes) ? P.eyes : [P.eyes, P.eyes];
   [-5,5].forEach((dx, i) => {
@@ -1375,6 +1491,7 @@ function person(ctx, who, P, t){
       ctx.stroke();
     }
   });
+  eyewear(ctx, who);
   const m = P.mouth || 'smile';
   if(m === 'grin'){
     ctx.beginPath(); ctx.moveTo(-4.9,-4.5); ctx.quadraticCurveTo(0,-13.6,4.9,-4.5); ctx.closePath(); ctx.fillStyle = COL.ink; ctx.fill(); ctx.stroke();
@@ -1745,6 +1862,13 @@ ACT.flow = {kind:'s', at:2.4, run(t){
   }};
 }};
 
+// Standing easy, for trying outfits on. Not a finish, so it is never picked as one.
+ACT.idle = {kind:'x', at:0, run(t){
+  const one = who => ({pose:{hip:[0, 94-1.4*(.5+.5*Math.sin(t*2.2+who*1.6))], hd:6+3*Math.sin(t*.8+who*2)},
+    eyes:(t+who*1.3) % 4.2 < .14 ? 'calm' : 'open', mouth:'smile', sweat:false, pony:.08*Math.sin(t*1.3)});
+  return {p:[one(0), one(1)]};
+}};
+
 function draw(ctx, w, h, time, still, id){
   const act = ACT[id] || ACT.clasp, t = still ? act.at : time, unit = Math.min(w/244, h/228);
   ctx.setTransform(unit, 0, 0, -unit, w/2, h/2+104*unit);
@@ -1761,7 +1885,7 @@ function draw(ctx, w, h, time, still, id){
   if(S.over) S.over(ctx);
 }
 const ids = kind => Object.keys(ACT).filter(k => ACT[k].kind === kind);
-return {draw, ids};
+return {draw, ids, dress, PAL};
 })();
 /* Draw one frame. side 'R' mirrors the picture; half = true swaps sides (for switch-halfway moves). */
 function draw(canvas, name, time, opt){
@@ -1787,7 +1911,7 @@ function draw(canvas, name, time, opt){
   if(o.anat && (an.tp || an.ch)) paintAnat(ctx, an, J, time);
   return true;
 }
-return {draw, has: n => !!get(n), isTop: n => { const g = get(n); return !!(g && g.an.top); }, names: () => Object.keys(LIB), acts: CEL.ids, _lib: LIB, _alias: ALIAS, _solve: solve, _poseAt: poseAt};
+return {draw, has: n => !!get(n), isTop: n => { const g = get(n); return !!(g && g.an.top); }, names: () => Object.keys(LIB), acts: CEL.ids, dress: CEL.dress, pal: CEL.PAL, _lib: LIB, _alias: ALIAS, _solve: solve, _poseAt: poseAt};
 })();
 if(typeof module !== 'undefined') module.exports = FIGURE;
 </script>
@@ -1808,6 +1932,7 @@ const fmt = ms => { const s = Math.max(0, Math.round(ms/1000)); return Math.floo
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const PHC = {work:'#ff6b3d', rest:'#56d2e2', break:'#56d2e2', hold:'#b9a6ff', ready:'#ffc44d', switch:'#ffc44d', done:'#74e0a4'};
 
+const KIT_RE = /^[0-7]\.[0-7]\.[0-7]\.[0-2]\.[0-4]\.[01]$/;   // an outfit: shirt, trim, head, eyes, neck, wrists
 function cleanCfg(o){
   const c = {};
   if(!o || typeof o !== 'object') return c;
@@ -1817,6 +1942,7 @@ function cleanCfg(o){
   if(o.voice === 0 || o.voice === 1 || o.voice === 2) c.voice = o.voice;
   if(o.view === 'list' || o.view === 'cards') c.view = o.view;
   ['p1','p2'].forEach(k => { if(typeof o[k] === 'string'){ const v = o[k].replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 14); if(v && !/^Player [12]$/.test(v)) c[k] = v; } });   // the old default names give way to the new ones
+  ['k1','k2'].forEach(k => { if(typeof o[k] === 'string' && KIT_RE.test(o[k])) c[k] = o[k]; });
   return c;
 }
 const cleanLogs = a => (Array.isArray(a) ? a : []).filter(l => l && typeof l.at === 'number' && typeof l.key === 'string' && own(SESS, l.key) && (l.type === 'w' || l.type === 's')).slice(0, 60);
@@ -1832,7 +1958,7 @@ const E = {};
 ['arm','toast','hm-role','hm-link','hm-week','hm-note','hm-tiles','hm-prev','pv-tag','pv-title','pv-sub','pv-gear','pv-blocks','pv-go','pair-code','nm-1','nm-2','st-fig','st-cv2','st-tag1','st-tag2','pd-share',
  'v-stage','st-where','st-total','st-bar','st-fill','st-main','st-left','st-phase','st-name','st-cue','st-easy','st-hard','st-pair','st-arc','st-time','st-next','st-link','st-over','st-cv','st-view','st-clock',
  'v-pad','pd-link','pd-ttl','pd-phase','pd-name','pd-time','pd-ctx','pd-fill','pd-next','pd-pause','pd-end',
- 'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','mu-pls','mu-new','mu-name','mu-mk','mu-plgo','mu-pldel','pd-mu','pd-mu-open','pd-mu-ttl'].forEach(id => { E[id] = document.getElementById(id); });
+ 'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','mu-pls','mu-new','mu-name','mu-mk','mu-plgo','mu-pldel','kit-pv','kit-cv','kit-cols','pd-mu','pd-mu-open','pd-mu-ttl'].forEach(id => { E[id] = document.getElementById(id); });
 const RING = 289.03;
 
 let curView = '', armed = false, awake = 'off';
@@ -2423,13 +2549,15 @@ function saveData(publish){
 function applyCfg(o){
   const c = cleanCfg(o); let changed = false;
   Object.keys(c).forEach(k => { if(cfg[k] !== c[k]){ cfg[k] = c[k]; changed = true; } });
-  if(changed){ if(!cfg.voice) Voice.stop(); if(curView === 'home') renderHome(); }
+  if(changed){ if(!cfg.voice) Voice.stop(); dressKit(); if(curView === 'home') renderHome(); }
   return changed;
 }
+let kitHold = 0, kitEcho = null, kitTimer = 0;   // remote: an outfit tap that is still on its way to the Screen
 function onData(m){
   if(typeof m.t !== 'number' || m.t <= dataT) return;
   dataT = m.t; LS.set('pw.dataT', dataT);
   const c = cleanCfg(m.cfg); if(m.cv !== 2) delete c.equip;
+  if(Date.now() < kitHold){ kitEcho = {k1: c.k1, k2: c.k2}; delete c.k1; delete c.k2; }   // an older echo must not undo a fresh tap
   applyCfg(c); logs = cleanLogs(m.logs); Music.setLib(m.music, m.pls); saveData(false);
   if(curView === 'home') renderHome();
 }
@@ -2506,6 +2634,38 @@ function onState(m, retained){
   remoteTick();
 }
 
+/* ---------- characters: what the two of you wear on the finish screen ---------- */
+const PALN = ['Teal','Pink','Gold','Violet','Blue','Lime','Orange','White'];
+const KIT_SLOTS = [['Shirt', PALN], ['Trim', PALN], ['Head', ['Nothing','Headband','Cap','Beanie','Crown','Party hat','Bow','Cat ears']],
+  ['Eyes', ['Nothing','Glasses','Shades']], ['Neck', ['Nothing','Medal','Towel','Chain','Bow tie']], ['Wrists', ['Bare','Sweatbands']]];
+const KIT_ACTS = ['idle'].concat(FIGURE.acts('w'), FIGURE.acts('s'));
+let kitAct = 0, kitT0 = 0;
+// Hand the saved outfits to the figure and bring the buttons up to date.
+function dressKit(){
+  FIGURE.dress(0, cfg.k1); FIGURE.dress(1, cfg.k2);
+  const host = E['kit-cols'];
+  if(!host.firstChild) [1, 2].forEach(n => {
+    const col = document.createElement('div'); col.className = 'kit-col'; col.appendChild(document.createElement('b'));
+    KIT_SLOTS.forEach((s, i) => {
+      const b = document.createElement('button'), l = document.createElement('i'), v = document.createElement('span');
+      b.dataset.who = n; b.dataset.slot = i; l.textContent = s[0]; b.append(l, v); col.appendChild(b);
+    });
+    host.appendChild(col);
+  });
+  [1, 2].forEach(n => {
+    const col = host.children[n - 1], parts = cfg['k' + n].split('.').map(Number), name = cfg['p' + n];
+    setT(col.firstChild, name);
+    KIT_SLOTS.forEach((s, i) => {
+      const b = col.children[i + 1], val = s[1][parts[i]];
+      setT(b.lastChild, val); b.style.setProperty('--sw', i < 2 ? FIGURE.pal[parts[i]] : 'transparent');
+      b.setAttribute('aria-label', name + ', ' + s[0].toLowerCase() + ': ' + val + '. Tap to change.');
+    });
+  });
+}
+function paintKit(ts){
+  const cv = E['kit-cv']; if(!cv.__vis) return;
+  FIGURE.draw(cv, '__done', (ts - kitT0) / 1000, {couple: true, act: KIT_ACTS[kitAct], still: window.matchMedia('(prefers-reduced-motion: reduce)').matches});
+}
 /* ---------- home ---------- */
 function dots(n, of){ let s = ''; for(let i = 0; i < Math.max(of, n); i++) s += i < n ? '●' : '○'; return s; }
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { e.target.__vis = e.isIntersecting; }), {rootMargin: '150px'}) : null;
@@ -2569,6 +2729,7 @@ function thumbFrame(ts){
   if(curView !== 'home' || ts - thumbT < 48) return;
   thumbT = ts; const acc = SESS[curKey()].type === 's' ? PHC.hold : PHC.work;
   thumbs.forEach(t => { if(t.cv.__vis) FIGURE.draw(t.cv, t.name, ts / 1000, {accent: acc}); });
+  paintKit(ts);
 }
 function paintNote(){
   let t;
@@ -2983,6 +3144,21 @@ document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e
   saveData(true);
   if(ROLE === 'remote' && screenLinked()) send('cfg', {cfg: Object.assign({}, cfg)});
 }));
+E['kit-cols'].addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const k = 'k' + b.dataset.who, i = Number(b.dataset.slot), parts = cfg[k].split('.').map(Number), patch = {};
+  parts[i] = (parts[i] + 1) % KIT_SLOTS[i][1].length; patch[k] = parts.join('.');
+  if(!applyCfg(patch)) return;
+  saveData(true);
+  if(ROLE === 'remote' && screenLinked()){
+    send('cfg', {cfg: Object.assign({}, cfg)});
+    // Quick taps outrun the link: hold off the Screen's echoes, then settle on whatever it said last.
+    kitHold = Date.now() + 1500; kitEcho = null; clearTimeout(kitTimer);
+    kitTimer = setTimeout(() => { kitHold = 0; if(kitEcho && applyCfg(kitEcho)) saveData(false); kitEcho = null; }, 1500);
+  }
+});
+E['kit-pv'].addEventListener('click', () => { kitAct = (kitAct + 1) % KIT_ACTS.length; kitT0 = performance.now(); buzz(); });
+if(io) io.observe(E['kit-cv']); else E['kit-cv'].__vis = true;
 $('#nm-save').addEventListener('click', () => {
   if(applyCfg({p1: E['nm-1'].value, p2: E['nm-2'].value})){ saveData(true); if(ROLE === 'remote' && screenLinked()) send('cfg', {cfg: Object.assign({}, cfg)}); if(run) paintStep(); }
   renderHome(); toast('Names saved.');
@@ -3046,7 +3222,7 @@ if(ROLE === 'remote'){
   requestAnimationFrame(figFrame);
 }
 requestAnimationFrame(thumbFrame);
-showView(); renderHome();
+dressKit(); showView(); renderHome();
 window.__pw = {build, SESS, voice: Voice.stats, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
 })();
 </script>
