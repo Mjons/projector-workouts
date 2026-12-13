@@ -253,6 +253,9 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
 .kit-col button span{font:600 .98rem/1.2 var(--body)}
 .kit-col button::after{content:"";width:14px;height:14px;border-radius:50%;background:var(--sw,transparent)}
 .kit-col button:active,.kit-pv:active{transform:scale(.985);filter:brightness(1.12)}
+.kit-h button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;margin:-11px 0;padding:0;letter-spacing:inherit;text-transform:inherit;text-align:left}
+.kit-h i{padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font:600 .82rem/1 var(--body);font-style:normal;letter-spacing:.02em;text-transform:none;color:var(--text)}
+.kit.min>:not(.kit-h){display:none}
 </style>
 </head>
 <body data-role="remote">
@@ -295,7 +298,7 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
     <p class="note" id="mu-note"></p>
   </section>
   <section class="sets kit" id="kit" aria-label="Characters">
-    <h3>Characters</h3>
+    <h3 class="kit-h"><button id="kit-min" aria-expanded="true" aria-controls="kit-pv kit-cols"><span>Characters</span><i id="kit-min-t">Hide</i></button></h3>
     <button class="kit-pv" id="kit-pv" aria-label="Preview of both characters. Tap to try the next celebration."><canvas id="kit-cv"></canvas></button>
     <div class="kit-cols" id="kit-cols"></div>
     <p class="note">Tap a button to change it. Tap the picture to see the outfits in each celebration. They turn up at the end of every session.</p>
@@ -1958,7 +1961,7 @@ const E = {};
 ['arm','toast','hm-role','hm-link','hm-week','hm-note','hm-tiles','hm-prev','pv-tag','pv-title','pv-sub','pv-gear','pv-blocks','pv-go','pair-code','nm-1','nm-2','st-fig','st-cv2','st-tag1','st-tag2','pd-share',
  'v-stage','st-where','st-total','st-bar','st-fill','st-main','st-left','st-phase','st-name','st-cue','st-easy','st-hard','st-pair','st-arc','st-time','st-next','st-link','st-over','st-cv','st-view','st-clock',
  'v-pad','pd-link','pd-ttl','pd-phase','pd-name','pd-time','pd-ctx','pd-fill','pd-next','pd-pause','pd-end',
- 'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','mu-pls','mu-new','mu-name','mu-mk','mu-plgo','mu-pldel','kit-pv','kit-cv','kit-cols','pd-mu','pd-mu-open','pd-mu-ttl'].forEach(id => { E[id] = document.getElementById(id); });
+ 'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','mu-pls','mu-new','mu-name','mu-mk','mu-plgo','mu-pldel','kit','kit-min','kit-min-t','kit-pv','kit-cv','kit-cols','pd-mu','pd-mu-open','pd-mu-ttl'].forEach(id => { E[id] = document.getElementById(id); });
 const RING = 289.03;
 
 let curView = '', armed = false, awake = 'off';
@@ -2383,10 +2386,19 @@ const Music = (() => {
     try{ const a = player(); if(!url){ a.volume = 0; a.src = silence(); const p = a.play(); if(p && p.catch) p.catch(() => {}); } }catch(e){}
     if(want) play(curId);
   }
+  // A starter playlist, added once on the big screen. Deleting it keeps it gone.
+  const MIX = [['OPf0YbXqDm0',"Mark Ronson ft. Bruno Mars - Uptown Funk"],['ru0K8uYEZWw',"Justin Timberlake - Can't Stop the Feeling!"],['oygrmJFKYZY',"Dua Lipa - Don't Start Now"],['9HDEHj2yzew',"Dua Lipa - Physical"],['4NRXx6U8ABQ',"The Weeknd - Blinding Lights"],['gAjR4_CbPpQ',"Daft Punk - Harder, Better, Faster, Stronger"],['2zNSgSzhBfM',"Macklemore & Ryan Lewis - Can't Hold Us"],['ZaI2IlHwmgQ',"The Black Eyed Peas - Pump It"],['7wtfhZwyrcc',"Imagine Dragons - Believer"],['v2AC41dglnM',"AC/DC - Thunderstruck"],['btPJPFnesV4',"Survivor - Eye of the Tiger"],['oRdxUFDoQe0',"Michael Jackson - Beat It"],['Xn676-fLq7I',"Kelly Clarkson - Stronger (What Doesn't Kill You)"],['6JCLY0Rlx6Q',"Walk the Moon - Shut Up and Dance"],['lDK9QqIzhwk',"Bon Jovi - Livin' on a Prayer"],['9jK-NcRmVcw',"Europe - The Final Countdown"]];
+  let seeded = Number(LS.get('pw.seed', 0)) >= 1;
+  function seed(){
+    if(!SCREEN || !HTTP || seeded || list('pmix') || pls.length >= 12) return;
+    const it = [];
+    MIX.forEach(([r, t]) => { const id = 'v' + r; if(!item(id)){ if(lib.length >= 100) return; lib.push({id, k: 'v', r, t}); } it.push(id); });
+    if(it.length){ pls.push({id: 'pmix', n: 'Workout mix', it}); dirty = true; }
+  }
   function setLib(a, p){
     if(Array.isArray(a)) lib = cleanLib(a);
     pls = cleanPls(Array.isArray(p) ? p : pls, lib);
-    sync(); if(!SCREEN){ LS.set('pw.music', lib); LS.set('pw.pls', pls); }
+    seed(); sync(); if(!SCREEN){ LS.set('pw.music', lib); LS.set('pw.pls', pls); }
   }
 
   /* the panel and the remote's strip */
@@ -2492,7 +2504,9 @@ const Music = (() => {
   window.addEventListener('resize', place);
   const c0 = item(curId); if(c0) title = label(c0); else curId = '';
   let dirty = SCREEN && lib.length > 0 && !pls.length;   // music saved before playlists existed: file it under the first one and say so
-  tidy();
+  tidy(); seed();
+  // Marked as done a little after loading, so a saved list arriving from the link in the first moments can't swallow it.
+  if(SCREEN && HTTP && !seeded) setTimeout(() => { seeded = true; LS.set('pw.seed', 1); }, 15000);
   if(SCREEN) restore();
   return {paint, place, duck, onArm, cmd, state, view, sheet, setLib, lib: () => lib, pls: () => pls, line: () => playing && mode === 'f' ? 'Music: ' + title.slice(0, 34) : ''};
 })();
@@ -2639,7 +2653,7 @@ const PALN = ['Teal','Pink','Gold','Violet','Blue','Lime','Orange','White'];
 const KIT_SLOTS = [['Shirt', PALN], ['Trim', PALN], ['Head', ['Nothing','Headband','Cap','Beanie','Crown','Party hat','Bow','Cat ears']],
   ['Eyes', ['Nothing','Glasses','Shades']], ['Neck', ['Nothing','Medal','Towel','Chain','Bow tie']], ['Wrists', ['Bare','Sweatbands']]];
 const KIT_ACTS = ['idle'].concat(FIGURE.acts('w'), FIGURE.acts('s'));
-let kitAct = 0, kitT0 = 0;
+let kitAct = 0, kitT0 = 0, kitMin = !!LS.get('pw.kitmin', false);   // folded away or not: each phone's own choice, never sent across
 // Hand the saved outfits to the figure and bring the buttons up to date.
 function dressKit(){
   FIGURE.dress(0, cfg.k1); FIGURE.dress(1, cfg.k2);
@@ -2663,7 +2677,7 @@ function dressKit(){
   });
 }
 function paintKit(ts){
-  const cv = E['kit-cv']; if(!cv.__vis) return;
+  const cv = E['kit-cv']; if(!cv.__vis || kitMin) return;
   FIGURE.draw(cv, '__done', (ts - kitT0) / 1000, {couple: true, act: KIT_ACTS[kitAct], still: window.matchMedia('(prefers-reduced-motion: reduce)').matches});
 }
 /* ---------- home ---------- */
@@ -3158,6 +3172,9 @@ E['kit-cols'].addEventListener('click', e => {
   }
 });
 E['kit-pv'].addEventListener('click', () => { kitAct = (kitAct + 1) % KIT_ACTS.length; kitT0 = performance.now(); buzz(); });
+function foldKit(){ E.kit.classList.toggle('min', kitMin); E['kit-min'].setAttribute('aria-expanded', String(!kitMin)); setT(E['kit-min-t'], kitMin ? 'Show' : 'Hide'); }
+E['kit-min'].addEventListener('click', () => { kitMin = !kitMin; LS.set('pw.kitmin', kitMin); kitT0 = performance.now(); foldKit(); buzz(); });
+foldKit();
 if(io) io.observe(E['kit-cv']); else E['kit-cv'].__vis = true;
 $('#nm-save').addEventListener('click', () => {
   if(applyCfg({p1: E['nm-1'].value, p2: E['nm-2'].value})){ saveData(true); if(ROLE === 'remote' && screenLinked()) send('cfg', {cfg: Object.assign({}, cfg)}); if(run) paintStep(); }
