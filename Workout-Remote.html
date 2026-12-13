@@ -2386,14 +2386,19 @@ const Music = (() => {
     try{ const a = player(); if(!url){ a.volume = 0; a.src = silence(); const p = a.play(); if(p && p.catch) p.catch(() => {}); } }catch(e){}
     if(want) play(curId);
   }
-  // A starter playlist, added once on the big screen. Deleting it keeps it gone.
-  const MIX = [['OPf0YbXqDm0',"Mark Ronson ft. Bruno Mars - Uptown Funk"],['ru0K8uYEZWw',"Justin Timberlake - Can't Stop the Feeling!"],['oygrmJFKYZY',"Dua Lipa - Don't Start Now"],['9HDEHj2yzew',"Dua Lipa - Physical"],['4NRXx6U8ABQ',"The Weeknd - Blinding Lights"],['gAjR4_CbPpQ',"Daft Punk - Harder, Better, Faster, Stronger"],['2zNSgSzhBfM',"Macklemore & Ryan Lewis - Can't Hold Us"],['ZaI2IlHwmgQ',"The Black Eyed Peas - Pump It"],['7wtfhZwyrcc',"Imagine Dragons - Believer"],['v2AC41dglnM',"AC/DC - Thunderstruck"],['btPJPFnesV4',"Survivor - Eye of the Tiger"],['oRdxUFDoQe0',"Michael Jackson - Beat It"],['Xn676-fLq7I',"Kelly Clarkson - Stronger (What Doesn't Kill You)"],['6JCLY0Rlx6Q',"Walk the Moon - Shut Up and Dance"],['lDK9QqIzhwk',"Bon Jovi - Livin' on a Prayer"],['9jK-NcRmVcw',"Europe - The Final Countdown"]];
-  let seeded = Number(LS.get('pw.seed', 0)) >= 1;
+  // A starter playlist of long workout mixes, added once on the big screen. Deleting it keeps it gone.
+  const MIX = [['d8OL6m0ZblA',"Pop workout songs · 1 hour (Epidemic Pop)"],['MEkaqZecpUQ',"EDM mix · 1 hour (NCS)"],['JkNBJjWa1rY',"Motivational hip-hop · 1 hour (Epidemic Hip-Hop)"],['Ri5F0HRdl6s',"80s synth pop workout · 1 hour (Epidemic Arcade)"],['Ncu0A9dtieU',"EDM workout motivation · 1.5 hours (Epidemic Electronic)"],['nYlGzty0UFc',"Hard rock gym mix · 36 min (ft. ONLAP)"],['ld8nm6rcOm0',"Workout music mix · 72 min (Revive Music)"],['BLO6LRPMUp8',"Best of house · 46 min (NCS)"],['YfXIAnyGJKw',"Pop that gets faster, 110-128 BPM · 1 hour (Epidemic Pop)"],['ruTxmi65snM',"Hard electronic workout · 1 hour (Epidemic Electronic)"],['2JZY3ZtCUs4',"Best workout music · 64 min (Browney)"],['3fGxzB83vxg',"NCS gym workout mix · 56 min (Iron Workout Music)"]];
+  const MIX_OLD = 'OPf0YbXqDm0 ru0K8uYEZWw oygrmJFKYZY 9HDEHj2yzew 4NRXx6U8ABQ gAjR4_CbPpQ 2zNSgSzhBfM ZaI2IlHwmgQ 7wtfhZwyrcc v2AC41dglnM btPJPFnesV4 oRdxUFDoQe0 Xn676-fLq7I 6JCLY0Rlx6Q lDK9QqIzhwk 9jK-NcRmVcw'.split(' ');   // the first batch: label music videos, which YouTube refuses to play inside other pages
+  let seeded = Number(LS.get('pw.seed', 0)) >= 2;
   function seed(){
-    if(!SCREEN || !HTTP || seeded || list('pmix') || pls.length >= 12) return;
-    const it = [];
-    MIX.forEach(([r, t]) => { const id = 'v' + r; if(!item(id)){ if(lib.length >= 100) return; lib.push({id, k: 'v', r, t}); } it.push(id); });
-    if(it.length){ pls.push({id: 'pmix', n: 'Workout mix', it}); dirty = true; }
+    if(!SCREEN || !HTTP || seeded) return;
+    const was = JSON.stringify([lib, pls]); let L = list('pmix');
+    if(L) L.it = L.it.filter(id => !MIX_OLD.includes(id.slice(1)));
+    lib = lib.filter(x => !(x.k === 'v' && MIX_OLD.includes(x.r)) || pls.some(p => p.it.includes(x.id)));
+    if(!L){ if(pls.length >= 12) return; L = {id: 'pmix', n: 'Workout mixes', it: []}; pls.push(L); }
+    else if(L.n === 'Workout mix') L.n = 'Workout mixes';
+    MIX.forEach(([r, t]) => { const id = 'v' + r; if(!item(id)){ if(lib.length >= 100) return; lib.push({id, k: 'v', r, t}); } if(!L.it.includes(id)) L.it.push(id); });
+    if(JSON.stringify([lib, pls]) !== was) dirty = true;
   }
   function setLib(a, p){
     if(Array.isArray(a)) lib = cleanLib(a);
@@ -2506,7 +2511,7 @@ const Music = (() => {
   let dirty = SCREEN && lib.length > 0 && !pls.length;   // music saved before playlists existed: file it under the first one and say so
   tidy(); seed();
   // Marked as done a little after loading, so a saved list arriving from the link in the first moments can't swallow it.
-  if(SCREEN && HTTP && !seeded) setTimeout(() => { seeded = true; LS.set('pw.seed', 1); }, 15000);
+  if(SCREEN && HTTP && !seeded) setTimeout(() => { seeded = true; LS.set('pw.seed', 2); }, 15000);
   if(SCREEN) restore();
   return {paint, place, duck, onArm, cmd, state, view, sheet, setLib, lib: () => lib, pls: () => pls, line: () => playing && mode === 'f' ? 'Music: ' + title.slice(0, 34) : ''};
 })();
