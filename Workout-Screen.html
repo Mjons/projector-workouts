@@ -62,6 +62,7 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .mv canvas{width:100%;aspect-ratio:10/9;display:block}
 .mv figcaption{font:600 .8rem/1.15 var(--body);text-align:center;text-wrap:balance}
 .prev .go{position:sticky;bottom:12px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.pv-view{display:none}
 /* big screen in landscape: the whole session on one screen, blocks side by side */
 @media (orientation:landscape) and (min-width:700px){
   body[data-role="screen"] .pad{max-width:none;gap:8px;padding-top:max(10px,env(safe-area-inset-top));padding-bottom:12px}
@@ -74,10 +75,12 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
   body[data-role="screen"] .tile i{font-size:.58rem} body[data-role="screen"] .tile b{font-size:.9rem} body[data-role="screen"] .tile span{font-size:.7rem}
   body[data-role="screen"] .tile span u{display:none}
   body[data-role="screen"] .tile em{top:auto;bottom:5px;right:5px;font-size:.54rem;padding:3px 5px}
-  body[data-role="screen"] .prev{grid-template-columns:minmax(0,1fr) auto;gap:1px 16px;padding:9px 14px 10px;border-radius:16px}
+  body[data-role="screen"] .prev{grid-template-columns:minmax(0,1fr) auto auto;gap:1px 16px;padding:9px 14px 10px;border-radius:16px}
   body[data-role="screen"] .prev>*{grid-column:1} body[data-role="screen"] .prev h2{font-size:1.5rem}
   body[data-role="screen"] .prev .eyebrow{display:none} body[data-role="screen"] .prev .sub{font-size:.8rem;line-height:1.3}
-  body[data-role="screen"] .prev .go{grid-column:2;grid-row:1/span 3;align-self:center;position:static;height:58px;padding:0 22px;margin:0;font-size:1.25rem}
+  body[data-role="screen"] .prev .pv-view{display:inline-flex;grid-column:2;grid-row:1/span 3;align-self:center}
+  body[data-role="screen"] .pv-view button{min-height:34px;padding:0 12px;font-size:.84rem}
+  body[data-role="screen"] .prev .go{grid-column:3;grid-row:1/span 3;align-self:center;position:static;height:58px;padding:0 22px;margin:0;font-size:1.25rem}
   body[data-role="screen"] .pv-blocks{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:6px}
   body[data-role="screen"] .pv-blk{gap:4px} body[data-role="screen"] .pv-blk h3{font-size:.82rem;gap:0 8px} body[data-role="screen"] .pv-blk h3 span{font-size:.66rem}
   body[data-role="screen"] .pv-moves{grid-template-columns:1fr;gap:2px}
@@ -85,6 +88,13 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
   body[data-role="screen"] .mv{grid-template-columns:24px minmax(0,1fr);align-items:center;gap:7px;padding:1px 6px 1px 3px;border-radius:7px}
   body[data-role="screen"] .mv canvas{width:24px;aspect-ratio:1}
   body[data-role="screen"] .mv figcaption{text-align:left;font-size:.72rem;line-height:1.08}
+  /* card view: each move as a big animated card with its name underneath */
+  body[data-role="screen"] .prev[data-view="cards"] .pv-blk{gap:6px}
+  body[data-role="screen"] .prev[data-view="cards"] .pv-moves{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  body[data-role="screen"] .prev[data-view="cards"] .pv-blk.one .pv-moves{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+  body[data-role="screen"] .prev[data-view="cards"] .mv{grid-template-columns:minmax(0,1fr);align-items:stretch;gap:4px;padding:6px 6px 8px;border-radius:12px}
+  body[data-role="screen"] .prev[data-view="cards"] .mv canvas{width:100%;aspect-ratio:10/9}
+  body[data-role="screen"] .prev[data-view="cards"] .mv figcaption{display:grid;place-items:center;min-height:2.3em;text-align:center;font-size:.86rem;line-height:1.15}
 }
 .go{margin-top:6px;height:66px;border-radius:16px;background:var(--ph);color:var(--ink);font:800 1.55rem/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
 .go:disabled{background:var(--raise);color:var(--muted);cursor:not-allowed}
@@ -250,6 +260,7 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
       <h2 id="pv-title"></h2>
       <p class="sub" id="pv-sub"></p>
       <p class="sub" id="pv-gear"></p>
+      <div class="seg pv-view" role="group" aria-label="Preview layout" data-k="view"><button id="pv-view-list" data-v="list">List</button><button id="pv-view-cards" data-v="cards">Cards</button></div>
       <div class="pv-blocks" id="pv-blocks"></div>
       <button class="go" id="pv-go">Start</button>
     </section>
@@ -276,6 +287,7 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
     <div class="set"><span>Workout length</span><div class="seg" role="group" aria-label="Workout length" data-k="wLen"><button id="set-wlen-short" data-v="short">Short</button><button id="set-wlen-std" data-v="std">Standard</button><button id="set-wlen-long" data-v="long">Long</button></div></div>
     <div class="set"><span>Stretch length</span><div class="seg" role="group" aria-label="Stretch length" data-k="sLen"><button id="set-slen-45" data-v="45">45 min</button><button id="set-slen-52" data-v="52">52 min</button><button id="set-slen-60" data-v="60">60 min</button></div></div>
     <div class="set"><span>Voice</span><div class="seg" role="group" aria-label="Voice" data-k="voice"><button id="set-voice-2" data-v="2">Coach</button><button id="set-voice-1" data-v="1">Names only</button><button id="set-voice-0" data-v="0">Off</button></div></div>
+    <div class="set"><span>Big screen preview</span><div class="seg" role="group" aria-label="Big screen preview" data-k="view"><button id="set-view-list" data-v="list">List</button><button id="set-view-cards" data-v="cards">Cards</button></div></div>
     <div class="set"><label for="nm-1">Your names</label><div class="pair names"><input id="nm-1" autocomplete="off" maxlength="14" aria-label="First name"><input id="nm-2" autocomplete="off" maxlength="14" aria-label="Second name"><button id="nm-save">Save</button></div></div>
     <div class="set"><label for="pair-code">Pairing code</label><div class="pair"><input id="pair-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24"><button id="pair-save">Save</button></div></div>
   </section>
@@ -569,35 +581,58 @@ const SESS = {
     ['Legs up the wall', 'Hips close to the wall, legs up, arms relaxed.'],
     ['Final rest', 'Flat on your back. Let everything go heavy.']
   ]},
-  // Roll first, then lengthen the same line. A fourth entry relabels the hold ("Roll"). The roll names and cues have no recorded clip yet, so the browser voice reads them.
-  MF: {type:'s', title:'Myofascial Stretch', sub:'Roll, release and lengthen', tag:'Stretch', gear:'A mat, a foam roller, a massage or tennis ball, a wall', poses: [
+  // Roll first, then lengthen the same line. A fourth entry relabels the hold ("Roll"). Fifth: tg = where the trigger point is, ch = the fascial chain it sits on; both show on the big screen. The roll names and cues have no recorded clip yet, so the browser voice reads them.
+  MF: {type:'s', title:'Myofascial 1', sub:'Roll, release and lengthen', tag:'Stretch', gear:'A mat, a foam roller, a massage or tennis ball, a wall', poses: [
     ['Seated breathing', 'Cross-legged, tall spine. Breathe in for 4, out for 6.'],
-    ['Foot roll', 'Stand with the ball under one arch. Roll slowly from heel to toes.', 1, 'Roll'],
-    ['Calf roll', 'Calf on the roller, hips lifted. Roll slowly from ankle to knee.', 1, 'Roll'],
-    ['Hamstring roll', 'Back of one thigh on the roller. Roll from sit bone to just above the knee.', 1, 'Roll'],
-    ['Downward dog', 'Hips high. Pedal your heels slowly.'],
-    ['Glute roll', 'Sit on the roller, ankle over the opposite knee. Lean into that hip and roll slowly.', 1, 'Roll'],
-    ['Figure-4 on your back', 'Ankle over knee, pull both legs toward your chest.', 1],
-    ['Quad roll', 'Face down on your forearms, thighs on the roller. Roll from hip to just above the knee.', 0, 'Roll'],
-    ['Low lunge', 'Back knee down, sink hips forward, chest tall.', 1],
-    ['Inner thigh roll', 'Face down, one knee out to the side, inner thigh on the roller. Roll from groin to knee.', 1, 'Roll'],
-    ['Outer thigh roll', 'On your side, roller under the outer thigh, top foot on the floor. Roll from hip to just above the knee.', 1, 'Roll'],
-    ['Upper back roll', 'Roller under your shoulder blades, hands behind your head, hips up. Roll slowly up and down.', 0, 'Roll'],
-    ['Upper back arch', 'Hips down, roller under your mid back. Support your head and lean back over it.'],
-    ['Lat roll', 'On your side, bottom arm long, roller under your armpit. Roll a few inches down the ribs.', 1, 'Roll'],
-    ["Child's pose side reach", 'Walk both hands to one side and breathe into your ribs.', 1],
-    ['Chest release', 'Ball between the wall and your chest, just inside the shoulder. Lean in and make small circles.', 1, 'Roll'],
-    ['Wall chest stretch', 'Palm on the wall at shoulder height, turn your body away.', 1],
-    ['Shoulder blade release', 'Ball between the wall and the muscle beside your shoulder blade. Bend your knees to roll it.', 1, 'Roll'],
-    ['Chest opener on the roller', 'Lie along the roller, head and tailbone supported. Arms open wide, palms up.'],
+    ['Foot roll', 'Stand with the ball under one arch. Roll slowly from heel to toes.', 1, 'Roll', {tg:'Plantar fascia, the arch of the foot', ch:'Back line: sole, calf, hamstrings, spine'}],
+    ['Calf roll', 'Calf on the roller, hips lifted. Roll slowly from ankle to knee.', 1, 'Roll', {tg:'Calf, the belly of the muscle', ch:'Back line: sole, calf, hamstrings, spine'}],
+    ['Hamstring roll', 'Back of one thigh on the roller. Roll from sit bone to just above the knee.', 1, 'Roll', {tg:'Hamstrings, mid thigh', ch:'Back line: sole, calf, hamstrings, spine'}],
+    ['Downward dog', 'Hips high. Pedal your heels slowly.', 0, '', {ch:'Back line: sole, calf, hamstrings, spine'}],
+    ['Glute roll', 'Sit on the roller, ankle over the opposite knee. Lean into that hip and roll slowly.', 1, 'Roll', {tg:'Glute max and piriformis', ch:'Back functional line: glute to the opposite lat'}],
+    ['Figure-4 on your back', 'Ankle over knee, pull both legs toward your chest.', 1, '', {ch:'Back functional line: glute to the opposite lat'}],
+    ['Quad roll', 'Face down on your forearms, thighs on the roller. Roll from hip to just above the knee.', 0, 'Roll', {tg:'Quads, front of the thigh', ch:'Front line: shin, quad, abs, chest'}],
+    ['Low lunge', 'Back knee down, sink hips forward, chest tall.', 1, '', {ch:'Deep front line: inner thigh, psoas, diaphragm'}],
+    ['Inner thigh roll', 'Face down, one knee out to the side, inner thigh on the roller. Roll from groin to knee.', 1, 'Roll', {tg:'Adductors, mid inner thigh', ch:'Deep front line: inner thigh, psoas, diaphragm'}],
+    ['Outer thigh roll', 'On your side, roller under the outer thigh, top foot on the floor. Roll from hip to just above the knee.', 1, 'Roll', {tg:'Outer quad and TFL, beside the IT band', ch:'Lateral line: outer ankle, IT band, ribs'}],
+    ['Upper back roll', 'Roller under your shoulder blades, hands behind your head, hips up. Roll slowly up and down.', 0, 'Roll', {tg:'Rhomboids and mid-back extensors', ch:'Back line: sole, calf, hamstrings, spine'}],
+    ['Upper back arch', 'Hips down, roller under your mid back. Support your head and lean back over it.', 0, '', {tg:'The stiffest segment of the mid back', ch:'Front line: shin, quad, abs, chest'}],
+    ['Lat roll', 'On your side, bottom arm long, roller under your armpit. Roll a few inches down the ribs.', 1, 'Roll', {tg:'Lat, just below the armpit', ch:'Back functional line: glute to the opposite lat'}],
+    ["Child's pose side reach", 'Walk both hands to one side and breathe into your ribs.', 1, '', {ch:'Lateral line: outer ankle, IT band, ribs'}],
+    ['Chest release', 'Ball between the wall and your chest, just inside the shoulder. Lean in and make small circles.', 1, 'Roll', {tg:'Pec minor, below the collarbone by the shoulder', ch:'Front arm line: chest, biceps, forearm, palm'}],
+    ['Wall chest stretch', 'Palm on the wall at shoulder height, turn your body away.', 1, '', {ch:'Front arm line: chest, biceps, forearm, palm'}],
+    ['Shoulder blade release', 'Ball between the wall and the muscle beside your shoulder blade. Bend your knees to roll it.', 1, 'Roll', {tg:'Rhomboids and mid traps, beside the shoulder blade', ch:'Back arm line: traps, deltoid, back of the arm'}],
+    ['Chest opener on the roller', 'Lie along the roller, head and tailbone supported. Arms open wide, palms up.', 0, '', {ch:'Front arm line: chest, biceps, forearm, palm'}],
+    ['Final rest', 'Flat on your back. Let everything go heavy.']
+  ]},
+  // Harder tools and partner work. Third entry: 1 = both sides, 2 = with your partner (two turns, swap between).
+  // Fifth entry: alt = stations (one tool each, trade at the swap), sw = switch sides halfway. No recorded clips yet.
+  MF2: {type:'s', title:'Myofascial 2', sub:'Deep release, tools and buddy work', tag:'Stretch', gear:'A mat, a wall, the bench, a foam roller, a small hard ball, a big ball, two small balls, the bar roller, a scraper and oil, the massage cane, the psoas tool', poses: [
+    ['Box breathing', 'Sit tall. In for 4, hold 4, out for 4, hold 4.'],
+    ['Arch grind', 'Small hard ball under the arch, full weight on it. Creep from heel to toes.', 1, 'Grind', {tg:'Plantar fascia, the arch of the foot', ch:'Back line: sole, calf, hamstrings, spine'}],
+    ['Calf smash', 'Calf on the roller, other leg stacked on top. Stop on the worst spot and circle the ankle.', 1, 'Smash', {tg:'Soleus, lower third of the calf', ch:'Back line: sole, calf, hamstrings, spine'}],
+    ['Buddy calf and hamstring roll', 'Partner face down. Roll the bar slowly from heel to sit bone, both legs. They call the pressure out of ten.', 2, 'Buddy · work on', {tg:'Calf belly and mid hamstring', ch:'Back line: sole, calf, hamstrings, spine'}],
+    ['Hamstring ball', 'Sit on the bench, big ball under one thigh. Slowly straighten and bend that knee.', 1, 'Smash', {tg:'Hamstrings, up toward the sit bone', ch:'Back line: sole, calf, hamstrings, spine'}],
+    ['Glute ball', 'Sit on the ball, ankle over the opposite knee. Hunt for the hot spot, then drop the knee out and in.', 1, 'Smash', {tg:'Piriformis, deep in the middle of the glute', ch:'Back functional line: glute to the opposite lat'}],
+    ['Hip flexor ball', 'Face down, ball just below the front hip bone. Sink onto it, then bend and straighten that knee.', 1, 'Smash', {tg:'TFL and iliacus, just below the front hip bone', ch:'Deep front line: inner thigh, psoas, diaphragm'}],
+    ['Quad smash', 'One thigh on the roller. Stop on the worst spot, pull your heel to your glute, and straighten.', 1, 'Smash', {tg:'Rectus femoris and outer quad', ch:'Front line: shin, quad, abs, chest'}],
+    ['Psoas tool and shin bar', 'Psoas tool: face down, the peak two inches beside your navel. Breathe out and melt. Move off any pulse. Shin bar: knee up, roll the muscle outside the shin bone.', 2, 'Stations', {alt:{n:'Shin bar', a:'Psoas tool', b:'Shin bar'}, sw:1, tg:'Psoas beside the navel. Tibialis anterior outside the shin.', ch:'Deep front line and front line'}],
+    ['Buddy hamstring stretch', 'Partner on their back, one leg up. Push it toward their head. They push back for five, relax, then you go deeper. Switch legs halfway.', 2, 'Buddy · work on', {sw:1, ch:'Back line: sole, calf, hamstrings, spine'}],
+    ['Low back ball', 'On your back, knees bent, big ball beside the spine above the hip bone. Never on the spine. Let that knee fall out and back.', 1, 'Smash', {tg:'QL, between the ribs and hip beside the spine', ch:'Lateral line: outer ankle, IT band, ribs'}],
+    ['Spine walk', 'Two small balls either side of the spine at mid back. Hug yourself, lift your hips, creep up one notch each breath.', 0, 'Smash', {tg:'Erectors either side of the mid spine', ch:'Back line: sole, calf, hamstrings, spine'}],
+    ['Buddy back scrape', "Partner in child's pose, a little oil on the skin. Long strokes beside the spine and out along the shoulders. Never on bone.", 2, 'Buddy · work on', {tg:'Erectors, rhomboids and upper traps', ch:'Back line: sole, calf, hamstrings, spine'}],
+    ['Back of shoulder ball', 'On your back, ball behind the shoulder, elbow bent to 90. Lower the forearm toward the floor and back.', 1, 'Smash', {tg:'Infraspinatus, on the shoulder blade', ch:'Back arm line: traps, deltoid, back of the arm'}],
+    ['Pec pin and sweep', 'Small ball on the wall into the chest by the shoulder. Lean hard, then sweep that arm slowly up and down.', 1, 'Smash', {tg:'Pec minor, below the collarbone by the shoulder', ch:'Front arm line: chest, biceps, forearm, palm'}],
+    ['Trap cane and forearm scrape', 'Cane: hook the top of the shoulder, pull down, tilt your ear away. Scraper: forearm on your thigh, long strokes from wrist to elbow.', 2, 'Stations', {alt:{n:'Forearm scrape', a:'Trap cane', b:'Forearm scrape'}, sw:1, tg:'Upper trap. Forearm flexors.', ch:'Back arm line and front arm line'}],
+    ['Buddy chest opener', 'Partner sits tall, hands behind the head. Kneel behind, hold the elbows and draw them back and up. Slow and steady.', 2, 'Buddy · work on', {ch:'Front arm line: chest, biceps, forearm, palm'}],
+    ['Skull base release', 'On your back, two small balls under the base of the skull. Nod yes slowly, then no.', 0, '', {tg:'Suboccipitals, right under the skull', ch:'Back line: sole, calf, hamstrings, spine'}],
     ['Final rest', 'Flat on your back. Let everything go heavy.']
   ]}
 };
-const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF']};
-const MENU = ['A','B','C','D','U','L','G','X','S1','S2','MF'];
+const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
+const MENU = ['A','B','C','D','U','L','G','X','S1','S2','MF','MF2'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
-const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, p1:'Player 1', p2:'Player 2'};
+const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'list', p1:'Player 1', p2:'Player 2'};
 
 /* Spoken lines. Every string here exists as a recorded clip; {c:...} is a form cue, read only in coach mode. */
 const PH = {ready:'Get ready.', warm:'Warm-up.', rest:'Rest.', go:'Go!', last:'Last round.', sw:'Switch sides.', L:'Left side.', R:'Right side.',
@@ -612,7 +647,7 @@ function build(key, c){
   const S = SESS[key], st = [];
   const pick = m => { const o = (c.equip === 'db' && m.db) ? Object.assign({}, m, m.db) : m; return {n:o.n, cue:o.cue, easy:o.easy||'', hard:o.hard||'', sw:!!o.sw, alt:o.alt||null}; };
   // fig = which move the figure demonstrates on this step; side = L/R for sided holds
-  const add = (k, d, lab, m, ctx, blk, say, x) => st.push(Object.assign({k, d, lab, name:m.n, cue:m.cue, easy:m.easy||'', hard:m.hard||'', alt:m.alt||null, sw:(k==='work'||k==='hold') && !!m.sw, ctx, blk, say:say.filter(Boolean), fig:m.fig||m.n}, x||{}));
+  const add = (k, d, lab, m, ctx, blk, say, x) => st.push(Object.assign({k, d, lab, name:m.n, cue:m.cue, easy:m.easy||'', hard:m.hard||'', alt:m.alt||null, sw:(k==='work'||k==='hold') && !!m.sw, ctx, blk, say:say.filter(Boolean), fig:m.fig||m.n}, (m.tg || m.ch) ? {tg:m.tg||'', ch:m.ch||''} : null, x||{}));
   if(S.type === 'w'){
     const R = LEN_W[c.wLen] || LEN_W.std;
     const wu = WARMUP.map(pick), cd = COOL.map(pick);
@@ -644,18 +679,24 @@ function build(key, c){
   } else {
     const P = S.poses, target = (LEN_S[c.sLen] || 45) * 60;
     let holds = 0, over = 10;
-    P.forEach((p, i) => { holds += p[2] ? 2 : 1; if(p[2]) over += 6; if(i < P.length-1) over += 10; });
+    P.forEach((p, i) => { holds += p[2] ? 2 : 1; if(p[2]) over += p[2] === 2 ? 12 : 6; if(i < P.length-1) over += 10; });
     const H = Math.max(30, Math.round((target - over) / holds));
-    const pm = p => ({n:p[0], cue:p[1]});
+    const pm = p => Object.assign({n:p[0], cue:p[1]}, p[4]);
     add('ready', 10, 'Get ready', pm(P[0]), 'Pose 1 of ' + P.length, '', [PH.ready, nextUp(P[0][0])]);
     P.forEach((p, i) => {
       const ctx = 'Pose ' + (i+1) + ' of ' + P.length, lab = p[3] || 'Hold';
-      if(p[2]){
+      if(p[2] === 2){
+        // with your partner: one receives (or takes the first station), swap, then the other
+        const st2 = !!(p[4] && p[4].alt), who = [c.p1 || DEF.p1, c.p2 || DEF.p2];
+        add('hold', H, st2 ? lab : lab + ' ' + who[0], pm(p), ctx, '', [nm(p[0]), {c:p[1]}], {rnd:1, who:1});
+        add('switch', 12, 'Swap places', Object.assign(pm(p), {cue:st2 ? 'Trade stations.' : 'Same move, other partner.'}), ctx, '', [PH.swap], {rnd:2, who:2});
+        add('hold', H, st2 ? lab : lab + ' ' + who[1], pm(p), ctx, '', [], {rnd:2, who:2});
+      } else if(p[2]){
         add('hold', H, lab + ' · left side', pm(p), ctx, '', [nm(p[0]), PH.L, {c:p[1]}], {side:'L'});
         add('switch', 6, 'Switch sides', {n:p[0], cue:(p[3] ? 'Same move' : 'Same pose') + ', right side.'}, ctx, '', [PH.sw], {side:'R'});
         add('hold', H, lab + ' · right side', pm(p), ctx, '', [PH.R], {side:'R'});
       } else add('hold', H, lab, pm(p), ctx, '', [nm(p[0]), {c:p[1]}]);
-      if(i < P.length-1){ const nx = P[i+1]; add('rest', 10, 'Next pose', pm(nx), 'Pose ' + (i+2) + ' of ' + P.length, '', [nextUp(nx[0])], nx[2] ? {side:'L'} : null); }
+      if(i < P.length-1){ const nx = P[i+1]; add('rest', 10, 'Next pose', pm(nx), 'Pose ' + (i+2) + ' of ' + P.length, '', [nextUp(nx[0])], nx[2] === 1 ? {side:'L'} : null); }
     });
   }
   const act = s => s.k === 'work' || s.k === 'hold';
@@ -665,7 +706,7 @@ function build(key, c){
     const need = (act(s) || s.k === 'break') ? 1 : 2;
     let found = 0, txt = '';
     for(let j = i+1; j < st.length; j++){
-      if(act(st[j]) && ++found === need){ txt = (act(s) && st[j].name === s.name && st[j].side) ? 'Other side' : st[j].name; break; }
+      if(act(st[j]) && ++found === need){ txt = (act(s) && st[j].name === s.name && (st[j].side || st[j].who)) ? (st[j].who ? 'Swap places' : 'Other side') : st[j].name; break; }
     }
     s.nxLab = s.k === 'break' ? 'First up' : (need === 1 ? 'Next' : 'Then');
     s.nx = txt || 'Finish';
@@ -686,8 +727,8 @@ function outline(key, c){
       {t:'Cool-down', note:COOL.length + ' stretches, 45 seconds each', m:COOL.map(pick)}
     ];
   }
-  const sided = S.poses.filter(p => p[2]).length;
-  return [{t:'Poses', note:S.poses.length + ' poses, ' + sided + ' of them on both sides', m:S.poses.map(p => ({n:p[0], share:false}))}];
+  const sided = S.poses.filter(p => p[2] === 1).length, duo = S.poses.filter(p => p[2] === 2).length;
+  return [{t:'Poses', note:S.poses.length + ' poses, ' + sided + ' of them on both sides' + (duo ? ', ' + duo + ' with your partner' : ''), m:S.poses.map(p => ({n:p[0], share:!!(p[4] && p[4].alt)}))}];
 }
 const gearOf = (key, c) => { const g = SESS[key].gear; return typeof g === 'string' ? g : (g ? g[c.equip] || g.bw : ''); };
 if(typeof module !== 'undefined') module.exports = {SESS, ORDER, MENU, LEN_W, LEN_S, DEF, PH, WARMUP, COOL, build, outline, gearOf};
@@ -789,7 +830,7 @@ function solve(p, F){
   // torso as a soft curve: bd > 0 rounds the back, bd < 0 arches it
   const mid = [(hip[0]+sh[0])/2 - lat[0]*p.bd*2, (hip[1]+sh[1])/2 - lat[1]*p.bd*2], spine = [];
   for(let i = 0; i <= 10; i++){ const u = i/10, v = 1-u; spine.push([v*v*hip[0]+2*u*v*mid[0]+u*u*sh[0], v*v*hip[1]+2*u*v*mid[1]+u*u*sh[1]]); }
-  return {hip, sh, shA, shB, hipA, hipB, head, LA, LB, AA, AB, spine, td, lat, over, face: dir(p.t + p.hd + 90)};
+  return {hip, sh, shA, shB, hipA, hipB, head, LA, LB, AA, AB, spine, td, lat, over, face: dir(p.t + p.hd + (p.fl ? -90 : 90))};
 }
 
 const ease = u => 0.5 - 0.5*Math.cos(Math.PI*u);
@@ -873,9 +914,13 @@ function paintDyn(ctx, items, front){
   const line = (x0, y0, x1, y1, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
   const disc = (x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
   items.forEach(d => {
-    if((d[0] === 'band' || d[0] === 'kb') !== front) return;
+    if((d[0] === 'band' || d[0] === 'kb' || d[0] === 'stick' || d[0] === 'tool' || d[0] === 'cane' || (d[0] === 'ball' && !!d[4])) !== front) return;
     if(d[0] === 'ball'){ disc(d[1], d[2], d[3]+1.6, COL.ink); disc(d[1], d[2], d[3], COL.propHi); disc(d[1]-d[3]*0.32, d[2]+d[3]*0.36, d[3]*0.26, 'rgba(255,255,255,.13)'); }
     else if(d[0] === 'roller'){ disc(d[1], d[2], d[3]+1.6, COL.ink); disc(d[1], d[2], d[3], COL.propHi); disc(d[1], d[2], d[3]*0.4, COL.prop); }
+    else if(d[0] === 'stick'){ disc(d[1], d[2], d[3]+1.5, COL.ink); disc(d[1], d[2], d[3], COL.steel); }
+    else if(d[0] === 'tool'){ line(d[1], d[2], d[3], d[4], 5.2, COL.ink); line(d[1], d[2], d[3], d[4], 2.6, COL.steel); }
+    else if(d[0] === 'cane'){ [[5.4, COL.ink], [2.8, '#e0b34d']].forEach(w => { ctx.strokeStyle = w[1]; ctx.lineWidth = w[0]; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(d[1]+2, d[2]-12); ctx.lineTo(d[3]+13, d[4]+10); ctx.quadraticCurveTo(d[3]+4, d[4]+24, d[3], d[4]); ctx.stroke(); }); }
+    else if(d[0] === 'pso'){ ctx.beginPath(); ctx.moveTo(d[1]-10, 0); ctx.lineTo(d[1]-4, d[2]-2); ctx.quadraticCurveTo(d[1], d[2]+2, d[1]+4, d[2]-2); ctx.lineTo(d[1]+10, 0); ctx.closePath(); ctx.fillStyle = COL.propHi; ctx.fill(); ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.6; ctx.stroke(); }
     else if(d[0] === 'rtop'){ ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.roundRect(d[1]-1.6, d[2]-1.6, d[3]-d[1]+3.2, d[4]-d[2]+3.2, 5); ctx.fill(); ctx.fillStyle = COL.propHi; ctx.beginPath(); ctx.roundRect(d[1], d[2], d[3]-d[1], d[4]-d[2], 4); ctx.fill(); }
     else if(d[0] === 'strap'){ line(d[1], d[2], d[3], d[4], 2.2, '#e0b34d'); disc(d[1], d[2], 3.4, COL.propHi); }
     else if(d[0] === 'seat'){ ctx.fillStyle = COL.propHi; ctx.beginPath(); ctx.roundRect(d[1]-10, d[2], 20, 4.6, 2); ctx.fill(); }
@@ -1065,22 +1110,112 @@ const LIB = {
   'Chest release': Object.assign({hot:'chest', props:[['wall',22.2]], dyn:J => [['ball', 17.6, 85 + J.hip[1]*.5, 4.5]]}, two({hip:[0,94], t:4, la:[-6,8], aaw:[194,188]}, {hip:[0,87], t:4, la:[-6,8], aaw:[194,188]}, [1.2,.3,1.2,.3])),
   'Shoulder blade release': Object.assign({hot:'back', props:[['wall',-22.8]], dyn:J => [['ball', -18.3, 83 + J.hip[1]*.5, 4.5]]}, two(Object.assign({hip:[0,90], t:-5, la:[14,8]}, CHEST), Object.assign({hip:[0,80], t:-5, la:[14,8]}, CHEST), [1.4,.3,1.4,.3])),
   'Chest opener on the roller': {hot:'chest delt', dyn:() => [['rtop', -82, 0, 6, 15]], keys:[{shp:[-50,26], t:270, la:[50,8], aa:[-46,4], ars:.6, ea:1}]},
+  // myofascial 2: harder tools, stations, and buddy work (pal = the partner, drawn in the same picture)
+  'Calf smash': Object.assign({hot:'shin', dyn:() => [['roller', 70, 7.5, 7.5]]}, two({hip:[9,18], t:-40, la:[95,21], fa:-12, lb:[90,33], fb:-6, aa:[-44,4]}, {hip:[9,18], t:-40, la:[95,21], fa:42, lb:[90,33], fb:36, aa:[-44,4]}, [.9,.2,.9,.2])),
+  'Hamstring ball': Object.assign({hot:'thigh', props:[['box',-24,34,45]], dyn:() => [['ball', 24, 50, 5, 1]]}, two({hip:[0,57], t:0, laf:[78,178], fa:100, lb:[40,8], aa:[-10,50]}, {hip:[0,57], t:0, laf:[78,100], fa:20, lb:[40,8], aa:[-10,50]}, [1.4,.5,1.4,.3])),
+  'Glute ball': Object.assign({hot:'glute', dyn:() => [['ball', 1, 5, 5]]}, two({hip:[3,22], t:-55, lb:[46,8], laf:[80,17], tha:.7, sha:.5, thb:1, shb:1, fa:60, aa:[-48,4]}, {hip:[3,22], t:-55, lb:[46,8], laf:[88,32], tha:.5, sha:.5, thb:1, shb:1, fa:60, aa:[-48,4]}, [1.2,.4,1.2,.3])),
+  'Hip flexor ball': Object.assign({hot:'thigh core', dyn:() => [['ball', 3, 4, 4]]}, two({hip:[0,20], t:80, hd:-22, laf:[264,262], lbf:[264,262], fa:255, fb:255, aa:[72,4]}, {hip:[0,20], t:80, hd:-22, laf:[264,352], lbf:[264,262], fa:330, fb:255, aa:[72,4]}, [1.3,.4,1.3,.3])),
+  'Quad smash': Object.assign({hot:'thigh', dyn:() => [['roller', -24, 7.5, 7.5]]}, two({hip:[0,23], t:81, hd:-22, laf:[272,275], lbf:[272,275], fa:255, fb:255, aa:[76,4]}, {hip:[0,23], t:81, hd:-22, laf:[272,355], lbf:[272,275], fa:335, fb:255, aa:[76,4]}, [1.3,.4,1.3,.3])),
+  'Low back ball': Object.assign({hot:'back core', dyn:() => [['ball', -14, 4.5, 4.5]]}, two({hip:[0,14], t:278, bd:-3, laf:[40,150], lb:[48,8], tha:1, sha:1, thb:1, shb:1, aa:[-4,5], ea:1}, {hip:[0,14], t:278, bd:-3, laf:[62,128], lb:[48,8], tha:.6, sha:.7, thb:1, shb:1, aa:[-4,5], ea:1}, [1.4,.5,1.4,.3])),
+  'Spine walk': Object.assign({hot:'back', dyn:J => [['ball', -32 + J.hip[0]*.5, 3.5, 3.5]]}, two(Object.assign({hip:[6,16], t:273, la:[52,8], hd:8}, CHEST), Object.assign({hip:[-6,16], t:273, la:[52,8], hd:8}, CHEST), [1.6,.3,1.6,.3])),
+  'Back of shoulder ball': Object.assign({hot:'delt back', dyn:() => [['ball', -45, 4, 4]]}, two({shp:[-50,19], t:277, la:[48,8], aaw:[20,80], abw:[102,96], ars:.6}, {shp:[-50,19], t:277, la:[48,8], aaw:[20,-70], abw:[102,96], ars:.6}, [1.5,.3,1.5,.3])),
+  'Pec pin and sweep': Object.assign({hot:'chest', props:[['wall',22.2]], dyn:() => [['ball', 17.6, 131, 4.5]]}, two({hip:[0,92], t:4, la:[-6,8], aaw:[194,188], abw:[10,4]}, {hip:[0,92], t:4, la:[-6,8], aaw:[194,188], abw:[-170,-176]}, [1.6,.3,1.6,.3])),
+  'Skull base release': Object.assign({hot:'', dyn:() => [['ball', -61, 3, 3]]}, two(sup({la:[48,8], aa:[-4,5], ea:1, hd:4}), sup({la:[48,8], aa:[-4,5], ea:1, hd:16}), [1.8,.5,1.8,.5])),
+  'Psoas tool': {hot:'core', dyn:() => [['pso', 14, 11]], keys:[{hip:[0,17], t:84, hd:-10, laf:[266,264], fa:260, aa:[70,4]}]},
+  'Trap cane': Object.assign({hot:'delt back', dyn:J => [['cane', J.AA.H[0], J.AA.H[1], J.sh[0]-9, J.sh[1]+2]]}, two(st({aa:[16,112]}), st({aa:[17,101], hd:12}), [1.2,.8,1.2,.3])),
+  'Shin bar': Object.assign({hot:'shin', dyn:J => [['stick', J.AA.H[0], J.AA.H[1], 2.6]]}, two({hip:[0,12], t:12, la:[44,8], lbf:[92,91], fb:8, aa:[36,41]}, {hip:[0,12], t:28, la:[44,8], lbf:[92,91], fb:8, aa:[47,19]}, [1.3,.2,1.3,.2])),
+  'Forearm scrape': Object.assign({hot:'fore', dyn:J => [['tool', J.AB.H[0]-2, J.AB.H[1]+5, J.AB.H[0]+1, J.AB.H[1]-3]]}, two({hip:[0,11], t:4, laf:[80,255], lbf:[84,256], fa:280, fb:280, aa:[36,26], ab:[31,32]}, {hip:[0,11], t:4, laf:[80,255], lbf:[84,256], fa:280, fb:280, aa:[36,26], ab:[15,41]}, [1.0,.2,1.0,.2])),
+  'Buddy calf and hamstring roll': {hot:'thigh shin', dyn:(J, u, B) => [['stick', B.AA.H[0], B.AA.H[1], 2.6]], keys:[{hip:[0,11], t:88, hd:-4, laf:[270,270], fa:270, aaw:[96,88]}],
+    pal:Object.assign({front:1}, two({hip:[-95,50], t:75, hd:-20, laf:[185,268], fa:270, aa:[-76,21]}, {hip:[-95,50], t:75, hd:-20, laf:[185,268], fa:270, aa:[-18,23]}, [2.2,.3,2.2,.3]))},
+  'Buddy back scrape': {hot:'back', dyn:(J, u, B) => [['tool', B.AA.H[0]-4, B.AA.H[1]+3, B.AA.H[0]+4, B.AA.H[1]-2]], keys:[{hip:[-18,20], t:95, bd:6, laf:[107.2,270], fa:270, aa:[80,4], ea:1, hd:10}],
+    pal:Object.assign({front:1}, two({hip:[-58,50], t:70, hd:-25, laf:[185,268], fa:270, aa:[26,34]}, {hip:[-58,50], t:70, hd:-25, laf:[185,268], fa:270, aa:[-6,39]}, [1.6,.2,1.6,.2]))},
+  'Buddy hamstring stretch': Object.assign({hot:'thigh', pal:Object.assign({front:1}, two({fl:1, hip:[30,50], t:-12, laf:[175,92], fa:90, aa:[-6,92], ea:1}, {fl:1, hip:[30,50], t:-22, laf:[175,92], fa:90, aa:[-26,88], ea:1}, [2.0,1.2,1.4,.4]))},
+    two(sup({laf:[352,352], fa:300, lbf:[90,91], fb:20, aa:[-4,5], ea:1}), sup({laf:[338,338], fa:290, lbf:[90,91], fb:20, aa:[-4,5], ea:1}), [2.0,1.2,1.4,.4])),
+  'Buddy chest opener': Object.assign({hot:'chest delt', pal:two({hip:[-36,48], t:6, laf:[183,268], fa:270, aa:[-4,72]}, {hip:[-36,48], t:2, laf:[183,268], fa:270, aa:[-12,74]}, [1.8,1.2,1.4,.4])},
+    two(Object.assign({hip:[0,11], t:0, laf:[80,255], lbf:[84,256], fa:280, fb:280}, HH), Object.assign({hip:[0,11], t:-6, bd:-4, hd:-8, laf:[80,255], lbf:[84,256], fa:280, fb:280}, HH), [1.8,1.2,1.4,.4])),
   '__done': {v:'f', hot:'', keys:[fstand({aaf:[328,340]})]}
 };
-const ALIAS = {'Low lunge, left leg forward':['Low lunge','L'], 'Low lunge, right leg forward':['Low lunge','R'], 'Box breathing':['Seated breathing','L']};
+/* Anatomy marks for the myofascial sessions: tp = trigger points (pulsing targets), ch = the fascial chain (dotted line).
+   Both are worked out from the solved joints, so they ride along with the animation. Drawn only when the step asks (opt.anat). */
+const lp = (a, b, u) => [a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u];
+const bk = (J, i, d) => [J.spine[i][0]-J.lat[0]*d, J.spine[i][1]-J.lat[1]*d];   // on the trunk: d > 0 the back, d < 0 the front (side views)
+const C_BL = J => [J.LA.T, J.LA.A, J.LA.K, bk(J,0,8), bk(J,3,9), bk(J,7,9), bk(J,10,7), J.head];
+const C_FL = J => [J.LA.A, J.LA.K, bk(J,0,-8), bk(J,5,-9), bk(J,10,-7)];
+const C_LL = J => [J.LA.A, J.LA.K, J.hip, J.spine[5], J.sh];
+const C_DFL = J => [J.LA.K, J.hip, J.spine[3], J.spine[6]];
+const C_BFL = J => [J.LA.K, bk(J,0,7), bk(J,5,8), bk(J,9,7), J.AA.E];
+const C_FAL = J => [bk(J,7,-8), J.shA, J.AA.E, J.AA.W, J.AA.H];
+const C_BAL = J => [bk(J,7,8), bk(J,10,6), J.AA.E, J.AA.W];
+const ANAT = {
+  'Foot roll': [J => [lp(J.LA.A, J.LA.T, .5)], C_BL],
+  'Calf roll': [J => [lp(J.LA.K, J.LA.A, .42)], C_BL],
+  'Hamstring roll': [J => [lp(J.hip, J.LA.K, .5)], C_BL],
+  'Downward dog': [null, C_BL],
+  'Glute roll': [J => [bk(J,0,5)], C_BFL],
+  'Figure-4 on your back': [null, J => [J.LA.K, J.hip, bk(J,4,8), bk(J,9,7)]],
+  'Quad roll': [J => [lp(J.hip, J.LA.K, .5)], C_FL],
+  'Low lunge': [null, J => [J.LB.K, J.hip, J.spine[3], J.spine[6]]],
+  'Inner thigh roll': [J => [lp(J.hipA, J.LA.K, .5)], J => [J.LA.K, J.hipA, J.spine[2], J.spine[6]]],
+  'Outer thigh roll': [J => [lp(J.hipA, J.LA.K, .45)], J => [J.LA.A, J.LA.K, J.hipA, J.shA]],
+  'Upper back roll': [J => [bk(J,7,8)], C_BL],
+  'Upper back arch': [J => [bk(J,6,8)], C_FL],
+  'Lat roll': [J => [lp(J.hipA, J.shA, .8)], J => [J.hipA, lp(J.hipA, J.shA, .8), J.shA, J.AA.E, J.AA.W]],
+  "Child's pose side reach": [null, J => [J.hipB, J.shB, J.AB.E, J.AB.W]],
+  'Chest release': [J => [bk(J,8,-8)], C_FAL],
+  'Wall chest stretch': [null, J => [lp(J.shA, J.shB, .4), J.shA, J.AA.E, J.AA.W]],
+  'Shoulder blade release': [J => [bk(J,8,8)], C_BAL],
+  'Chest opener on the roller': [null, C_FAL],
+  'Calf smash': [J => [lp(J.LA.K, J.LA.A, .62)], C_BL],
+  'Buddy calf and hamstring roll': [J => [lp(J.LA.K, J.LA.A, .45), lp(J.hip, J.LA.K, .5)], C_BL],
+  'Hamstring ball': [J => [lp(J.hip, J.LA.K, .42)], C_BL],
+  'Glute ball': [J => [bk(J,0,5)], C_BFL],
+  'Hip flexor ball': [J => [bk(J,1,-8)], C_DFL],
+  'Quad smash': [J => [lp(J.hip, J.LA.K, .55)], C_FL],
+  'Psoas tool': [J => [bk(J,3,-7)], C_DFL],
+  'Shin bar': [J => [lp(J.LA.K, J.LA.A, .4)], C_FL],
+  'Buddy hamstring stretch': [null, C_BL],
+  'Low back ball': [J => [bk(J,2,8)], J => [J.LA.K, J.hip, J.spine[3], J.spine[7], J.sh]],
+  'Spine walk': [J => [bk(J,6,8)], C_BL],
+  'Buddy back scrape': [J => [bk(J,5,9), bk(J,9,9)], C_BL],
+  'Back of shoulder ball': [J => [bk(J,10,8)], C_BAL],
+  'Pec pin and sweep': [J => [bk(J,8,-8)], J => [bk(J,7,-8), J.shB, J.AB.E, J.AB.W]],
+  'Trap cane': [J => [[J.sh[0]-J.lat[0]*6+J.td[0]*4, J.sh[1]-J.lat[1]*6+J.td[1]*4]], C_BAL],
+  'Forearm scrape': [J => [lp(J.AA.E, J.AA.W, .45)], C_FAL],
+  'Buddy chest opener': [null, C_FAL],
+  'Skull base release': [J => [lp(J.sh, J.head, .55)], C_BL]
+};
+Object.keys(ANAT).forEach(n => { if(LIB[n]){ if(ANAT[n][0]) LIB[n].tp = ANAT[n][0]; LIB[n].ch = ANAT[n][1]; } });
+function paintAnat(ctx, an, J, time){
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if(an.ch){
+    const pts = an.ch(J); ctx.beginPath(); pts.forEach((p, i) => { if(i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
+    ctx.strokeStyle = 'rgba(11,18,32,.5)'; ctx.lineWidth = 4.6; ctx.stroke();
+    ctx.setLineDash([0.1, 4.8]); ctx.strokeStyle = '#56d2e2'; ctx.lineWidth = 2.7; ctx.stroke(); ctx.setLineDash([]);
+  }
+  if(an.tp){
+    const u = (((time % 1.6) + 1.6) % 1.6) / 1.6;
+    an.tp(J).forEach(p => {
+      ctx.globalAlpha = 1 - u; ctx.strokeStyle = '#ffc44d'; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.arc(p[0], p[1], 4 + 8*u, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#0b1220'; ctx.beginPath(); ctx.arc(p[0], p[1], 4.6, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffc44d'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.2, 0, 7); ctx.fill();
+    });
+  }
+}
+const ALIAS = {'Low lunge, left leg forward':['Low lunge','L'], 'Low lunge, right leg forward':['Low lunge','R'], 'Box breathing':['Seated breathing','L'], 'Arch grind':['Foot roll','L'], 'Psoas tool and shin bar':['Psoas tool','L'], 'Trap cane and forearm scrape':['Trap cane','L']};
 
 // prepare: normalise poses, sequence length, extents for the camera
 Object.keys(LIB).forEach(name => {
   const an = LIB[name]; an.F = an.v === 'f'; an.hotSet = new Set((an.hot || '').split(' ').filter(Boolean));
   if(!an.fn){ an.K = an.keys.map(k => norm(k, an.F)); if(an.K.length > 1) an.len = an.seq.reduce((a, s) => a+s[1]+s[2], 0); }
+  const pal = an.pal; if(pal){ pal.F = an.F; pal.hotSet = new Set(); pal.K = pal.keys.map(k => norm(k, an.F)); if(pal.K.length > 1) pal.len = pal.seq.reduce((a, s) => a+s[1]+s[2], 0); }
   const cyc = an.fn ? an.period : (an.len || 1); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, over = 0;
   const see = (pt, r) => { x0 = Math.min(x0, pt[0]-r); x1 = Math.max(x1, pt[0]+r); y0 = Math.min(y0, pt[1]-r); y1 = Math.max(y1, pt[1]+r); };
   for(let i = 0; i < 40; i++){
-    const J = solve(poseAt(an, cyc*i/40), an.F); over = Math.max(over, J.over);
-    see(J.head, HR+2); see(J.hip, 13); see(J.shA, 11); see(J.shB, 11);
-    [J.LA, J.LB].forEach(L => { see(L.K, 7); see(L.A, 6); see(L.T, 5); });
-    [J.AA, J.AB].forEach(Ar => { see(Ar.E, 5); see(Ar.H, 8); });
-    (an.dyn ? an.dyn(J, i/40) : []).forEach(d => { if(d[0] === 'ball' || d[0] === 'roller') see([d[1], d[2]], d[3]+2); else if(d[0] === 'kb') see([d[1], d[2]], 22); else if(d[0] === 'loop') see([d[3], d[4]], 4); else if(d[0] === 'seat') see([d[1], d[2]], 10); else { see([d[1], d[2]], 4); see([d[3], d[4]], 4); } });
+    const J = solve(poseAt(an, cyc*i/40), an.F), B = pal ? solve(poseAt(pal, (pal.len || 1)*i/40), an.F) : null; over = Math.max(over, J.over);
+    [J, B].forEach(Q => { if(!Q) return; see(Q.head, HR+2); see(Q.hip, 13); see(Q.shA, 11); see(Q.shB, 11);
+      [Q.LA, Q.LB].forEach(L => { see(L.K, 7); see(L.A, 6); see(L.T, 5); });
+      [Q.AA, Q.AB].forEach(Ar => { see(Ar.E, 5); see(Ar.H, 8); }); });
+    (an.dyn ? an.dyn(J, i/40, B) : []).forEach(d => { if(d[0] === 'ball' || d[0] === 'roller' || d[0] === 'stick') see([d[1], d[2]], d[3]+2); else if(d[0] === 'pso') see([d[1], d[2]/2], 11); else if(d[0] === 'cane'){ see([d[1], d[2]-12], 4); see([d[3], d[4]+22], 6); } else if(d[0] === 'kb') see([d[1], d[2]], 22); else if(d[0] === 'loop') see([d[3], d[4]], 4); else if(d[0] === 'seat') see([d[1], d[2]], 10); else { see([d[1], d[2]], 4); see([d[3], d[4]], 4); } });
   }
   (an.props || []).forEach(p => { if(p[0] === 'pl'){ see([p[1],p[2]],2); see([p[3],p[4]],2); } else if(p[0] === 'pd') see([p[1],p[2]], p[3]+2); });
   (an.props || []).forEach(p => { if(p[0] === 'box'){ see([p[1],0],0); see([p[2],p[3]],0); } else if(p[0] === 'chair'){ see([p[1],p[3]+44],3); see([p[2],0],3); } else if(p[0] === 'wall'){ see([p[1]+(p[1] > 0 ? 7 : -7), 150], 0); } });
@@ -1646,8 +1781,10 @@ function draw(canvas, name, time, opt){
   }
   ctx.setTransform(dpr*sc*(flip ? -1 : 1), 0, 0, -dpr*sc, dpr*cx, dpr*gy);
   const half = W/sc; paintProps(ctx, an, Object.assign({wx0: -half*2, wx1: half*2}, e));
-  const cyc = an.fn ? an.period : (an.len || 5), J = solve(poseAt(an, time), an.F), dy = an.dyn ? an.dyn(J, (((time % cyc) + cyc) % cyc) / cyc) : [];
-  paintDyn(ctx, dy, false); paint(ctx, J, an, o.accent || '#ff6b3d'); paintDyn(ctx, dy, true);
+  const cyc = an.fn ? an.period : (an.len || 5), J = solve(poseAt(an, time), an.F), B = an.pal ? solve(poseAt(an.pal, time), an.F) : null, dy = an.dyn ? an.dyn(J, (((time % cyc) + cyc) % cyc) / cyc, B) : [];
+  const acc = o.accent || '#ff6b3d';
+  paintDyn(ctx, dy, false); if(B && !an.pal.front) paint(ctx, B, an.pal, acc); paint(ctx, J, an, acc); if(B && an.pal.front) paint(ctx, B, an.pal, acc); paintDyn(ctx, dy, true);
+  if(o.anat && (an.tp || an.ch)) paintAnat(ctx, an, J, time);
   return true;
 }
 return {draw, has: n => !!get(n), isTop: n => { const g = get(n); return !!(g && g.an.top); }, names: () => Object.keys(LIB), acts: CEL.ids, _lib: LIB, _alias: ALIAS, _solve: solve, _poseAt: poseAt};
@@ -1678,6 +1815,7 @@ function cleanCfg(o){
   if(own(LEN_W, o.wLen)) c.wLen = o.wLen;
   if(own(LEN_S, String(o.sLen))) c.sLen = String(o.sLen);
   if(o.voice === 0 || o.voice === 1 || o.voice === 2) c.voice = o.voice;
+  if(o.view === 'list' || o.view === 'cards') c.view = o.view;
   ['p1','p2'].forEach(k => { if(typeof o[k] === 'string'){ const v = o[k].replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 14); if(v) c[k] = v; } });
   return c;
 }
@@ -2396,7 +2534,7 @@ function renderHome(){
   });
   const wt = weekTally(), wk = 'Workouts this week ' + dots(wt.w, 4) + ' · Stretch days ' + dots(wt.s, 2);
   if(E['hm-week'].dataset.t !== wk){ E['hm-week'].dataset.t = wk; E['hm-week'].replaceChildren(); [['Workouts this week', dots(wt.w, 4)], ['Stretch days', dots(wt.s, 2)]].forEach(a => { const sp = document.createElement('span'), b = document.createElement('b'); sp.textContent = a[0] + ' '; b.textContent = a[1]; sp.appendChild(b); E['hm-week'].appendChild(sp); }); }
-  E['hm-prev'].dataset.phase = S.type === 's' ? 'hold' : 'work';
+  E['hm-prev'].dataset.phase = S.type === 's' ? 'hold' : 'work'; E['hm-prev'].dataset.view = cfg.view;
   setT(E['pv-tag'], S.tag + (key === nw || key === ns ? ' · next in rotation' : ''));
   setT(E['pv-title'], S.title); setT(E['pv-sub'], S.sub + ' · about ' + mins(key) + ' min');
   setT(E['pv-gear'], 'You need: ' + gearOf(key, cfg));
@@ -2486,8 +2624,8 @@ function paintStep(){
   E['v-stage'].dataset.phase = s.k;
   setT(E['st-where'], run.title + (s.blk ? ' · ' + s.blk : '') + ' · ' + s.ctx);
   setT(E['st-phase'], s.lab); setT(E['st-name'], s.name); setT(E['st-cue'], s.cue);
-  const alt = (el, lab, txt) => { el.replaceChildren(); if(!txt) return; const b = document.createElement('b'); b.textContent = lab; el.append(b, txt); };
-  alt(E['st-easy'], 'Easier', s.easy); alt(E['st-hard'], 'Harder', s.hard); alt(E['st-pair'], 'Swap', s.alt ? 'You trade places every round.' : '');
+  const alt = (el, lab, txt, col) => { el.replaceChildren(); if(!txt) return; const b = document.createElement('b'); b.textContent = lab; if(col) b.style.color = col; el.append(b, txt); };
+  alt(E['st-easy'], s.tg ? 'Target' : 'Easier', s.tg || s.easy, s.tg ? '#ffc44d' : ''); alt(E['st-hard'], s.ch ? 'Chain' : 'Harder', s.ch || s.hard, s.ch ? '#56d2e2' : ''); alt(E['st-pair'], 'Swap', s.alt ? (run.type === 's' ? 'You trade stations at the swap.' : 'You trade places every round.') : '');
   const who = shareOf(s), tag = (el, name, what) => { el.hidden = !who; if(!who) return; el.replaceChildren(name); const u = document.createElement('u'); u.textContent = what; el.appendChild(u); };
   E['st-fig'].classList.toggle('dual', !!who); E['st-cv2'].hidden = !who;
   tag(E['st-tag1'], who && who.a, who && s.alt.a); tag(E['st-tag2'], who && who.b, who && s.alt.b);
@@ -2792,10 +2930,10 @@ function figFrame(){
     name = '__done';
     if(done.couple) t = done.cheerAt == null ? 0 : (performance.now()-done.cheerAt)/1000;
   }
-  const ok = name && FIGURE.has(name) && FIGURE.draw(cv, name, t, {
+  const ok = name && FIGURE.has(name) && FIGURE.draw(cv, name, t, {anat: !!(run && (run.steps[run.idx].tg || run.steps[run.idx].ch)),
     side, accent: PHC[ph] || PHC.rest, couple: done && done.couple, act: done && done.act, still: done && done.cheerAt == null
   });
-  if(run && run.steps[run.idx].alt) FIGURE.draw(E['st-cv2'], run.steps[run.idx].alt.n, t, {side, accent: PHC[ph] || PHC.rest});
+  if(run && run.steps[run.idx].alt) FIGURE.draw(E['st-cv2'], run.steps[run.idx].alt.n, t, {side, anat: !!(run.steps[run.idx].tg || run.steps[run.idx].ch), accent: PHC[ph] || PHC.rest});
   cv.style.visibility = ok ? 'visible' : 'hidden';
 }
 
