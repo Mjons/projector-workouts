@@ -326,7 +326,8 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
     <h3 class="kit-h"><button id="kit-min" aria-expanded="true" aria-controls="kit-pv kit-cols"><span>Characters</span><i id="kit-min-t">Hide</i></button></h3>
     <button class="kit-pv" id="kit-pv" aria-label="Preview of both characters. Tap to try the next celebration."><canvas id="kit-cv"></canvas></button>
     <div class="kit-cols" id="kit-cols"></div>
-    <p class="note">Tap a button for the next one, the arrow for the one before, or Surprise me for a whole new look. Tap the picture to see the outfits in each celebration. They turn up, still chatting, at the end of every session.</p>
+    <div class="set"><span>Surprise outfits at every finish</span><div class="seg" role="group" aria-label="Surprise outfits at every finish" data-k="rk"><button id="set-rk-0" data-v="0">Off</button><button id="set-rk-1" data-v="1">On</button></div></div>
+    <p class="note">Tap a button for the next one, the arrow for the one before, or Surprise me for a whole new look. Tap the picture to see the outfits in each celebration. They turn up, still chatting, at the end of every session; with surprise outfits on, in something new each time.</p>
   </section>
   <section class="sets" aria-label="Settings">
     <h3>Settings</h3>
@@ -680,7 +681,7 @@ const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
 const MENU = ['A','B','C','D','U','L','G','X','S1','S2','MF','MF2'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
-const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0'};
+const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0', rk:'0'};
 
 /* Spoken lines. Every string here exists as a recorded clip; {c:...} is a form cue, read only in coach mode. */
 const PH = {ready:'Get ready.', warm:'Warm-up.', rest:'Rest.', go:'Go!', last:'Last round.', sw:'Switch sides.', L:'Left side.', R:'Right side.',
@@ -2353,6 +2354,7 @@ function cleanCfg(o){
   if(own(LEN_S, String(o.sLen))) c.sLen = String(o.sLen);
   if(o.voice === 0 || o.voice === 1 || o.voice === 2) c.voice = o.voice;
   if(o.view === 'list' || o.view === 'cards') c.view = o.view;
+  if(o.rk === '0' || o.rk === '1') c.rk = o.rk;   // a surprise outfit at every finish, or not
   ['p1','p2'].forEach(k => { if(typeof o[k] === 'string'){ const v = o[k].replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 14); if(v && !/^Player [12]$/.test(v)) c[k] = v; } });   // the old default names give way to the new ones
   ['k1','k2'].forEach(k => { const v = typeof o[k] === 'string' ? FIGURE.kit(o[k]) : ''; if(v) c[k] = v; });   // an outfit, filled out to every slot
   return c;
@@ -3315,6 +3317,12 @@ function dressKit(){
     col.lastChild.setAttribute('aria-label', 'A surprise outfit for ' + name);
   });
 }
+// A whole new look: any colours, and each other slot left bare one time in four so the look can breathe.
+function randKit(code){
+  const parts = String(code).split('.').map(Number);
+  KIT_SLOTS.forEach((s, i) => { parts[i] = i > 1 && Math.random() < .25 ? 0 : Math.floor(Math.random() * s[1].length); });
+  return parts.join('.');
+}
 function paintKit(ts){
   const cv = E['kit-cv']; if(!cv.__vis || kitMin) return;
   FIGURE.draw(cv, '__done', (ts - kitT0) / 1000, {couple: true, act: KIT_ACTS[kitAct], still: window.matchMedia('(prefers-reduced-motion: reduce)').matches});
@@ -3692,6 +3700,8 @@ function finish(natural){
   run = null; saveRun(); clearTimeout(phaseFlash);
   if(counted){ logs = [{at: Date.now(), key: r.key, type: r.type, min, full: !!natural}].concat(logs).slice(0, 60); saveData(true); }
   const cheer = natural ? nextCheer(r.type) : null;
+  // With surprise outfits on, both of them turn up to the celebration in a new look, and it stays on until the next one.
+  if(cheer && cfg.rk === '1' && applyCfg({k1: randKit(cfg.k1), k2: randKit(cfg.k2)})) saveData(true);
   done = {title: r.title, min, natural, counted};
   if(cheer){
     done.couple = true; done.act = cheer.act;
@@ -3803,10 +3813,8 @@ document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e
 E['kit-cols'].addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
   const k = 'k' + b.dataset.who, parts = cfg[k].split('.').map(Number), patch = {};
-  // Surprise me: any colours, and each other slot left bare one time in four so the look can breathe.
-  if(b.dataset.slot === 'all') KIT_SLOTS.forEach((s, i) => { parts[i] = i > 1 && Math.random() < .25 ? 0 : Math.floor(Math.random() * s[1].length); });
-  else { const i = Number(b.dataset.slot), n = KIT_SLOTS[i][1].length; parts[i] = (parts[i] + (b.dataset.d ? n - 1 : 1)) % n; }
-  patch[k] = parts.join('.');
+  if(b.dataset.slot === 'all') patch[k] = randKit(cfg[k]);
+  else { const i = Number(b.dataset.slot), n = KIT_SLOTS[i][1].length; parts[i] = (parts[i] + (b.dataset.d ? n - 1 : 1)) % n; patch[k] = parts.join('.'); }
   if(!applyCfg(patch)) return;
   saveData(true);
   if(ROLE === 'remote' && screenLinked()){
