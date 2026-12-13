@@ -632,7 +632,7 @@ const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
 const MENU = ['A','B','C','D','U','L','G','X','S1','S2','MF','MF2'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
-const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'list', p1:'Player 1', p2:'Player 2'};
+const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'list', p1:'Michael', p2:'Jenn'};
 
 /* Spoken lines. Every string here exists as a recorded clip; {c:...} is a form cue, read only in coach mode. */
 const PH = {ready:'Get ready.', warm:'Warm-up.', rest:'Rest.', go:'Go!', last:'Last round.', sw:'Switch sides.', L:'Left side.', R:'Right side.',
@@ -1816,7 +1816,7 @@ function cleanCfg(o){
   if(own(LEN_S, String(o.sLen))) c.sLen = String(o.sLen);
   if(o.voice === 0 || o.voice === 1 || o.voice === 2) c.voice = o.voice;
   if(o.view === 'list' || o.view === 'cards') c.view = o.view;
-  ['p1','p2'].forEach(k => { if(typeof o[k] === 'string'){ const v = o[k].replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 14); if(v) c[k] = v; } });
+  ['p1','p2'].forEach(k => { if(typeof o[k] === 'string'){ const v = o[k].replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 14); if(v && !/^Player [12]$/.test(v)) c[k] = v; } });   // the old default names give way to the new ones
   return c;
 }
 const cleanLogs = a => (Array.isArray(a) ? a : []).filter(l => l && typeof l.at === 'number' && typeof l.key === 'string' && own(SESS, l.key) && (l.type === 'w' || l.type === 's')).slice(0, 60);
