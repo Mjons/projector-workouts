@@ -188,7 +188,7 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 #toast{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:30;max-width:min(92vw,520px);padding:12px 18px;border-radius:14px;background:var(--text);color:var(--ink);font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 
-/* music: one panel (inline on the home view, a full sheet from the remote pad), a strip on the pad, the YouTube tile on the big screen */
+/* music: one panel (inline on the home view, a full sheet from the remote pad), a strip on the pad, the YouTube tile on the big screen, a silent copy of it in the remote's panel */
 .mu{display:grid;gap:12px;align-content:start;padding:18px 20px;border-radius:20px;background:var(--panel);border:1px solid var(--line)}
 .mu-hd{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .mu-hd h3{margin:0;font:700 1rem var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
@@ -196,6 +196,8 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .mu-now{margin:0;font:600 1.1rem/1.25 var(--body);overflow-wrap:anywhere}
 .mu-sub{margin:-8px 0 0;color:var(--muted);font-size:.92rem}
 .mu-slot{width:min(100%,360px);aspect-ratio:16/9;border-radius:12px;background:#000}
+.mu-slot iframe{display:block;width:100%;height:100%;border:0;border-radius:12px}
+.mu-slot[data-live="1"] iframe{pointer-events:none}
 .mu-keys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .mu-keys button{height:56px;border-radius:14px;background:var(--raise);border:1px solid var(--line);font:700 1.05rem/1 var(--display);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
 .mu-keys button:active{transform:scale(.97);filter:brightness(1.12)}
@@ -244,7 +246,11 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
 /* characters: a live preview and one column of tap-to-change buttons for each of you */
 .kit-pv{justify-self:center;width:min(100%,340px);padding:0;border-radius:16px;border:1px solid var(--line);
   background:radial-gradient(85% 75% at 50% 72%,color-mix(in srgb,var(--ok) 13%,transparent),transparent 72%),var(--panel)}
-.kit-pv canvas{display:block;width:100%;aspect-ratio:244/228}
+.kit-pv canvas{display:block;width:100%;aspect-ratio:244/252}
+.kit-row{display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px}
+.kit-col .kit-back{display:grid;grid-template-columns:none;place-items:center;padding:0 0 4px;font:700 2.1rem/.8 var(--display);color:var(--muted)}
+.kit-col .kit-dice{display:block;min-height:46px;text-align:center;font:700 .82rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--text)}
+.kit-col .kit-back::after,.kit-col .kit-dice::after{content:none}
 .kit-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .kit-col{display:grid;gap:6px;align-content:start}
 .kit-col>b{padding:2px 0 4px;font:800 1.25rem/1 var(--display);letter-spacing:.06em;text-transform:uppercase;text-align:center;overflow-wrap:anywhere}
@@ -256,6 +262,21 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
 .kit-h button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;margin:-11px 0;padding:0;letter-spacing:inherit;text-transform:inherit;text-align:left}
 .kit-h i{padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font:600 .82rem/1 var(--body);font-style:normal;letter-spacing:.02em;text-transform:none;color:var(--text)}
 .kit.min>:not(.kit-h){display:none}
+/* pairing */
+.pr{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px 20px;border-color:color-mix(in srgb,var(--amber) 55%,var(--line))}
+.pr-qr{width:min(40vw,168px);aspect-ratio:1;border-radius:10px;background:#fff;overflow:hidden}
+.pr-qr svg{display:block;width:100%;height:100%}
+.pr-qr.sm{width:132px}
+.pr-qr[hidden]+.pr-tx{grid-column:1/-1}
+.pr-tx{display:grid;gap:8px;justify-items:start}
+.pr-tx p{margin:0;max-width:60ch}
+.pr-tx b{font:600 1.05em ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--text);white-space:nowrap}
+.pr-tx button{min-height:40px;padding:0 16px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:600 .95rem var(--body)}
+@media (orientation:landscape) and (min-width:700px){
+  body[data-role="screen"] .pr{padding:8px 14px;border-radius:16px}
+  body[data-role="screen"] .pr-qr:not(.sm){width:clamp(96px,26vh,200px)}
+  body[data-role="screen"] .pr-tx{gap:4px;font-size:.9rem}
+}
 </style>
 </head>
 <body data-role="screen">
@@ -269,6 +290,10 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
     <span class="chip" id="hm-link" data-s="off">Connecting</span>
     <p class="week" id="hm-week"></p>
   </header>
+  <section class="sets pr" id="pr" hidden aria-labelledby="pr-h">
+    <div class="pr-qr" id="pr-qr" hidden></div>
+    <div class="pr-tx"><h3 id="pr-h"></h3><p id="pr-a"></p><p class="note" id="pr-b"></p><button id="pr-x">Hide</button></div>
+  </section>
   <div class="hm-cols">
     <div class="tiles" id="hm-tiles" role="group" aria-label="Sessions"></div>
     <section class="prev" id="hm-prev" data-phase="work" aria-label="Session preview">
@@ -301,7 +326,7 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
     <h3 class="kit-h"><button id="kit-min" aria-expanded="true" aria-controls="kit-pv kit-cols"><span>Characters</span><i id="kit-min-t">Hide</i></button></h3>
     <button class="kit-pv" id="kit-pv" aria-label="Preview of both characters. Tap to try the next celebration."><canvas id="kit-cv"></canvas></button>
     <div class="kit-cols" id="kit-cols"></div>
-    <p class="note">Tap a button to change it. Tap the picture to see the outfits in each celebration. They turn up at the end of every session.</p>
+    <p class="note">Tap a button for the next one, the arrow for the one before, or Surprise me for a whole new look. Tap the picture to see the outfits in each celebration. They turn up, still chatting, at the end of every session.</p>
   </section>
   <section class="sets" aria-label="Settings">
     <h3>Settings</h3>
@@ -312,6 +337,7 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
     <div class="set"><span>Big screen preview</span><div class="seg" role="group" aria-label="Big screen preview" data-k="view"><button id="set-view-list" data-v="list">List</button><button id="set-view-cards" data-v="cards">Cards</button></div></div>
     <div class="set"><label for="nm-1">Your names</label><div class="pair names"><input id="nm-1" autocomplete="off" maxlength="14" aria-label="First name"><input id="nm-2" autocomplete="off" maxlength="14" aria-label="Second name"><button id="nm-save">Save</button></div></div>
     <div class="set"><label for="pair-code">Pairing code</label><div class="pair"><input id="pair-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24"><button id="pair-save">Save</button></div></div>
+    <div class="set" id="set-qr" hidden><span>Scan to add a remote</span><div class="pr-qr sm" id="set-qr-el"></div></div>
   </section>
   <p class="note" id="hm-note"></p>
 </main>
@@ -654,7 +680,7 @@ const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
 const MENU = ['A','B','C','D','U','L','G','X','S1','S2','MF','MF2'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
-const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'list', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0', k2:'1.2.0.0.0.0'};
+const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0'};
 
 /* Spoken lines. Every string here exists as a recorded clip; {c:...} is a form cue, read only in coach mode. */
 const PH = {ready:'Get ready.', warm:'Warm-up.', rest:'Rest.', go:'Go!', last:'Last round.', sw:'Switch sides.', L:'Left side.', R:'Right side.',
@@ -979,7 +1005,7 @@ const LIB = {
   // warm-up and cool-down
   'March and arm circles': {hot:'delt', period:2.6, fn:u => { const s = Math.sin(u*2*Math.PI), a = 180+360*u; return {hip:[0,94], t:1, laf:[179-80*Math.max(0,s), 180+6*Math.max(0,s)], lbf:[179-80*Math.max(0,-s), 180+6*Math.max(0,-s)], aaw:[a,a], abw:[a,a]}; }},
   'Good mornings': Object.assign({hot:'thigh glute', g:'spine'}, two(st(HH), Object.assign({hip:[-16,90], t:70, la:[0,8], hd:-6}, HH), [1.5,.3,1.2,.3])),
-  "World's greatest stretch": Object.assign({hot:'thigh glute'}, two({hip:[6,44], t:78, la:[40,8], lb:[-76,16], fb:172, aa:[38,5], ab:[56,5], hd:-5}, {hip:[6,44], t:72, la:[40,8], lb:[-76,16], fb:172, aa:[62,110], ab:[56,5], hd:-28}, [1.3,1.1,1.3,.6])),
+  "World's greatest stretch": Object.assign({hot:'thigh glute'}, two({hip:[6,44], t:78, la:[40,8], lb:[-76,16], fb:172, aaw:[214,178], ab:[56,5], hd:-5}, {hip:[6,44], t:72, la:[40,8], lb:[-76,16], fb:172, aaw:[352,358], ab:[56,5], hd:-28}, [1.3,1.1,1.3,.6])),
   'Slow air squats': Object.assign({hot:'thigh glute', g:'spine'}, two(st({aaw:[172,165]}), sq({aaw:[85,75]}), [3,.4,1.2,.4])),
   'Inchworm walkouts': {hot:'core delt', period:7.4, fn:u => {
     const P = plank(57,0), m = (a, b, k) => a+(b-a)*k, sg = (a, b) => ease(Math.max(0, Math.min(1, (u-a)/(b-a))));
@@ -1253,12 +1279,67 @@ const get = name => { const a = ALIAS[name]; return a ? {an: LIB[a[0]], side: a[
 const CEL = (() => {
 const TAU = Math.PI*2, GAP = 52, SC = [1,.945], SG = [1,-1];
 const SHIRT = ['#33d4bb','#ff6989'], HAIR = ['#624336','#ffcf53'];
-/* what each partner wears: shirt and trim colours, headwear, eyewear, neckwear, wristbands. Set from the app with dress(). */
+/* what each partner wears: shirt and trim colours, then something for the head, eyes, neck, hands and face, and one extra. Set from the app with dress(). */
 const PAL = ['#33d4bb','#ff6989','#ffc44d','#b9a6ff','#5aa9ff','#9be564','#ff8a3d','#eef2f8'];
-const KIT = [{s:0, c:2, h:0, e:0, n:0, w:0}, {s:1, c:2, h:0, e:0, n:0, w:0}];
+const PALN = ['Teal','Pink','Gold','Violet','Blue','Lime','Orange','White'];
+// Every slot of an outfit, in the order of its code, with the names of the choices. The app builds its buttons from this.
+const WEAR = [['Shirt', PALN], ['Trim', PALN],
+  ['Head', ['Nothing','Headband','Cap','Beanie','Crown','Party hat','Bow','Cat ears','Propeller','Chef hat','Viking','Wizard','Cowboy','Top hat','Traffic cone','Rubber duck','Unicorn','Halo','Mohawk','Antennae','Bunny ears','Pirate','Fried egg','Plunger','Santa hat']],
+  ['Eyes', ['Nothing','Glasses','Shades','Monocle','3D glasses','Star shades','Heart shades','Eye patch','Googly eyes','Square glasses']],
+  ['Neck', ['Nothing','Medal','Towel','Chain','Bow tie','Scarf','Lei','Necktie','Cowbell','Ruff']],
+  ['Hands', ['Bare','Sweatbands','Boxing gloves','Pom-poms','Oven mitts','Lobster claws']],
+  ['Face', ['Nothing','Moustache','Clown nose','War paint','Bubble gum','Santa beard']],
+  ['Extra', ['Nothing','Cape','Wings','Jetpack','Tutu','Parrot','Balloon']]];
+const KEYS = ['s','c','h','e','n','w','f','b'];
+const KIT = [{s:0, c:2, h:0, e:0, n:0, w:0, f:0, b:0}, {s:1, c:2, h:0, e:0, n:0, w:0, f:0, b:0}];
+// An outfit code is its slot numbers joined by dots. Older codes stop after the wrists; what they leave out is bare.
+function kit(code){
+  const a = String(code).split('.');
+  if(a.length < 6 || a.length > WEAR.length || !a.every((v, i) => /^\d{1,2}$/.test(v) && Number(v) < WEAR[i][1].length)) return '';
+  while(a.length < WEAR.length) a.push('0');
+  return a.map(Number).join('.');
+}
+/* small talk: what they say in the speech bubbles. {p} is the partner's name. A pair is a line and the other one's answer. */
+const LINES = {
+  w: ["I can't feel my legs. Worth it.", "Is it snack o'clock yet?", ["Same time tomorrow?", "Ask my legs tomorrow."], "We are basically athletes now.",
+    ["Did we win?", "We always win."], "My sweat is sweating.", ["Dibs on the shower!", "Rude. But fair."], "Nice work, {p}!",
+    ["Who's sore? I'm sore.", "Same. Proudly."], "Burpees fear us.", "That was just my warm-up. Kidding.", "I earned this water.", "Abs: still loading.",
+    ["Race you to the fridge.", "No running. Legs are closed."], "{p}, you made that look easy.", "Tell my knees I love them.",
+    "Ten out of ten. Would sweat again.", ["Can you carry me to the couch?", "I was going to ask you."]],
+  s: ["I am one with the mat.", "So bendy. So calm.", ["Are we noodles now?", "The very best noodles."], "My hamstrings forgive me.",
+    "Breathe in. Breathe out. Snack.", "{p}, you're glowing.", "I could nap right here.", ["Did you hear my hip pop?", "The neighbours heard it."],
+    "Inner peace: located.", "Touching my toes is a lifestyle.", ["Is this what calm feels like?", "Shh. Don't scare it off."],
+    "I'm at least 40% noodle.", "Namaste right here a while."],
+  x: ["Do I look fast in this?", ["Ready when you are.", "I was born ready. Ish."], "Pick me something silly.",
+    ["Is this my good side?", "They're both good. Relax."], "I'd wear this to the gym.", "Looking good, {p}!",
+    ["Fashion is cardio.", "It is not. But okay."], "More hats. Always more hats.", ["What are we training today?", "Our sense of style."],
+    "Try the Surprise me button.", "Tap us. We do tricks."]
+};
+// One line for each thing in the wardrobe, in the order of WEAR: said when it goes on, and now and then while it stays on.
+const QUIP = {
+  h: ['', "Headband on. Game on.", "Cap on. Brain off. Let's go.", "Cosy head, strong legs.", "Royalty never skips leg day.", "Every rep is a party.",
+    "Cute and dangerous.", "Meow means one more rep.", "Cleared for takeoff.", "Today's special: abs.", "To Valhalla! After stretching.", "Abra-cardio!",
+    "Yeehaw! Giddy up, glutes.", "Fancy a spot of cardio?", "I am a cone. Go around.", "The duck is my coach now.", "Majestic. Slightly sweaty.",
+    "I never skip a rep. Honest.", "Hair by wind resistance.", "Take me to your squat rack.", "Hop to it!", "Arrr! Shiver me hamstrings.",
+    "Sunny side up, like me.", "Don't ask. It's stuck.", "Ho ho hold that plank."],
+  e: ['', "I can see my progress.", "Too cool to warm up.", "Indubitably swole.", "This workout is in 3D!", "I am the star here.", "I heart cardio. Sort of.",
+    "Arrr. Depth perception is overrated.", "I see everything. Twice.", "It's hip to be square."],
+  n: ['', "First place. Obviously.", "Sweat happens.", "Bling it on.", "Dressed up to sweat down.", "Scarf weather. Squat weather.", "Aloha, endorphins.",
+    "Business up top. Gym down below.", "Needs more cowbell.", "Verily, I doth lift."],
+  w: ['', "Sweatbands: 80% of fitness.", "Put 'em up!", "Gimme a B! Gimme a URPEE!", "Fresh out of the oven.", "Feeling a bit pinchy."],
+  f: ['', "I moustache you to squat.", "Honk if you love leg day.", "Game face: applied.", "Chewing counts as cardio.", "Santa has been doing squats."],
+  b: ['', "Faster than a speeding burpee.", "Wings: for extra lift.", "Is a jetpack cheating?", "Plié, then squat.", "Polly wants a protein shake.", "Don't let me float away."]
+};
+const TADA = ["Ta-da!", "New look. Who's this?", "Fashion emergency: resolved.", "I regret nothing."];
+const NAMES = ['', ''], CHAT = {key:'', list:[], force:null, skip:-1};
+function names(a, b){ NAMES[0] = String(a || ''); NAMES[1] = String(b || ''); }
 function dress(who, code){
-  const m = /^([0-7])\.([0-7])\.([0-7])\.([0-2])\.([0-4])\.([01])$/.exec(String(code)); if(!m || !KIT[who]) return;
-  const [s, c, h, e, n, w] = m.slice(1).map(Number); KIT[who] = {s, c, h, e, n, w}; SHIRT[who] = PAL[s];
+  const v = kit(code).split('.').map(Number); if(v.length < KEYS.length || !KIT[who]) return;
+  const old = KIT[who], k = {on:true}; KEYS.forEach((key, i) => { k[key] = v[i]; });
+  KIT[who] = k; SHIRT[who] = PAL[k.s];
+  // One thing swapped for another and they have a word to say about it; a whole new look gets a ta-da.
+  const diff = KEYS.filter(key => old[key] !== k[key]), one = diff.length === 1 && QUIP[diff[0]] && QUIP[diff[0]][k[diff[0]]];
+  if(old.on && (one || diff.length > 2)) CHAT.force = {who, s: one || TADA[Math.floor(Math.random()*TADA.length)], t0: null, at: Date.now()};
 }
 const OUTFIT = new Set(['chest','core','delt']);
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -1326,7 +1407,7 @@ function shadow(ctx, who, P){
 }
 /* accessories */
 // Headwear, in the head's own frame: centre 0,0, radius 14, +y is up. From behind, a cap loses its brim.
-function headwear(ctx, who, front){
+function headwear(ctx, who, front, t){
   const k = KIT[who]; if(!k.h) return;
   const c = PAL[k.c], dk = mix(c, COL.ink, .38);
   const poly = pts => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); };
@@ -1353,20 +1434,120 @@ function headwear(ctx, who, front){
   } else if(k.h === 6){   // bow
     poly([[7,14],[-1.5,19.5],[-.5,9.5]]); shape(ctx, c, 1.2); poly([[7,14],[15.5,19.5],[14.5,9.5]]); shape(ctx, c, 1.2);
     disc(ctx, 7, 14, 3, COL.ink); disc(ctx, 7, 14, 2, dk);
-  } else {                // cat ears
+  } else if(k.h === 7){   // cat ears
     for(const s of [-1, 1]){ poly([[s*3.6,13.6],[s*11.8,25],[s*14,8.6]]); shape(ctx, c, 1.3); poly([[s*6.6,14.6],[s*11,21.4],[s*12.4,11.6]]); shape(ctx, '#ffd9e0', 0); }
-  }
+  } else hat2(ctx, k.h, c, dk, t, poly);
   ctx.restore();
 }
+// The sillier hats, in the same frame. t keeps the moving ones moving.
+function hat2(ctx, h, c, dk, t, poly){
+  const steel = '#b9c2d6', navy = '#3b4a6e', gold = '#ffd24a', white = '#ffffff', pink = '#ffc4dc';
+  const dome = (top, col) => { ctx.beginPath(); ctx.moveTo(-14.9, 5.4); ctx.bezierCurveTo(-15.4, top, 15.4, top, 14.9, 5.4); shape(ctx, col, 1.3); };
+  const bar = (x, y, w, hh, r, col) => { ctx.beginPath(); ctx.roundRect(x, y, w, hh, r); shape(ctx, col, 1.2); };
+  const wire = (fn, w, col) => { for(const [lw, cl2] of [[w+2, COL.ink], [w, col]]){ ctx.beginPath(); fn(); ctx.lineWidth = lw; ctx.strokeStyle = cl2; ctx.stroke(); } };
+  const line = (pts, w, col) => { poly(pts); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
+  const blobs = (list, col) => { list.forEach(b => disc(ctx, b[0], b[1], b[2]+1.2, COL.ink)); list.forEach(b => disc(ctx, b[0], b[1], b[2], col)); };
+  if(h === 8){            // propeller beanie
+    dome(21.6, c);
+    ctx.beginPath(); ctx.moveTo(-5.2, 6.4); ctx.quadraticCurveTo(-4.6, 14.5, 0, 17.2); ctx.quadraticCurveTo(4.6, 14.5, 5.2, 6.4); ctx.closePath(); ctx.fillStyle = dk; ctx.fill();
+    wire(() => { ctx.moveTo(0, 17); ctx.lineTo(0, 22.6); }, 1.4, gold);
+    ctx.beginPath(); ctx.ellipse(0, 22.8, 1.8+10.6*Math.abs(Math.cos(t*13)), 2.1, 0, 0, TAU); shape(ctx, '#ff5a5a', 1.1);
+    disc(ctx, 0, 22.8, 1.7, gold);
+  } else if(h === 9){     // chef hat
+    ctx.beginPath(); ctx.moveTo(-10.6, 8.4); ctx.lineTo(-11.4, 19); ctx.lineTo(11.4, 19); ctx.lineTo(10.6, 8.4); shape(ctx, white, 1.3);
+    blobs([[-7.8, 21, 6.6], [7.8, 21, 6.6], [0, 24.4, 7.8]], white);
+    ctx.fillStyle = white; ctx.fillRect(-10.4, 13.5, 20.8, 9);
+    line([[-10.8, 13.4], [10.8, 13.4]], 1, '#c9d1e0');
+    for(const x of [-4.4, 0, 4.4]) line([[x, 15], [x, 21.5]], 1, '#c9d1e0');
+  } else if(h === 10){    // viking helmet
+    for(const s of [-1, 1]){ ctx.beginPath(); ctx.moveTo(s*12, 7.5); ctx.quadraticCurveTo(s*25.5, 8.5, s*23, 26); ctx.quadraticCurveTo(s*17.5, 15.5, s*12, 14); shape(ctx, '#f4f0e6', 1.2); }
+    dome(22.6, steel);
+    ctx.beginPath(); ctx.roundRect(-2, 7.4, 4, 10.4, 1.2); ctx.fillStyle = gold; ctx.fill();
+    bar(-15.6, 4.4, 31.2, 4.4, 2, gold);
+    for(const x of [-9.5, 9.5]) disc(ctx, x, 6.6, 1, COL.ink);
+  } else if(h === 11){    // wizard hat
+    ctx.beginPath(); ctx.moveTo(-11.5, 9); ctx.quadraticCurveTo(-5, 30, 8.5, 41); ctx.quadraticCurveTo(4, 26, 11.5, 9); shape(ctx, c, 1.3);
+    ctx.beginPath(); ctx.ellipse(0, 9.2, 20.5, 3.9, 0, 0, TAU); shape(ctx, dk, 1.2);
+    star(ctx, -1.4, 19, 3.2, '#fffdf5'); star(ctx, 3.6, 29, 2, '#fffdf5');
+  } else if(h === 12){    // cowboy hat
+    const tan = '#c98a4b';
+    ctx.beginPath(); ctx.moveTo(-10.5, 8); ctx.lineTo(-9, 20.5); ctx.quadraticCurveTo(-4.5, 24.6, 0, 20.5); ctx.quadraticCurveTo(4.5, 24.6, 9, 20.5); ctx.lineTo(10.5, 8); shape(ctx, tan, 1.3);
+    line([[-10, 12.2], [10, 12.2]], 2.6, c);
+    ctx.beginPath(); ctx.moveTo(-25, 12.5); ctx.quadraticCurveTo(-13, 2.5, 0, 6.2); ctx.quadraticCurveTo(13, 2.5, 25, 12.5); ctx.quadraticCurveTo(12, 8.6, 0, 10.2); ctx.quadraticCurveTo(-12, 8.6, -25, 12.5); shape(ctx, tan, 1.3);
+  } else if(h === 13){    // top hat
+    ctx.beginPath(); ctx.moveTo(-10, 10); ctx.lineTo(-11.4, 32); ctx.lineTo(11.4, 32); ctx.lineTo(10, 10); shape(ctx, navy, 1.3);
+    line([[-10.1, 13.8], [10.1, 13.8]], 3.4, c);
+    line([[-6.8, 18], [-7.4, 28.5]], 1.4, 'rgba(255,255,255,.32)');
+    bar(-17, 8, 34, 3.6, 1.8, navy);
+  } else if(h === 14){    // traffic cone
+    const or = '#ff7a2e', half = y => 8.3-(y-9.5)*.2415;
+    ctx.beginPath(); ctx.moveTo(-9, 9.5); ctx.lineTo(-2.6, 36); ctx.lineTo(2.6, 36); ctx.lineTo(9, 9.5); shape(ctx, or, 1.3);
+    for(const [a, b] of [[16.5, 21.5], [26, 30]]){ poly([[-half(a), a], [-half(b), b], [half(b), b], [half(a), a]]); ctx.closePath(); ctx.fillStyle = white; ctx.fill(); }
+    bar(-14, 6.8, 28, 4.2, 1.6, mix(or, COL.ink, .2));
+  } else if(h === 15){    // rubber duck, riding along
+    const y = 13+.6*Math.sin(t*3.2), ye = '#ffd43a';
+    ctx.beginPath(); ctx.moveTo(12, y+12.2); ctx.lineTo(17.8, y+10.4); ctx.lineTo(12.2, y+8.6); shape(ctx, '#ff8a3d', 1.1);
+    ctx.beginPath(); ctx.moveTo(-8.4, y+4.6); ctx.lineTo(-13.4, y+10); ctx.lineTo(-5.6, y+8.8); shape(ctx, ye, 1.2);
+    ctx.beginPath(); ctx.ellipse(-.5, y+4.6, 10, 6.2, 0, 0, TAU); shape(ctx, ye, 1.3);
+    disc(ctx, 7.4, y+11.2, 6.5, COL.ink); disc(ctx, 7.4, y+11.2, 5.3, ye);
+    ctx.beginPath(); ctx.ellipse(4.8, y+7.2, 4.6, 2.7, 0, 0, TAU); ctx.fillStyle = ye; ctx.fill();
+    disc(ctx, 9, y+12.4, 1.05, COL.ink);
+    ctx.beginPath(); ctx.moveTo(-5.6, y+5.6); ctx.quadraticCurveTo(-1.4, y+1.2, 3, y+5.2); ctx.lineWidth = 1.2; ctx.strokeStyle = '#d9a516'; ctx.stroke();
+  } else if(h === 16){    // unicorn horn
+    for(const s of [-1, 1]){ poly([[s*5.6,12.4],[s*11.6,21.5],[s*13.4,9.6]]); shape(ctx, white, 1.2); poly([[s*7.8,13.4],[s*11,18.6],[s*12,11.8]]); shape(ctx, pink, 0); }
+    poly([[-3.6, 12.6], [0, 35], [3.6, 12.6]]); shape(ctx, '#fff1c9', 1.3);
+    ctx.beginPath(); for(const y of [16.5, 21, 25.5, 30]){ const w = 3.6*(35-y)/22.4-.6; ctx.moveTo(-w, y-.9); ctx.lineTo(w, y+.9); }
+    ctx.lineWidth = 1.3; ctx.strokeStyle = '#ff8fc7'; ctx.stroke();
+  } else if(h === 17){    // halo
+    const y = 23.5+1.1*Math.sin(t*2.4);
+    glow(ctx, 0, y, 17, gold, .4);
+    wire(() => ctx.ellipse(0, y, 11, 3.3, 0, 0, TAU), 2.4, gold);
+  } else if(h === 18){    // mohawk
+    poly([[-5.6,11],[-9.4,21.5],[-4.6,18.8],[-5.8,30],[0,23.5],[5.8,30],[4.6,18.8],[9.4,21.5],[5.6,11]]); shape(ctx, c, 1.3);
+  } else if(h === 19){    // antennae
+    ctx.beginPath(); ctx.moveTo(-13.2, 6); ctx.quadraticCurveTo(0, 22.6, 13.2, 6); ctx.lineWidth = 4.4; ctx.strokeStyle = COL.ink; ctx.stroke(); ctx.lineWidth = 2.4; ctx.strokeStyle = dk; ctx.stroke();
+    for(const s of [-1, 1]){
+      const wob = 1.8*Math.sin(t*5.2+s), tx = s*8.6+wob, ty = 28.5;
+      wire(() => { ctx.moveTo(s*5.4, 13.4); ctx.bezierCurveTo(s*2.5, 19, s*11+wob, 22, tx, ty); }, 1.2, steel);
+      disc(ctx, tx, ty, 4.2, COL.ink); disc(ctx, tx, ty, 3.1, c); disc(ctx, tx-.9, ty+1, .9, white);
+    }
+  } else if(h === 20){    // bunny ears
+    for(const s of [-1, 1]){
+      const rot = -s*.22+.05*Math.sin(t*3+s);
+      ctx.beginPath(); ctx.ellipse(s*6.6, 24.5, 4.2, 12.5, rot, 0, TAU); shape(ctx, white, 1.3);
+      ctx.beginPath(); ctx.ellipse(s*6.6, 24.2, 1.9, 8.8, rot, 0, TAU); ctx.fillStyle = pink; ctx.fill();
+    }
+  } else if(h === 21){    // pirate hat
+    ctx.beginPath(); ctx.moveTo(-19.5, 7.6); ctx.quadraticCurveTo(-23, 14.5, -17, 15.5); ctx.quadraticCurveTo(-9, 29.5, 0, 30); ctx.quadraticCurveTo(9, 29.5, 17, 15.5); ctx.quadraticCurveTo(23, 14.5, 19.5, 7.6); ctx.quadraticCurveTo(0, 14, -19.5, 7.6); shape(ctx, navy, 1.3);
+    ctx.beginPath(); ctx.moveTo(-18.4, 9); ctx.quadraticCurveTo(0, 15.4, 18.4, 9); ctx.lineWidth = 1.5; ctx.strokeStyle = gold; ctx.stroke();
+    ctx.lineCap = 'round'; line([[-5, 16.6], [5, 23.6]], 1.6, white); line([[5, 16.6], [-5, 23.6]], 1.6, white); ctx.lineCap = 'butt';
+    disc(ctx, 0, 21, 3.5, white); ctx.fillStyle = white; ctx.fillRect(-1.9, 16.6, 3.8, 2.6);
+    disc(ctx, -1.35, 21.3, .9, COL.ink); disc(ctx, 1.35, 21.3, .9, COL.ink);
+  } else if(h === 22){    // fried egg
+    ctx.beginPath(); ctx.moveTo(-15.4, 8.6); ctx.bezierCurveTo(-20.5, 15, -12, 21.5, -6.5, 19.4); ctx.bezierCurveTo(-3, 24.5, 7.5, 23.5, 9.4, 19); ctx.bezierCurveTo(16.5, 20.5, 20, 12, 14.6, 8.4);
+    ctx.quadraticCurveTo(0, 16.5, -10.5, 10.4); ctx.quadraticCurveTo(-11.4, 3.4, -13.6, 4); ctx.quadraticCurveTo(-15.6, 4.8, -15.4, 8.6); shape(ctx, '#fffdf5', 1.3);
+    disc(ctx, 1.6, 17, 5.7, '#e89a1a'); disc(ctx, 1.6, 17, 4.9, '#ffbe2e'); disc(ctx, 0, 18.7, 1.2, '#fff0b8');
+  } else if(h === 23){    // plunger
+    ctx.save(); ctx.rotate(.1+.05*Math.sin(t*3.4)); ctx.lineCap = 'round';
+    wire(() => { ctx.moveTo(0, 20); ctx.lineTo(0, 41); }, 2.8, '#d8a25e');
+    ctx.beginPath(); ctx.moveTo(-9.6, 11.6); ctx.quadraticCurveTo(-9, 21.5, 0, 22); ctx.quadraticCurveTo(9, 21.5, 9.6, 11.6); shape(ctx, '#d9453a', 1.3);
+    bar(-11, 10, 22, 3.2, 1.6, '#b53329');
+    ctx.restore();
+  } else if(h === 24){    // Santa hat
+    ctx.beginPath(); ctx.moveTo(-14.6, 8.4); ctx.quadraticCurveTo(-12, 26.5, 3.5, 28); ctx.quadraticCurveTo(15, 28, 20.5, 16.4); ctx.quadraticCurveTo(13.4, 21, 14.6, 8.4); shape(ctx, '#e63b3b', 1.3);
+    ctx.beginPath(); ctx.roundRect(-16, 4.4, 32, 6.6, 3.3); shape(ctx, white, 1.3);
+    disc(ctx, 20.6, 14.6, 4.9, COL.ink); disc(ctx, 20.6, 14.6, 3.8, white);
+  }
+}
 // Glasses or shades, over the eyes. Same frame as the headwear.
-function eyewear(ctx, who){
+function eyewear(ctx, who, t){
   const k = KIT[who]; if(!k.e) return;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   if(k.e === 1){
     for(const dx of [-5, 5]){ ctx.beginPath(); ctx.arc(dx, .5, 3.9, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.24)'; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = COL.ink; ctx.stroke(); }
     ctx.beginPath(); ctx.moveTo(-1.1, 1); ctx.quadraticCurveTo(0, 2, 1.1, 1); ctx.moveTo(-8.9, .9); ctx.lineTo(-13.4, 2.2); ctx.moveTo(8.9, .9); ctx.lineTo(13.4, 2.2);
     ctx.lineWidth = 1.2; ctx.strokeStyle = COL.ink; ctx.stroke();
-  } else {
+  } else if(k.e === 2){
     const lens = '#10182a';
     ctx.beginPath(); ctx.moveTo(-1.4, 1.6); ctx.lineTo(1.4, 1.6); ctx.moveTo(-9.3, 1.8); ctx.lineTo(-13.6, 2.6); ctx.moveTo(9.3, 1.8); ctx.lineTo(13.6, 2.6);
     ctx.lineWidth = 1.5; ctx.strokeStyle = lens; ctx.stroke();
@@ -1374,16 +1555,146 @@ function eyewear(ctx, who){
       ctx.beginPath(); ctx.roundRect(dx-4.3, -2.6, 8.6, 6, 2.4); ctx.fillStyle = lens; ctx.fill();
       ctx.beginPath(); ctx.moveTo(dx-2.5, 1.9); ctx.lineTo(dx-.3, 1.9); ctx.lineWidth = .9; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.stroke();
     }
+  } else eyes2(ctx, k.e, who, t);
+  ctx.restore();
+}
+function eyes2(ctx, e, who, t){
+  const gold = '#ffd24a', lens = '#10182a', arms = (x, col, w) => { ctx.beginPath(); ctx.moveTo(-x, 1.4); ctx.lineTo(-13.6, 2.6); ctx.moveTo(x, 1.4); ctx.lineTo(13.6, 2.6); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
+  if(e === 3){            // monocle on a chain
+    ctx.beginPath(); ctx.moveTo(8.8, -2.4); ctx.bezierCurveTo(12.5, -5, 10, -8.5, 12, -11); ctx.lineWidth = .9; ctx.strokeStyle = gold; ctx.stroke();
+    ctx.beginPath(); ctx.arc(5, .5, 4.5, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fill();
+    ctx.lineWidth = 2.6; ctx.strokeStyle = COL.ink; ctx.stroke(); ctx.lineWidth = 1.3; ctx.strokeStyle = gold; ctx.stroke();
+  } else if(e === 4){     // 3D glasses
+    arms(10.8, '#ffffff', 1.5);
+    ctx.beginPath(); ctx.roundRect(-11, -3.3, 22, 7.6, 1.6); shape(ctx, '#ffffff', 1.1);
+    for(const [col, dx] of [['#ff4b4b', -5.2], ['#35c8ff', 5.2]]){ ctx.beginPath(); ctx.roundRect(dx-3.9, -2.2, 7.8, 5.4, 1); ctx.fillStyle = col; ctx.fill(); }
+  } else if(e === 5){     // star shades
+    arms(9.6, gold, 1.5);
+    for(const dx of [-5.6, 5.6]){ star(ctx, dx, .5, 6.5, COL.ink); star(ctx, dx, .5, 5.4, gold); star(ctx, dx, .5, 3.2, lens); }
+  } else if(e === 6){     // heart shades
+    arms(9.4, '#ff5379', 1.5);
+    ctx.beginPath(); ctx.moveTo(-1.6, 1.2); ctx.lineTo(1.6, 1.2); ctx.lineWidth = 1.5; ctx.strokeStyle = '#ff5379'; ctx.stroke();
+    for(const dx of [-5.5, 5.5]) heart(ctx, dx, -.3, .42, '#ff5379');
+  } else if(e === 7){     // eye patch
+    ctx.beginPath(); ctx.moveTo(-13.8, 1.6); ctx.lineTo(-5, 2.8); ctx.lineTo(12.6, 6.6); ctx.lineWidth = 1.6; ctx.strokeStyle = lens; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-9.7, 3.3); ctx.lineTo(-.5, 3.3); ctx.quadraticCurveTo(-.3, -4.5, -5.1, -4.7); ctx.quadraticCurveTo(-9.9, -4.5, -9.7, 3.3); ctx.fillStyle = lens; ctx.fill();
+  } else if(e === 8){     // googly eyes, never looking the same way twice
+    for(const dx of [-5.5, 5.5]){
+      const a = t*(dx < 0 ? 4.3 : 5.6)+who*2+dx, r = 1.9+.5*Math.sin(t*2.1+dx);
+      disc(ctx, dx, .8, 5.5, COL.ink); disc(ctx, dx, .8, 4.6, '#ffffff'); disc(ctx, dx+Math.sin(a)*r, .5+Math.cos(a)*r, 2.1, COL.ink);
+    }
+  } else if(e === 9){     // square glasses
+    arms(9.6, COL.ink, 1.5);
+    ctx.beginPath(); ctx.moveTo(-1.4, 1.4); ctx.lineTo(1.4, 1.4); ctx.lineWidth = 1.5; ctx.strokeStyle = COL.ink; ctx.stroke();
+    for(const dx of [-5.5, 5.5]){ ctx.beginPath(); ctx.roundRect(dx-4.1, -3.3, 8.2, 7.6, .9); ctx.fillStyle = 'rgba(255,255,255,.24)'; ctx.fill(); ctx.lineWidth = 1.7; ctx.strokeStyle = COL.ink; ctx.stroke(); }
+  }
+}
+// On the face itself, same frame. The beard and the paint go on before the eyes and mouth are drawn, the rest after.
+function facewear(ctx, who, t, over){
+  const k = KIT[who], f = k.f; if(!f) return;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if(!over){
+    if(f === 3){          // war paint
+      for(const s of [-1, 1]) for(const [y, col] of [[-2.3, PAL[k.c]], [-4.8, PAL[k.s]]]){ ctx.beginPath(); ctx.moveTo(s*6.6, y); ctx.lineTo(s*11.2, y-1.3); ctx.lineWidth = 1.9; ctx.strokeStyle = col; ctx.stroke(); }
+    } else if(f === 5){   // Santa beard
+      ctx.beginPath(); ctx.moveTo(-14, 1.5); ctx.bezierCurveTo(-18, -15, -8, -26, 0, -26.5); ctx.bezierCurveTo(8, -26, 18, -15, 14, 1.5);
+      ctx.quadraticCurveTo(10.5, -4.2, 6.5, -3.4); ctx.quadraticCurveTo(3, -2.2, 0, -3.6); ctx.quadraticCurveTo(-3, -2.2, -6.5, -3.4); ctx.quadraticCurveTo(-10.5, -4.2, -14, 1.5); shape(ctx, '#ffffff', 1.2);
+      ctx.beginPath(); for(const [x, y] of [[-8,-14.5],[0,-17.5],[8,-14.5],[-4,-22],[4,-22]]){ ctx.moveTo(x-2.4, y+1); ctx.quadraticCurveTo(x, y-1.6, x+2.4, y+1); }
+      ctx.lineWidth = 1; ctx.strokeStyle = '#c9d1e0'; ctx.stroke();
+    }
+  } else if(f === 1){     // moustache
+    ctx.beginPath(); ctx.moveTo(0, -2.9); ctx.bezierCurveTo(3.5, -1.2, 8, -3, 10.8, .6); ctx.bezierCurveTo(9.4, -5.4, 4.5, -6.6, 0, -4.6);
+    ctx.bezierCurveTo(-4.5, -6.6, -9.4, -5.4, -10.8, .6); ctx.bezierCurveTo(-8, -3, -3.5, -1.2, 0, -2.9); ctx.fillStyle = '#2b1d17'; ctx.fill();
+  } else if(f === 2){     // clown nose
+    disc(ctx, 0, -2.4, 4.3, COL.ink); disc(ctx, 0, -2.4, 3.3, '#ff3b3b'); disc(ctx, -1, -1.4, .95, '#ffc2c2');
+  } else if(f === 4){     // bubble gum: blow, pop, again
+    const u = (t*.3+who*.45) % 1;
+    if(u < .82){ const r = 1.2+8*sm(u/.82), y = -7.2-r*.5; disc(ctx, 0, y, r+.9, '#d9468f'); disc(ctx, 0, y, r, '#ff8ac4'); disc(ctx, -r*.35, y+r*.35, r*.22, '#ffe1f0'); }
+    else if(u < .94){ const p = (u-.82)/.12; rays(ctx, 0, -11.6, 4+7*p, 7+10*p, 9, '#ff8ac4', 1.5, 1-p, .2); }
   }
   ctx.restore();
 }
-// Neckwear and wristbands, in the body's frame. Painted after the body and before the head.
-function bodywear(ctx, who, J, front){
-  const k = KIT[who]; if(!k.n && !k.w) return;
+// Something on each hand. Its own frame: the hand at 0,0, +x running on past the fingertips.
+function handwear(ctx, k, A, t, who){
+  const c = PAL[k.c], dk = mix(c, COL.ink, .38), red = '#e63b3b';
+  const cuff = col => { ctx.beginPath(); ctx.roundRect(-9, -5.7, 4.6, 11.4, 1.5); shape(ctx, col, 1.2); };
+  ctx.save(); ctx.translate(A.H[0], A.H[1]); ctx.rotate(Math.atan2(A.W[1]-A.E[1], A.W[0]-A.E[0])); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if(k.w === 2){          // boxing gloves
+    ctx.beginPath(); ctx.ellipse(-.4, 5.4, 3.8, 3, 0, 0, TAU); shape(ctx, red, 1.2);
+    ctx.beginPath(); ctx.ellipse(2.2, 0, 8.2, 7.3, 0, 0, TAU); shape(ctx, red, 1.3);
+    ctx.beginPath(); ctx.arc(2.4, 0, 4.8, -1, .3); ctx.lineWidth = 1.3; ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.stroke();
+    cuff('#ffffff');
+  } else if(k.w === 3){   // pom-poms
+    const sh = .3*Math.sin(t*11+who+A.H[0]*.1);
+    rays(ctx, 3, 0, 1.5, 12.6, 12, COL.ink, 4.2, 1, sh); rays(ctx, 3, 0, 1.5, 12.2, 12, c, 2.4, 1, sh);
+    rays(ctx, 3, 0, 1.5, 10.4, 12, PAL[k.s], 2.4, 1, sh+.26); rays(ctx, 3, 0, 1, 7.4, 9, '#ffffff', 1.8, 1, sh+.1);
+  } else if(k.w === 4){   // oven mitts
+    ctx.beginPath(); ctx.ellipse(-.2, 5.8, 4, 2.9, 0, 0, TAU); shape(ctx, c, 1.2);
+    ctx.beginPath(); ctx.roundRect(-5.6, -6.3, 16, 12.6, 6.2); shape(ctx, c, 1.3);
+    ctx.beginPath(); for(const x of [-1.6, 2.8, 7.2]){ ctx.moveTo(x-2, -4.4); ctx.lineTo(x+2, 4.4); } ctx.lineWidth = 1; ctx.strokeStyle = dk; ctx.stroke();
+    cuff('#ffffff');
+  } else {                // lobster claws, snapping
+    const g = 1+2.4*(.5+.5*Math.sin(t*6.5+who*2+A.H[0]*.08)), lob = '#ee4b33';
+    ctx.beginPath(); ctx.moveTo(-5.4, -4.6); ctx.quadraticCurveTo(4, -11-g*.4, 15, -3.4-g); ctx.quadraticCurveTo(8.5, -3.6, 4.4, -.7);
+    ctx.lineTo(4.4, .7); ctx.quadraticCurveTo(9, 1.6, 12.4, 2.6+g); ctx.quadraticCurveTo(4, 8.8, -5.4, 4.6); shape(ctx, lob, 1.3);
+    cuff(mix(lob, COL.ink, .22)); disc(ctx, -.6, -2.2, 1.1, 'rgba(255,255,255,.5)');
+  }
+  ctx.restore();
+}
+// Worn on the back, in the body's frame: behind the body when they face us, over it when they turn away.
+function backwear(ctx, who, J, front, t){
+  const k = KIT[who]; if(!k.b || k.b > 3) return;
+  const c = PAL[k.c], dk = mix(c, COL.ink, .38), steel = '#b9c2d6';
+  const pt = (a, b) => [J.sh[0]+J.lat[0]*a-J.td[0]*b, J.sh[1]+J.lat[1]*a-J.td[1]*b];
+  const mv = p => ctx.moveTo(p[0], p[1]), ln = p => ctx.lineTo(p[0], p[1]), qd = (m, p) => ctx.quadraticCurveTo(m[0], m[1], p[0], p[1]);
+  const run = (pts, w, col) => { ctx.beginPath(); pts.forEach((p, i) => i ? ln(p) : mv(p)); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if(k.b === 1){          // cape
+    const sw = 2.6*Math.sin(t*2.2+who);
+    ctx.beginPath(); mv(pt(-15, -2)); ln(pt(15, -2)); qd(pt(33, 12), pt(41+sw, 60)); qd(pt(31+sw, 68), pt(21+sw, 62)); qd(pt(10+sw, 57), pt(sw, 63));
+    qd(pt(-10+sw, 57), pt(-21+sw, 62)); qd(pt(-31+sw, 68), pt(-41+sw, 60)); qd(pt(-33, 12), pt(-15, -2)); shape(ctx, front ? mix(c, COL.ink, .22) : c, 1.3);
+    if(!front){ const m = pt(0, 24); star(ctx, m[0], m[1], 7, '#ffd24a'); }
+  } else if(k.b === 2){   // wings
+    const flap = 1+.09*Math.sin(t*5.5+who);
+    for(const s of [-1, 1]){
+      const q = (a, b) => pt(s*a*flap, b);
+      ctx.beginPath(); mv(q(4, 8)); qd(q(20, -17), q(42, -14)); qd(q(42, 0), q(34, 7)); qd(q(38, 13), q(29, 17)); qd(q(32, 23), q(22, 26)); qd(q(22, 31), q(12, 31)); qd(q(5, 22), q(4, 8));
+      shape(ctx, '#ffffff', 1.3);
+      ctx.beginPath(); mv(q(14, 6)); qd(q(24, -4), q(36, -7)); mv(q(15, 13)); qd(q(22, 9), q(30, 8)); mv(q(15, 20)); qd(q(19, 18), q(24, 18)); ctx.lineWidth = 1; ctx.strokeStyle = '#c9d1e0'; ctx.stroke();
+    }
+  } else {                // jetpack: a booster outside each arm
+    run([pt(-33, 12), pt(33, 12)], 6.4, COL.ink); run([pt(-33, 12), pt(33, 12)], 4, '#6c7994');
+    for(const s of [-1, 1]){
+      const x = s*33.5, L = 10+7*Math.abs(Math.sin(t*23+s*2+who)), wob = 1.3*Math.sin(t*31+s);
+      ctx.beginPath(); mv(pt(x-4.4, 33)); ln(pt(x+wob, 36+L)); ln(pt(x+4.4, 33)); ctx.closePath(); ctx.fillStyle = '#ff8a3d'; ctx.fill();
+      ctx.beginPath(); mv(pt(x-2.3, 33)); ln(pt(x+wob*.6, 34+L*.55)); ln(pt(x+2.3, 33)); ctx.closePath(); ctx.fillStyle = '#ffe36e'; ctx.fill();
+      ctx.lineCap = 'butt'; run([pt(x, 28.5), pt(x, 34)], 9.4, COL.ink); run([pt(x, 29), pt(x, 33.2)], 7, '#6c7994'); ctx.lineCap = 'round';
+      run([pt(x, 3), pt(x, 26)], 12.4, COL.ink); run([pt(x, 3), pt(x, 26)], 10, steel);
+      ctx.lineCap = 'butt'; run([pt(x, 9), pt(x, 12.4)], 10, '#ff5a5a'); ctx.lineCap = 'round';
+    }
+    if(!front){ run([pt(0, 8), pt(0, 30)], 24, COL.ink); run([pt(0, 8), pt(0, 30)], 21.6, '#8f9bb5'); const m = pt(0, 13); disc(ctx, m[0], m[1], 2.6, '#ff5a5a'); }
+  }
+  ctx.restore();
+}
+// Neckwear, handwear and the extras worn in front, in the body's frame. Painted after the body and before the head.
+function bodywear(ctx, who, J, front, t){
+  const k = KIT[who]; if(!k.n && !k.w && !k.b) return;
   const c = PAL[k.c], dk = mix(c, COL.ink, .38), gold = '#ffd24a';
   const pt = (a, b) => [J.sh[0]+J.lat[0]*a-J.td[0]*b, J.sh[1]+J.lat[1]*a-J.td[1]*b];   // a across the shoulders, b down the chest
   const run = (pts, w, col) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const hp = (a, b) => [J.hip[0]+J.lat[0]*a-J.td[0]*b, J.hip[1]+J.lat[1]*a-J.td[1]*b];   // a across the hips, b down from them
+  const fig = (pts, col, w) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); shape(ctx, col, w); };
+  if(k.b === 4){          // tutu
+    const frill = (w, len, col) => { const pts = [hp(-w*.55, -5)]; for(let i = 0; i <= 12; i++) pts.push(hp(-w+w*i/6, len-(i%2 ? 0 : 3.2)+.7*Math.sin(t*5+i+who))); pts.push(hp(w*.55, -5)); fig(pts, col, 1.2); };
+    frill(25, 11, mix(c, '#ffffff', .5)); frill(21, 6.5, c);
+  } else if(front && k.b === 1){   // the cape ties at the throat
+    const tie = [pt(-12.5, -.5), pt(0, 3.6), pt(12.5, -.5)], m = pt(0, 3.8);
+    run(tie, 4.6, COL.ink); run(tie, 2.6, c); disc(ctx, m[0], m[1], 2.9, COL.ink); disc(ctx, m[0], m[1], 2, gold);
+  } else if(front && k.b === 3){   // and the jetpack has a harness
+    const web = [[pt(-10.5, -1), pt(-10.5, 24)], [pt(10.5, -1), pt(10.5, 24)], [pt(-10.5, 12), pt(10.5, 12)]], m = pt(0, 12);
+    web.forEach(l => run(l, 4.8, COL.ink)); web.forEach(l => run(l, 2.8, '#6c7994')); disc(ctx, m[0], m[1], 3, COL.ink); disc(ctx, m[0], m[1], 2, '#ff5a5a');
+  }
   if(k.n === 2){          // gym towel round the neck
     const pts = [pt(-9.6, 19), pt(-8.6, -.5), pt(8.6, -.5), pt(9.6, 19)];
     run(pts, 9, COL.ink); run(pts, 6.6, '#f4f0e6');
@@ -1401,13 +1712,51 @@ function bodywear(ctx, who, J, front){
     const o = pt(0, 4.5);
     for(const s of [-1, 1]){ const p1 = pt(s*8.2, .6), p2 = pt(s*8.2, 8.4); ctx.beginPath(); ctx.moveTo(o[0], o[1]); ctx.lineTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); shape(ctx, c, 1.2); }
     disc(ctx, o[0], o[1], 2.9, COL.ink); disc(ctx, o[0], o[1], 2, dk);
+  } else if(k.n === 5){   // scarf, one end loose
+    const sw = 2.6*Math.sin(t*2.6+who), tail = [pt(5.5, 3), pt(7+sw*.4, 14), pt(8.5+sw, 25)], wrap = [pt(-8.6, 1), pt(0, 3.4), pt(8.6, 1)];
+    if(front){ run(tail, 9, COL.ink); run(tail, 6.6, c); ctx.lineCap = 'butt'; run([pt(7.9+sw*.72, 19.6), pt(8.2+sw*.86, 22)], 6.6, dk); ctx.lineCap = 'round'; }
+    run(wrap, 10.4, COL.ink); run(wrap, 8, c);
+  } else if(front && k.n === 6){   // lei
+    const a = pt(-10, .5), m = pt(0, 23), b = pt(10, .5), pts = []; for(let i = 0; i <= 8; i++) pts.push(bez(a, m, b, i/8));
+    pts.forEach(p => disc(ctx, p[0], p[1], 4.3, COL.ink));
+    pts.forEach((p, i) => { disc(ctx, p[0], p[1], 3.3, PARTY[(i+who*2) % PARTY.length]); disc(ctx, p[0], p[1], 1.1, '#fff6c9'); });
+  } else if(front && k.n === 7){   // necktie, and the collar it needs
+    for(const s of [-1, 1]) fig([pt(s*7.4, -.6), pt(s*.8, 4.6), pt(s*6.4, 7.2)], '#ffffff', 1.1);
+    fig([pt(-2.3, 5.5), pt(-4.2, 25), pt(0, 30), pt(4.2, 25), pt(2.3, 5.5)], c, 1.2);
+    fig([pt(-2.6, 2.6), pt(-1.9, 6.6), pt(1.9, 6.6), pt(2.6, 2.6)], dk, 1.2);
+    run([pt(-2.9, 14), pt(2.9, 11)], 1.5, dk); run([pt(-3.5, 21), pt(3.5, 17.4)], 1.5, dk);
+  } else if(front && k.n === 8){   // cowbell
+    const strap = [pt(-8, 1.5), pt(0, 14.5), pt(8, 1.5)], cp = pt(1.7*Math.sin(t*7+who), 26.2);
+    run(strap, 4.8, COL.ink); run(strap, 2.8, '#a8693a'); disc(ctx, cp[0], cp[1], 2.3, COL.ink);
+    fig([pt(-3.6, 13.6), pt(-6.4, 24.6), pt(6.4, 24.6), pt(3.6, 13.6)], gold, 1.3);
+    run([pt(-2.5, 16.6), pt(-3.8, 22)], 1.2, '#fff1a8');
+  } else if(k.n === 9){   // ruff
+    const xs = []; for(let a = -12.9; a < 13; a += 4.3) xs.push(a);
+    const dots = xs.flatMap(a => [pt(a, -1.6), pt(a, 4.6)]);
+    dots.forEach(p => disc(ctx, p[0], p[1], 4.5, COL.ink)); dots.forEach(p => disc(ctx, p[0], p[1], 3.4, '#ffffff'));
+    run([pt(-12.9, 1.5), pt(12.9, 1.5)], 6.4, '#ffffff');
+    ctx.lineCap = 'butt'; xs.slice(1).forEach(a => run([pt(a-2.15, -1.4), pt(a-2.15, 4.4)], .9, '#c9d1e0')); ctx.lineCap = 'round';
   }
-  if(k.w){
+  if(k.w === 1){
     ctx.lineCap = 'butt';
     for(const A of [J.AA, J.AB]){
       const dx = A.E[0]-A.W[0], dy = A.E[1]-A.W[1], l = Math.hypot(dx, dy) || 1, p = u => [A.W[0]+dx/l*u, A.W[1]+dy/l*u];
       run([p(.2), p(5.6)], 12, COL.ink); run([p(1), p(4.8)], 9.4, c);
     }
+  } else if(k.w) for(const A of [J.AA, J.AB]) handwear(ctx, k, A, t, who);
+  if(k.b === 5){          // parrot on the outer shoulder
+    const bob = .9*Math.abs(Math.sin(t*3.1+who)), q = (a, b) => pt(-23+a, -3.5-b-bob), dot = (a, b, r, col) => { const p = q(a, b); disc(ctx, p[0], p[1], r, col); };
+    fig([q(-.5, 3), q(-6.5, -8.5), q(-2, -7.5), q(2, 2)], '#e63b3b', 1.1);
+    dot(0, 6, 6.3, COL.ink); dot(1.2, 13, 5.1, COL.ink);
+    fig([q(4.6, 14.6), q(8, 12.2), q(4.4, 10.6)], '#ffb92e', 1);
+    dot(0, 6, 5.1, '#3ecf5e'); dot(1.2, 13, 3.9, '#3ecf5e'); dot(-1.8, 5.6, 3.1, '#1f9e57'); dot(2.2, 4.6, 2.2, '#ffd43a');
+    dot(2.4, 13.8, 1.3, '#ffffff'); dot(2.7, 13.8, .7, COL.ink);
+  } else if(k.b === 6){   // balloon tied to the shorts
+    const bx = J.hip[0]-38+2.4*Math.sin(t*1.3+who*2), by = J.hip[1]+64+1.6*Math.sin(t*2.1+who), a0 = hp(-13, 1);
+    ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.quadraticCurveTo(bx+10, by-36, bx, by-13); ctx.lineWidth = .9; ctx.strokeStyle = COL.mid; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx-1.8, by-14); ctx.lineTo(bx+1.8, by-14); ctx.lineTo(bx, by-11); shape(ctx, c, 1);
+    ctx.beginPath(); ctx.ellipse(bx, by, 9.4, 11.6, 0, 0, TAU); shape(ctx, c, 1.3);
+    ctx.beginPath(); ctx.ellipse(bx-3.6, by+4.6, 1.7, 3.2, .5, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fill();
   }
   ctx.restore();
 }
@@ -1430,6 +1779,7 @@ function person(ctx, who, P, t){
     ctx.bezierCurveTo(-8,-22,-6,-4,2,-4); shape(ctx, hair, 1.4);
     disc(ctx, 0, 0, 3, shirt); ctx.restore();
   }
+  if(front) backwear(ctx, who, J, true, t);
   paint(ctx, J, outfit, shirt);
   ctx.save(); ctx.translate(J.hip[0], J.hip[1]); ctx.rotate(-N.t*R);
   ctx.fillStyle = '#344669'; ctx.fillRect(-15, -6, 30, 11); ctx.restore();
@@ -1441,7 +1791,8 @@ function person(ctx, who, P, t){
     ctx.restore();
     ctx.fillStyle = shirt; ctx.beginPath(); ctx.ellipse(leg.A[0], leg.A[1]-5, 6, 4, 0, 0, TAU); ctx.fill();
   }
-  bodywear(ctx, who, J, front);
+  if(!front) backwear(ctx, who, J, false, t);
+  bodywear(ctx, who, J, front, t);
   ctx.save(); ctx.translate(x, y); ctx.rotate(-(N.t+N.hd)*R*.85);
   disc(ctx, 0, 0, 15.6, COL.ink); disc(ctx, 0, 0, 14, COL.near);
   if(!front){
@@ -1457,7 +1808,7 @@ function person(ctx, who, P, t){
       ctx.lineWidth = 1.7; ctx.strokeStyle = '#ffffff'; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(-9,7); ctx.quadraticCurveTo(-7,11,-2,11.5); ctx.stroke();
     }
-    headwear(ctx, who, false);
+    headwear(ctx, who, false, t);
     ctx.restore(); ctx.restore(); return;
   }
   if(her){
@@ -1480,7 +1831,8 @@ function person(ctx, who, P, t){
     ctx.bezierCurveTo(-10,-17,-15,-9,-14,2); shape(ctx, hair, 1.1);
     ctx.beginPath(); ctx.ellipse(0, -7, 5.8, 2.9, 0, 0, TAU); ctx.fillStyle = COL.near; ctx.fill();
   }
-  headwear(ctx, who, true);
+  facewear(ctx, who, t, false);
+  headwear(ctx, who, true, t);
   ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.65; ctx.lineCap = 'round';
   const eyes = Array.isArray(P.eyes) ? P.eyes : [P.eyes, P.eyes];
   [-5,5].forEach((dx, i) => {
@@ -1494,7 +1846,7 @@ function person(ctx, who, P, t){
       ctx.stroke();
     }
   });
-  eyewear(ctx, who);
+  eyewear(ctx, who, t);
   const m = P.mouth || 'smile';
   if(m === 'grin'){
     ctx.beginPath(); ctx.moveTo(-4.9,-4.5); ctx.quadraticCurveTo(0,-13.6,4.9,-4.5); ctx.closePath(); ctx.fillStyle = COL.ink; ctx.fill(); ctx.stroke();
@@ -1509,6 +1861,7 @@ function person(ctx, who, P, t){
     else { ctx.moveTo(-4,-5); ctx.quadraticCurveTo(0,-10,4,-5); }
     ctx.stroke();
   }
+  facewear(ctx, who, t, true);
   // Stagger the drops so each one forms, rolls down the temple and falls away.
   if(P.sweat) for(const side of [-1,1]){
     const u = (t*.61+(her ? .31 : .07)+(side > 0 ? .52 : 0))%1;
@@ -1873,8 +2226,9 @@ ACT.idle = {kind:'x', at:0, run(t){
 }};
 
 function draw(ctx, w, h, time, still, id){
-  const act = ACT[id] || ACT.clasp, t = still ? act.at : time, unit = Math.min(w/244, h/228);
-  ctx.setTransform(unit, 0, 0, -unit, w/2, h/2+104*unit);
+  // The frame is 244 wide and runs from 10 below the floor to 242 above it: room overhead for tall hats and for the speech bubbles.
+  const act = ACT[id] || ACT.clasp, t = still ? act.at : time, unit = Math.min(w/244, h/252);
+  ctx.setTransform(unit, 0, 0, -unit, w/2, h/2+116*unit);
   const S = act.run(t), p = S.p;
   p.forEach((P, who) => { if(P.x == null) P.x = who ? GAP : -GAP; if(P.sweat == null) P.sweat = act.kind === 'w'; });
   if(S.under) S.under(ctx);
@@ -1886,9 +2240,65 @@ function draw(ctx, w, h, time, still, id){
     ctx.save(); ctx.beginPath(); ctx.rect(2, -30, 300, 330); ctx.clip(); person(ctx, 1, p[1], t); ctx.restore();
   } else { person(ctx, 0, p[0], t); person(ctx, 1, p[1], t); }
   if(S.over) S.over(ctx);
+  talk(ctx, p, act.kind, time, still);
+}
+/* speech bubbles: every few seconds one of them says something, in a bubble that stays put over their own side */
+// The running order: the lines for this kind of moment and a quip for each thing worn, shuffled, then dealt out turn by turn.
+function script(kind){
+  const key = kind+'|'+JSON.stringify(KIT)+'|'+NAMES.join('|');
+  if(CHAT.key === key) return CHAT.list;
+  const deck = (LINES[kind] || LINES.w).map(s => ({s}));
+  for(const who of [0, 1]) for(const slot of Object.keys(QUIP)){ const q = QUIP[slot][KIT[who][slot]]; if(q) deck.push({s: q, who}); }
+  for(let i = deck.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  const list = []; let sp = Math.random() < .5 ? 0 : 1;
+  for(const d of deck){
+    if(d.who != null) sp = d.who;
+    for(const s of Array.isArray(d.s) ? d.s : [d.s]){
+      const nm = NAMES[1-sp]; if(s.includes('{p}') && !nm) continue;
+      list.push({who: sp, s: s.replace('{p}', nm)}); sp = 1-sp;
+    }
+  }
+  CHAT.key = key; CHAT.list = list; return list;
+}
+function headAt(who, P){
+  let x = SG[who]*SC[who]*P.J.head[0], y = SC[who]*P.J.head[1];
+  if(P.rot){ const c = Math.cos(P.rot), s = Math.sin(P.rot); [x, y] = [x*c-y*s, x*s+y*c]; }
+  return [P.x+x, (P.lift || 0)+y];
+}
+function talk(ctx, p, kind, time, still){
+  const SLOT = 5.2, tt = still ? time+1.5 : time-1.2, n = Math.floor(tt/SLOT), PAPER = '#fffdf5';
+  let f = CHAT.force, who, text, u, dur;
+  // A remark about something just put on jumps the queue, as long as somebody is there to see it.
+  if(f && f.t0 == null){ if(Date.now()-f.at > 6000) f = CHAT.force = null; else f.t0 = time; }
+  if(f && (time < f.t0 || time-f.t0 > 3.4)){ f = CHAT.force = null; CHAT.skip = n; }
+  if(f){ who = f.who; text = f.s; dur = 3.4; u = (time-f.t0)/dur; }
+  else {
+    const list = script(kind); if(tt < 0 || n === CHAT.skip || !list.length) return;
+    const line = list[n % list.length]; dur = 3.7; u = (tt-n*SLOT)/dur; if(u >= 1) return;
+    who = line.who; text = line.s; CHAT.skip = -1;
+  }
+  const a = still ? 1 : cl(Math.min(u*dur/.16, (1-u)*dur/.2)), k = still ? 1 : cl(u*dur/.3), s = .55+.45*(1+2.70158*(k-1)**3+1.70158*(k-1)**2);
+  ctx.save(); ctx.font = '700 11px "Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif';
+  const lines = []; let cur = '';
+  for(const wd of text.split(' ')){ const tr = cur ? cur+' '+wd : wd; if(cur && ctx.measureText(tr).width > 96){ lines.push(cur); cur = wd; } else cur = tr; }
+  lines.push(cur);
+  const LH = 12.4, bw = Math.max(30, ...lines.map(l => ctx.measureText(l).width))+15, bh = lines.length*LH+10;
+  const cx = cl(who ? GAP+4 : -GAP-4, -119+bw/2, 119-bw/2), P = p[who], hd = P && P.J ? headAt(who, P) : [cx, 150];
+  // The bubble keeps its place over their side while they hop about, and only comes down when they sit or bow.
+  const y0 = Math.min(203-Math.max(0, SC[who]*163-hd[1]-10), 239-bh), cy = y0+bh/2;
+  // A short tail towards the head, stopping well clear of any hat; none once a jump has put the head up in the bubble.
+  const ax = cl(hd[0], cx-bw/2+11, cx+bw/2-11), dx = hd[0]-ax, dy = hd[1]-y0, d = Math.hypot(dx, dy) || 1, len = Math.min(13, d-34);
+  const tail = dy < 0 && len > 4, tip = [ax+dx/d*len, y0+dy/d*len], pv = tail ? tip : [cx, cy];
+  ctx.globalAlpha *= a; ctx.translate(pv[0], pv[1]); ctx.scale(s, s); ctx.translate(-pv[0], -pv[1]); ctx.lineJoin = 'round';
+  if(tail){ ctx.beginPath(); ctx.moveTo(ax-5, y0+1); ctx.lineTo(tip[0], tip[1]); ctx.lineTo(ax+5, y0+1); shape(ctx, PAPER, 1.5); }
+  ctx.beginPath(); ctx.roundRect(cx-bw/2, y0, bw, bh, 8); shape(ctx, PAPER, 1.5);
+  if(tail){ ctx.fillStyle = PAPER; ctx.fillRect(ax-3.9, y0-.85, 7.8, 1.8); }
+  ctx.translate(cx, cy); ctx.scale(1, -1); ctx.fillStyle = COL.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  lines.forEach((l, i) => ctx.fillText(l, 0, (i-(lines.length-1)/2)*LH+.6));
+  ctx.restore();
 }
 const ids = kind => Object.keys(ACT).filter(k => ACT[k].kind === kind);
-return {draw, ids, dress, PAL};
+return {draw, ids, dress, kit, names, WEAR, PAL};
 })();
 /* Draw one frame. side 'R' mirrors the picture; half = true swaps sides (for switch-halfway moves). */
 function draw(canvas, name, time, opt){
@@ -1914,7 +2324,7 @@ function draw(canvas, name, time, opt){
   if(o.anat && (an.tp || an.ch)) paintAnat(ctx, an, J, time);
   return true;
 }
-return {draw, has: n => !!get(n), isTop: n => { const g = get(n); return !!(g && g.an.top); }, names: () => Object.keys(LIB), acts: CEL.ids, dress: CEL.dress, pal: CEL.PAL, _lib: LIB, _alias: ALIAS, _solve: solve, _poseAt: poseAt};
+return {draw, has: n => !!get(n), isTop: n => { const g = get(n); return !!(g && g.an.top); }, names: () => Object.keys(LIB), acts: CEL.ids, dress: CEL.dress, kit: CEL.kit, names: CEL.names, wear: CEL.WEAR, pal: CEL.PAL, _lib: LIB, _alias: ALIAS, _solve: solve, _poseAt: poseAt};
 })();
 if(typeof module !== 'undefined') module.exports = FIGURE;
 </script>
@@ -1935,7 +2345,6 @@ const fmt = ms => { const s = Math.max(0, Math.round(ms/1000)); return Math.floo
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const PHC = {work:'#ff6b3d', rest:'#56d2e2', break:'#56d2e2', hold:'#b9a6ff', ready:'#ffc44d', switch:'#ffc44d', done:'#74e0a4'};
 
-const KIT_RE = /^[0-7]\.[0-7]\.[0-7]\.[0-2]\.[0-4]\.[01]$/;   // an outfit: shirt, trim, head, eyes, neck, wrists
 function cleanCfg(o){
   const c = {};
   if(!o || typeof o !== 'object') return c;
@@ -1945,14 +2354,32 @@ function cleanCfg(o){
   if(o.voice === 0 || o.voice === 1 || o.voice === 2) c.voice = o.voice;
   if(o.view === 'list' || o.view === 'cards') c.view = o.view;
   ['p1','p2'].forEach(k => { if(typeof o[k] === 'string'){ const v = o[k].replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 14); if(v && !/^Player [12]$/.test(v)) c[k] = v; } });   // the old default names give way to the new ones
-  ['k1','k2'].forEach(k => { if(typeof o[k] === 'string' && KIT_RE.test(o[k])) c[k] = o[k]; });
+  ['k1','k2'].forEach(k => { const v = typeof o[k] === 'string' ? FIGURE.kit(o[k]) : ''; if(v) c[k] = v; });   // an outfit, filled out to every slot
   return c;
 }
 const cleanLogs = a => (Array.isArray(a) ? a : []).filter(l => l && typeof l.at === 'number' && typeof l.key === 'string' && own(SESS, l.key) && (l.type === 'w' || l.type === 's')).slice(0, 60);
 let cfg = Object.assign({}, DEF, cleanCfg(LS.get('pw.cfg', {})));
 if(Number(LS.get('pw.cfgv', 0)) < 2){ cfg.equip = 'db'; LS.set('pw.cfgv', 2); LS.set('pw.cfg', cfg); }  // dumbbells are the default now
 let logs = cleanLogs(LS.get('pw.logs', [])), dataT = Number(LS.get('pw.dataT', 0)) || 0;
-const ROOM = (String(LS.get('pw.room', '') || '').replace(/[^a-z0-9-]/gi, '').slice(0, 24)) || 'mj-8d998cb3c52e';
+if(Number(LS.get('pw.cfgv', 0)) < 3){ cfg.view = 'cards'; LS.set('pw.cfgv', 3); LS.set('pw.cfg', cfg); if(ROLE === 'screen' && dataT){ dataT = Date.now(); LS.set('pw.dataT', dataT); } }  // cards are the default preview now; the Screen passes it on
+/* The pairing code names the room the two phones meet in. Every household gets its own: made up on first run, then handed over by the QR code or typed in. */
+const roomOf = s => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
+function newRoom(){
+  const A = 'abcdefghjkmnpqrstuvwxyz23456789', r = new Uint8Array(10);
+  try{ crypto.getRandomValues(r); }catch(e){ for(let i = 0; i < r.length; i++) r[i] = Math.floor(Math.random() * 256); }
+  return Array.from(r, (b, i) => (i === 5 ? '-' : '') + A[b % A.length]).join('');
+}
+const ROOM = (() => {
+  const had = roomOf(LS.get('pw.room', '')), m = /[#&]room=([^&]+)/.exec(location.hash || ''), got = m ? roomOf(m[1]) : '';
+  let room = had.length >= 4 ? had : '';
+  if(got.length >= 4 && got !== room){ room = got; if(ROLE === 'remote'){ dataT = 0; LS.set('pw.dataT', 0); } }   // a remote that joins another room takes that room's settings and history
+  if(!room) room = newRoom();
+  LS.set('pw.room', room);
+  // Saved: the code leaves the address bar. A browser that can't save keeps it there instead, so a reload stays in the same room.
+  try{ const here = location.pathname + location.search; if(roomOf(LS.get('pw.room', '')) === room){ if(m) history.replaceState(null, '', here); } else history.replaceState(null, '', here + '#room=' + room); }catch(e){}
+  return room;
+})();
+let paired = LS.get('pw.paired', '') === ROOM;   // this phone has met its partner in this room at least once
 const minCache = new Map();
 const mins = key => { const k = key + cfg.equip + cfg.wLen + cfg.sLen; if(!minCache.has(k)) minCache.set(k, Math.round(build(key, cfg).total / 60)); return minCache.get(k); };
 const curKey = () => (sel && own(SESS, sel)) ? sel : nextKey('w');
@@ -1961,13 +2388,13 @@ const E = {};
 ['arm','toast','hm-role','hm-link','hm-week','hm-note','hm-tiles','hm-prev','pv-tag','pv-title','pv-sub','pv-gear','pv-blocks','pv-go','pair-code','nm-1','nm-2','st-fig','st-cv2','st-tag1','st-tag2','pd-share',
  'v-stage','st-where','st-total','st-bar','st-fill','st-main','st-left','st-phase','st-name','st-cue','st-easy','st-hard','st-pair','st-arc','st-time','st-next','st-link','st-over','st-cv','st-view','st-clock',
  'v-pad','pd-link','pd-ttl','pd-phase','pd-name','pd-time','pd-ctx','pd-fill','pd-next','pd-pause','pd-end',
- 'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','mu-pls','mu-new','mu-name','mu-mk','mu-plgo','mu-pldel','kit','kit-min','kit-min-t','kit-pv','kit-cv','kit-cols','pd-mu','pd-mu-open','pd-mu-ttl'].forEach(id => { E[id] = document.getElementById(id); });
+ 'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','mu-pls','mu-new','mu-name','mu-mk','mu-plgo','mu-pldel','kit','kit-min','kit-min-t','kit-pv','kit-cv','kit-cols','pd-mu','pd-mu-open','pd-mu-ttl','pr','pr-qr','pr-h','pr-a','pr-b','pr-x','set-qr','set-qr-el'].forEach(id => { E[id] = document.getElementById(id); });
 const RING = 289.03;
 
 let curView = '', armed = false, awake = 'off';
 let run = null, done = null, doneTimer = 0, phaseFlash = 0;
 let ack = '', ver = 0, remoteAt = 0; const seen = [], SID = Math.random().toString(36).slice(2, 10);
-const scr = {st: null, at: 0, live: false};
+const scr = {st: null, at: 0, live: false, exp: 0, hold: 0};   // exp: the link counts as live until then; hold: the pad stays up until then without one
 let sel = null, pending = null, endArm = 0, pvSig = '', thumbs = [], thumbT = 0;
 
 /* ---------- sound: beeps, recorded coach voice, speech fallback ---------- */
@@ -2133,7 +2560,16 @@ const Music = (() => {
     if(!list(curPl) || (curId && !holds(curPl, curId))) curPl = home(curId, curPl);
     if(!list(viewPl) && !(viewPl === newPl && Date.now() - newAt < 6000)) viewPl = curPl;
   }
-  const state = () => ({p: playing ? 1 : 0, t: title, id: curId, pl: curPl, v: vol, sh: shuf ? 1 : 0, e: err, en: errN, yt: HTTP ? 1 : 0});
+  // vid and pos say which video is on and how far in, so the remote can show the same picture.
+  function state(){
+    const o = {p: playing ? 1 : 0, t: title, id: curId, pl: curPl, v: vol, sh: shuf ? 1 : 0, e: err, en: errN, yt: HTTP ? 1 : 0};
+    if(SCREEN && mode === 'y'){
+      const it = item(curId); let vid = it && it.k === 'v' ? it.r : '', pos = 0, live = false;
+      if(ytReady && !fresh){ try{ const d = yt.getVideoData() || {}; if(!vid) vid = String(d.video_id || ''); live = !!d.isLive; pos = Number(yt.getCurrentTime()) || 0; }catch(e){} }
+      if(/^[\w-]{11}$/.test(vid)){ o.vid = vid; o.pos = Math.round(pos * 10) / 10; if(live) o.lv = 1; }
+    }
+    return o;
+  }
   const view = () => { if(SCREEN) return state(); const st = screenSt(); return st && st.mu && typeof st.mu === 'object' ? st.mu : null; };
   const keep = () => LS.set('pw.mu', {id: curId, pl: curPl, vol, sh: shuf ? 1 : 0});
   function changed(){ paint(); if(SCREEN){ pushState(); paintLink(); } }
@@ -2209,6 +2645,70 @@ const Music = (() => {
         x.t = t; if(curId === x.id && (!playing || title === label({k: x.k, t: ''}))) title = t;
         saveLib(); changed();
       }).catch(() => {});
+    }catch(e){}
+  }
+
+  /* The remote shows the same video in its Music panel: silent, and nudged to stay in step with the big screen.
+     It only loads while that tile is on show, so a session on the pad costs no data. */
+  let mir = null, mirReady = false, mirVid = '', mirBad = false, mirWait = false, mirRetry = 0, mirSeek = 0, mirKick = 0;
+  let mirSeen = !('IntersectionObserver' in window);
+  if(!SCREEN && !mirSeen){ try{ new IntersectionObserver(es => es.forEach(e => { mirSeen = e.isIntersecting; })).observe(E['mu-slot']); }catch(e){ mirSeen = true; } }
+  // Moving the panel in the page reloads a frame inside it, so the copy is thrown away first and built again where it lands.
+  function mirDrop(){
+    if(SCREEN) return;
+    const p = mir; mir = null; mirReady = false; mirVid = ''; mirBad = false;
+    try{ if(p) p.destroy(); }catch(e){}
+    E['mu-slot'].replaceChildren(); E['mu-slot'].dataset.live = '0';
+  }
+  function mirLoad(){
+    if(mir || mirWait || Date.now() < mirRetry) return;
+    if(window.YT && window.YT.Player){
+      try{
+        const d = document.createElement('div'); E['mu-slot'].replaceChildren(d);
+        const p = mir = new YT.Player(d, {width: '100%', height: '100%', playerVars: {playsinline: 1, rel: 0, fs: 0, iv_load_policy: 3, controls: 0, disablekb: 1, mute: 1, origin: location.origin},
+          events: {onReady: () => { if(mir !== p) return; mirReady = true; try{ p.mute(); }catch(e){} }, onError: () => { if(mir === p) mirBad = true; }}});
+      }catch(e){ mir = null; mirRetry = Date.now() + 8000; }
+      return;
+    }
+    mirWait = true; window.onYouTubeIframeAPIReady = () => { mirWait = false; };   // the next pass builds the player, if it is still wanted
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { mirWait = false; mirRetry = Date.now() + 8000; s.remove(); };
+    document.head.appendChild(s);
+  }
+  function mirror(){
+    if(SCREEN) return;
+    const slot = E['mu-slot'], m = view(), vid = HTTP && m && typeof m.vid === 'string' && /^[\w-]{11}$/.test(m.vid) ? m.vid : '';
+    if(!vid){
+      if(!slot.hidden){ slot.hidden = true; slot.dataset.live = '0'; mirVid = ''; try{ if(mirReady) mir.stopVideo(); }catch(e){} }
+      return;
+    }
+    slot.hidden = false;
+    const now = Date.now(), show = mirSeen && !document.hidden;
+    if(!mir){ if(show) mirLoad(); return; }
+    if(!mirReady) return;
+    try{
+      const s = mir.getPlayerState(), going = s === 1 || s === 3;
+      slot.dataset.live = going ? '1' : '0';   // while it runs, taps pass it by; if the phone blocks the start, its own play button still works
+      if(!show){ if(going) mir.pauseVideo(); return; }
+      const at = Math.max(0, (Number(m.pos) || 0) + (m.p ? Math.max(0, now - scr.at) / 1000 : 0));
+      if(vid !== mirVid){
+        mirVid = vid; mirBad = false; mirKick = now; mirSeek = now - 2500;
+        const o = m.lv ? {videoId: vid} : {videoId: vid, startSeconds: at + (m.p ? 0.6 : 0)};   // a little ahead, for the time it takes to start
+        if(m.p) mir.loadVideoById(o); else mir.cueVideoById(o);
+        return;
+      }
+      if(mirBad) return;
+      if(!mir.isMuted()) mir.mute();
+      if(!m.p){ if(going) mir.pauseVideo(); }
+      else if(s === 0){   // ran out a moment early, or the big screen started the same video again
+        if(now - mirKick > 1500 && at < (Number(mir.getDuration()) || 0) - 3){ mirKick = mirSeek = now; mir.seekTo(at, true); mir.playVideo(); }
+        return;
+      }
+      else if(!going && now - mirKick > 1500){ mirKick = now; mir.playVideo(); }
+      if(!m.lv && now - mirSeek > 4000 && (m.p ? s === 1 : s === 2)){
+        const d = (Number(mir.getCurrentTime()) || 0) - at;
+        if(Math.abs(d) > (m.p ? 1.5 : 0.75)){ mirSeek = now; mir.seekTo(at + (m.p ? 0.4 : 0), true); }
+      }
     }catch(e){}
   }
 
@@ -2310,6 +2810,7 @@ const Music = (() => {
   function plDel(pid){
     const L = list(pid); if(!L) return;
     if(pls.length < 2){ warn('Keep at least one playlist.'); return; }
+    if(pid === 'pmix'){ seeded = true; LS.set('pw.seed', 2); }
     if(pid === curPl){ halt(); curId = ''; title = ''; err = ''; }
     pls = pls.filter(p => p !== L);
     L.it.forEach(id => { if(!pls.some(p => p.it.includes(id))) drop(id); });
@@ -2387,6 +2888,7 @@ const Music = (() => {
     if(want) play(curId);
   }
   // A starter playlist of long workout mixes, added once on the big screen. Deleting it keeps it gone.
+  // A phone with no saved data of its own keeps it to itself: saving it the usual way would stamp that phone's empty history as the newest and wipe the room's.
   const MIX = [['d8OL6m0ZblA',"Pop workout songs · 1 hour (Epidemic Pop)"],['MEkaqZecpUQ',"EDM mix · 1 hour (NCS)"],['JkNBJjWa1rY',"Motivational hip-hop · 1 hour (Epidemic Hip-Hop)"],['Ri5F0HRdl6s',"80s synth pop workout · 1 hour (Epidemic Arcade)"],['Ncu0A9dtieU',"EDM workout motivation · 1.5 hours (Epidemic Electronic)"],['nYlGzty0UFc',"Hard rock gym mix · 36 min (ft. ONLAP)"],['ld8nm6rcOm0',"Workout music mix · 72 min (Revive Music)"],['BLO6LRPMUp8',"Best of house · 46 min (NCS)"],['YfXIAnyGJKw',"Pop that gets faster, 110-128 BPM · 1 hour (Epidemic Pop)"],['ruTxmi65snM',"Hard electronic workout · 1 hour (Epidemic Electronic)"],['2JZY3ZtCUs4',"Best workout music · 64 min (Browney)"],['3fGxzB83vxg',"NCS gym workout mix · 56 min (Iron Workout Music)"]];
   const MIX_OLD = 'OPf0YbXqDm0 ru0K8uYEZWw oygrmJFKYZY 9HDEHj2yzew 4NRXx6U8ABQ gAjR4_CbPpQ 2zNSgSzhBfM ZaI2IlHwmgQ 7wtfhZwyrcc v2AC41dglnM btPJPFnesV4 oRdxUFDoQe0 Xn676-fLq7I 6JCLY0Rlx6Q lDK9QqIzhwk 9jK-NcRmVcw'.split(' ');   // the first batch: label music videos, which YouTube refuses to play inside other pages
   let seeded = Number(LS.get('pw.seed', 0)) >= 2;
@@ -2398,7 +2900,7 @@ const Music = (() => {
     if(!L){ if(pls.length >= 12) return; L = {id: 'pmix', n: 'Workout mixes', it: []}; pls.push(L); }
     else if(L.n === 'Workout mix') L.n = 'Workout mixes';
     MIX.forEach(([r, t]) => { const id = 'v' + r; if(!item(id)){ if(lib.length >= 100) return; lib.push({id, k: 'v', r, t}); } if(!L.it.includes(id)) L.it.push(id); });
-    if(JSON.stringify([lib, pls]) !== was) dirty = true;
+    if(JSON.stringify([lib, pls]) !== was){ if(dataT > 1) dirty = true; else { LS.set('pw.music', lib); LS.set('pw.pls', pls); } }
   }
   function setLib(a, p){
     if(Array.isArray(a)) lib = cleanLib(a);
@@ -2409,6 +2911,7 @@ const Music = (() => {
   /* the panel and the remote's strip */
   function sheet(on){
     const el = E.mu; if(el.classList.contains('sheet') === !!on) return;
+    mirDrop();
     if(on) document.body.appendChild(el); else $('#v-home').insertBefore(el, $('#v-home .sets'));
     el.classList.toggle('sheet', !!on); E['mu-x'].hidden = !on;
     if(on){ try{ el.scrollTop = 0; }catch(e){} }
@@ -2427,7 +2930,7 @@ const Music = (() => {
     setT(E['mu-note'], SCREEN
       ? (HTTP ? 'Pick a playlist, then paste a YouTube link or add audio files stored on this phone. They go into that playlist and stay for next time. The music turns itself down while the coach talks.'
         : 'This page is open as a file, so YouTube can’t play here. Pick a playlist and add audio files stored on this phone, or open this page from a web address to use YouTube links.')
-      : (ytOk ? 'Music plays on the big screen. Pick a playlist, then paste a YouTube link to add it. To use your own audio files, add them on the big screen under Music.'
+      : (ytOk ? 'Music plays on the big screen. Pick a playlist, then paste a YouTube link to add it. To use your own audio files, add them on the big screen under Music.' + (HTTP ? ' A YouTube video shows here too, without sound.' : '')
         : 'The big screen is open as a file, so YouTube can’t play there. Add audio files on that phone under Music, or open the Screen page from a web address to use YouTube links.'));
     E['pd-mu'].dataset.on = on && (line || lib.length) ? '1' : '0';
     setT(E['pd-mu-ttl'], line || 'Music');
@@ -2453,7 +2956,7 @@ const Music = (() => {
       });
       if(!rows.length){ const li = document.createElement('li'); li.className = 'mu-empty'; li.textContent = V.n + ' is empty.'; E['mu-list'].appendChild(li); }
     }
-    place();
+    place(); mirror();
   }
   function addLink(){
     const v = E['mu-url'].value.trim();
@@ -2510,8 +3013,8 @@ const Music = (() => {
   const c0 = item(curId); if(c0) title = label(c0); else curId = '';
   let dirty = SCREEN && lib.length > 0 && !pls.length;   // music saved before playlists existed: file it under the first one and say so
   tidy(); seed();
-  // Marked as done a little after loading, so a saved list arriving from the link in the first moments can't swallow it.
-  if(SCREEN && HTTP && !seeded) setTimeout(() => { seeded = true; LS.set('pw.seed', 2); }, 15000);
+  // Marked as done once this phone holds real saved data and a little time has passed, so a saved list arriving from the link in the first moments can't swallow it.
+  if(SCREEN && HTTP && !seeded){ const mark = () => { if(dataT > 1){ seeded = true; LS.set('pw.seed', 2); } else setTimeout(mark, 15000); }; setTimeout(mark, 15000); }
   if(SCREEN) restore();
   return {paint, place, duck, onArm, cmd, state, view, sheet, setLib, lib: () => lib, pls: () => pls, line: () => playing && mode === 'f' ? 'Music: ' + title.slice(0, 34) : ''};
 })();
@@ -2544,7 +3047,7 @@ async function keepAwake(video){
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState !== 'visible') return;
   if(ROLE === 'screen' && armed) keepAwake(true).then(paintNote);
-  if(ROLE === 'remote' && curView === 'pad') keepAwake(false);
+  if(ROLE === 'remote'){ padGrace(); if(curView === 'pad') keepAwake(false); }
 });
 
 let toastTimer = 0;
@@ -2563,7 +3066,16 @@ function weekTally(){
 }
 function saveData(publish){
   LS.set('pw.cfg', cfg); LS.set('pw.logs', logs); LS.set('pw.music', Music.lib()); LS.set('pw.pls', Music.pls());
-  if(publish && ROLE === 'screen'){ dataT = Date.now(); LS.set('pw.dataT', dataT); Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), music: Music.lib(), pls: Music.pls()}, true); }
+  if(publish && ROLE === 'screen'){ dataT = Date.now(); LS.set('pw.dataT', dataT); pubData(); }
+}
+const pubData = () => Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), music: Music.lib(), pls: Music.pls()}, true);
+// The big screen sends its saved settings and history every time it connects. One that has none of its own waits first, so whatever the room
+// already holds reaches it before it speaks, and then speaks with the lowest stamp there is, so real data always wins over its blank slate.
+let helloT = 0;
+function announce(){
+  clearTimeout(helloT);
+  if(dataT > 1){ pubData(); return; }
+  helloT = setTimeout(() => { if(dataT <= 1 && Link.online()){ dataT = 1; LS.set('pw.dataT', 1); pubData(); } }, 6000);
 }
 function applyCfg(o){
   const c = cleanCfg(o); let changed = false;
@@ -2607,7 +3119,10 @@ const Link = (() => {
   const online = () => clients.some(c => c.connected);
   return {start, pub, online};
 })();
-const screenLinked = () => scr.live && !!scr.st && Date.now() - scr.at < 9500;
+const screenLinked = () => scr.live && !!scr.st && Date.now() < scr.exp;
+// The pad stays up through a short gap in the link, so a missed heartbeat or a phone waking up doesn't bounce to the session list and back.
+const padOn = () => scr.live && !!scr.st && !!scr.st.on && (screenLinked() || Date.now() < scr.hold);
+function padGrace(){ const t = Date.now(); if(scr.live && scr.st && scr.st.on && t - scr.at < 1200000) scr.hold = Math.max(scr.hold, t + 20000); }
 const screenSt = () => screenLinked() ? scr.st : null;
 const remoteLinked = () => Date.now() - remoteAt < 9500;
 function paintLink(){
@@ -2617,9 +3132,122 @@ function paintLink(){
     setT(E['st-link'], Music.line() || (remoteLinked() ? 'Remote linked' : 'Tap screen to pause'));
   } else {
     if(screenLinked()){ s = 'on'; t = 'Big screen linked'; } else if(!Link.online()){ s = 'warn'; t = 'No connection'; } else t = 'Looking for the big screen';
-    E['pd-link'].dataset.s = s; setT(E['pd-link'], t);
+    E['pd-link'].dataset.s = s; setT(E['pd-link'], s === 'off' ? 'Reconnecting to the big screen' : t);
   }
   E['hm-link'].dataset.s = s; setT(E['hm-link'], t);
+  paintPair();
+}
+/* ---------- pairing: a banner until the two phones have met, and a QR code that hands the code over ---------- */
+function paintPair(){
+  if(!paired && (ROLE === 'screen' ? remoteLinked() : screenLinked())){ paired = true; LS.set('pw.paired', ROOM); }
+  if(E.pr.hidden !== paired){ E.pr.hidden = paired; fitHome(); }
+}
+function setupPair(){
+  const big = ROLE === 'screen'; let url = '';
+  if(/^https?:$/.test(location.protocol)){ try{ const u = new URL('Workout-Remote.html', location.href); u.search = ''; u.hash = 'room=' + ROOM; url = u.href; }catch(e){} }
+  const q = url ? qrPath(url) : null;
+  const draw = host => {
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('viewBox', '-4 -4 ' + (q.n + 8) + ' ' + (q.n + 8)); s.setAttribute('shape-rendering', 'crispEdges'); s.setAttribute('role', 'img');
+    s.setAttribute('aria-label', 'QR code that opens the remote with this pairing code');
+    p.setAttribute('d', q.d); s.appendChild(p); host.replaceChildren(s);
+  };
+  if(q){ draw(E['set-qr-el']); E['set-qr'].hidden = false; if(big){ draw(E['pr-qr']); E['pr-qr'].hidden = false; } }
+  setT(E['pr-h'], big ? 'Pair the remote' : 'Pair with the big screen');
+  setT(E['pr-a'], !big ? 'Open the Screen page on the projector phone or TV, then point this phone’s camera at the code it shows.'
+    : q ? 'Point the camera of the phone you’ll hold at this code. It opens the remote, already paired.' : 'Open the Remote page on the phone you’ll hold and type this pairing code under Settings.');
+  if(big){ const b = document.createElement('b'); b.textContent = ROOM; E['pr-b'].replaceChildren(q ? 'Or open the Remote page on that phone and type this pairing code under Settings: ' : 'Pairing code: ', b); }
+  else setT(E['pr-b'], 'Or copy the big screen’s pairing code into Settings on this phone.');
+  E['pr-x'].addEventListener('click', () => { paired = true; LS.set('pw.paired', ROOM); paintPair(); });
+  paintPair();
+}
+/* ---------- pairing: a QR code the other phone can scan (byte mode, level M, versions 1 to 9) ---------- */
+function qrPath(text){
+  const data = Array.from(new TextEncoder().encode(text));
+  // per version: error-correction codewords per block, blocks, data codewords in each, extra blocks holding one more
+  const T = [[10,1,16,0],[16,1,28,0],[26,1,44,0],[18,2,32,0],[24,2,43,0],[16,4,27,0],[18,4,31,0],[22,2,38,2],[22,3,36,2]];
+  let v = 0, cap = 0;
+  for(; v < T.length; v++){ cap = T[v][1] * T[v][2] + T[v][3] * (T[v][2] + 1); if(data.length + 2 <= cap) break; }
+  if(v === T.length) return null;
+  const [ecN, g1, dN, g2] = T[v++], n = 17 + 4 * v;
+  // mode, length, the bytes and the terminator land on a byte boundary; pad bytes fill the rest
+  const nib = [4, data.length >> 4, data.length & 15]; data.forEach(b => nib.push(b >> 4, b & 15)); nib.push(0);
+  const cw = []; for(let i = 0; i < nib.length; i += 2) cw.push(nib[i] << 4 | nib[i + 1]);
+  for(let i = 0; cw.length < cap; i++) cw.push(i % 2 ? 17 : 236);
+  // Reed-Solomon over GF(256)
+  const exp = new Uint8Array(512), log = new Uint8Array(256);
+  for(let i = 0, x = 1; i < 255; i++){ exp[i] = exp[i + 255] = x; log[x] = i; x <<= 1; if(x & 256) x ^= 285; }
+  const mul = (a, b) => a && b ? exp[log[a] + log[b]] : 0;
+  let gen = [1];
+  for(let i = 0; i < ecN; i++){ const nx = new Array(gen.length + 1).fill(0); gen.forEach((c, j) => { nx[j] ^= c; nx[j + 1] ^= mul(c, exp[i]); }); gen = nx; }
+  const blocks = [], ecs = [];
+  for(let b = 0, at = 0; b < g1 + g2; b++){
+    const len = dN + (b < g1 ? 0 : 1), blk = cw.slice(at, at + len), r = new Array(ecN).fill(0); at += len;
+    blk.forEach(d => { const f = d ^ r.shift(); r.push(0); if(f) for(let j = 1; j <= ecN; j++) r[j - 1] ^= mul(gen[j], f); });
+    blocks.push(blk); ecs.push(r);
+  }
+  const out = [];
+  for(let i = 0; i <= dN; i++) blocks.forEach(b => { if(i < b.length) out.push(b[i]); });
+  for(let i = 0; i < ecN; i++) ecs.forEach(r => out.push(r[i]));
+  // the grid: m = dark or light, fn = fixed pattern (never masked, never data)
+  const m = Array.from({length: n}, () => new Uint8Array(n)), fn = Array.from({length: n}, () => new Uint8Array(n));
+  const put = (x, y, on) => { if(x >= 0 && y >= 0 && x < n && y < n){ m[y][x] = on ? 1 : 0; fn[y][x] = 1; } };
+  [[3, 3], [n - 4, 3], [3, n - 4]].forEach(([cx, cy]) => { for(let dy = -4; dy <= 4; dy++) for(let dx = -4; dx <= 4; dx++){ const d = Math.max(Math.abs(dx), Math.abs(dy)); put(cx + dx, cy + dy, d !== 2 && d !== 4); } });
+  for(let i = 8; i < n - 8; i++){ put(i, 6, i % 2 === 0); put(6, i, i % 2 === 0); }
+  const al = v < 2 ? [] : v < 7 ? [6, n - 7] : [6, (n - 1) / 2, n - 7];
+  al.forEach(cy => al.forEach(cx => { if((cx === 6 && cy === 6) || (cx === 6 && cy === n - 7) || (cx === n - 7 && cy === 6)) return; for(let dy = -2; dy <= 2; dy++) for(let dx = -2; dx <= 2; dx++) put(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }));
+  const format = mask => {
+    let rem = mask; for(let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >> 9) * 1335);
+    const bits = (mask << 10 | rem) ^ 21522, bit = i => (bits >> i) & 1;
+    for(let i = 0; i <= 5; i++) put(8, i, bit(i));
+    put(8, 7, bit(6)); put(8, 8, bit(7)); put(7, 8, bit(8));
+    for(let i = 9; i < 15; i++) put(14 - i, 8, bit(i));
+    for(let i = 0; i < 8; i++) put(n - 1 - i, 8, bit(i));
+    for(let i = 8; i < 15; i++) put(8, n - 15 + i, bit(i));
+    put(8, n - 8, 1);
+  };
+  format(0);
+  if(v >= 7){
+    let rem = v; for(let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >> 11) * 7973);
+    const bits = v << 12 | rem;
+    for(let i = 0; i < 18; i++){ const a = n - 11 + i % 3, b = Math.floor(i / 3), on = (bits >> i) & 1; put(a, b, on); put(b, a, on); }
+  }
+  // data snakes up and down in two-module columns from the bottom right, skipping the timing column
+  let k = 0;
+  for(let right = n - 1; right >= 1; right -= 2){
+    if(right === 6) right = 5;
+    for(let j = 0; j < n; j++) for(let c = 0; c < 2; c++){
+      const x = right - c, y = ((right + 1) & 2) ? j : n - 1 - j;
+      if(!fn[y][x]){ m[y][x] = k < out.length * 8 ? (out[k >> 3] >> (7 - (k & 7))) & 1 : 0; k++; }
+    }
+  }
+  const MASK = [(x, y) => (x + y) % 2, (x, y) => y % 2, (x, y) => x % 3, (x, y) => (x + y) % 3, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2,
+    (x, y) => x * y % 2 + x * y % 3, (x, y) => (x * y % 2 + x * y % 3) % 2, (x, y) => ((x + y) % 2 + x * y % 3) % 2];
+  const flip = i => { for(let y = 0; y < n; y++) for(let x = 0; x < n; x++) if(!fn[y][x] && MASK[i](x, y) === 0) m[y][x] ^= 1; };
+  // the mask that leaves the fewest long runs, blocks, finder look-alikes and the most even balance
+  const score = () => {
+    let p = 0, dark = 0;
+    for(let a = 0; a < n; a++) for(let dir = 0; dir < 2; dir++){
+      let run = 0, last = -1, line = '';
+      for(let b = 0; b < n; b++){
+        const c = dir ? m[b][a] : m[a][b]; line += c;
+        if(c === last) run++; else { if(run >= 5) p += run - 2; run = 1; last = c; }
+      }
+      if(run >= 5) p += run - 2;
+      for(let i = 0; i + 11 <= n; i++){ const s = line.substr(i, 11); if(s === '10111010000' || s === '00001011101') p += 40; }
+    }
+    for(let y = 0; y < n; y++) for(let x = 0; x < n; x++){
+      dark += m[y][x];
+      if(x < n - 1 && y < n - 1 && m[y][x] === m[y][x + 1] && m[y][x] === m[y + 1][x] && m[y][x] === m[y + 1][x + 1]) p += 3;
+    }
+    return p + 10 * Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n));
+  };
+  let best = 0, low = Infinity;
+  for(let i = 0; i < 8; i++){ flip(i); format(i); const s = score(); if(s < low){ low = s; best = i; } flip(i); }
+  flip(best); format(best);
+  let d = '';
+  for(let y = 0; y < n; y++) for(let x = 0; x < n; x++){ if(!m[y][x]) continue; let w = 1; while(x + w < n && m[y][x + w]) w++; d += 'M' + x + ' ' + y + 'h' + w + 'v1h-' + w + 'z'; x += w; }
+  return {n, d};
 }
 function elapsed(){
   if(!run) return 0;
@@ -2645,40 +3273,46 @@ function pushState(){
   Link.pub('state', st, true);
 }
 function onState(m, retained){
-  if(m.gone){ if(scr.st && m.sid === scr.st.sid && !retained) scr.at = 0; return; }
+  // One relay can lose the Screen while the other still carries it, so "gone" only shortens the wait for the next heartbeat.
+  if(m.gone){ if(scr.st && m.sid === scr.st.sid && !retained){ const t = Date.now(); scr.exp = Math.min(scr.exp, t + 3500); scr.hold = Math.min(scr.hold, t + 20000); } return; }
   if(typeof m.v !== 'number' || typeof m.sid !== 'string') return;
   if(scr.st && m.sid === scr.st.sid && m.v <= scr.st.v) return;
   if(retained && scr.live) return;
-  scr.st = m; if(!retained){ scr.at = Date.now(); scr.live = true; }
+  // A second Screen page left open somewhere must not pull the remote off the one it is following.
+  if(scr.live && m.sid !== scr.st.sid && (screenLinked() ? scr.st.on || !m.on : !m.on && Date.now() < scr.hold)) return;
+  scr.st = m; if(!retained){ scr.at = Date.now(); scr.live = true; scr.exp = scr.at + 9500; scr.hold = m.on ? scr.at + 60000 : 0; }
   remoteTick();
 }
 
 /* ---------- characters: what the two of you wear on the finish screen ---------- */
-const PALN = ['Teal','Pink','Gold','Violet','Blue','Lime','Orange','White'];
-const KIT_SLOTS = [['Shirt', PALN], ['Trim', PALN], ['Head', ['Nothing','Headband','Cap','Beanie','Crown','Party hat','Bow','Cat ears']],
-  ['Eyes', ['Nothing','Glasses','Shades']], ['Neck', ['Nothing','Medal','Towel','Chain','Bow tie']], ['Wrists', ['Bare','Sweatbands']]];
+const KIT_SLOTS = FIGURE.wear;   // every slot of an outfit with the names of its choices; the first two are colours
 const KIT_ACTS = ['idle'].concat(FIGURE.acts('w'), FIGURE.acts('s'));
 let kitAct = 0, kitT0 = 0, kitMin = !!LS.get('pw.kitmin', false);   // folded away or not: each phone's own choice, never sent across
 // Hand the saved outfits to the figure and bring the buttons up to date.
 function dressKit(){
-  FIGURE.dress(0, cfg.k1); FIGURE.dress(1, cfg.k2);
+  FIGURE.names(cfg.p1, cfg.p2); FIGURE.dress(0, cfg.k1); FIGURE.dress(1, cfg.k2);
   const host = E['kit-cols'];
+  // Each slot is a row: a small arrow back to the one before, and the big button on to the next. Under them, a button for a whole random look.
   if(!host.firstChild) [1, 2].forEach(n => {
     const col = document.createElement('div'); col.className = 'kit-col'; col.appendChild(document.createElement('b'));
     KIT_SLOTS.forEach((s, i) => {
-      const b = document.createElement('button'), l = document.createElement('i'), v = document.createElement('span');
-      b.dataset.who = n; b.dataset.slot = i; l.textContent = s[0]; b.append(l, v); col.appendChild(b);
+      const row = document.createElement('div'), back = document.createElement('button'), b = document.createElement('button'), l = document.createElement('i'), v = document.createElement('span');
+      row.className = 'kit-row'; back.className = 'kit-back'; back.textContent = '‹'; back.dataset.d = '-1';
+      back.dataset.who = b.dataset.who = n; back.dataset.slot = b.dataset.slot = i; b.append(l, v); row.append(back, b); col.appendChild(row);
     });
-    host.appendChild(col);
+    const dice = document.createElement('button'); dice.className = 'kit-dice'; dice.dataset.who = n; dice.dataset.slot = 'all'; dice.textContent = 'Surprise me';
+    col.appendChild(dice); host.appendChild(col);
   });
   [1, 2].forEach(n => {
     const col = host.children[n - 1], parts = cfg['k' + n].split('.').map(Number), name = cfg['p' + n];
     setT(col.firstChild, name);
     KIT_SLOTS.forEach((s, i) => {
-      const b = col.children[i + 1], val = s[1][parts[i]];
+      const row = col.children[i + 1], b = row.lastChild, val = s[1][parts[i]], what = name + ', ' + s[0].toLowerCase();
+      setT(b.firstChild, i < 2 ? s[0] : s[0] + ' ' + parts[i] + '/' + (s[1].length - 1));
       setT(b.lastChild, val); b.style.setProperty('--sw', i < 2 ? FIGURE.pal[parts[i]] : 'transparent');
-      b.setAttribute('aria-label', name + ', ' + s[0].toLowerCase() + ': ' + val + '. Tap to change.');
+      b.setAttribute('aria-label', what + ': ' + val + '. Tap for the next one.'); row.firstChild.setAttribute('aria-label', what + ': back to the one before.');
     });
+    col.lastChild.setAttribute('aria-label', 'A surprise outfit for ' + name);
   });
 }
 function paintKit(ts){
@@ -2756,7 +3390,7 @@ function paintNote(){
     if(!armed) t = 'Tap once to arm sound and full screen.';
     else t = 'Sound is on. ' + (awake === 'on' ? 'The display will stay awake.' : awake === 'maybe' ? 'The display should stay awake. If it dims mid-session, raise the screen timeout.' : 'This browser can’t hold the display awake, so set the screen timeout to 30 minutes.') + ' Start here or from the remote. A clicker, keyboard or TV remote works too: OK or space pauses, arrows skip and go back.';
   } else if(!Link.online()) t = 'This phone can’t reach the relay. Check that it’s online.';
-  else if(!screenLinked()) t = 'Open the Screen file on the projector phone or TV. The Start buttons unlock when it shows up. Both files need the same pairing code.';
+  else if(!screenLinked()) t = 'Open the Screen page on the projector phone or TV. The Start buttons unlock when it shows up. If it never does, scan the code under Settings on the big screen with this phone, or copy its pairing code into Settings here.';
   else if(!scr.st.armed) t = 'Big screen found. Tap it once to arm sound and full screen.';
   else t = 'Start a session and it plays on the big screen. Pause, skip and back stay on this phone.';
   setT(E['hm-note'], t);
@@ -2775,7 +3409,9 @@ function flush(){
 }
 function remoteTick(){
   if(ROLE !== 'remote') return;
-  const st = screenSt();
+  const now = Date.now();
+  if(remoteTick.at && now - remoteTick.at > 2000) padGrace();   // this phone was asleep: give the link a moment to come back
+  remoteTick.at = now;
   if(pending){
     if(scr.st && scr.st.ack === pending.c.id) pending = null;
     else if(Date.now() - pending.at > 900){ if(pending.tries >= 3){ pending = null; toast('The big screen didn’t answer. Check that it’s open and online.'); } else flush(); }
@@ -2783,9 +3419,10 @@ function remoteTick(){
   const was = curView, linked = screenLinked();
   showView();
   if(curView === 'home' && (was !== 'home' || linked !== remoteTick.linked)){ remoteTick.linked = linked; renderHome(); }
-  E['v-pad'].classList.toggle('busy', !!pending);
+  E['v-pad'].classList.toggle('busy', !!pending || (curView === 'pad' && !linked));
   Music.paint();
   if(curView !== 'pad' && wl && !pending){ try{ wl.release(); }catch(e){} wl = null; }
+  const st = scr.st;
   if(curView !== 'pad' || !st) return;
   E['v-pad'].dataset.phase = own(PHC, st.k) && st.k !== 'done' ? st.k : 'rest';
   setT(E['pd-ttl'], str(st.ttl)); setT(E['pd-phase'], str(st.lab)); setT(E['pd-name'], str(st.nm));
@@ -3121,7 +3758,7 @@ function figFrame(){
 function showView(){
   let v;
   if(ROLE === 'screen') v = (run || done) ? 'stage' : 'home';
-  else v = (screenSt() && scr.st.on) ? 'pad' : 'home';
+  else v = padOn() ? 'pad' : 'home';
   if(v !== curView){
     curView = v; document.body.dataset.view = v; Music.sheet(false);
     ['home','stage','pad'].forEach(id => { document.getElementById('v-' + id).hidden = id !== v; });
@@ -3165,8 +3802,11 @@ document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e
 }));
 E['kit-cols'].addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
-  const k = 'k' + b.dataset.who, i = Number(b.dataset.slot), parts = cfg[k].split('.').map(Number), patch = {};
-  parts[i] = (parts[i] + 1) % KIT_SLOTS[i][1].length; patch[k] = parts.join('.');
+  const k = 'k' + b.dataset.who, parts = cfg[k].split('.').map(Number), patch = {};
+  // Surprise me: any colours, and each other slot left bare one time in four so the look can breathe.
+  if(b.dataset.slot === 'all') KIT_SLOTS.forEach((s, i) => { parts[i] = i > 1 && Math.random() < .25 ? 0 : Math.floor(Math.random() * s[1].length); });
+  else { const i = Number(b.dataset.slot), n = KIT_SLOTS[i][1].length; parts[i] = (parts[i] + (b.dataset.d ? n - 1 : 1)) % n; }
+  patch[k] = parts.join('.');
   if(!applyCfg(patch)) return;
   saveData(true);
   if(ROLE === 'remote' && screenLinked()){
@@ -3186,10 +3826,11 @@ $('#nm-save').addEventListener('click', () => {
   renderHome(); toast('Names saved.');
 });
 $('#pair-save').addEventListener('click', () => {
-  const v = E['pair-code'].value.trim().replace(/[^a-z0-9-]/gi, '').slice(0, 24);
+  const v = roomOf(E['pair-code'].value);
   if(v.length < 4){ toast('Use at least 4 letters or numbers.'); return; }
   LS.set('pw.room', v);
-  if(LS.get('pw.room', '') !== v){ toast('This browser can’t save the code. The built-in one stays in use.'); return; }
+  if(ROLE === 'remote' && v !== ROOM) LS.set('pw.dataT', 0);   // the new room's settings and history replace the ones held here
+  if(roomOf(LS.get('pw.room', '')) !== v){ try{ location.hash = 'room=' + v; }catch(e){} }   // this browser can't save it: the address carries it instead
   location.reload();
 });
 E['v-stage'].addEventListener('click', e => {
@@ -3211,10 +3852,11 @@ document.addEventListener('keydown', e => {
   else if(k === 'ArrowRight' || k === 'PageDown' || k === 'n' || k === 'MediaTrackNext'){ e.preventDefault(); gotoStep(run.idx + 1); }
   else if(k === 'ArrowLeft' || k === 'PageUp' || k === 'p' || k === 'MediaTrackPrevious'){ e.preventDefault(); back(); }
 });
-E['pd-pause'].addEventListener('click', () => { const st = screenSt(); if(st) send('pause', {p: st.p ? 0 : 1}); });
-$('#pd-back').addEventListener('click', () => { const st = screenSt(); if(st) send('back', {from: st.i}); });
-$('#pd-skip').addEventListener('click', () => { const st = screenSt(); if(st) send('next', {from: st.i}); });
-$('#pd-plus').addEventListener('click', () => { const st = screenSt(); if(st) send('ext', {from: st.i}); });
+const padSt = () => { const st = screenSt(); if(!st) toast('Reconnecting to the big screen. Try again in a moment.'); return st; };
+E['pd-pause'].addEventListener('click', () => { const st = padSt(); if(st) send('pause', {p: st.p ? 0 : 1}); });
+$('#pd-back').addEventListener('click', () => { const st = padSt(); if(st) send('back', {from: st.i}); });
+$('#pd-skip').addEventListener('click', () => { const st = padSt(); if(st) send('next', {from: st.i}); });
+$('#pd-plus').addEventListener('click', () => { const st = padSt(); if(st) send('ext', {from: st.i}); });
 E['pd-end'].addEventListener('click', () => {
   const b = E['pd-end'];
   if(b.dataset.arm === '1'){ clearTimeout(endArm); b.dataset.arm = '0'; b.textContent = 'End session'; send('end'); return; }
@@ -3224,7 +3866,7 @@ E['pd-end'].addEventListener('click', () => {
 
 let hiFirst = true;
 Link.start(ROLE === 'screen' ? {
-  up: () => { pushState(); if(dataT) Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), music: Music.lib(), pls: Music.pls()}, true); paintLink(); if(curView === 'home') paintNote(); },
+  up: () => { pushState(); announce(); paintLink(); if(curView === 'home') paintNote(); },
   down: () => { paintLink(); },
   cmd: m => handleCmd(m),
   hi: m => { const was = remoteLinked(); remoteAt = Date.now(); if(m.n || !was){ pushState(); paintLink(); } },
@@ -3244,7 +3886,7 @@ if(ROLE === 'remote'){
   requestAnimationFrame(figFrame);
 }
 requestAnimationFrame(thumbFrame);
-dressKit(); showView(); renderHome();
+setupPair(); dressKit(); showView(); renderHome();
 window.__pw = {build, SESS, voice: Voice.stats, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
 })();
 </script>
