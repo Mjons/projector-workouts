@@ -196,6 +196,15 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .mu-tools{display:flex;flex-wrap:wrap;gap:8px}
 .mu-tools button{min-height:44px;padding:0 16px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:600 .95rem var(--body)}
 .mu-tools button[aria-pressed="true"]{background:var(--text);color:var(--ink);border-color:transparent}
+.mu-tools:empty,.mu-tools:not(:has(button:not([hidden]))){display:none}
+.mu-pls{display:flex;flex-wrap:wrap;gap:8px}
+.mu-pl{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:99px;background:var(--ink);border:1px solid var(--line);font:600 .95rem var(--body);color:var(--muted)}
+.mu-pl[aria-pressed="true"]{background:var(--text);color:var(--ink);border-color:transparent}
+.mu-pl[data-on="1"]::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 1px var(--ink)}
+.mu-pl[data-pl="+"]{border-style:dashed}
+.mu.sheet .mu-pl:not([aria-pressed="true"]){background:var(--panel)}
+#mu-pldel{color:var(--muted)} #mu-pldel[data-arm="1"]{background:var(--ember);color:var(--ink);border-color:transparent}
+.mu-list .mu-empty{display:block;padding:6px 2px;color:var(--muted)}
 .mu-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .mu-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
 .mu-it{display:grid;gap:3px;align-content:center;text-align:left;min-height:54px;padding:8px 14px;border-radius:12px;background:var(--ink);border:1px solid var(--line)}
@@ -251,10 +260,14 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
     <p class="mu-sub" id="mu-sub"></p>
     <div class="mu-slot" id="mu-slot" hidden></div>
     <div class="mu-keys" role="group" aria-label="Music controls"><button data-mu="vd" aria-label="Music quieter">Vol −</button><button data-mu="pv" aria-label="Previous track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.6v14H6zM19.5 5v14L9.6 12z"/></svg></button><button class="mu-pp" data-mu="pp" aria-label="Play or pause music"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5v15L19.5 12z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg></button><button data-mu="nx" aria-label="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5H18v14h-2.6zM4.5 5v14l9.9-7z"/></svg></button><button data-mu="vu" aria-label="Music louder">Vol +</button></div>
+    <div class="mu-pls" id="mu-pls" role="group" aria-label="Playlists"></div>
+    <div class="pair mu-add" id="mu-new" hidden><input id="mu-name" type="text" autocomplete="off" maxlength="24" placeholder="Playlist name" aria-label="New playlist name"><button id="mu-mk">Create</button></div>
+    <div class="mu-tools"><button id="mu-plgo">Play</button><button id="mu-sh" aria-pressed="false">Shuffle</button></div>
     <div class="pair mu-add" id="mu-add"><input id="mu-url" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="400" placeholder="Paste a YouTube link" aria-label="YouTube link"><button id="mu-go">Add</button></div>
-    <div class="mu-tools"><button id="mu-paste" hidden>Paste from clipboard</button><button id="mu-files" hidden>Add files from this phone</button><button id="mu-sh" aria-pressed="false">Shuffle</button></div>
+    <div class="mu-tools"><button id="mu-paste" hidden>Paste from clipboard</button><button id="mu-files" hidden>Add files from this phone</button></div>
     <input id="mu-file" type="file" accept="audio/*" multiple hidden>
-    <ul class="mu-list" id="mu-list" aria-label="Saved music"></ul>
+    <ul class="mu-list" id="mu-list" aria-label="Tracks in this playlist"></ul>
+    <div class="mu-tools"><button id="mu-pldel" data-arm="0" hidden>Delete playlist</button></div>
     <p class="note" id="mu-note"></p>
   </section>
   <section class="sets" aria-label="Settings">
@@ -1681,7 +1694,7 @@ const E = {};
 ['arm','toast','hm-role','hm-link','hm-week','hm-note','hm-tiles','hm-prev','pv-tag','pv-title','pv-sub','pv-gear','pv-blocks','pv-go','pair-code','nm-1','nm-2','st-fig','st-cv2','st-tag1','st-tag2','pd-share',
  'v-stage','st-where','st-total','st-bar','st-fill','st-main','st-left','st-phase','st-name','st-cue','st-easy','st-hard','st-pair','st-arc','st-time','st-next','st-link','st-over','st-cv','st-view','st-clock',
  'v-pad','pd-link','pd-ttl','pd-phase','pd-name','pd-time','pd-ctx','pd-fill','pd-next','pd-pause','pd-end',
- 'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','pd-mu','pd-mu-open','pd-mu-ttl'].forEach(id => { E[id] = document.getElementById(id); });
+ 'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','mu-pls','mu-new','mu-name','mu-mk','mu-plgo','mu-pldel','pd-mu','pd-mu-open','pd-mu-ttl'].forEach(id => { E[id] = document.getElementById(id); });
 const RING = 289.03;
 
 let curView = '', armed = false, awake = 'off';
@@ -1792,12 +1805,23 @@ const Voice = (() => {
 const cleanLib = a => {
   const out = [], ids = new Set();
   (Array.isArray(a) ? a : []).forEach(o => {
-    if(!o || typeof o !== 'object' || typeof o.id !== 'string' || ids.has(o.id) || out.length >= 60) return;
+    if(!o || typeof o !== 'object' || typeof o.id !== 'string' || ids.has(o.id) || out.length >= 100) return;
     const k = o.k, r = typeof o.r === 'string' ? o.r : '';
     if(k === 'v'){ if(!/^[\w-]{11}$/.test(r) || o.id !== 'v' + r) return; }
     else if(k === 'l'){ if(!/^[\w-]{12,64}$/.test(r) || o.id !== 'l' + r) return; }
     else if(k !== 'f' || !/^f[a-z0-9]{1,20}$/.test(o.id)) return;
     ids.add(o.id); out.push({id: o.id, k, r: k === 'f' ? '' : r, t: typeof o.t === 'string' ? o.t.slice(0, 70) : ''});
+  });
+  return out;
+};
+/* Playlists are named lists of track ids. A track can sit in several. */
+const cleanPls = (a, lib) => {
+  const out = [], ids = new Set(), have = new Set(lib.map(x => x.id));
+  (Array.isArray(a) ? a : []).forEach(o => {
+    if(!o || typeof o !== 'object' || typeof o.id !== 'string' || !/^p[a-z0-9]{1,12}$/.test(o.id) || ids.has(o.id) || out.length >= 12) return;
+    const n = (typeof o.n === 'string' ? o.n : '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Playlist', seen = new Set(), it = [];
+    (Array.isArray(o.it) ? o.it : []).forEach(id => { if(typeof id === 'string' && have.has(id) && !seen.has(id)){ seen.add(id); it.push(id); } });
+    ids.add(o.id); out.push({id: o.id, n, it});
   });
   return out;
 };
@@ -1818,8 +1842,9 @@ const Music = (() => {
   const SCREEN = ROLE === 'screen', HTTP = /^https?:$/.test(location.protocol);
   const NOWEB = 'YouTube only plays when the Screen page is opened from a web address, not from a file. Audio files added on that phone still work.';
   const sv = LS.get('pw.mu', null) || {};
-  let lib = cleanLib(LS.get('pw.music', []));
+  let lib = cleanLib(LS.get('pw.music', [])), pls = cleanPls(LS.get('pw.pls', []), lib);
   let vol = typeof sv.vol === 'number' ? Math.max(0, Math.min(100, Math.round(sv.vol))) : 60, shuf = !!sv.sh, curId = typeof sv.id === 'string' ? sv.id : '';
+  let curPl = typeof sv.pl === 'string' ? sv.pl : '', viewPl = String(LS.get('pw.mupl', '') || ''), newPl = '', newAt = 0, delArm = 0;
   let mode = '', playing = false, title = '', err = '', errN = 0, want = false, fails = 0;
   let yt = null, ytReady = false, ytAsked = false, ytThen = null, fresh = false;
   let audio = null, url = '', db = null, filesReady = false; const files = new Map();
@@ -1828,9 +1853,22 @@ const Music = (() => {
 
   const item = id => lib.find(x => x.id === id) || null;
   const label = x => x.t || (x.k === 'l' ? 'YouTube playlist' : x.k === 'v' ? 'YouTube video' : 'Audio file');
-  const state = () => ({p: playing ? 1 : 0, t: title, id: curId, v: vol, sh: shuf ? 1 : 0, e: err, en: errN, yt: HTTP ? 1 : 0});
+  const list = id => pls.find(p => p.id === id) || null;
+  const holds = (pid, id) => { const L = list(pid); return !!L && L.it.includes(id); };
+  const shown = () => list(viewPl) || pls[0];
+  // Which playlist a track plays in: the one asked for, else the one already playing, else the first that has it.
+  const home = (id, pref) => holds(pref, id) ? pref : holds(curPl, id) ? curPl : (pls.find(p => p.it.includes(id)) || pls[0]).id;
+  // There is always a playlist to add to, and every track sits in at least one.
+  function tidy(){
+    if(!pls.length) pls.push({id: 'p0', n: 'My music', it: []});
+    const used = new Set(); pls.forEach(p => { p.it = p.it.filter(id => item(id)); p.it.forEach(id => used.add(id)); });
+    lib.forEach(x => { if(!used.has(x.id)) pls[0].it.push(x.id); });
+    if(!list(curPl) || (curId && !holds(curPl, curId))) curPl = home(curId, curPl);
+    if(!list(viewPl) && !(viewPl === newPl && Date.now() - newAt < 6000)) viewPl = curPl;
+  }
+  const state = () => ({p: playing ? 1 : 0, t: title, id: curId, pl: curPl, v: vol, sh: shuf ? 1 : 0, e: err, en: errN, yt: HTTP ? 1 : 0});
   const view = () => { if(SCREEN) return state(); const st = screenSt(); return st && st.mu && typeof st.mu === 'object' ? st.mu : null; };
-  const keep = () => LS.set('pw.mu', {id: curId, vol, sh: shuf ? 1 : 0});
+  const keep = () => LS.set('pw.mu', {id: curId, pl: curPl, vol, sh: shuf ? 1 : 0});
   function changed(){ paint(); if(SCREEN){ pushState(); paintLink(); } }
   function saveLib(){ sig = ''; saveData(true); paint(); }
   function warn(msg){ err = msg; errN++; toast(msg); changed(); }
@@ -1901,7 +1939,7 @@ const Music = (() => {
       fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(page)).then(r => r.ok ? r.json() : null).then(j => {
         const t = j && typeof j.title === 'string' ? j.title.trim().slice(0, 70) : '', x = item(it.id);
         if(!t || !x || x.t) return;
-        x.t = t; if(curId === x.id && !playing) title = t;
+        x.t = t; if(curId === x.id && (!playing || title === label({k: x.k, t: ''}))) title = t;
         saveLib(); changed();
       }).catch(() => {});
     }catch(e){}
@@ -1933,18 +1971,19 @@ const Music = (() => {
   }
   const hash = s => { let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   const nameOf = f => String((f && f.name) || '').replace(/\.[^.]+$/, '').replace(/_+/g, ' ').trim().slice(0, 70) || 'Audio file';
-  function addFiles(list){
-    let first = '', n = 0;
-    Array.from(list || []).forEach(f => {
+  function addFiles(picked){
+    let first = '', n = 0; const L = shown();
+    Array.from(picked || []).forEach(f => {
       if(!f || !(/^audio\//.test(f.type) || /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|weba)$/i.test(f.name || ''))) return;
       const id = 'f' + hash(f.name + '|' + f.size);
-      if(!item(id)){ if(lib.length >= 60) return; lib.push({id, k: 'f', r: '', t: nameOf(f)}); }
+      if(!item(id)){ if(lib.length >= 100) return; lib.push({id, k: 'f', r: '', t: nameOf(f)}); }
+      if(!L.it.includes(id)) L.it.push(id);
       files.set(id, f); try{ if(db) db.transaction('files', 'readwrite').objectStore('files').put(f, id); }catch(e){}
       first = first || id; n++;
     });
-    if(!n){ warn('None of those were audio files, or the list is full.'); return; }
-    saveLib(); toast(n + (n === 1 ? ' file' : ' files') + ' added' + (db ? '.' : '. This browser can’t keep them, so add them again after a reload.'));
-    if(!playing) play(first);
+    if(!n){ warn('None of those were audio files, or the music list is full.'); return; }
+    saveLib(); toast(n + (n === 1 ? ' file' : ' files') + ' added to ' + L.n + (db ? '.' : '. This browser can’t keep them, so add them again after a reload.'));
+    if(!playing) play(first, L.id);
   }
   function openDb(){
     return new Promise(res => { try{ const q = indexedDB.open('pw-music', 1); q.onupgradeneeded = () => { q.result.createObjectStore('files'); }; q.onsuccess = () => res(q.result); q.onerror = q.onblocked = () => res(null); }catch(e){ res(null); } });
@@ -1958,30 +1997,56 @@ const Music = (() => {
   }
   // The files on this phone decide which file entries exist; the rest of the list comes from wherever it was saved.
   function sync(){
-    if(!SCREEN || !filesReady){ paint(); return; }
-    const before = JSON.stringify(lib);
+    if(!SCREEN || !filesReady){ tidy(); sig = ''; paint(); return; }
+    const before = JSON.stringify([lib, pls]);
     lib = lib.filter(x => x.k !== 'f' || files.has(x.id));
-    files.forEach((f, id) => { if(!item(id) && lib.length < 60 && /^f[a-z0-9]{1,20}$/.test(id)) lib.push({id, k: 'f', r: '', t: nameOf(f)}); });
-    if(JSON.stringify(lib) !== before) saveLib(); else paint();
+    files.forEach((f, id) => { if(!item(id) && lib.length < 100 && /^f[a-z0-9]{1,20}$/.test(id)) lib.push({id, k: 'f', r: '', t: nameOf(f)}); });
+    tidy();
+    if(dirty || JSON.stringify([lib, pls]) !== before){ dirty = false; saveLib(); } else { sig = ''; paint(); }
   }
 
   /* transport */
-  function play(id){
-    const it = item(id) || item(curId) || lib[0];
+  const playable = x => !!x && (x.k === 'f' ? files.has(x.id) : HTTP);
+  function play(id, pl){
+    const it = item(id) || item(curId) || item((list(curPl) || pls[0]).it[0]) || lib[0];
     if(!it){ warn(HTTP ? 'Add a YouTube link or some audio files first.' : 'Add some audio files on the big screen first.'); return; }
-    curId = it.id; keep();
+    curId = it.id; curPl = home(it.id, pl); keep();
     if(!armed){ want = true; title = label(it); fail('Tap the big screen once to turn on sound.'); return; }
-    want = false; err = '';
+    want = false; err = ''; playing = false;   // true again once sound is really coming out
     if(it.k === 'f') playFile(it); else playYt(it);
     changed();
   }
+  // Next and previous stay inside the playlist that is playing.
   function advance(dir){
-    const pool = lib.filter(x => x.k === 'f' ? files.has(x.id) : HTTP);
+    const pool = (list(curPl) || pls[0]).it.map(item).filter(playable);
     if(!pool.length){ setPlaying(false); return; }
     const j = pool.findIndex(x => x.id === curId); let nx;
     if(shuf && pool.length > 2){ do { nx = pool[Math.floor(Math.random() * pool.length)]; } while(nx.id === curId); }
     else nx = pool[((j < 0 ? (dir > 0 ? -1 : 0) : j) + dir + pool.length) % pool.length];
-    play(nx.id);
+    play(nx.id, curPl);
+  }
+  function plPlay(pid){
+    const L = list(pid); if(!L) return;
+    const pool = L.it.map(item).filter(playable);
+    if(!pool.length){ warn(L.it.length ? 'Nothing in ' + L.n + ' can play on the big screen right now.' : L.n + ' is empty. Add something to it first.'); return; }
+    play(pool[shuf ? Math.floor(Math.random() * pool.length) : 0].id, L.id);
+  }
+  function plNew(id, n){
+    if(typeof id !== 'string' || !/^p[a-z0-9]{1,12}$/.test(id) || list(id)) return;
+    if(pls.length >= 12){ warn('That’s the most playlists this holds. Delete one first.'); return; }
+    pls.push({id, n: String(n || '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Playlist', it: []}); saveLib();
+  }
+  function drop(id){
+    const it = item(id); lib = lib.filter(x => x.id !== id);
+    if(it && it.k === 'f'){ files.delete(id); try{ if(db) db.transaction('files', 'readwrite').objectStore('files').delete(id); }catch(e){} }
+  }
+  function plDel(pid){
+    const L = list(pid); if(!L) return;
+    if(pls.length < 2){ warn('Keep at least one playlist.'); return; }
+    if(pid === curPl){ halt(); curId = ''; title = ''; err = ''; }
+    pls = pls.filter(p => p !== L);
+    L.it.forEach(id => { if(!pls.some(p => p.it.includes(id))) drop(id); });
+    tidy(); keep(); saveLib(); changed();
   }
   function step(dir){
     const it = item(curId);
@@ -2007,29 +2072,34 @@ const Music = (() => {
     if(mode === 'y' && ytReady && (item(curId) || {}).k === 'l'){ try{ yt.setShuffle(shuf); }catch(e){} }
     changed();
   }
-  function add(u){
+  function add(u, pl){
     const p = parseYt(u); if(!p){ warn('That doesn’t look like a YouTube link.'); return; }
     if(!HTTP){ warn(NOWEB); return; }
-    const id = p.k + p.r;
-    if(!item(id)){
-      if(lib.length >= 60){ warn('The music list is full. Remove something first.'); return; }
-      const it = {id, k: p.k, r: p.r, t: ''}; lib.push(it); saveLib(); lookup(it);
+    const id = p.k + p.r, L = list(pl) || pls[0]; let it = item(id);
+    if(!it){
+      if(lib.length >= 100){ warn('The music list is full. Remove something first.'); return; }
+      it = {id, k: p.k, r: p.r, t: ''}; lib.push(it); lookup(it);
     }
-    play(id);
+    if(!L.it.includes(id)){ L.it.push(id); saveLib(); }
+    play(id, L.id);
   }
-  function del(id){
-    const it = item(id); if(!it) return;
-    if(id === curId){ halt(); curId = ''; title = ''; err = ''; keep(); }
-    lib = lib.filter(x => x.id !== id);
-    if(it.k === 'f'){ files.delete(id); try{ if(db) db.transaction('files', 'readwrite').objectStore('files').delete(id); }catch(e){} }
+  // Removing takes a track out of one playlist; it is forgotten once no playlist has it.
+  function del(id, pl){
+    const L = list(pl); if(!L || !item(id) || !L.it.includes(id)) return;
+    L.it = L.it.filter(x => x !== id);
+    if(id === curId && L.id === curPl){ halt(); curId = ''; title = ''; err = ''; keep(); }
+    if(!pls.some(p => p.it.includes(id))) drop(id);
     saveLib(); changed();
   }
   function cmd(c){
     if(!SCREEN || !c) return;
     const a = c.a;
-    if(a === 'add') add(typeof c.u === 'string' ? c.u : '');
-    else if(a === 'play'){ if(typeof c.id === 'string' && item(c.id)) play(c.id); }
-    else if(a === 'del'){ if(typeof c.id === 'string') del(c.id); }
+    if(a === 'add') add(typeof c.u === 'string' ? c.u : '', c.pl);
+    else if(a === 'play'){ if(typeof c.id === 'string' && item(c.id)) play(c.id, c.pl); }
+    else if(a === 'del'){ if(typeof c.id === 'string') del(c.id, c.pl); }
+    else if(a === 'plnew') plNew(c.id, c.n);
+    else if(a === 'pldel') plDel(c.id);
+    else if(a === 'plplay') plPlay(c.id);
     else if(a === 'tog') toggle();
     else if(a === 'next') step(1);
     else if(a === 'prev') step(-1);
@@ -2049,7 +2119,11 @@ const Music = (() => {
     try{ const a = player(); if(!url){ a.volume = 0; a.src = silence(); const p = a.play(); if(p && p.catch) p.catch(() => {}); } }catch(e){}
     if(want) play(curId);
   }
-  function setLib(a){ lib = cleanLib(a); sig = ''; if(!SCREEN) LS.set('pw.music', lib); sync(); }
+  function setLib(a, p){
+    if(Array.isArray(a)) lib = cleanLib(a);
+    pls = cleanPls(Array.isArray(p) ? p : pls, lib);
+    sync(); if(!SCREEN){ LS.set('pw.music', lib); LS.set('pw.pls', pls); }
+  }
 
   /* the panel and the remote's strip */
   function sheet(on){
@@ -2063,29 +2137,40 @@ const Music = (() => {
     const m = view(), on = !!m, cur = on && typeof m.id === 'string' ? item(m.id) : null;
     const ttl = on ? (str(m.t) || (cur ? label(cur) : '')) : '', line = ttl ? (m.p ? 'Playing: ' : 'Paused: ') + ttl : '';
     setT(E['mu-now'], !on ? 'Music plays on the big screen once it is linked.' : line || (lib.length ? 'Pick something from the list.' : 'No music yet.'));
-    setT(E['mu-sub'], on ? (m.e && !m.p ? str(m.e) : 'Volume ' + (Number(m.v) || 0) + '%') : '');
+    const from = on && ttl ? list(m.pl) : null, V = shown();
+    setT(E['mu-sub'], on ? (m.e && !m.p ? str(m.e) : 'Volume ' + (Number(m.v) || 0) + '%' + (from ? ' · from ' + from.n : '')) : '');
     document.querySelectorAll('.mu-pp').forEach(b => { b.dataset.p = on && m.p ? '1' : '0'; });
     E['mu-sh'].setAttribute('aria-pressed', String(!!(on && m.sh)));
     const ytOk = SCREEN ? HTTP : !(on && m.yt === 0);
     E['mu-add'].hidden = !ytOk; E['mu-paste'].hidden = !ytOk || !canPaste; E['mu-files'].hidden = !SCREEN;
     setT(E['mu-note'], SCREEN
-      ? (HTTP ? 'Paste a YouTube video or playlist link, here or on the remote, or add audio files stored on this phone. Everything stays in the list for next time, and the music turns itself down while the coach talks.'
-        : 'This page is open as a file, so YouTube can’t play here. Add audio files stored on this phone, or open this page from a web address to use YouTube links.')
-      : (ytOk ? 'Music plays on the big screen. Paste a YouTube video or playlist link and it stays in the list for next time. To use your own audio files, add them on the big screen under Music.'
+      ? (HTTP ? 'Pick a playlist, then paste a YouTube link or add audio files stored on this phone. They go into that playlist and stay for next time. The music turns itself down while the coach talks.'
+        : 'This page is open as a file, so YouTube can’t play here. Pick a playlist and add audio files stored on this phone, or open this page from a web address to use YouTube links.')
+      : (ytOk ? 'Music plays on the big screen. Pick a playlist, then paste a YouTube link to add it. To use your own audio files, add them on the big screen under Music.'
         : 'The big screen is open as a file, so YouTube can’t play there. Add audio files on that phone under Music, or open the Screen page from a web address to use YouTube links.'));
     E['pd-mu'].dataset.on = on && (line || lib.length) ? '1' : '0';
     setT(E['pd-mu-ttl'], line || 'Music');
+    setT(E['mu-plgo'], 'Play ' + V.n); E['mu-pldel'].hidden = pls.length < 2;
+    if(E['mu-pldel'].dataset.arm !== '1') setT(E['mu-pldel'], 'Delete ' + V.n);
     if(!SCREEN && on){ if(lastEn !== null && m.en !== lastEn && m.e) toast(str(m.e)); lastEn = m.en; }
-    const s = JSON.stringify([lib, on ? m.id : 0]);
+    const s = JSON.stringify([lib, pls, V.id, on ? m.id : 0, on ? m.pl : 0]);
     if(s !== sig){
-      sig = s; E['mu-list'].replaceChildren();
-      lib.forEach(x => {
+      sig = s; E['mu-pls'].replaceChildren(); E['mu-list'].replaceChildren();
+      pls.forEach(p => {
+        const b = document.createElement('button'); b.className = 'mu-pl'; b.dataset.pl = p.id; b.textContent = p.n;
+        b.setAttribute('aria-pressed', String(p === V)); if(on && ttl && m.pl === p.id) b.dataset.on = '1';
+        E['mu-pls'].appendChild(b);
+      });
+      const nb = document.createElement('button'); nb.className = 'mu-pl'; nb.dataset.pl = '+'; nb.textContent = '+ New playlist'; E['mu-pls'].appendChild(nb);
+      const rows = V.it.map(item).filter(Boolean);
+      rows.forEach(x => {
         const li = document.createElement('li'), b = document.createElement('button'), i = document.createElement('i'), t = document.createElement('b'), r = document.createElement('button');
-        b.className = 'mu-it'; b.dataset.id = x.id; if(on && m.id === x.id) b.setAttribute('aria-current', 'true');
+        b.className = 'mu-it'; b.dataset.id = x.id; if(on && m.id === x.id && m.pl === V.id) b.setAttribute('aria-current', 'true');
         i.textContent = x.k === 'l' ? 'YouTube playlist' : x.k === 'v' ? 'YouTube' : 'File on the screen phone'; t.textContent = label(x); b.append(i, t);
-        r.className = 'mu-rm'; r.dataset.id = x.id; r.setAttribute('aria-label', 'Remove ' + label(x)); r.textContent = '×';
+        r.className = 'mu-rm'; r.dataset.id = x.id; r.setAttribute('aria-label', 'Remove ' + label(x) + ' from ' + V.n); r.textContent = '×';
         li.append(b, r); E['mu-list'].appendChild(li);
       });
+      if(!rows.length){ const li = document.createElement('li'); li.className = 'mu-empty'; li.textContent = V.n + ' is empty.'; E['mu-list'].appendChild(li); }
     }
     place();
   }
@@ -2093,8 +2178,33 @@ const Music = (() => {
     const v = E['mu-url'].value.trim();
     if(!v){ toast('Paste a YouTube link first.'); return; }
     if(!parseYt(v)){ toast('That doesn’t look like a YouTube link.'); return; }
-    E['mu-url'].value = ''; E['mu-url'].blur(); act('add', {u: v});
+    E['mu-url'].value = ''; E['mu-url'].blur(); act('add', {u: v, pl: shown().id});
   }
+  function look(pid){ viewPl = pid; LS.set('pw.mupl', pid); disarm(); sig = ''; paint(); }
+  function disarm(){ clearTimeout(delArm); E['mu-pldel'].dataset.arm = '0'; }
+  function makeList(){
+    const n = E['mu-name'].value.replace(/\s+/g, ' ').trim().slice(0, 24);
+    if(!n){ toast('Give the playlist a name first.'); return; }
+    if(pls.length >= 12){ toast('That’s the most playlists this holds. Delete one first.'); return; }
+    if(!SCREEN && !screenLinked()){ toast('Music plays on the big screen. Link it first.'); return; }
+    const id = 'p' + Math.random().toString(36).slice(2, 9);
+    E['mu-name'].value = ''; E['mu-name'].blur(); E['mu-new'].hidden = true;
+    newPl = id; newAt = Date.now(); act('plnew', {id, n}); look(id);
+  }
+  E['mu-pls'].addEventListener('click', e => {
+    const b = e.target.closest('button'); if(!b || !b.dataset.pl) return;
+    if(b.dataset.pl === '+'){ E['mu-new'].hidden = !E['mu-new'].hidden; if(!E['mu-new'].hidden){ try{ E['mu-name'].focus(); }catch(e2){} } return; }
+    E['mu-new'].hidden = true; look(b.dataset.pl);
+  });
+  E['mu-mk'].addEventListener('click', makeList);
+  E['mu-name'].addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); makeList(); } });
+  E['mu-plgo'].addEventListener('click', () => act('plplay', {id: shown().id}));
+  E['mu-pldel'].addEventListener('click', () => {
+    const b = E['mu-pldel'];
+    if(b.dataset.arm === '1'){ disarm(); act('pldel', {id: shown().id}); return; }
+    b.dataset.arm = '1'; b.textContent = 'Tap again to delete';
+    delArm = setTimeout(() => { disarm(); paint(); }, 3000);
+  });
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-mu]'); if(!b) return;
     const k = b.dataset.mu;
@@ -2103,7 +2213,7 @@ const Music = (() => {
   E['mu-go'].addEventListener('click', addLink);
   E['mu-url'].addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); addLink(); } });
   E['mu-paste'].addEventListener('click', () => {
-    navigator.clipboard.readText().then(t => { t = String(t || '').trim().slice(0, 400); if(parseYt(t)) act('add', {u: t}); else toast('No YouTube link on the clipboard.'); })
+    navigator.clipboard.readText().then(t => { t = String(t || '').trim().slice(0, 400); if(parseYt(t)) act('add', {u: t, pl: shown().id}); else toast('No YouTube link on the clipboard.'); })
       .catch(() => toast('Couldn’t read the clipboard. Paste into the box instead.'));
   });
   E['mu-files'].addEventListener('click', () => E['mu-file'].click());
@@ -2111,14 +2221,16 @@ const Music = (() => {
   E['mu-sh'].addEventListener('click', () => { const m = view(); act('sh', {on: m && m.sh ? 0 : 1}); });
   E['mu-list'].addEventListener('click', e => {
     const b = e.target.closest('button'); if(!b || !b.dataset.id) return;
-    act(b.classList.contains('mu-rm') ? 'del' : 'play', {id: b.dataset.id});
+    act(b.classList.contains('mu-rm') ? 'del' : 'play', {id: b.dataset.id, pl: shown().id});
   });
   E['pd-mu-open'].addEventListener('click', () => sheet(true));
   E['mu-x'].addEventListener('click', () => sheet(false));
   window.addEventListener('resize', place);
   const c0 = item(curId); if(c0) title = label(c0); else curId = '';
+  let dirty = SCREEN && lib.length > 0 && !pls.length;   // music saved before playlists existed: file it under the first one and say so
+  tidy();
   if(SCREEN) restore();
-  return {paint, place, duck, onArm, cmd, state, view, sheet, setLib, lib: () => lib, line: () => playing && mode === 'f' ? 'Music: ' + title.slice(0, 34) : ''};
+  return {paint, place, duck, onArm, cmd, state, view, sheet, setLib, lib: () => lib, pls: () => pls, line: () => playing && mode === 'f' ? 'Music: ' + title.slice(0, 34) : ''};
 })();
 function buzz(){ try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){} }
 
@@ -2167,8 +2279,8 @@ function weekTally(){
   return {w, s};
 }
 function saveData(publish){
-  LS.set('pw.cfg', cfg); LS.set('pw.logs', logs); LS.set('pw.music', Music.lib());
-  if(publish && ROLE === 'screen'){ dataT = Date.now(); LS.set('pw.dataT', dataT); Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), music: Music.lib()}, true); }
+  LS.set('pw.cfg', cfg); LS.set('pw.logs', logs); LS.set('pw.music', Music.lib()); LS.set('pw.pls', Music.pls());
+  if(publish && ROLE === 'screen'){ dataT = Date.now(); LS.set('pw.dataT', dataT); Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), music: Music.lib(), pls: Music.pls()}, true); }
 }
 function applyCfg(o){
   const c = cleanCfg(o); let changed = false;
@@ -2180,7 +2292,7 @@ function onData(m){
   if(typeof m.t !== 'number' || m.t <= dataT) return;
   dataT = m.t; LS.set('pw.dataT', dataT);
   const c = cleanCfg(m.cfg); if(m.cv !== 2) delete c.equip;
-  applyCfg(c); logs = cleanLogs(m.logs); if(Array.isArray(m.music)) Music.setLib(m.music); saveData(false);
+  applyCfg(c); logs = cleanLogs(m.logs); Music.setLib(m.music, m.pls); saveData(false);
   if(curView === 'home') renderHome();
 }
 
@@ -2776,7 +2888,7 @@ E['pd-end'].addEventListener('click', () => {
 
 let hiFirst = true;
 Link.start(ROLE === 'screen' ? {
-  up: () => { pushState(); if(dataT) Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), music: Music.lib()}, true); paintLink(); if(curView === 'home') paintNote(); },
+  up: () => { pushState(); if(dataT) Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), music: Music.lib(), pls: Music.pls()}, true); paintLink(); if(curView === 'home') paintNote(); },
   down: () => { paintLink(); },
   cmd: m => handleCmd(m),
   hi: m => { const was = remoteLinked(); remoteAt = Date.now(); if(m.n || !was){ pushState(); paintLink(); } },
