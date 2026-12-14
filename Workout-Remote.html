@@ -315,6 +315,80 @@ body.cal-drag,body.cal-drag *{cursor:grabbing!important;-webkit-user-select:none
   body[data-role="screen"] .pr-qr:not(.sm){width:clamp(96px,26vh,200px)}
   body[data-role="screen"] .pr-tx{gap:4px;font-size:.9rem}
 }
+/* form check: the remote films one of you and rates the set; the score pops up on the big screen */
+#v-pad{grid-template-rows:auto auto minmax(110px,1fr) auto auto auto auto}
+.pd-cam,.fc-open{display:flex;align-items:center;justify-content:center;gap:10px;height:52px;border-radius:16px;background:var(--panel);border:1px solid var(--line);font:700 1.15rem/1 var(--display);letter-spacing:.1em;text-transform:uppercase}
+.pd-cam svg,.fc-open svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.pd-cam:active,.fc-open:active{transform:scale(.985);filter:brightness(1.12)}
+@media (max-height:740px){.pd-cam{height:44px}}
+body[data-role="screen"] .fc-home,body[data-role="screen"] #fc{display:none!important}
+.fc-picks{display:flex;flex-wrap:wrap;gap:6px}
+.fc-picks button{min-height:40px;padding:0 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font:600 .92rem var(--body);color:var(--muted)}
+.fc-picks button[aria-pressed="true"]{background:var(--text);color:var(--ink);border-color:transparent}
+.fc-open{background:var(--ember);color:var(--ink);border-color:transparent}
+.fc-hist{margin:0;padding:0;list-style:none;display:grid;gap:4px;color:var(--muted);font-size:.92rem}
+.fc-hist b{color:var(--text);font-variant-numeric:tabular-nums}
+.fc-hist:empty{display:none}
+body.fc-on{overflow:hidden}
+#fc{position:fixed;inset:0;z-index:25;background:#000;color:var(--text);overscroll-behavior:contain}
+.fc-stage{position:absolute;inset:0}
+.fc-stage video,.fc-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#fc.mirror .fc-stage video,#fc.mirror .fc-stage canvas{transform:scaleX(-1)}
+.fc-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+  padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 34px max(14px,env(safe-area-inset-left));background:linear-gradient(rgba(11,18,32,.88),transparent)}
+.fc-ttl{min-width:0;display:grid;gap:4px}
+.fc-ttl b{font:800 clamp(1.6rem,7vw,2.4rem)/.95 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
+.fc-ttl small{color:var(--muted);font-size:.9rem;line-height:1.3}
+.fc-x{flex:none;height:44px;padding:0 16px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:600 .95rem var(--body)}
+.fc-msg{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:max-content;max-width:min(86vw,440px);margin:0;padding:12px 16px;border-radius:14px;background:rgba(11,18,32,.84);text-align:center;font-weight:600;line-height:1.35}
+.fc-msg:empty{display:none}
+.fc-live{position:absolute;left:max(16px,env(safe-area-inset-left));right:16px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 82px);display:flex;align-items:center;gap:12px;text-shadow:0 2px 8px #000}
+.fc-rec{flex:none;width:14px;height:14px;border-radius:50%;background:var(--muted)}
+#fc[data-st="rec"] .fc-rec{background:#ff3b3b;animation:fcBlink 1s infinite}
+@keyframes fcBlink{50%{opacity:.25}}
+.fc-live b{font:800 2.4rem/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fc-live span:last-child{font:800 1.4rem/1.05 var(--display);text-transform:uppercase;letter-spacing:.05em;color:var(--amber)}
+.fc-bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;
+  padding:34px max(14px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:linear-gradient(transparent,rgba(11,18,32,.92))}
+.fc-who{display:inline-flex;flex:none;padding:4px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.fc-who button{min-height:46px;max-width:30vw;padding:0 12px;border-radius:10px;font:600 .95rem var(--body);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fc-who button[aria-pressed="true"]{background:var(--text);color:var(--ink)}
+.fc-flip{flex:none;width:56px;height:56px;display:grid;place-items:center;border-radius:14px;background:var(--raise);border:1px solid var(--line)}
+.fc-flip svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fc-go{flex:1;min-width:0;height:56px;border-radius:16px;background:var(--ember);color:var(--ink);font:800 1.35rem/1 var(--display);letter-spacing:.06em;text-transform:uppercase}
+#fc[data-st="rec"] .fc-go{background:var(--text)}
+.fc-go:disabled{opacity:.45}
+.fc-rep{position:absolute;left:0;right:0;bottom:0;max-height:90%;overflow:auto;display:grid;gap:12px;
+  padding:20px max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));border-radius:24px 24px 0 0;background:var(--panel);border-top:6px solid var(--gc,var(--ok));box-shadow:0 -20px 50px rgba(0,0,0,.6)}
+.fc-score{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}
+.fc-score b{font:800 4.6rem/.85 var(--display);color:var(--gc,var(--ok));font-variant-numeric:tabular-nums}
+.fc-score span{font:800 1.7rem/1 var(--display);text-transform:uppercase;letter-spacing:.06em}
+.fc-meta{margin:0;color:var(--muted)}
+.fc-mets{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.fc-mets li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-weight:600}
+.fc-mets li em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--muted)}
+.fc-mets i{grid-column:1/-1;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.fc-mets i u{display:block;height:100%;border-radius:inherit;background:var(--c,var(--ok))}
+.fc-tips{margin:0;padding-left:1.4em;display:grid;gap:7px;font-size:1.05rem;line-height:1.35}
+.fc-tips li::marker{color:var(--amber);font-weight:800}
+.fc-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fc-acts button{height:54px;border-radius:14px;background:var(--raise);border:1px solid var(--line);font:700 1.1rem/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
+.fc-acts .pri{background:var(--ok);color:var(--ink);border-color:transparent}
+#fm{position:fixed;z-index:15;top:max(3vh,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(92vw,1000px);display:grid;gap:.45em;padding:2.2vh 2.6vw 2.4vh;
+  border-radius:24px;background:color-mix(in srgb,var(--panel) 95%,transparent);border:1px solid var(--line);border-left:10px solid var(--gc,var(--ok));box-shadow:0 22px 70px rgba(0,0,0,.65);
+  font-size:clamp(13px,2.1vh,26px);cursor:pointer;animation:fmIn .4s ease-out}
+@keyframes fmIn{from{opacity:0;transform:translate(-50%,-24px)}}
+#fm .eyebrow{font-size:1em}
+.fm-row{display:flex;align-items:center;gap:.9em}
+#fm-score{font:800 5.6em/.85 var(--display);color:var(--gc,var(--ok));font-variant-numeric:tabular-nums}
+#fm-name{margin:0;font:800 2.3em/1 var(--display);text-transform:uppercase}
+#fm-grade{font:700 1.35em var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--gc,var(--ok))}
+#fm-tip{margin:0;font:600 1.45em/1.25 var(--body)}
+#fm-tip2{margin:0;font:500 1.15em/1.25 var(--body);color:var(--muted)}
+#fm-tip2:empty{display:none}
+#st-duel{flex:none;color:var(--amber);font-variant-numeric:tabular-nums} #st-duel:empty{display:none}
+.pd-duel{color:var(--amber)!important;font-weight:600}
+.fc-duel{margin:0;display:grid;gap:2px;font-weight:600} .fc-duel:empty{display:none} .fc-duel span{color:var(--muted);font-weight:500}
 </style>
 </head>
 <body data-role="remote">
@@ -352,6 +426,15 @@ body.cal-drag,body.cal-drag *{cursor:grabbing!important;-webkit-user-select:none
       <div class="cal-grid" id="cal-grid"></div>
       <p class="note" id="cal-note"></p>
     </div>
+  </section>
+  <section class="sets fc-home" id="fc-home" aria-label="Form check">
+    <h3>Form check</h3>
+    <p class="note">Film your partner and get a score out of 100 with tips to fix. In a session, tap Film form on the remote: it films each set as it starts and puts the score on the big screen. Take turns and it keeps a form duel: the better average at the finish wins the crown. The video stays on this phone.</p>
+    <div class="fc-picks" id="fc-picks" role="group" aria-label="Move to check"></div>
+    <div class="set"><span>In a session</span><div class="fc-who fc-turn" id="fc-turn" role="group" aria-label="Who gets filmed in a session"><button data-t="1">Take turns</button><button data-t="0">Same person</button></div></div>
+    <button class="fc-open" id="fc-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.2l1.6-2.2h7.4L17.3 7h2.2A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.8" r="3.6"/></svg>Open the camera</button>
+    <p class="fc-duel" id="fc-duel"></p>
+    <ul class="fc-hist" id="fc-hist" aria-label="Recent form checks"></ul>
   </section>
   <section class="mu" id="mu" aria-label="Music">
     <div class="mu-hd"><h3>Music</h3><button id="mu-x" hidden>Close</button></div>
@@ -391,7 +474,7 @@ body.cal-drag,body.cal-drag *{cursor:grabbing!important;-webkit-user-select:none
 </main>
 
 <section id="v-stage" hidden data-phase="ready" aria-label="Big screen">
-  <header class="st-top"><span id="st-where"></span><span id="st-total"></span></header>
+  <header class="st-top"><span id="st-where"></span><span id="st-duel"></span><span id="st-total"></span></header>
   <div class="st-bar" id="st-bar"><i id="st-fill"></i></div>
   <div class="st-main" id="st-main">
     <div class="st-fig" id="st-fig"><canvas id="st-cv"></canvas><canvas id="st-cv2" hidden></canvas><b id="st-tag1" hidden></b><b id="st-tag2" hidden></b><span id="st-view" hidden>Seen from above</span></div>
@@ -426,12 +509,14 @@ body.cal-drag,body.cal-drag *{cursor:grabbing!important;-webkit-user-select:none
     <p class="pd-time" id="pd-time">0</p>
     <p class="pd-ctx" id="pd-ctx"></p>
     <p class="pd-next" id="pd-share" hidden></p>
+    <p class="pd-next pd-duel" id="pd-duel" hidden></p>
     <div class="pd-bar"><i id="pd-fill"></i></div>
     <p class="pd-next" id="pd-next"></p>
   </div>
   <button class="pd-big" id="pd-pause">Pause</button>
   <div class="pd-row"><button id="pd-back">Back</button><button id="pd-skip">Skip</button></div>
   <div class="pd-row sm"><button id="pd-plus">+15 sec</button><button id="pd-end">End session</button></div>
+  <button class="pd-cam" id="pd-cam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.2l1.6-2.2h7.4L17.3 7h2.2A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.8" r="3.6"/></svg>Film form</button>
   <div class="pd-mu" id="pd-mu" data-on="0">
     <button class="pd-mu-t" id="pd-mu-open"><span id="pd-mu-ttl">Music</span><u>Open</u></button>
     <div class="mu-keys" role="group" aria-label="Music controls"><button data-mu="vd" aria-label="Music quieter">Vol −</button><button data-mu="pv" aria-label="Previous track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.6v14H6zM19.5 5v14L9.6 12z"/></svg></button><button class="mu-pp" data-mu="pp" aria-label="Play or pause music"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5v15L19.5 12z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg></button><button data-mu="nx" aria-label="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5H18v14h-2.6zM4.5 5v14l9.9-7z"/></svg></button><button data-mu="vu" aria-label="Music louder">Vol +</button></div>
@@ -440,6 +525,28 @@ body.cal-drag,body.cal-drag *{cursor:grabbing!important;-webkit-user-select:none
 
 <div id="arm" hidden><button id="arm-go" autofocus><span class="eyebrow">Big screen</span><b>Tap to arm</b><span>Turns on sound and full screen and keeps the display awake. Then put this down and drive from the remote, or just tap the screen to pause.</span></button></div>
 <div id="mu-yt" hidden><div id="mu-yt-el"></div></div>
+<section id="fc" hidden data-st="off" aria-label="Form check camera">
+  <div class="fc-stage"><video id="fc-v" playsinline muted></video><canvas id="fc-cv"></canvas><p class="fc-msg" id="fc-msg" role="status"></p></div>
+  <header class="fc-top">
+    <div class="fc-ttl"><span class="eyebrow" id="fc-lab">Form check</span><b id="fc-name"></b><small id="fc-sub"></small></div>
+    <button class="fc-x" id="fc-x">Close</button>
+  </header>
+  <div class="fc-live" id="fc-live"><span class="fc-rec" aria-hidden="true"></span><b id="fc-count"></b><span id="fc-cue"></span></div>
+  <div class="fc-bar">
+    <div class="fc-who" id="fc-who" role="group" aria-label="Who you are filming"><button data-w="1" id="fc-w1"></button><button data-w="2" id="fc-w2"></button></div>
+    <button class="fc-flip" id="fc-flip" aria-label="Switch between the front and back camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14.3-3.3L20 7.5M20 4v3.5h-3.5M20 15a8 8 0 0 1-14.3 3.3L4 16.5M4 20v-3.5h3.5"/></svg></button>
+    <button class="fc-go" id="fc-go" disabled>Start</button>
+  </div>
+  <div class="fc-rep" id="fc-rep" hidden>
+    <div class="fc-score"><b id="fr-score"></b><span id="fr-grade"></span></div>
+    <p class="fc-meta" id="fr-meta"></p>
+    <ul class="fc-mets" id="fr-mets"></ul>
+    <ol class="fc-tips" id="fr-tips"></ol>
+    <p class="note" id="fr-note"></p>
+    <div class="fc-acts"><button id="fr-again">Film again</button><button id="fr-done" class="pri">Done</button></div>
+  </div>
+</section>
+<div id="fm" hidden role="status" aria-live="polite"><p class="eyebrow" id="fm-who"></p><div class="fm-row"><b id="fm-score"></b><div><h3 id="fm-name"></h3><span id="fm-grade"></span></div></div><p id="fm-tip"></p><p id="fm-tip2"></p></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>"use strict";var mqtt=(()=>{var Io=Object.defineProperty;var _y=Object.getOwnPropertyDescriptor;var wy=Object.getOwnPropertyNames;var vy=Object.prototype.hasOwnProperty;var je=(t,e)=>()=>(t&&(e=t(t=0)),e);var H=(t,e)=>()=>(e||t((e={exports:{}}).exports,e),e.exports),Tr=(t,e)=>{for(var r in e)Io(t,r,{get:e[r],enumerable:!0})},Sy=(t,e,r,n)=>{if(e&&typeof e=="object"||typeof e=="function")for(let i of wy(e))!vy.call(t,i)&&i!==r&&Io(t,i,{get:()=>e[i],enumerable:!(n=_y(e,i))||n.enumerable});return t};var ge=t=>Sy(Io({},"__esModule",{value:!0}),t);var x=je(()=>{});function To(t){throw new Error("Node.js process "+t+" is not supported by JSPM core outside of Node.js")}function Ey(){!Or||!sr||(Or=!1,sr.length?vt=sr.concat(vt):si=-1,vt.length&&rl())}function rl(){if(!Or){var t=setTimeout(Ey,0);Or=!0;for(var e=vt.length;e;){for(sr=vt,vt=[];++si<e;)sr&&sr[si].run();si=-1,e=vt.length}sr=null,Or=!1,clearTimeout(t)}}function Ay(t){var e=new Array(arguments.length-1);if(arguments.length>1)for(var r=1;r<arguments.length;r++)e[r-1]=arguments[r];vt.push(new nl(t,e)),vt.length===1&&!Or&&setTimeout(rl,0)}function nl(t,e){this.fun=t,this.array=e}function Le(){}function vl(t){To("_linkedBinding")}function Il(t){To("dlopen")}function xl(){return[]}function Pl(){return[]}function Ll(t,e){if(!t)throw new Error(e||"assertion error")}function Fl(){return!1}function nc(){return jt.now()/1e3}function ai(t){var e=Math.floor((Date.now()-jt.now())*.001),r=jt.now()*.001,n=Math.floor(r)+e,i=Math.floor(r%1*1e9);return t&&(n=n-t[0],i=i-t[1],i<0&&(n--,i+=Po)),[n,i]}function St(){return Oo}function gc(t){return[]}var vt,Or,sr,si,il,ol,sl,al,ul,ll,cl,fl,dl,hl,pl,gl,yl,bl,ml,_l,wl,Sl,El,Al,Tl,Ol,ui,Rl,kl,Cl,Ml,Bl,Nl,ql,Dl,Ul,jl,$l,Wl,Vl,Hl,zl,Gl,Ql,Kl,Yl,Jl,Xl,Zl,ec,tc,rc,jt,xo,Po,ic,oc,sc,ac,uc,lc,cc,fc,dc,hc,pc,Oo,Ro=je(()=>{x();T();P();vt=[],Or=!1,si=-1;nl.prototype.run=function(){this.fun.apply(null,this.array)};il="browser",ol="x64",sl="browser",al={PATH:"/usr/bin",LANG:typeof navigator<"u"?navigator.language+".UTF-8":void 0,PWD:"/",HOME:"/home",TMP:"/tmp"},ul=["/usr/bin/node"],ll=[],cl="v16.8.0",fl={},dl=function(t,e){console.warn((e?e+": ":"")+t)},hl=function(t){To("binding")},pl=function(t){return 0},gl=function(){return"/"},yl=function(t){},bl={name:"node",sourceUrl:"",headersUrl:"",libUrl:""};ml=!0,_l=Le,wl=[];Sl={},El=!1,Al={};Tl=Le,Ol=Le,ui=function(){return{}},Rl=ui,kl=ui,Cl=Le,Ml=Le,Bl=Le,Nl={};ql={inspector:!1,debug:!1,uv:!1,ipv6:!1,tls_alpn:!1,tls_sni:!1,tls_ocsp:!1,tls:!1,cached_builtins:!0},Dl=Le,Ul=Le;jl=Le,$l=Le,Wl=Le,Vl=Le,Hl=Le,zl=void 0,Gl=void 0,Ql=void 0,Kl=Le,Yl=2,Jl=1,Xl="/bin/usr/node",Zl=9229,ec="node",tc=[],rc=Le,jt={now:typeof performance<"u"?performance.now.bind(performance):void 0,timing:typeof performance<"u"?performance.timing:void 0};jt.now===void 0&&(xo=Date.now(),jt.timing&&jt.timing.navigationStart&&(xo=jt.timing.navigationStart),jt.now=()=>Date.now()-xo);Po=1e9;ai.bigint=function(t){var e=ai(t);return typeof BigInt>"u"?e[0]*Po+e[1]:BigInt(e[0]*Po)+BigInt(e[1])};ic=10,oc={},sc=0;ac=St,uc=St,lc=St,cc=St,fc=St,dc=Le,hc=St,pc=St;Oo={version:cl,versions:fl,arch:ol,platform:sl,browser:ml,release:bl,_rawDebug:_l,moduleLoadList:wl,binding:hl,_linkedBinding:vl,_events:oc,_eventsCount:sc,_maxListeners:ic,on:St,addListener:ac,once:uc,off:lc,removeListener:cc,removeAllListeners:fc,emit:dc,prependListener:hc,prependOnceListener:pc,listeners:gc,domain:Sl,_exiting:El,config:Al,dlopen:Il,uptime:nc,_getActiveRequests:xl,_getActiveHandles:Pl,reallyExit:Tl,_kill:Ol,cpuUsage:ui,resourceUsage:Rl,memoryUsage:kl,kill:Cl,exit:Ml,openStdin:Bl,allowedNodeEnvironmentFlags:Nl,assert:Ll,features:ql,_fatalExceptions:Dl,setUncaughtExceptionCaptureCallback:Ul,hasUncaughtExceptionCaptureCallback:Fl,emitWarning:dl,nextTick:Ay,_tickCallback:jl,_debugProcess:$l,_debugEnd:Wl,_startProfilerIdleNotifier:Vl,_stopProfilerIdleNotifier:Hl,stdout:zl,stdin:Ql,stderr:Gl,abort:Kl,umask:pl,chdir:yl,cwd:gl,env:al,title:il,argv:ul,execArgv:ll,pid:Yl,ppid:Jl,execPath:Xl,debugPort:Zl,hrtime:ai,argv0:ec,_preload_modules:tc,setSourceMapsEnabled:rc}});var L={};Tr(L,{_debugEnd:()=>Wl,_debugProcess:()=>$l,_events:()=>oc,_eventsCount:()=>sc,_exiting:()=>El,_fatalExceptions:()=>Dl,_getActiveHandles:()=>Pl,_getActiveRequests:()=>xl,_kill:()=>Ol,_linkedBinding:()=>vl,_maxListeners:()=>ic,_preload_modules:()=>tc,_rawDebug:()=>_l,_startProfilerIdleNotifier:()=>Vl,_stopProfilerIdleNotifier:()=>Hl,_tickCallback:()=>jl,abort:()=>Kl,addListener:()=>ac,allowedNodeEnvironmentFlags:()=>Nl,arch:()=>ol,argv:()=>ul,argv0:()=>ec,assert:()=>Ll,binding:()=>hl,browser:()=>ml,chdir:()=>yl,config:()=>Al,cpuUsage:()=>ui,cwd:()=>gl,debugPort:()=>Zl,default:()=>xy,dlopen:()=>Il,domain:()=>Sl,emit:()=>dc,emitWarning:()=>dl,env:()=>al,execArgv:()=>ll,execPath:()=>Xl,exit:()=>Ml,features:()=>ql,hasUncaughtExceptionCaptureCallback:()=>Fl,hrtime:()=>ai,kill:()=>Cl,listeners:()=>gc,memoryUsage:()=>kl,moduleLoadList:()=>wl,nextTick:()=>yc,off:()=>lc,on:()=>St,once:()=>uc,openStdin:()=>Bl,pid:()=>Yl,platform:()=>sl,ppid:()=>Jl,prependListener:()=>hc,prependOnceListener:()=>pc,reallyExit:()=>Tl,release:()=>bl,removeAllListeners:()=>fc,removeListener:()=>cc,resourceUsage:()=>Rl,setSourceMapsEnabled:()=>rc,setUncaughtExceptionCaptureCallback:()=>Ul,stderr:()=>Gl,stdin:()=>Ql,stdout:()=>zl,title:()=>il,umask:()=>pl,uptime:()=>nc,version:()=>cl,versions:()=>fl});function yc(t,...e){Iy(()=>t(...e))}var Iy,xy,Et=je(()=>{x();T();P();Ro();Ro();Iy=typeof queueMicrotask=="function"?queueMicrotask:t=>setTimeout(t,0);xy={...Oo,nextTick:yc}});var P=je(()=>{Et()});function Py(){if(bc)return an;bc=!0,an.byteLength=u,an.toByteArray=f,an.fromByteArray=m;for(var t=[],e=[],r=typeof Uint8Array<"u"?Uint8Array:Array,n="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",i=0,s=n.length;i<s;++i)t[i]=n[i],e[n.charCodeAt(i)]=i;e[45]=62,e[95]=63;function o(g){var I=g.length;if(I%4>0)throw new Error("Invalid string. Length must be a multiple of 4");var S=g.indexOf("=");S===-1&&(S=I);var b=S===I?0:4-S%4;return[S,b]}function u(g){var I=o(g),S=I[0],b=I[1];return(S+b)*3/4-b}function c(g,I,S){return(I+S)*3/4-S}function f(g){var I,S=o(g),b=S[0],_=S[1],w=new r(c(g,b,_)),R=0,A=_>0?b-4:b,y;for(y=0;y<A;y+=4)I=e[g.charCodeAt(y)]<<18|e[g.charCodeAt(y+1)]<<12|e[g.charCodeAt(y+2)]<<6|e[g.charCodeAt(y+3)],w[R++]=I>>16&255,w[R++]=I>>8&255,w[R++]=I&255;return _===2&&(I=e[g.charCodeAt(y)]<<2|e[g.charCodeAt(y+1)]>>4,w[R++]=I&255),_===1&&(I=e[g.charCodeAt(y)]<<10|e[g.charCodeAt(y+1)]<<4|e[g.charCodeAt(y+2)]>>2,w[R++]=I>>8&255,w[R++]=I&255),w}function d(g){return t[g>>18&63]+t[g>>12&63]+t[g>>6&63]+t[g&63]}function h(g,I,S){for(var b,_=[],w=I;w<S;w+=3)b=(g[w]<<16&16711680)+(g[w+1]<<8&65280)+(g[w+2]&255),_.push(d(b));return _.join("")}function m(g){for(var I,S=g.length,b=S%3,_=[],w=16383,R=0,A=S-b;R<A;R+=w)_.push(h(g,R,R+w>A?A:R+w));return b===1?(I=g[S-1],_.push(t[I>>2]+t[I<<4&63]+"==")):b===2&&(I=(g[S-2]<<8)+g[S-1],_.push(t[I>>10]+t[I>>4&63]+t[I<<2&63]+"=")),_.join("")}return an}function Ty(){if(mc)return li;mc=!0;return li.read=function(t,e,r,n,i){var s,o,u=i*8-n-1,c=(1<<u)-1,f=c>>1,d=-7,h=r?i-1:0,m=r?-1:1,g=t[e+h];for(h+=m,s=g&(1<<-d)-1,g>>=-d,d+=u;d>0;s=s*256+t[e+h],h+=m,d-=8);for(o=s&(1<<-d)-1,s>>=-d,d+=n;d>0;o=o*256+t[e+h],h+=m,d-=8);if(s===0)s=1-f;else{if(s===c)return o?NaN:(g?-1:1)*(1/0);o=o+Math.pow(2,n),s=s-f}return(g?-1:1)*o*Math.pow(2,s-n)},li.write=function(t,e,r,n,i,s){var o,u,c,f=s*8-i-1,d=(1<<f)-1,h=d>>1,m=i===23?Math.pow(2,-24)-Math.pow(2,-77):0,g=n?0:s-1,I=n?1:-1,S=e<0||e===0&&1/e<0?1:0;for(e=Math.abs(e),isNaN(e)||e===1/0?(u=isNaN(e)?1:0,o=d):(o=Math.floor(Math.log(e)/Math.LN2),e*(c=Math.pow(2,-o))<1&&(o--,c*=2),o+h>=1?e+=m/c:e+=m*Math.pow(2,1-h),e*c>=2&&(o++,c/=2),o+h>=d?(u=0,o=d):o+h>=1?(u=(e*c-1)*Math.pow(2,i),o=o+h):(u=e*Math.pow(2,h-1)*Math.pow(2,i),o=0));i>=8;t[r+g]=u&255,g+=I,u/=256,i-=8);for(o=o<<i|u,f+=i;f>0;t[r+g]=o&255,g+=I,o/=256,f-=8);t[r+g-I]|=S*128},li}function wc(){if(_c)return ar;_c=!0;let t=Py(),e=Ty(),r=typeof Symbol=="function"&&typeof Symbol.for=="function"?Symbol.for("nodejs.util.inspect.custom"):null;ar.Buffer=o,ar.SlowBuffer=_,ar.INSPECT_MAX_BYTES=50;let n=2147483647;ar.kMaxLength=n,o.TYPED_ARRAY_SUPPORT=i(),!o.TYPED_ARRAY_SUPPORT&&typeof console<"u"&&typeof console.error=="function"&&console.error("This browser lacks typed array (Uint8Array) support which is required by `buffer` v5.x. Use `buffer` v4.x if you require old browser support.");function i(){try{let p=new Uint8Array(1),a={foo:function(){return 42}};return Object.setPrototypeOf(a,Uint8Array.prototype),Object.setPrototypeOf(p,a),p.foo()===42}catch{return!1}}Object.defineProperty(o.prototype,"parent",{enumerable:!0,get:function(){if(o.isBuffer(this))return this.buffer}}),Object.defineProperty(o.prototype,"offset",{enumerable:!0,get:function(){if(o.isBuffer(this))return this.byteOffset}});function s(p){if(p>n)throw new RangeError('The value "'+p+'" is invalid for option "size"');let a=new Uint8Array(p);return Object.setPrototypeOf(a,o.prototype),a}function o(p,a,l){if(typeof p=="number"){if(typeof a=="string")throw new TypeError('The "string" argument must be of type string. Received type number');return d(p)}return u(p,a,l)}o.poolSize=8192;function u(p,a,l){if(typeof p=="string")return h(p,a);if(ArrayBuffer.isView(p))return g(p);if(p==null)throw new TypeError("The first argument must be one of type string, Buffer, ArrayBuffer, Array, or Array-like Object. Received type "+typeof p);if(Ye(p,ArrayBuffer)||p&&Ye(p.buffer,ArrayBuffer)||typeof SharedArrayBuffer<"u"&&(Ye(p,SharedArrayBuffer)||p&&Ye(p.buffer,SharedArrayBuffer)))return I(p,a,l);if(typeof p=="number")throw new TypeError('The "value" argument must not be of type number. Received type number');let E=p.valueOf&&p.valueOf();if(E!=null&&E!==p)return o.from(E,a,l);let C=S(p);if(C)return C;if(typeof Symbol<"u"&&Symbol.toPrimitive!=null&&typeof p[Symbol.toPrimitive]=="function")return o.from(p[Symbol.toPrimitive]("string"),a,l);throw new TypeError("The first argument must be one of type string, Buffer, ArrayBuffer, Array, or Array-like Object. Received type "+typeof p)}o.from=function(p,a,l){return u(p,a,l)},Object.setPrototypeOf(o.prototype,Uint8Array.prototype),Object.setPrototypeOf(o,Uint8Array);function c(p){if(typeof p!="number")throw new TypeError('"size" argument must be of type number');if(p<0)throw new RangeError('The value "'+p+'" is invalid for option "size"')}function f(p,a,l){return c(p),p<=0?s(p):a!==void 0?typeof l=="string"?s(p).fill(a,l):s(p).fill(a):s(p)}o.alloc=function(p,a,l){return f(p,a,l)};function d(p){return c(p),s(p<0?0:b(p)|0)}o.allocUnsafe=function(p){return d(p)},o.allocUnsafeSlow=function(p){return d(p)};function h(p,a){if((typeof a!="string"||a==="")&&(a="utf8"),!o.isEncoding(a))throw new TypeError("Unknown encoding: "+a);let l=w(p,a)|0,E=s(l),C=E.write(p,a);return C!==l&&(E=E.slice(0,C)),E}function m(p){let a=p.length<0?0:b(p.length)|0,l=s(a);for(let E=0;E<a;E+=1)l[E]=p[E]&255;return l}function g(p){if(Ye(p,Uint8Array)){let a=new Uint8Array(p);return I(a.buffer,a.byteOffset,a.byteLength)}return m(p)}function I(p,a,l){if(a<0||p.byteLength<a)throw new RangeError('"offset" is outside of buffer bounds');if(p.byteLength<a+(l||0))throw new RangeError('"length" is outside of buffer bounds');let E;return a===void 0&&l===void 0?E=new Uint8Array(p):l===void 0?E=new Uint8Array(p,a):E=new Uint8Array(p,a,l),Object.setPrototypeOf(E,o.prototype),E}function S(p){if(o.isBuffer(p)){let a=b(p.length)|0,l=s(a);return l.length===0||p.copy(l,0,0,a),l}if(p.length!==void 0)return typeof p.length!="number"||on(p.length)?s(0):m(p);if(p.type==="Buffer"&&Array.isArray(p.data))return m(p.data)}function b(p){if(p>=n)throw new RangeError("Attempt to allocate Buffer larger than maximum size: 0x"+n.toString(16)+" bytes");return p|0}function _(p){return+p!=p&&(p=0),o.alloc(+p)}o.isBuffer=function(a){return a!=null&&a._isBuffer===!0&&a!==o.prototype},o.compare=function(a,l){if(Ye(a,Uint8Array)&&(a=o.from(a,a.offset,a.byteLength)),Ye(l,Uint8Array)&&(l=o.from(l,l.offset,l.byteLength)),!o.isBuffer(a)||!o.isBuffer(l))throw new TypeError('The "buf1", "buf2" arguments must be one of type Buffer or Uint8Array');if(a===l)return 0;let E=a.length,C=l.length;for(let N=0,F=Math.min(E,C);N<F;++N)if(a[N]!==l[N]){E=a[N],C=l[N];break}return E<C?-1:C<E?1:0},o.isEncoding=function(a){switch(String(a).toLowerCase()){case"hex":case"utf8":case"utf-8":case"ascii":case"latin1":case"binary":case"base64":case"ucs2":case"ucs-2":case"utf16le":case"utf-16le":return!0;default:return!1}},o.concat=function(a,l){if(!Array.isArray(a))throw new TypeError('"list" argument must be an Array of Buffers');if(a.length===0)return o.alloc(0);let E;if(l===void 0)for(l=0,E=0;E<a.length;++E)l+=a[E].length;let C=o.allocUnsafe(l),N=0;for(E=0;E<a.length;++E){let F=a[E];if(Ye(F,Uint8Array))N+F.length>C.length?(o.isBuffer(F)||(F=o.from(F)),F.copy(C,N)):Uint8Array.prototype.set.call(C,F,N);else if(o.isBuffer(F))F.copy(C,N);else throw new TypeError('"list" argument must be an Array of Buffers');N+=F.length}return C};function w(p,a){if(o.isBuffer(p))return p.length;if(ArrayBuffer.isView(p)||Ye(p,ArrayBuffer))return p.byteLength;if(typeof p!="string")throw new TypeError('The "string" argument must be one of type string, Buffer, or ArrayBuffer. Received type '+typeof p);let l=p.length,E=arguments.length>2&&arguments[2]===!0;if(!E&&l===0)return 0;let C=!1;for(;;)switch(a){case"ascii":case"latin1":case"binary":return l;case"utf8":case"utf-8":return _t(p).length;case"ucs2":case"ucs-2":case"utf16le":case"utf-16le":return l*2;case"hex":return l>>>1;case"base64":return ni(p).length;default:if(C)return E?-1:_t(p).length;a=(""+a).toLowerCase(),C=!0}}o.byteLength=w;function R(p,a,l){let E=!1;if((a===void 0||a<0)&&(a=0),a>this.length||((l===void 0||l>this.length)&&(l=this.length),l<=0)||(l>>>=0,a>>>=0,l<=a))return"";for(p||(p="utf8");;)switch(p){case"hex":return V(this,a,l);case"utf8":case"utf-8":return W(this,a,l);case"ascii":return ee(this,a,l);case"latin1":case"binary":return z(this,a,l);case"base64":return U(this,a,l);case"ucs2":case"ucs-2":case"utf16le":case"utf-16le":return te(this,a,l);default:if(E)throw new TypeError("Unknown encoding: "+p);p=(p+"").toLowerCase(),E=!0}}o.prototype._isBuffer=!0;function A(p,a,l){let E=p[a];p[a]=p[l],p[l]=E}o.prototype.swap16=function(){let a=this.length;if(a%2!==0)throw new RangeError("Buffer size must be a multiple of 16-bits");for(let l=0;l<a;l+=2)A(this,l,l+1);return this},o.prototype.swap32=function(){let a=this.length;if(a%4!==0)throw new RangeError("Buffer size must be a multiple of 32-bits");for(let l=0;l<a;l+=4)A(this,l,l+3),A(this,l+1,l+2);return this},o.prototype.swap64=function(){let a=this.length;if(a%8!==0)throw new RangeError("Buffer size must be a multiple of 64-bits");for(let l=0;l<a;l+=8)A(this,l,l+7),A(this,l+1,l+6),A(this,l+2,l+5),A(this,l+3,l+4);return this},o.prototype.toString=function(){let a=this.length;return a===0?"":arguments.length===0?W(this,0,a):R.apply(this,arguments)},o.prototype.toLocaleString=o.prototype.toString,o.prototype.equals=function(a){if(!o.isBuffer(a))throw new TypeError("Argument must be a Buffer");return this===a?!0:o.compare(this,a)===0},o.prototype.inspect=function(){let a="",l=ar.INSPECT_MAX_BYTES;return a=this.toString("hex",0,l).replace(/(.{2})/g,"$1 ").trim(),this.length>l&&(a+=" ... "),"<Buffer "+a+">"},r&&(o.prototype[r]=o.prototype.inspect),o.prototype.compare=function(a,l,E,C,N){if(Ye(a,Uint8Array)&&(a=o.from(a,a.offset,a.byteLength)),!o.isBuffer(a))throw new TypeError('The "target" argument must be one of type Buffer or Uint8Array. Received type '+typeof a);if(l===void 0&&(l=0),E===void 0&&(E=a?a.length:0),C===void 0&&(C=0),N===void 0&&(N=this.length),l<0||E>a.length||C<0||N>this.length)throw new RangeError("out of range index");if(C>=N&&l>=E)return 0;if(C>=N)return-1;if(l>=E)return 1;if(l>>>=0,E>>>=0,C>>>=0,N>>>=0,this===a)return 0;let F=N-C,k=E-l,M=Math.min(F,k),re=this.slice(C,N),ie=a.slice(l,E);for(let oe=0;oe<M;++oe)if(re[oe]!==ie[oe]){F=re[oe],k=ie[oe];break}return F<k?-1:k<F?1:0};function y(p,a,l,E,C){if(p.length===0)return-1;if(typeof l=="string"?(E=l,l=0):l>2147483647?l=2147483647:l<-2147483648&&(l=-2147483648),l=+l,on(l)&&(l=C?0:p.length-1),l<0&&(l=p.length+l),l>=p.length){if(C)return-1;l=p.length-1}else if(l<0)if(C)l=0;else return-1;if(typeof a=="string"&&(a=o.from(a,E)),o.isBuffer(a))return a.length===0?-1:O(p,a,l,E,C);if(typeof a=="number")return a=a&255,typeof Uint8Array.prototype.indexOf=="function"?C?Uint8Array.prototype.indexOf.call(p,a,l):Uint8Array.prototype.lastIndexOf.call(p,a,l):O(p,[a],l,E,C);throw new TypeError("val must be string, number or Buffer")}function O(p,a,l,E,C){let N=1,F=p.length,k=a.length;if(E!==void 0&&(E=String(E).toLowerCase(),E==="ucs2"||E==="ucs-2"||E==="utf16le"||E==="utf-16le")){if(p.length<2||a.length<2)return-1;N=2,F/=2,k/=2,l/=2}function M(ie,oe){return N===1?ie[oe]:ie.readUInt16BE(oe*N)}let re;if(C){let ie=-1;for(re=l;re<F;re++)if(M(p,re)===M(a,ie===-1?0:re-ie)){if(ie===-1&&(ie=re),re-ie+1===k)return ie*N}else ie!==-1&&(re-=re-ie),ie=-1}else for(l+k>F&&(l=F-k),re=l;re>=0;re--){let ie=!0;for(let oe=0;oe<k;oe++)if(M(p,re+oe)!==M(a,oe)){ie=!1;break}if(ie)return re}return-1}o.prototype.includes=function(a,l,E){return this.indexOf(a,l,E)!==-1},o.prototype.indexOf=function(a,l,E){return y(this,a,l,E,!0)},o.prototype.lastIndexOf=function(a,l,E){return y(this,a,l,E,!1)};function v(p,a,l,E){l=Number(l)||0;let C=p.length-l;E?(E=Number(E),E>C&&(E=C)):E=C;let N=a.length;E>N/2&&(E=N/2);let F;for(F=0;F<E;++F){let k=parseInt(a.substr(F*2,2),16);if(on(k))return F;p[l+F]=k}return F}function B(p,a,l,E){return Ir(_t(a,p.length-l),p,l,E)}function D(p,a,l,E){return Ir(wt(a),p,l,E)}function q(p,a,l,E){return Ir(ni(a),p,l,E)}function K(p,a,l,E){return Ir(nn(a,p.length-l),p,l,E)}o.prototype.write=function(a,l,E,C){if(l===void 0)C="utf8",E=this.length,l=0;else if(E===void 0&&typeof l=="string")C=l,E=this.length,l=0;else if(isFinite(l))l=l>>>0,isFinite(E)?(E=E>>>0,C===void 0&&(C="utf8")):(C=E,E=void 0);else throw new Error("Buffer.write(string, encoding, offset[, length]) is no longer supported");let N=this.length-l;if((E===void 0||E>N)&&(E=N),a.length>0&&(E<0||l<0)||l>this.length)throw new RangeError("Attempt to write outside buffer bounds");C||(C="utf8");let F=!1;for(;;)switch(C){case"hex":return v(this,a,l,E);case"utf8":case"utf-8":return B(this,a,l,E);case"ascii":case"latin1":case"binary":return D(this,a,l,E);case"base64":return q(this,a,l,E);case"ucs2":case"ucs-2":case"utf16le":case"utf-16le":return K(this,a,l,E);default:if(F)throw new TypeError("Unknown encoding: "+C);C=(""+C).toLowerCase(),F=!0}},o.prototype.toJSON=function(){return{type:"Buffer",data:Array.prototype.slice.call(this._arr||this,0)}};function U(p,a,l){return a===0&&l===p.length?t.fromByteArray(p):t.fromByteArray(p.slice(a,l))}function W(p,a,l){l=Math.min(p.length,l);let E=[],C=a;for(;C<l;){let N=p[C],F=null,k=N>239?4:N>223?3:N>191?2:1;if(C+k<=l){let M,re,ie,oe;switch(k){case 1:N<128&&(F=N);break;case 2:M=p[C+1],(M&192)===128&&(oe=(N&31)<<6|M&63,oe>127&&(F=oe));break;case 3:M=p[C+1],re=p[C+2],(M&192)===128&&(re&192)===128&&(oe=(N&15)<<12|(M&63)<<6|re&63,oe>2047&&(oe<55296||oe>57343)&&(F=oe));break;case 4:M=p[C+1],re=p[C+2],ie=p[C+3],(M&192)===128&&(re&192)===128&&(ie&192)===128&&(oe=(N&15)<<18|(M&63)<<12|(re&63)<<6|ie&63,oe>65535&&oe<1114112&&(F=oe))}}F===null?(F=65533,k=1):F>65535&&(F-=65536,E.push(F>>>10&1023|55296),F=56320|F&1023),E.push(F),C+=k}return J(E)}let G=4096;function J(p){let a=p.length;if(a<=G)return String.fromCharCode.apply(String,p);let l="",E=0;for(;E<a;)l+=String.fromCharCode.apply(String,p.slice(E,E+=G));return l}function ee(p,a,l){let E="";l=Math.min(p.length,l);for(let C=a;C<l;++C)E+=String.fromCharCode(p[C]&127);return E}function z(p,a,l){let E="";l=Math.min(p.length,l);for(let C=a;C<l;++C)E+=String.fromCharCode(p[C]);return E}function V(p,a,l){let E=p.length;(!a||a<0)&&(a=0),(!l||l<0||l>E)&&(l=E);let C="";for(let N=a;N<l;++N)C+=yo[p[N]];return C}function te(p,a,l){let E=p.slice(a,l),C="";for(let N=0;N<E.length-1;N+=2)C+=String.fromCharCode(E[N]+E[N+1]*256);return C}o.prototype.slice=function(a,l){let E=this.length;a=~~a,l=l===void 0?E:~~l,a<0?(a+=E,a<0&&(a=0)):a>E&&(a=E),l<0?(l+=E,l<0&&(l=0)):l>E&&(l=E),l<a&&(l=a);let C=this.subarray(a,l);return Object.setPrototypeOf(C,o.prototype),C};function Y(p,a,l){if(p%1!==0||p<0)throw new RangeError("offset is not uint");if(p+a>l)throw new RangeError("Trying to access beyond buffer length")}o.prototype.readUintLE=o.prototype.readUIntLE=function(a,l,E){a=a>>>0,l=l>>>0,E||Y(a,l,this.length);let C=this[a],N=1,F=0;for(;++F<l&&(N*=256);)C+=this[a+F]*N;return C},o.prototype.readUintBE=o.prototype.readUIntBE=function(a,l,E){a=a>>>0,l=l>>>0,E||Y(a,l,this.length);let C=this[a+--l],N=1;for(;l>0&&(N*=256);)C+=this[a+--l]*N;return C},o.prototype.readUint8=o.prototype.readUInt8=function(a,l){return a=a>>>0,l||Y(a,1,this.length),this[a]},o.prototype.readUint16LE=o.prototype.readUInt16LE=function(a,l){return a=a>>>0,l||Y(a,2,this.length),this[a]|this[a+1]<<8},o.prototype.readUint16BE=o.prototype.readUInt16BE=function(a,l){return a=a>>>0,l||Y(a,2,this.length),this[a]<<8|this[a+1]},o.prototype.readUint32LE=o.prototype.readUInt32LE=function(a,l){return a=a>>>0,l||Y(a,4,this.length),(this[a]|this[a+1]<<8|this[a+2]<<16)+this[a+3]*16777216},o.prototype.readUint32BE=o.prototype.readUInt32BE=function(a,l){return a=a>>>0,l||Y(a,4,this.length),this[a]*16777216+(this[a+1]<<16|this[a+2]<<8|this[a+3])},o.prototype.readBigUInt64LE=nt(function(a){a=a>>>0,xe(a,"offset");let l=this[a],E=this[a+7];(l===void 0||E===void 0)&&rt(a,this.length-8);let C=l+this[++a]*2**8+this[++a]*2**16+this[++a]*2**24,N=this[++a]+this[++a]*2**8+this[++a]*2**16+E*2**24;return BigInt(C)+(BigInt(N)<<BigInt(32))}),o.prototype.readBigUInt64BE=nt(function(a){a=a>>>0,xe(a,"offset");let l=this[a],E=this[a+7];(l===void 0||E===void 0)&&rt(a,this.length-8);let C=l*2**24+this[++a]*2**16+this[++a]*2**8+this[++a],N=this[++a]*2**24+this[++a]*2**16+this[++a]*2**8+E;return(BigInt(C)<<BigInt(32))+BigInt(N)}),o.prototype.readIntLE=function(a,l,E){a=a>>>0,l=l>>>0,E||Y(a,l,this.length);let C=this[a],N=1,F=0;for(;++F<l&&(N*=256);)C+=this[a+F]*N;return N*=128,C>=N&&(C-=Math.pow(2,8*l)),C},o.prototype.readIntBE=function(a,l,E){a=a>>>0,l=l>>>0,E||Y(a,l,this.length);let C=l,N=1,F=this[a+--C];for(;C>0&&(N*=256);)F+=this[a+--C]*N;return N*=128,F>=N&&(F-=Math.pow(2,8*l)),F},o.prototype.readInt8=function(a,l){return a=a>>>0,l||Y(a,1,this.length),this[a]&128?(255-this[a]+1)*-1:this[a]},o.prototype.readInt16LE=function(a,l){a=a>>>0,l||Y(a,2,this.length);let E=this[a]|this[a+1]<<8;return E&32768?E|4294901760:E},o.prototype.readInt16BE=function(a,l){a=a>>>0,l||Y(a,2,this.length);let E=this[a+1]|this[a]<<8;return E&32768?E|4294901760:E},o.prototype.readInt32LE=function(a,l){return a=a>>>0,l||Y(a,4,this.length),this[a]|this[a+1]<<8|this[a+2]<<16|this[a+3]<<24},o.prototype.readInt32BE=function(a,l){return a=a>>>0,l||Y(a,4,this.length),this[a]<<24|this[a+1]<<16|this[a+2]<<8|this[a+3]},o.prototype.readBigInt64LE=nt(function(a){a=a>>>0,xe(a,"offset");let l=this[a],E=this[a+7];(l===void 0||E===void 0)&&rt(a,this.length-8);let C=this[a+4]+this[a+5]*2**8+this[a+6]*2**16+(E<<24);return(BigInt(C)<<BigInt(32))+BigInt(l+this[++a]*2**8+this[++a]*2**16+this[++a]*2**24)}),o.prototype.readBigInt64BE=nt(function(a){a=a>>>0,xe(a,"offset");let l=this[a],E=this[a+7];(l===void 0||E===void 0)&&rt(a,this.length-8);let C=(l<<24)+this[++a]*2**16+this[++a]*2**8+this[++a];return(BigInt(C)<<BigInt(32))+BigInt(this[++a]*2**24+this[++a]*2**16+this[++a]*2**8+E)}),o.prototype.readFloatLE=function(a,l){return a=a>>>0,l||Y(a,4,this.length),e.read(this,a,!0,23,4)},o.prototype.readFloatBE=function(a,l){return a=a>>>0,l||Y(a,4,this.length),e.read(this,a,!1,23,4)},o.prototype.readDoubleLE=function(a,l){return a=a>>>0,l||Y(a,8,this.length),e.read(this,a,!0,52,8)},o.prototype.readDoubleBE=function(a,l){return a=a>>>0,l||Y(a,8,this.length),e.read(this,a,!1,52,8)};function X(p,a,l,E,C,N){if(!o.isBuffer(p))throw new TypeError('"buffer" argument must be a Buffer instance');if(a>C||a<N)throw new RangeError('"value" argument is out of bounds');if(l+E>p.length)throw new RangeError("Index out of range")}o.prototype.writeUintLE=o.prototype.writeUIntLE=function(a,l,E,C){if(a=+a,l=l>>>0,E=E>>>0,!C){let k=Math.pow(2,8*E)-1;X(this,a,l,E,k,0)}let N=1,F=0;for(this[l]=a&255;++F<E&&(N*=256);)this[l+F]=a/N&255;return l+E},o.prototype.writeUintBE=o.prototype.writeUIntBE=function(a,l,E,C){if(a=+a,l=l>>>0,E=E>>>0,!C){let k=Math.pow(2,8*E)-1;X(this,a,l,E,k,0)}let N=E-1,F=1;for(this[l+N]=a&255;--N>=0&&(F*=256);)this[l+N]=a/F&255;return l+E},o.prototype.writeUint8=o.prototype.writeUInt8=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,1,255,0),this[l]=a&255,l+1},o.prototype.writeUint16LE=o.prototype.writeUInt16LE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,2,65535,0),this[l]=a&255,this[l+1]=a>>>8,l+2},o.prototype.writeUint16BE=o.prototype.writeUInt16BE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,2,65535,0),this[l]=a>>>8,this[l+1]=a&255,l+2},o.prototype.writeUint32LE=o.prototype.writeUInt32LE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,4,4294967295,0),this[l+3]=a>>>24,this[l+2]=a>>>16,this[l+1]=a>>>8,this[l]=a&255,l+4},o.prototype.writeUint32BE=o.prototype.writeUInt32BE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,4,4294967295,0),this[l]=a>>>24,this[l+1]=a>>>16,this[l+2]=a>>>8,this[l+3]=a&255,l+4};function ce(p,a,l,E,C){Te(a,E,C,p,l,7);let N=Number(a&BigInt(4294967295));p[l++]=N,N=N>>8,p[l++]=N,N=N>>8,p[l++]=N,N=N>>8,p[l++]=N;let F=Number(a>>BigInt(32)&BigInt(4294967295));return p[l++]=F,F=F>>8,p[l++]=F,F=F>>8,p[l++]=F,F=F>>8,p[l++]=F,l}function Z(p,a,l,E,C){Te(a,E,C,p,l,7);let N=Number(a&BigInt(4294967295));p[l+7]=N,N=N>>8,p[l+6]=N,N=N>>8,p[l+5]=N,N=N>>8,p[l+4]=N;let F=Number(a>>BigInt(32)&BigInt(4294967295));return p[l+3]=F,F=F>>8,p[l+2]=F,F=F>>8,p[l+1]=F,F=F>>8,p[l]=F,l+8}o.prototype.writeBigUInt64LE=nt(function(a,l=0){return ce(this,a,l,BigInt(0),BigInt("0xffffffffffffffff"))}),o.prototype.writeBigUInt64BE=nt(function(a,l=0){return Z(this,a,l,BigInt(0),BigInt("0xffffffffffffffff"))}),o.prototype.writeIntLE=function(a,l,E,C){if(a=+a,l=l>>>0,!C){let M=Math.pow(2,8*E-1);X(this,a,l,E,M-1,-M)}let N=0,F=1,k=0;for(this[l]=a&255;++N<E&&(F*=256);)a<0&&k===0&&this[l+N-1]!==0&&(k=1),this[l+N]=(a/F>>0)-k&255;return l+E},o.prototype.writeIntBE=function(a,l,E,C){if(a=+a,l=l>>>0,!C){let M=Math.pow(2,8*E-1);X(this,a,l,E,M-1,-M)}let N=E-1,F=1,k=0;for(this[l+N]=a&255;--N>=0&&(F*=256);)a<0&&k===0&&this[l+N+1]!==0&&(k=1),this[l+N]=(a/F>>0)-k&255;return l+E},o.prototype.writeInt8=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,1,127,-128),a<0&&(a=255+a+1),this[l]=a&255,l+1},o.prototype.writeInt16LE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,2,32767,-32768),this[l]=a&255,this[l+1]=a>>>8,l+2},o.prototype.writeInt16BE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,2,32767,-32768),this[l]=a>>>8,this[l+1]=a&255,l+2},o.prototype.writeInt32LE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,4,2147483647,-2147483648),this[l]=a&255,this[l+1]=a>>>8,this[l+2]=a>>>16,this[l+3]=a>>>24,l+4},o.prototype.writeInt32BE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,4,2147483647,-2147483648),a<0&&(a=4294967295+a+1),this[l]=a>>>24,this[l+1]=a>>>16,this[l+2]=a>>>8,this[l+3]=a&255,l+4},o.prototype.writeBigInt64LE=nt(function(a,l=0){return ce(this,a,l,-BigInt("0x8000000000000000"),BigInt("0x7fffffffffffffff"))}),o.prototype.writeBigInt64BE=nt(function(a,l=0){return Z(this,a,l,-BigInt("0x8000000000000000"),BigInt("0x7fffffffffffffff"))});function ne(p,a,l,E,C,N){if(l+E>p.length)throw new RangeError("Index out of range");if(l<0)throw new RangeError("Index out of range")}function de(p,a,l,E,C){return a=+a,l=l>>>0,C||ne(p,a,l,4),e.write(p,a,l,E,23,4),l+4}o.prototype.writeFloatLE=function(a,l,E){return de(this,a,l,!0,E)},o.prototype.writeFloatBE=function(a,l,E){return de(this,a,l,!1,E)};function me(p,a,l,E,C){return a=+a,l=l>>>0,C||ne(p,a,l,8),e.write(p,a,l,E,52,8),l+8}o.prototype.writeDoubleLE=function(a,l,E){return me(this,a,l,!0,E)},o.prototype.writeDoubleBE=function(a,l,E){return me(this,a,l,!1,E)},o.prototype.copy=function(a,l,E,C){if(!o.isBuffer(a))throw new TypeError("argument should be a Buffer");if(E||(E=0),!C&&C!==0&&(C=this.length),l>=a.length&&(l=a.length),l||(l=0),C>0&&C<E&&(C=E),C===E||a.length===0||this.length===0)return 0;if(l<0)throw new RangeError("targetStart out of bounds");if(E<0||E>=this.length)throw new RangeError("Index out of range");if(C<0)throw new RangeError("sourceEnd out of bounds");C>this.length&&(C=this.length),a.length-l<C-E&&(C=a.length-l+E);let N=C-E;return this===a&&typeof Uint8Array.prototype.copyWithin=="function"?this.copyWithin(l,E,C):Uint8Array.prototype.set.call(a,this.subarray(E,C),l),N},o.prototype.fill=function(a,l,E,C){if(typeof a=="string"){if(typeof l=="string"?(C=l,l=0,E=this.length):typeof E=="string"&&(C=E,E=this.length),C!==void 0&&typeof C!="string")throw new TypeError("encoding must be a string");if(typeof C=="string"&&!o.isEncoding(C))throw new TypeError("Unknown encoding: "+C);if(a.length===1){let F=a.charCodeAt(0);(C==="utf8"&&F<128||C==="latin1")&&(a=F)}}else typeof a=="number"?a=a&255:typeof a=="boolean"&&(a=Number(a));if(l<0||this.length<l||this.length<E)throw new RangeError("Out of range index");if(E<=l)return this;l=l>>>0,E=E===void 0?this.length:E>>>0,a||(a=0);let N;if(typeof a=="number")for(N=l;N<E;++N)this[N]=a;else{let F=o.isBuffer(a)?a:o.from(a,C),k=F.length;if(k===0)throw new TypeError('The value "'+a+'" is invalid for argument "value"');for(N=0;N<E-l;++N)this[N+l]=F[N%k]}return this};let ye={};function Ae(p,a,l){ye[p]=class extends l{constructor(){super(),Object.defineProperty(this,"message",{value:a.apply(this,arguments),writable:!0,configurable:!0}),this.name=`${this.name} [${p}]`,this.stack,delete this.name}get code(){return p}set code(C){Object.defineProperty(this,"code",{configurable:!0,enumerable:!0,value:C,writable:!0})}toString(){return`${this.name} [${p}]: ${this.message}`}}}Ae("ERR_BUFFER_OUT_OF_BOUNDS",function(p){return p?`${p} is outside of buffer bounds`:"Attempt to access memory outside buffer bounds"},RangeError),Ae("ERR_INVALID_ARG_TYPE",function(p,a){return`The "${p}" argument must be of type number. Received type ${typeof a}`},TypeError),Ae("ERR_OUT_OF_RANGE",function(p,a,l){let E=`The value of "${p}" is out of range.`,C=l;return Number.isInteger(l)&&Math.abs(l)>2**32?C=we(String(l)):typeof l=="bigint"&&(C=String(l),(l>BigInt(2)**BigInt(32)||l<-(BigInt(2)**BigInt(32)))&&(C=we(C)),C+="n"),E+=` It must be ${a}. Received ${C}`,E},RangeError);function we(p){let a="",l=p.length,E=p[0]==="-"?1:0;for(;l>=E+4;l-=3)a=`_${p.slice(l-3,l)}${a}`;return`${p.slice(0,l)}${a}`}function ve(p,a,l){xe(a,"offset"),(p[a]===void 0||p[a+l]===void 0)&&rt(a,p.length-(l+1))}function Te(p,a,l,E,C,N){if(p>l||p<a){let F=typeof a=="bigint"?"n":"",k;throw a===0||a===BigInt(0)?k=`>= 0${F} and < 2${F} ** ${(N+1)*8}${F}`:k=`>= -(2${F} ** ${(N+1)*8-1}${F}) and < 2 ** ${(N+1)*8-1}${F}`,new ye.ERR_OUT_OF_RANGE("value",k,p)}ve(E,C,N)}function xe(p,a){if(typeof p!="number")throw new ye.ERR_INVALID_ARG_TYPE(a,"number",p)}function rt(p,a,l){throw Math.floor(p)!==p?(xe(p,l),new ye.ERR_OUT_OF_RANGE("offset","an integer",p)):a<0?new ye.ERR_BUFFER_OUT_OF_BOUNDS:new ye.ERR_OUT_OF_RANGE("offset",`>= 0 and <= ${a}`,p)}let Oe=/[^+/0-9A-Za-z-_]/g;function Me(p){if(p=p.split("=")[0],p=p.trim().replace(Oe,""),p.length<2)return"";for(;p.length%4!==0;)p=p+"=";return p}function _t(p,a){a=a||1/0;let l,E=p.length,C=null,N=[];for(let F=0;F<E;++F){if(l=p.charCodeAt(F),l>55295&&l<57344){if(!C){if(l>56319){(a-=3)>-1&&N.push(239,191,189);continue}else if(F+1===E){(a-=3)>-1&&N.push(239,191,189);continue}C=l;continue}if(l<56320){(a-=3)>-1&&N.push(239,191,189),C=l;continue}l=(C-55296<<10|l-56320)+65536}else C&&(a-=3)>-1&&N.push(239,191,189);if(C=null,l<128){if((a-=1)<0)break;N.push(l)}else if(l<2048){if((a-=2)<0)break;N.push(l>>6|192,l&63|128)}else if(l<65536){if((a-=3)<0)break;N.push(l>>12|224,l>>6&63|128,l&63|128)}else if(l<1114112){if((a-=4)<0)break;N.push(l>>18|240,l>>12&63|128,l>>6&63|128,l&63|128)}else throw new Error("Invalid code point")}return N}function wt(p){let a=[];for(let l=0;l<p.length;++l)a.push(p.charCodeAt(l)&255);return a}function nn(p,a){let l,E,C,N=[];for(let F=0;F<p.length&&!((a-=2)<0);++F)l=p.charCodeAt(F),E=l>>8,C=l%256,N.push(C),N.push(E);return N}function ni(p){return t.toByteArray(Me(p))}function Ir(p,a,l,E){let C;for(C=0;C<E&&!(C+l>=a.length||C>=p.length);++C)a[C+l]=p[C];return C}function Ye(p,a){return p instanceof a||p!=null&&p.constructor!=null&&p.constructor.name!=null&&p.constructor.name===a.name}function on(p){return p!==p}let yo=(function(){let p="0123456789abcdef",a=new Array(256);for(let l=0;l<16;++l){let E=l*16;for(let C=0;C<16;++C)a[E+C]=p[l]+p[C]}return a})();function nt(p){return typeof BigInt>"u"?bo:p}function bo(){throw new Error("BigInt not supported")}return ar}var an,bc,li,mc,ar,_c,vc=je(()=>{x();T();P();an={},bc=!1;li={},mc=!1;ar={},_c=!1});var Be={};Tr(Be,{Buffer:()=>$,INSPECT_MAX_BYTES:()=>Oy,default:()=>$t,kMaxLength:()=>Ry});var $t,$,Oy,Ry,Re=je(()=>{x();T();P();vc();$t=wc();$t.Buffer;$t.SlowBuffer;$t.INSPECT_MAX_BYTES;$t.kMaxLength;$=$t.Buffer,Oy=$t.INSPECT_MAX_BYTES,Ry=$t.kMaxLength});var T=je(()=>{Re()});var Ee=H((dx,Sc)=>{"use strict";x();T();P();var ko=class extends Error{constructor(e){if(!Array.isArray(e))throw new TypeError(`Expected input to be an Array, got ${typeof e}`);let r="";for(let n=0;n<e.length;n++)r+=`    ${e[n].stack}
@@ -2660,7 +2767,8 @@ function talk(ctx, p, kind, time, still){
   ctx.restore();
 }
 const ids = kind => Object.keys(ACT).filter(k => ACT[k].kind === kind);
-return {draw, ids, dress, kit, names, WEAR, PAL};
+function say(who, s){ CHAT.force = {who, s: String(s), t0: null, at: Date.now()}; }
+return {draw, ids, dress, kit, names, WEAR, PAL, say};
 })();
 /* Draw one frame. side 'R' mirrors the picture; half = true swaps sides (for switch-halfway moves). */
 function draw(canvas, name, time, opt){
@@ -2686,9 +2794,279 @@ function draw(canvas, name, time, opt){
   if(o.anat && (an.tp || an.ch)) paintAnat(ctx, an, J, time);
   return true;
 }
-return {draw, has: n => !!get(n), isTop: n => { const g = get(n); return !!(g && g.an.top); }, names: () => Object.keys(LIB), acts: CEL.ids, dress: CEL.dress, kit: CEL.kit, names: CEL.names, wear: CEL.WEAR, pal: CEL.PAL, _lib: LIB, _alias: ALIAS, _solve: solve, _poseAt: poseAt};
+return {draw, has: n => !!get(n), isTop: n => { const g = get(n); return !!(g && g.an.top); }, names: () => Object.keys(LIB), acts: CEL.ids, say: CEL.say, dress: CEL.dress, kit: CEL.kit, names: CEL.names, wear: CEL.WEAR, pal: CEL.PAL, _lib: LIB, _alias: ALIAS, _solve: solve, _poseAt: poseAt};
 })();
 if(typeof module !== 'undefined') module.exports = FIGURE;
+</script>
+<script>/* Form check: rates a filmed set from body landmarks (MediaPipe Pose, 33 points) and says what to fix. Shared by the app and the tests.
+   A frame is {t: ms, w: world points x,y,z (metres, y down), p: image points x,y (0..1), v: visibility}, all flat arrays over the 33 points.
+   Angles are taken in 3D, so they hold from most camera angles; checks that only one angle can see are kept to that view. */
+const FORMCHECK = (() => {
+const SH = [11, 12], EL = [13, 14], WR = [15, 16], HP = [23, 24], KN = [25, 26], AN = [27, 28];
+const DEG = 180 / Math.PI;
+const pt = (f, i) => [f.w[i*3], f.w[i*3+1], f.w[i*3+2]];
+const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const len = a => Math.sqrt(dot(a, a));
+const mid = (a, b) => [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2];
+const ang = (a, b, c) => { const u = sub(a, b), w = sub(c, b), n = len(u) * len(w); return n ? Math.acos(Math.max(-1, Math.min(1, dot(u, w) / n))) * DEG : 180; };
+const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+const pct = (a, q) => { if(!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length-1, Math.max(0, Math.round(q * (s.length-1))))]; };
+// 100 at good, 0 at bad, a straight line between; works whichever way round good and bad are.
+const lin = (v, good, bad) => Math.round(100 * Math.max(0, Math.min(1, (v - bad) / (good - bad))));
+
+/* Everything the checks measure, for one frame. s: the side facing the camera (0 left, 1 right); both: read the two sides together. */
+function feat(f, s, both){
+  const P = ix => [pt(f, ix[0]), pt(f, ix[1])];
+  const sh = P(SH), el = P(EL), wr = P(WR), hp = P(HP), kn = P(KN), an = P(AN);
+  const knee = [0, 1].map(j => ang(hp[j], kn[j], an[j])), elbow = [0, 1].map(j => ang(sh[j], el[j], wr[j])), hip = [0, 1].map(j => ang(sh[j], hp[j], kn[j]));
+  const one = a => both ? avg(a) : a[s];
+  const shM = mid(sh[0], sh[1]), hpM = mid(hp[0], hp[1]), tv = sub(shM, hpM), tl = len(tv) || 0.5;
+  // Where a point sits off the straight line from a to b: + below it (y is down), - above it, in torso lengths.
+  const offY = (p, a, b) => { const v = sub(b, a), u = dot(sub(p, a), v) / (dot(v, v) || 1); return (p[1] - (a[1] + v[1]*u)) / tl; };
+  // Body line: shoulder, hip and ankle on one side, or the knee when that lines up better (knees down, or feet crossed up).
+  // The near side, unless its leg is the one driving in (mountain climbers): then the other side's.
+  const j = knee[1-s] > knee[s] + 25 ? 1 - s : s, lA = ang(sh[j], hp[j], an[j]), lK = ang(sh[j], hp[j], kn[j]), end = lK > lA ? kn[j] : an[j];
+  // Hip opening past straight (a bridge pushed into an arch) reads past 180 here.
+  const hipS = [0, 1].map(j => offY(hp[j], sh[j], kn[j]) < 0 ? 360 - hip[j] : hip[j]);
+  const bent = knee[0] <= knee[1] ? 0 : 1;
+  return {
+    knee: one(knee), kneeMin: Math.min(knee[0], knee[1]), kneeMax: Math.max(knee[0], knee[1]), kneeL: knee[0], kneeR: knee[1],
+    elbow: one(elbow), elbowMin: Math.min(elbow[0], elbow[1]), elbowL: elbow[0], elbowR: elbow[1],
+    hip: one(hip), hipMin: Math.min(hip[0], hip[1]), hipMax: Math.max(hip[0], hip[1]),
+    hipS: Math.max(hipS[0], hipS[1]),
+    line: Math.max(lA, lK),
+    sag: offY(hp[j], sh[j], end),                         // + hips below the line, - above it
+    lean: Math.acos(Math.max(-1, Math.min(1, -tv[1] / tl))) * DEG,   // torso from upright
+    kneeRatio: Math.abs(kn[0][0] - kn[1][0]) / Math.max(0.06, Math.abs(an[0][0] - an[1][0])),
+    kneeTrack: Math.abs(kn[bent][0] - an[bent][0]) / (len(sub(kn[bent], an[bent])) || 0.4),
+    wristUp: avg([0, 1].map(j => (sh[j][1] - wr[j][1]) / tl)),
+    wristDiff: Math.abs(wr[0][1] - wr[1][1]) / tl,
+    armTorso: ang(el[s], sh[s], hp[s])
+  };
+}
+
+const SAG = 'Hips are sagging: squeeze your glutes and brace, one straight line from head to heels.';
+const PIKE = 'Hips are too high: lower them into one straight line from head to heels.';
+const lineTip = Fs => avg(Fs.map(F => F.sag)) >= 0 ? SAG : PIKE;
+const lineCue = Fs => avg(Fs.map(F => F.sag)) >= 0 ? 'Lift the hips' : 'Lower the hips';
+const TORSO = [SH, HP], LEGS = [SH, HP, KN, AN], ARMS = [SH, EL, WR, HP];
+
+/* The checks for each kind of move. sig: the number that drops as a rep goes in (reps are found from it); rng: the least swing that counts.
+   at: lo = the bottom of each rep, hi = the top, worst = the worst moment of the rep. view: only checked when filmed from there. */
+const FAM = {
+  squat: {lab: 'Squat', sig: F => F.knee, rng: 22, need: LEGS, best: 'side', mets: [
+    {id: 'depth', lab: 'Depth', at: 'lo', get: F => F.knee, good: 95, bad: 150, cue: 'Sit deeper', tip: 'Sit deeper: aim for your thighs level with the floor.'},
+    {id: 'chest', lab: 'Chest up', at: 'lo', get: F => F.lean, good: 38, bad: 65, view: 'side', cue: 'Chest up', tip: 'Keep your chest up: less forward lean as you sit down.'},
+    {id: 'knees', lab: 'Knees out', at: 'lo', get: F => F.kneeRatio, good: 0.95, bad: 0.7, view: 'front', cue: 'Knees out', tip: 'Push your knees out over your toes: they are caving in.'},
+    {id: 'lock', lab: 'Stand tall', at: 'hi', get: F => F.knee, good: 165, bad: 145, cue: 'Stand all the way up', tip: 'Stand all the way up between reps.'}]},
+  lunge: {lab: 'Lunge', sig: F => F.kneeMin, rng: 22, need: LEGS, best: 'side', mets: [
+    {id: 'depth', lab: 'Depth', at: 'lo', get: F => F.kneeMin, good: 100, bad: 140, cue: 'Drop lower', tip: 'Drop lower: both knees close to 90 degrees.'},
+    {id: 'tall', lab: 'Torso tall', at: 'lo', get: F => F.lean, good: 15, bad: 40, view: 'side', cue: 'Stay tall', tip: 'Keep your torso tall, stacked over your hips.'},
+    {id: 'track', lab: 'Knee in line', at: 'lo', get: F => F.kneeTrack, good: 0.14, bad: 0.38, view: 'front', cue: 'Knee over foot', tip: 'Keep the front knee over your foot, not drifting in.'}]},
+  push: {lab: 'Push-up', sig: F => F.elbow, rng: 25, need: [SH, EL, WR, HP], best: 'side', mets: [
+    {id: 'depth', lab: 'Depth', at: 'lo', get: F => F.elbow, good: 90, bad: 130, cue: 'Lower', tip: 'Go lower: chest close to the floor, elbows to about 90 degrees.'},
+    {id: 'line', lab: 'Body line', at: 'worst', get: F => F.line, good: 165, bad: 140, view: 'side', cue: lineCue, tip: lineTip},
+    {id: 'lock', lab: 'Full press', at: 'hi', get: F => F.elbow, good: 158, bad: 135, cue: 'Arms straight', tip: 'Press all the way up until your arms are straight.'}]},
+  dip: {lab: 'Dip', sig: F => F.elbow, rng: 25, need: ARMS, best: 'side', mets: [
+    {id: 'depth', lab: 'Depth', at: 'lo', get: F => F.elbow, good: 95, bad: 130, cue: 'Lower', tip: 'Bend your elbows to about 90 degrees.'},
+    {id: 'lock', lab: 'Full press', at: 'hi', get: F => F.elbow, good: 158, bad: 135, cue: 'Arms straight', tip: 'Press up until your arms are straight.'}]},
+  plank: {lab: 'Plank', hold: 1, need: [SH, HP, KN], best: 'side', mets: [
+    {id: 'line', lab: 'Straight line', get: F => F.line, good: 168, bad: 145, cue: lineCue, tip: lineTip},
+    {id: 'still', lab: 'Steady hips', special: 'still', good: 0.02, bad: 0.08, cue: 'Hips still', tip: 'Hold your hips still: brace as if someone might poke your belly.'}]},
+  bridge: {lab: 'Bridge', sig: F => 200 - F.hipS, rng: 15, need: [SH, HP, KN], best: 'side', mets: [
+    {id: 'ext', lab: 'Hips high', at: 'lo', get: F => Math.min(180, F.hipS), good: 165, bad: 140, cue: 'Hips higher', tip: 'Drive your hips higher: one straight line from knees to shoulders.'},
+    {id: 'arch', lab: 'No arching', at: 'lo', get: F => F.hipS, good: 188, bad: 205, cue: 'Ribs down', tip: 'Ribs down: stop at a straight line, without arching your lower back.'},
+    {id: 'pause', lab: 'Squeeze at the top', special: 'pause', good: 0.6, bad: 0.1, cue: 'Pause at the top', tip: 'Pause and squeeze your glutes for a second at the top.'}]},
+  hinge: {lab: 'Hinge', sig: F => F.hipMin, rng: 20, need: LEGS, best: 'side', mets: [
+    {id: 'depth', lab: 'Hinge depth', at: 'lo', get: F => F.hipMin, good: 110, bad: 150, cue: 'Hips back', tip: 'Push your hips further back to hinge deeper, back flat.'},
+    {id: 'knees', lab: 'Soft knees', at: 'lo', get: F => F.kneeMin, good: 145, bad: 115, cue: 'Less knee bend', tip: 'Keep the knees soft but quiet: the hips do the work, not a squat.'},
+    {id: 'lock', lab: 'Finish tall', at: 'hi', get: F => F.hipMin, good: 165, bad: 145, cue: 'Finish tall', tip: 'Finish tall: squeeze your glutes at the top.'}]},
+  press: {lab: 'Press', sig: F => -F.wristUp, rng: 0.35, need: ARMS, best: 'front', mets: [
+    {id: 'lock', lab: 'Lockout', at: 'lo', get: F => F.elbow, good: 162, bad: 140, cue: 'Lock out', tip: 'Press all the way: arms straight overhead, biceps by your ears.'},
+    {id: 'even', lab: 'Even arms', at: 'lo', get: F => F.wristDiff, good: 0.06, bad: 0.2, view: 'front', cue: 'Press evenly', tip: 'Press both arms evenly: one side is lagging.'},
+    {id: 'brace', lab: 'No lean back', at: 'worst', get: F => F.lean, good: 8, bad: 22, view: 'side', cue: 'Ribs down', tip: 'Brace and squeeze your glutes: don’t lean back as you press.'}]},
+  curl: {lab: 'Curl', sig: F => F.elbow, rng: 40, need: ARMS, best: 'side', mets: [
+    {id: 'top', lab: 'Full curl', at: 'lo', get: F => F.elbow, good: 60, bad: 95, cue: 'Curl higher', tip: 'Curl all the way up.'},
+    {id: 'bottom', lab: 'Full lower', at: 'hi', get: F => F.elbow, good: 155, bad: 130, cue: 'Lower fully', tip: 'Lower all the way: arms straight between reps.'},
+    {id: 'pin', lab: 'Elbows pinned', at: 'worst', get: F => F.armTorso, good: 22, bad: 45, view: 'side', cue: 'Elbows in', tip: 'Pin your elbows to your sides.'},
+    {id: 'swing', lab: 'No swinging', special: 'swing', good: 5, bad: 15, cue: 'No swinging', tip: 'Keep your body still: no swinging the weight up.'}]},
+  // Anything else: the move's own rhythm and how even the two sides are, or for a hold, how settled it is.
+  gen: {lab: 'General', gen: 1, need: LEGS, mets: [
+    {id: 'rhythm', lab: 'Steady rhythm', special: 'rhythm', good: 0.12, bad: 0.45, cue: 'Steady pace', tip: 'Find a steady rhythm: every rep the same speed.'},
+    {id: 'even', lab: 'Left and right even', special: 'even', good: 0.15, bad: 0.5, view: 'front', cue: 'Even sides', tip: 'Even out left and right: one side is moving less than the other.'}]},
+  still: {lab: 'Hold', gen: 1, hold: 1, need: TORSO, mets: [
+    {id: 'still', lab: 'Settled', special: 'still', good: 0.02, bad: 0.08, cue: 'Settle in', tip: 'Settle in and hold still: slow breaths, let the pose sink.'}]}
+};
+const TEMPO = {id: 'tempo', lab: 'Control', special: 'tempo', good: 1.2, bad: 0.6, cue: 'Slower', tip: 'Slow down: about two seconds on the way down, then drive up.'};
+
+/* Which checks a move gets, by its name. First match wins; no match gets the general check. */
+const MOVES = [
+  [/lateral lunge|cossack|skater|garland|bear plank|pike push|hamstring curl|triceps|reverse fly|lateral raise/i, null],
+  [/wall sit/i, 'squat', {hold: 1}],
+  [/squat pulses/i, 'squat', {no: ['lock']}],
+  [/split squat|lunge/i, 'lunge'],
+  [/squat|thruster/i, 'squat'],
+  [/push-up/i, 'push'],
+  [/dips\b/i, 'dip'],
+  [/plank|mountain climber|renegade/i, 'plank'],
+  [/bridge|hip thrust/i, 'bridge'],
+  [/good morning|deadlift|kettlebell swing/i, 'hinge'],
+  [/overhead press|push press/i, 'press'],
+  [/curls?\b/i, 'curl']
+];
+const FAST = /jump|swing|thruster|climber|jacks|sprint|burpee|tuck/i, SLOW = /tempo|slow/i;
+function pick(name){
+  const n = String(name || '');
+  for(const [re, fam, x] of MOVES) if(re.test(n)) return fam ? Object.assign({fam}, x) : null;
+  return null;
+}
+
+/* Reps from a signal that dips as each rep goes in. Returns [start, end] index pairs into T. */
+function findReps(T, S, rng){
+  const ix = []; S.forEach((v, i) => { if(v != null) ix.push(i); });
+  if(ix.length < 8) return {reps: [], hi: 0, lo: 0};
+  const vals = ix.map(i => S[i]), hi = pct(vals, 0.92), lo = pct(vals, 0.04);
+  if(hi - lo < rng) return {reps: [], hi, lo};
+  const down = hi - 0.55 * (hi - lo), up = hi - 0.22 * (hi - lo), out = [];
+  let inRep = false, start = ix[0], lastUp = ix[0];
+  ix.forEach(i => {
+    const v = S[i];
+    if(!inRep){ if(v >= up) lastUp = i; else if(v < down){ inRep = true; start = lastUp; } }
+    else if(v > up){ if(T[i] - T[start] >= 300) out.push([start, i]); inRep = false; lastUp = i; }
+  });
+  return {reps: out, hi, lo};
+}
+// A short median takes the single-frame spikes out of a signal.
+const med3 = S => S.map((v, i) => { if(v == null) return null; const w = [S[i-1], v, S[i+1]].filter(x => x != null).sort((a, b) => a - b); return w[w.length >> 1]; });
+
+/* frames: as above. opt: {name, hold, hard, aspect}. Returns a report, or {ok:false, why} when there isn't enough to go on. */
+function analyze(frames, opt){
+  opt = opt || {};
+  const m = pick(opt.name), fk = m ? m.fam : 'gen';
+  let fam = FAM[fk];
+  const hold = !!(opt.hold || fam.hold || (m && m.hold));
+  if(hold && fam.gen) fam = FAM.still;
+  const fs = (frames || []).filter(f => f && f.w && f.p && f.v), n = fs.length;
+  const secs = n ? (fs[n-1].t - fs[0].t) / 1000 : 0;
+  if(n < 10 || secs < 2) return {ok: false, why: 'short', secs};
+  const A = opt.aspect || 1;
+  // The side nearer the camera sees more; the view comes from how wide the shoulders look against the torso.
+  let vl = 0, vr = 0; fs.forEach(f => [11, 13, 15, 23, 25, 27].forEach(i => { vl += f.v[i]; vr += f.v[i+1]; }));
+  const s = vl >= vr ? 0 : 1;
+  const ipt = (f, i) => [f.p[i*2] * A, f.p[i*2+1]];
+  const d2 = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+  const imid = (f, a, b) => { const x = ipt(f, a), y = ipt(f, b); return [(x[0]+y[0])/2, (x[1]+y[1])/2]; };
+  const ratio = pct(fs.map(f => d2(ipt(f, 11), ipt(f, 12)) / Math.max(1e-3, d2(imid(f, 11, 12), imid(f, 23, 24)))), 0.5);
+  const view = ratio < 0.4 ? 'side' : ratio > 0.62 ? 'front' : 'angle', both = view !== 'side';
+  const need = [].concat(...fam.need.map(p => both ? p : [p[s]]));
+  const seen = f => need.every(i => f.v[i] > 0.5 && f.p[i*2] > -0.03 && f.p[i*2] < 1.03 && f.p[i*2+1] > -0.03 && f.p[i*2+1] < 1.03);
+  const F = fs.map(f => seen(f) ? feat(f, s, both) : null), T = fs.map(f => f.t);
+  const seenN = F.filter(Boolean).length;
+  if(seenN < Math.max(8, n * 0.45)) return {ok: false, why: 'partial', secs, seen: seenN / n};
+
+  let mets = fam.mets.filter(x => !(m && m.no && m.no.includes(x.id)));
+  const skipped = mets.filter(x => x.view && x.view !== view);
+  mets = mets.filter(x => !x.view || x.view === view);
+  if(hold) mets = mets.filter(x => x.at !== 'hi' && !['pause', 'swing', 'rhythm', 'tempo'].includes(x.special));
+
+  // Reps: the move's own signal, or for the general check whichever joint swings the most.
+  let reps = [], S = null;
+  if(!hold){
+    let sig = fam.sig, rng = fam.rng;
+    if(fam.gen){
+      const cands = [[F => F.kneeMin, 25], [F => F.elbowMin, 25], [F => F.hipMin, 20], [F => -F.wristUp * 60, 25]];
+      let best = -1;
+      cands.forEach(([g, r]) => { const v = F.filter(Boolean).map(g), sw = (pct(v, 0.92) - pct(v, 0.04)) / r; if(sw > best){ best = sw; sig = g; rng = r; } });
+    }
+    S = med3(F.map(x => x ? sig(x) : null));
+    reps = findReps(T, S, rng).reps;
+    if(!reps.length && !fam.gen) return {ok: false, why: 'noreps', secs, view, lab: fam.lab};
+    if(fam.gen && reps.length < 2){ fam = FAM.still; mets = fam.mets.slice(); }
+    else if(!fam.gen && !(opt.name && FAST.test(opt.name))) mets = mets.concat(Object.assign({}, TEMPO, SLOW.test(opt.name || '') ? {good: 2.6, bad: 1.4} : null));
+  }
+  const holdMode = hold || fam === FAM.still;
+
+  // Image-space steadiness: how much the hips and shoulders wander, in torso lengths.
+  const settle = T[0] + 1000;
+  function wander(i0, i1){
+    const pts = [], tl = [];
+    for(let i = i0; i <= i1; i++){ if(!F[i] || T[i] < settle && holdMode) continue; const h = imid(fs[i], 23, 24), q = imid(fs[i], 11, 12); pts.push([h[0], h[1], q[0], q[1]]); tl.push(d2(h, q)); }
+    if(pts.length < 5) return 0;
+    const sd = k => { const a = pts.map(p => p[k]), mu = avg(a); return Math.sqrt(avg(a.map(x => (x - mu) ** 2))); };
+    return Math.max(Math.hypot(sd(0), sd(1)), Math.hypot(sd(2), sd(3))) / (pct(tl, 0.5) || 1);
+  }
+  const near = (i, r) => { const out = []; for(let j = Math.max(0, i - r); j <= Math.min(n - 1, i + r); j++) if(F[j]) out.push(F[j]); return out; };
+  const argBy = (i0, i1, better) => { let b = -1; for(let i = i0; i <= i1; i++) if(S[i] != null && (b < 0 || better(S[i], S[b]))) b = i; return b; };
+  const worstOf = (Fs, x) => { const v = Fs.map(x.get).sort((a, b) => lin(a, x.good, x.bad) - lin(b, x.good, x.bad)); return v[Math.floor(v.length * 0.2)]; };
+
+  const out = mets.map(x => {
+    const r = {id: x.id, lab: x.lab, scores: [], val: 0, Fs: []};
+    if(holdMode){
+      const Fs = F.filter((f, i) => f && T[i] >= settle);
+      const use = Fs.length >= 5 ? Fs : F.filter(Boolean);
+      const v = x.special === 'still' ? wander(0, n - 1) : x.at === 'worst' ? worstOf(use, x) : pct(use.map(x.get), 0.5);
+      r.val = v; r.scores = [lin(v, x.good, x.bad)]; r.Fs = use;
+    } else if(x.special === 'rhythm'){
+      const d = reps.map(([a, b]) => T[b] - T[a]), mu = avg(d), cv = reps.length > 2 && mu ? Math.sqrt(avg(d.map(v => (v - mu) ** 2))) / mu : 0;
+      r.val = cv; r.scores = [lin(cv, x.good, x.bad)];
+    } else if(x.special === 'even'){
+      const Fs = F.filter(Boolean), sw = k => pct(Fs.map(f => f[k]), 0.92) - pct(Fs.map(f => f[k]), 0.08);
+      const diffs = [['kneeL', 'kneeR'], ['elbowL', 'elbowR']].map(([a, b]) => { const l = sw(a), rr = sw(b); return Math.max(l, rr) > 25 ? Math.abs(l - rr) / Math.max(l, rr) : 0; });
+      r.val = Math.max(...diffs); r.scores = [lin(r.val, x.good, x.bad)];
+    } else {
+      reps.forEach(([a, b]) => {
+        let v;
+        if(x.special === 'still') v = wander(a, b);
+        else if(x.special === 'tempo') v = (T[b] - T[a]) / 1000;
+        else if(x.special === 'pause'){
+          // Time spent near the top of the rep, on a smoothed signal so the jitter of a still body doesn't break it up.
+          const sm = []; for(let i = a; i <= b; i++){ const w = []; for(let k = i - 3; k <= i + 3; k++) if(k >= a && k <= b && S[k] != null) w.push(S[k]); sm.push(w.length ? avg(w) : null); }
+          const ok = sm.filter(q => q != null), lo = Math.min(...ok), th = lo + Math.max(3, 0.15 * (Math.max(...ok) - lo));
+          let ms = 0; for(let i = a + 1; i <= b; i++) if(sm[i - a] != null && sm[i - a] <= th) ms += T[i] - T[i-1];
+          v = ms / 1000;
+        }
+        else if(x.special === 'swing'){ const l = []; for(let i = a; i <= b; i++) if(F[i]) l.push(F[i].lean); v = pct(l, 0.95) - pct(l, 0.05); }
+        else if(x.at === 'worst'){ const Fs = []; for(let i = a; i <= b; i++) if(F[i]) Fs.push(F[i]); v = worstOf(Fs, x); r.Fs.push(...Fs); }
+        else {
+          const k = x.at === 'hi' ? argBy(Math.max(0, a - 20), Math.min(n - 1, b + 20), (p, q) => p > q) : argBy(a, b, (p, q) => p < q);
+          const Fs = near(k, 2); v = avg(Fs.map(x.get)); r.Fs.push(...Fs);
+        }
+        r.scores.push(lin(v, x.good, x.bad)); r.val += v / reps.length;
+      });
+    }
+    r.score = Math.round(avg(r.scores)); r.last = r.scores[r.scores.length - 1];
+    const fn = (k, d) => typeof x[k] === 'function' ? x[k](r.Fs.length ? r.Fs : F.filter(Boolean)) : x[k] || d;
+    r.tip = fn('tip', ''); r.cue = fn('cue', '');
+    delete r.Fs;
+    return r;
+  });
+  const score = out.length ? Math.round(avg(out.map(r => r.score))) : 0;
+  const weak = out.filter(r => r.score < 80).sort((a, b) => a.score - b.score);
+  const tips = weak.slice(0, 3).map(r => r.tip);
+  if(!tips.length) tips.push(opt.hard ? 'Clean form. Ready for more? Try: ' + opt.hard + '.' : 'Clean form. Keep it just like that.');
+  const best = out.filter(r => r.score >= 85).sort((a, b) => b.score - a.score)[0];
+  const lastRep = !holdMode && reps.length ? out.filter(r => r.last < 70).sort((a, b) => a.last - b.last)[0] : null;
+  let note = '';
+  if(skipped.length && fam !== FAM.still) note = 'Film from the ' + (view === 'side' ? 'front' : 'side') + ' to also check ' + skipped.map(x => x.lab.toLowerCase()).join(' and ') + '.';
+  if(view === 'angle' && fam.best) note = 'Film square from the ' + fam.best + ' for the most accurate check.';
+  return {ok: true, fam: fam === FAM.still ? 'still' : fk, lab: fam.lab, gen: !!fam.gen, hold: holdMode, reps: reps.length, secs, view, side: s ? 'right' : 'left',
+    seen: seenN / n, score, grade: grade(score), mets: out.map(r => ({id: r.id, lab: r.lab, score: r.score, cue: r.cue})), tips, best: best ? best.lab : '',
+    cue: lastRep ? lastRep.cue : '', note};
+}
+const grade = s => s >= 90 ? 'Excellent' : s >= 78 ? 'Good' : s >= 60 ? 'Fair' : 'Needs work';
+const WHY = {short: 'Film for a few seconds more.', partial: 'Couldn’t see the whole body. Step back so head to feet fit in the frame.',
+  noreps: 'No full reps spotted. Film a few reps, side-on if you can.'};
+// The checks a move gets, in words, for the camera screen before filming starts.
+function plan(name, hold){
+  const m = pick(name), fam = m ? FAM[m.fam] : (hold ? FAM.still : FAM.gen);
+  return {fam: m ? m.fam : 'gen', lab: fam.lab, gen: !!fam.gen, best: fam.best || '', checks: fam.mets.filter(x => !(m && m.no && m.no.includes(x.id))).map(x => x.lab)};
+}
+const PICK = [['Squats', 'squat'], ['Reverse lunges', 'lunge'], ['Push-ups', 'push'], ['Forearm plank', 'plank'], ['Glute bridges', 'bridge'],
+  ['Romanian deadlifts', 'hinge'], ['Overhead press', 'press'], ['Biceps curls', 'curl'], ['Chair dips', 'dip']];
+return {analyze, plan, pick, feat, findReps, WHY, PICK, FAM};
+})();
+if(typeof module !== 'undefined') module.exports = FORMCHECK;
 </script>
 <script>const CLIPS = {};</script>
 <script>
@@ -2724,6 +3102,10 @@ const cleanLogs = a => (Array.isArray(a) ? a : []).filter(l => l && typeof l.at 
 let cfg = Object.assign({}, DEF, cleanCfg(LS.get('pw.cfg', {})));
 if(Number(LS.get('pw.cfgv', 0)) < 2){ cfg.equip = 'db'; LS.set('pw.cfgv', 2); LS.set('pw.cfg', cfg); }  // dumbbells are the default now
 let logs = cleanLogs(LS.get('pw.logs', [])), dataT = Number(LS.get('pw.dataT', 0)) || 0;
+// Form-check scores, newest first: when, who (1 or 2), the move, the score, the session it came from (its start stamp), and whether it was only a general check.
+const cleanForms = a => (Array.isArray(a) ? a : []).filter(f => f && typeof f.at === 'number' && (f.w === 1 || f.w === 2) && typeof f.nm === 'string' && typeof f.sc === 'number')
+  .slice(0, 80).map(f => ({at: f.at, w: f.w, nm: f.nm.slice(0, 40), sc: Math.max(0, Math.min(100, Math.round(f.sc))), rs: typeof f.rs === 'number' ? f.rs : 0, g: f.g ? 1 : 0}));
+let forms = cleanForms(LS.get('pw.formlog', []));
 if(Number(LS.get('pw.cfgv', 0)) < 3){ cfg.view = 'cards'; LS.set('pw.cfgv', 3); LS.set('pw.cfg', cfg); if(ROLE === 'screen' && dataT){ dataT = Date.now(); LS.set('pw.dataT', dataT); } }  // cards are the default preview now; the Screen passes it on
 /* The pairing code names the room the two phones meet in. Every household gets its own: made up on first run, then handed over by the QR code or typed in. */
 const roomOf = s => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
@@ -3452,10 +3834,10 @@ function weekTally(){
   return {w, s};
 }
 function saveData(publish){
-  LS.set('pw.cfg', cfg); LS.set('pw.logs', logs); LS.set('pw.music', Music.lib()); LS.set('pw.pls', Music.pls()); LS.set('pw.plan', plan);
+  LS.set('pw.cfg', cfg); LS.set('pw.logs', logs); LS.set('pw.music', Music.lib()); LS.set('pw.pls', Music.pls()); LS.set('pw.plan', plan); LS.set('pw.formlog', forms);
   if(publish && ROLE === 'screen'){ dataT = Date.now(); LS.set('pw.dataT', dataT); pubData(); }
 }
-const pubData = () => Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), music: Music.lib(), pls: Music.pls(), plan}, true);
+const pubData = () => Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), music: Music.lib(), pls: Music.pls(), plan, forms: forms.slice(0, 60)}, true);
 // The big screen sends its saved settings and history every time it connects. One that has none of its own waits first, so whatever the room
 // already holds reaches it before it speaks, and then speaks with the lowest stamp there is, so real data always wins over its blank slate.
 let helloT = 0;
@@ -3476,8 +3858,9 @@ function onData(m){
   dataT = m.t; LS.set('pw.dataT', dataT);
   const c = cleanCfg(m.cfg); if(m.cv !== 2) delete c.equip;
   if(Date.now() < kitHold){ kitEcho = {k1: c.k1, k2: c.k2}; delete c.k1; delete c.k2; }   // an older echo must not undo a fresh tap
-  applyCfg(c); logs = cleanLogs(m.logs); Music.setLib(m.music, m.pls); if(m.plan && typeof m.plan === 'object') gotPlan(m.plan); saveData(false);
+  applyCfg(c); logs = cleanLogs(m.logs); Music.setLib(m.music, m.pls); if(m.plan && typeof m.plan === 'object') gotPlan(m.plan); if(Array.isArray(m.forms)) forms = cleanForms(m.forms); saveData(false);
   if(curView === 'home') renderHome();
+  FormCam.paintHome();
 }
 
 /* ---------- link between the two devices (public MQTT relays, room = pairing code) ---------- */
@@ -3656,6 +4039,7 @@ function pushState(){
       rem:Math.round(run.paused ? run.remain : Math.max(0, run.endAt - Date.now())), d:run.dur, p:run.paused ? 1 : 0,
       el:Math.round(elapsed()), tot:run.total * 1000};
   } else st = {on:0, sid:SID, v:++ver, ack, armed:armed ? 1 : 0};
+  if(run){ const d = duelLine(duelOf(runForms())); if(d) st.fd = d; }
   st.mu = Music.state();
   Link.pub('state', st, true);
 }
@@ -3980,6 +4364,7 @@ function remoteTick(){
   E['v-pad'].dataset.phase = own(PHC, st.k) && st.k !== 'done' ? st.k : 'rest';
   setT(E['pd-ttl'], str(st.ttl)); setT(E['pd-phase'], str(st.lab)); setT(E['pd-name'], str(st.nm));
   setT(E['pd-ctx'], str(st.ctx)); setT(E['pd-next'], str(st.nx)); setT(E['pd-share'], str(st.sh)); E['pd-share'].hidden = !st.sh;
+  { const dEl = document.getElementById('pd-duel'); setT(dEl, st.fd ? 'Form: ' + str(st.fd) : ''); dEl.hidden = !st.fd; }
   const dt = st.p ? 0 : Math.max(0, Date.now() - scr.at);
   const rem = Math.max(0, (Number(st.rem) || 0) - dt);
   setT(E['pd-time'], clock(Math.ceil(rem / 1000)));
@@ -4029,7 +4414,7 @@ function cue(s){
   else if(s.k !== 'ready') beep(520, 0.32, 0.22);
   Voice.say(s.say);
 }
-function saveRun(){ LS.set('pw.run', run ? {key:run.key, cfg:run.cfg, idx:run.idx, at:Date.now()} : null); }
+function saveRun(){ LS.set('pw.run', run ? {key:run.key, cfg:run.cfg, idx:run.idx, at:Date.now(), at0:run.at0} : null); }
 function gotoStep(i){
   if(!run) return;
   if(i >= run.steps.length){ finish(true); return; }
@@ -4085,11 +4470,11 @@ function extend(ms){
 function startRun(key, c, at, paused){
   clearTimeout(doneTimer); done = null;
   const use = Object.assign({}, DEF, cleanCfg(c || cfg)), b = build(key, use);
-  run = {key, type:SESS[key].type, title:SESS[key].title, steps:b.steps, total:b.total, idx:0, cfg:use, paused:false};
+  run = {key, type:SESS[key].type, title:SESS[key].title, steps:b.steps, total:b.total, idx:0, cfg:use, paused:false, at0:Date.now()};
   E['st-bar'].querySelectorAll('s').forEach(n => n.remove());
   let prev = b.steps[0].blk;
   b.steps.forEach(s => { if(s.blk !== prev){ prev = s.blk; const n = document.createElement('s'); n.style.left = (100 * s.t0 / b.total).toFixed(2) + '%'; E['st-bar'].appendChild(n); } });
-  showView();
+  uncrown(); paintDuel(); showView();
   gotoStep(Math.max(0, Math.min(at || 0, b.steps.length - 1)));
   if(paused) setPaused(true);
   if(armed) keepAwake(true);
@@ -4255,6 +4640,11 @@ function finish(natural){
       if(r.type === 's') drift(done); else confetti(done);
     }
   }
+  // The form duel: the better average over the sets filmed this session wins, and wears the crown at the finish.
+  const dl = duelOf(forms.filter(f => f.rs === r.at0));
+  if(done.couple && dl.lead) crownWinner(dl.lead);
+  setT(document.getElementById('st-duel'), '');
+  clearTimeout(fmTimer); clearTimeout(fmSay); document.getElementById('fm').hidden = true;   // the last set's card makes way for the finish
   const wt = weekTally();
   E['v-stage'].dataset.phase = 'done'; E['st-over'].hidden = true; E['st-view'].hidden = true;
   E['st-fig'].classList.remove('dual'); E['st-cv2'].hidden = true; E['st-tag1'].hidden = true; E['st-tag2'].hidden = true;
@@ -4263,18 +4653,18 @@ function finish(natural){
   setT(E['st-name'], cheer ? cheer.text[0] : natural ? 'Nice work' : r.title);
   setT(E['st-cue'], cheer ? cheer.text[1] : r.title + ' · ' + min + ' min' + (counted ? '' : ' · not counted'));
   E['st-easy'].replaceChildren('This week: ' + wt.w + ' workout' + (wt.w === 1 ? '' : 's') + ', ' + wt.s + ' stretch day' + (wt.s === 1 ? '' : 's'));
-  E['st-hard'].replaceChildren(); E['st-pair'].replaceChildren();
+  E['st-hard'].replaceChildren(dl.any ? duelResult(dl) : ''); E['st-pair'].replaceChildren();
   setT(E['st-time'], '✓'); E['st-time'].classList.remove('long');
   E['st-arc'].style.strokeDashoffset = '0'; if(natural) E['st-fill'].style.width = '100%';
   E['st-next'].replaceChildren('Tap for sessions');
   fit();
   if(natural){ beep(660, 0.18, 0.25); setTimeout(() => beep(880, 0.18, 0.25), 200); setTimeout(() => beep(1175, 0.5, 0.28), 400); }
-  if(cheer) Voice.cheer(cheer.text.join(' '));
+  if(cheer) Voice.cheer(cheer.text.join(' ') + (dl.lead ? ' ' + pName(dl.lead) + ' wins the form duel!' : ''));
   else Voice.say([natural ? PH.done : PH.ended]);
   showView(); pushState();
   doneTimer = setTimeout(goHome, 120000);
 }
-function goHome(){ if(done) Voice.stop(); clearTimeout(doneTimer); done = null; showView(); pushState(); }
+function goHome(){ if(done) Voice.stop(); clearTimeout(doneTimer); done = null; uncrown(); showView(); pushState(); }
 function handleCmd(c){
   if(typeof c.id !== 'string' || c.id.length > 40 || seen.includes(c.id)) return;
   seen.push(c.id); if(seen.length > 60) seen.shift();
@@ -4289,6 +4679,7 @@ function handleCmd(c){
     case 'end': if(run) finish(false); break;
     case 'cfg': if(applyCfg(c.cfg)) saveData(true); break;
     case 'mu': Music.cmd(c); break;
+    case 'form': takeForm(c.f); break;
     case 'peek': if(typeof c.key === 'string' && own(SESS, c.key) && !run){ sel = c.key; if(done) goHome(); else if(curView === 'home') renderHome(); try{ window.scrollTo(0, 0); }catch(e){} } break;
   }
   pushState();
@@ -4336,10 +4727,341 @@ function arm(){
   keepAwake(true).then(paintNote);
   const sv = LS.get('pw.run', null);
   if(!run && sv && typeof sv.key === 'string' && own(SESS, sv.key) && Date.now() - sv.at < 7200000){
-    startRun(sv.key, sv.cfg, sv.idx | 0, true); toast('Picked up where you left off. Paused.');
+    startRun(sv.key, sv.cfg, sv.idx | 0, true); if(typeof sv.at0 === 'number'){ run.at0 = sv.at0; saveRun(); paintDuel(); } toast('Picked up where you left off. Paused.');
   }
   pushState(); showView(); paintNote();
 }
+
+/* ---------- form check: the remote films one of you with its camera, rates the set on the phone, and sends the score to the big screen ---------- */
+// Pose model: MediaPipe Pose Landmarker (Apache-2.0), loaded the first time the camera opens. The video never leaves the phone; only the score and tips go out.
+const FC_LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0';
+const FC_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const FC_BONES = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[27,31],[28,30],[30,32],[28,32]];
+const gradeCol = s => s >= 90 ? 'var(--ok)' : s >= 78 ? 'var(--ice)' : s >= 60 ? 'var(--amber)' : 'var(--ember)';
+// The harder option for a move, offered when the form is already clean.
+function hardOf(name){
+  const lists = [WARMUP, COOL]; Object.keys(SESS).forEach(k => ['b1','b2','b3','fin'].forEach(b => { if(Array.isArray(SESS[k][b])) lists.push(SESS[k][b]); }));
+  for(const l of lists) for(const m of l){ if(m.n === name) return m.hard || ''; if(m.db && m.db.n === name) return m.db.hard || m.hard || ''; }
+  return '';
+}
+/* ---------- form duel: the two of you take turns on camera; the better average this session wears the crown at the finish ---------- */
+const pName = w => w === 1 ? cfg.p1 : cfg.p2;
+const runForms = () => run ? forms.filter(f => f.rs === run.at0) : [];
+// Each partner's average over the scored sets (general checks left out), and who leads: 1, 2, or 0 for nobody yet or a tie.
+function duelOf(list){
+  const s = [0, 0], n = [0, 0];
+  list.forEach(f => { if(!f.g){ s[f.w-1] += f.sc; n[f.w-1]++; } });
+  const avg = [0, 1].map(i => n[i] ? Math.round(s[i] / n[i]) : null), both = n[0] > 0 && n[1] > 0;
+  return {avg, n, both, any: n[0] + n[1] > 0, lead: !both ? 0 : avg[0] > avg[1] ? 1 : avg[1] > avg[0] ? 2 : 0};
+}
+const duelLine = d => !d.any ? '' : (d.lead === 2 ? [2, 1] : [1, 2]).filter(w => d.n[w-1]).map(w => (d.lead === w ? '♛ ' : '') + pName(w) + ' ' + d.avg[w-1]).join(' · ');
+function duelResult(d){
+  if(!d.both){ const w = d.n[0] ? 1 : 2; return 'Form: ' + pName(w) + ' ' + d.avg[w-1] + ' over ' + d.n[w-1] + (d.n[w-1] === 1 ? ' set' : ' sets'); }
+  return 'Form duel: ' + duelLine(d) + (d.lead ? '. ' + pName(d.lead) + ' wins!' : '. A dead heat!');
+}
+function paintDuel(){
+  const el = document.getElementById('st-duel'), d = duelLine(duelOf(runForms()));
+  if(el) setT(el, d ? 'Form: ' + d : '');
+}
+// The winner turns up to the celebration in a crown, with a word to say about it. Only for this finish: their own outfit comes back after.
+let crowned = false;
+function crownWinner(w){
+  const hi = KIT_SLOTS.findIndex(s => s[0] === 'Head'), ci = hi < 0 ? -1 : KIT_SLOTS[hi][1].indexOf('Crown');
+  if(ci < 0) return;
+  const parts = FIGURE.kit(cfg['k' + w]).split('.'); parts[hi] = String(ci);
+  FIGURE.dress(w - 1, parts.join('.')); crowned = true;
+  const L = ['Form champion!', 'Crown fits. So did my form.', 'Textbook, ' + pName(3 - w) + '. Textbook.', 'Best form wins. Hi.', 'Rematch? Anytime.'];
+  if(FIGURE.say) FIGURE.say(w - 1, L[Math.floor(Math.random() * L.length)]);
+}
+function uncrown(){ if(!crowned) return; crowned = false; FIGURE.dress(0, cfg.k1); FIGURE.dress(1, cfg.k2); }
+// A score from the remote: kept with this session, passed on with the history, and called out when the lead changes hands.
+function takeForm(f){
+  if(ROLE !== 'screen' || !f || typeof f !== 'object') return;
+  const w = f.w === 1 || f.w === 2 ? f.w : (str(f.who) === cfg.p1 ? 1 : 2);
+  const rec = cleanForms([{at: typeof f.at === 'number' ? f.at : Date.now(), w, nm: str(f.nm), sc: Number(f.sc) || 0, rs: run ? run.at0 : 0, g: f.g}])[0];
+  if(!rec) return;
+  const before = duelOf(runForms());
+  if(!forms.some(x => x.at === rec.at && x.w === rec.w)){ forms = cleanForms([rec].concat(forms)); saveData(true); }
+  const after = duelOf(runForms());
+  const lead = run && !rec.g && after.lead && after.lead !== before.lead ? pName(after.lead) + (before.lead ? ' takes the lead!' : ' leads the form duel!') : '';
+  paintDuel(); showForm(f, lead);
+}
+const FormCam = (() => {
+  if(ROLE !== 'remote') return {paintHome(){}};
+  const G = id => document.getElementById(id);
+  const R = G('fc'), V = G('fc-v'), CV = G('fc-cv'), cx = CV.getContext('2d'), GO = G('fc-go'), REP = G('fc-rep');
+  let lm = null, lmP = null, stream = null, raf = 0, lastT = 0, lastVT = -1, liveT = 0, hintNow = '', doneStep = null;
+  let facing = LS.get('pw.fcface', 'environment') === 'user' ? 'user' : 'environment';
+  let who = LS.get('pw.fcwho', 2) === 1 ? 1 : 2, pick = String(LS.get('pw.fcpick', 'Squats'));
+  if(!FORMCHECK.PICK.some(p => p[0] === pick)) pick = 'Squats';
+  let mode = 'free', st = 'off', clip = null, report = null, lastPose = null, err = '', handoff = false, turns = LS.get('pw.fcturns', 1) !== 0;
+  const name = () => who === 1 ? cfg.p1 : cfg.p2;
+  const msg = t => setT(G('fc-msg'), t || '');
+
+  function loadPose(){
+    if(lmP) return lmP;
+    lmP = (async () => {
+      const vis = await import(FC_LIB + '/vision_bundle.mjs');
+      const files = await vis.FilesetResolver.forVisionTasks(FC_LIB + '/wasm');
+      const make = delegate => vis.PoseLandmarker.createFromOptions(files, {baseOptions: {modelAssetPath: FC_MODEL, delegate}, runningMode: 'VIDEO', numPoses: 1});
+      try{ lm = await make('GPU'); }catch(e){ lm = await make('CPU'); }
+      return lm;
+    })();
+    lmP.catch(() => { lmP = null; });
+    return lmP;
+  }
+  async function camOn(){
+    camOff();
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('insecure'), {name: 'Insecure'});
+    stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: facing}, width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 30}}});
+    V.srcObject = stream; V.muted = true;
+    await V.play();
+    R.classList.toggle('mirror', facing === 'user');
+  }
+  function camOff(){ if(stream){ stream.getTracks().forEach(t => { try{ t.stop(); }catch(e){} }); stream = null; } try{ V.pause(); }catch(e){} V.srcObject = null; }
+  const camErr = e => {
+    const n = e && e.name;
+    return n === 'NotAllowedError' || n === 'SecurityError' ? 'The camera is blocked. Allow camera access for this page in the browser’s site settings, then try again.'
+      : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'No camera found on this device.'
+      : n === 'Insecure' ? 'The camera only works on the secure (https) address of this page.'
+      : n === 'NotReadableError' ? 'Another app is using the camera. Close it and try again.'
+      : 'Couldn’t start the form checker. Check the connection and try again.';
+  };
+
+  // What's being filmed. In a session: the move on the big screen, or the partner's own move when the two of you share kit.
+  function sessionMove(S){
+    if(!S) return {nm: '', hold: false, active: false};
+    let nm = str(S.nm);
+    if(S.sh){ const me = name() + ': ', part = String(S.sh).split(' · ').find(p => p.indexOf(me) === 0); if(part) nm = part.slice(me.length); }
+    return {nm, hold: S.k === 'hold', active: !!S.on && (S.k === 'work' || S.k === 'hold')};
+  }
+  const target = () => mode === 'session' ? sessionMove(screenSt()) : {nm: pick, hold: FORMCHECK.plan(pick).fam === 'plank', active: true};
+
+  async function open(m){
+    mode = m === 'session' ? 'session' : 'free';
+    report = null; clip = null; err = ''; REP.hidden = true;
+    R.hidden = false; document.body.classList.add('fc-on'); buzz(); keepAwake(false);
+    setSt('load'); paint();
+    msg('Starting the camera…');
+    try{ await camOn(); }catch(e){ err = camErr(e); setSt('err'); paint(); return; }
+    if(st === 'off') { camOff(); return; }
+    if(!lm){ msg('Loading the form checker. The first time takes a moment…'); }
+    try{ await loadPose(); }catch(e){ err = camErr(e); setSt('err'); paint(); return; }
+    if(st === 'off') return;
+    setSt('aim'); paint();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+  }
+  function close(){
+    setSt('off'); cancelAnimationFrame(raf); camOff(); clip = null;
+    R.hidden = true; document.body.classList.remove('fc-on'); cx.clearRect(0, 0, CV.width, CV.height);
+    paintHome();
+  }
+  function setSt(s){ st = s; R.dataset.st = s; }
+
+  function startRec(t){
+    if(!t.nm) return;
+    clip = {nm: t.nm, hold: t.hold, step: mode === 'session' && screenSt() ? screenSt().i : null, frames: [], ticks: 0, seen: 0, t0: Date.now(), who: name(), w: who, last: null};
+    handoff = false; report = null; REP.hidden = true; setSt('rec'); buzz(); paint(); live();
+  }
+  function stopRec(auto){
+    const c = clip; clip = null;
+    doneStep = c ? c.step : null;
+    if(!c){ setSt('aim'); paint(); return; }
+    const secs = (Date.now() - c.t0) / 1000;
+    if(auto && secs < 4){ setSt('aim'); paint(); return; }   // a set that ended as filming began: wait for the next one
+    let r;
+    if(c.ticks > 10 && c.seen < c.ticks * 0.3) r = {ok: false, why: 'nobody'};
+    else r = FORMCHECK.analyze(c.frames, {name: c.nm, hold: c.hold, hard: hardOf(c.nm), aspect: (V.videoWidth || 16) / (V.videoHeight || 9)});
+    report = Object.assign({nm: c.nm, who: c.who}, r);
+    if(r.ok){
+      const at = Date.now(), g = r.gen ? 1 : 0;
+      forms = cleanForms([{at, w: c.w, nm: c.nm, sc: r.score, rs: 0, g}].concat(forms)); saveData(false);
+      if(screenLinked()) send('form', {f: {at, w: c.w, g, who: c.who, nm: c.nm, sc: r.score, gr: r.grade, tip: r.tips[0] || '', tip2: r.tips[1] || '', reps: r.reps, hold: r.hold ? 1 : 0}});
+      // Taking turns: the other one is filmed next, so the phone changes hands.
+      if(mode === 'session' && turns){ who = 3 - c.w; LS.set('pw.fcwho', who); handoff = true; }
+    }
+    setSt('done'); buzz(); paint(); showReport();
+  }
+
+  function loop(){
+    raf = requestAnimationFrame(loop);
+    if(!lm || !stream || V.readyState < 2 || !V.videoWidth) return;
+    const now = performance.now();
+    if(now - lastT < 30 || V.currentTime === lastVT) return;
+    lastT = now; lastVT = V.currentTime;
+    let res = null; try{ res = lm.detectForVideo(V, now); }catch(e){ return; }
+    const L = res && res.landmarks && res.landmarks[0], W = res && res.worldLandmarks && res.worldLandmarks[0];
+    lastPose = L || null;
+    draw(L);
+    if(clip){
+      clip.ticks++;
+      if(L && W){
+        clip.seen++;
+        const f = {t: Date.now(), w: new Float32Array(99), p: new Float32Array(66), v: new Float32Array(33)};
+        for(let i = 0; i < 33; i++){ f.w[i*3] = W[i].x; f.w[i*3+1] = W[i].y; f.w[i*3+2] = W[i].z; f.p[i*2] = L[i].x; f.p[i*2+1] = L[i].y; f.v[i] = L[i].visibility == null ? 1 : L[i].visibility; }
+        clip.frames.push(f);
+      }
+      if(Date.now() - clip.t0 > 120000) stopRec(false);   // two minutes is plenty for one set
+    }
+    if(now - liveT > 500){ liveT = now; live(); }
+  }
+  function draw(L){
+    const w = V.videoWidth, h = V.videoHeight;
+    if(CV.width !== w || CV.height !== h){ CV.width = w; CV.height = h; }
+    cx.clearRect(0, 0, w, h);
+    if(!L) return;
+    const s = Math.max(w, h) / 640, col = st === 'rec' ? '#ff6b3d' : '#ffc44d';
+    cx.lineCap = 'round'; cx.lineWidth = 5 * s;
+    FC_BONES.forEach(([a, b]) => {
+      const p = L[a], q = L[b], v = Math.min(p.visibility == null ? 1 : p.visibility, q.visibility == null ? 1 : q.visibility);
+      cx.globalAlpha = v > 0.5 ? 0.95 : 0.3; cx.strokeStyle = col;
+      cx.beginPath(); cx.moveTo(p.x * w, p.y * h); cx.lineTo(q.x * w, q.y * h); cx.stroke();
+    });
+    cx.globalAlpha = 1; cx.fillStyle = '#f4f0e6';
+    [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].forEach(i => { const p = L[i]; if((p.visibility == null ? 1 : p.visibility) > 0.5){ cx.beginPath(); cx.arc(p.x * w, p.y * h, 6 * s, 0, Math.PI * 2); cx.fill(); } });
+  }
+  // Framing help before filming, and a running count with the latest thing to fix while it films.
+  function live(){
+    if(st !== 'aim' && st !== 'rec') return;
+    let count = '', cue = '', hint = '';
+    const L = lastPose, inFrame = L && [0, 11, 12, 23, 24, 27, 28].every(i => L[i].x > 0.01 && L[i].x < 0.99 && L[i].y > 0.01 && L[i].y < 0.99 && (L[i].visibility == null || L[i].visibility > 0.4));
+    if(!L) hint = 'Point the camera at ' + (clip ? clip.who : name()) + '.';
+    else if(!inFrame) hint = 'Step back so head to feet fit in the picture.';
+    if(clip){
+      const secs = Math.round((Date.now() - clip.t0) / 1000);
+      const r = clip.frames.length > 20 ? FORMCHECK.analyze(clip.frames, {name: clip.nm, hold: clip.hold, aspect: (V.videoWidth || 16) / (V.videoHeight || 9)}) : null;
+      if(r && r.ok && !r.hold){
+        count = r.reps + (r.reps === 1 ? ' rep' : ' reps');
+        if(clip.last !== r.reps){ clip.last = r.reps; clip.cueAt = Date.now(); clip.cue = r.cue || 'Good rep'; }
+        if(Date.now() - (clip.cueAt || 0) < 2500) cue = clip.cue;
+      } else count = clock(secs);
+      if(r && r.ok && r.hold){ const w = r.mets.slice().sort((a, b) => a.score - b.score)[0]; cue = w && w.score < 70 ? w.cue : 'Solid'; }
+    }
+    setT(G('fc-count'), count); setT(G('fc-cue'), cue);
+    hintNow = hint;
+    if(st === 'rec') msg(hint);
+    else paint();
+  }
+
+  // Everything on the camera screen that follows the state: titles, the button, the message.
+  function paint(){
+    if(st === 'off') return;
+    const hint = hintNow;
+    const t = target(), plan = t.nm ? FORMCHECK.plan(t.nm, t.hold) : null;
+    setT(G('fc-w1'), cfg.p1); setT(G('fc-w2'), cfg.p2);
+    G('fc-w1').setAttribute('aria-pressed', String(who === 1)); G('fc-w2').setAttribute('aria-pressed', String(who === 2));
+    const nm = clip ? clip.nm : t.nm;
+    setT(G('fc-lab'), mode === 'session' ? (t.active || clip ? 'Filming ' + (clip ? clip.who : name()) : 'Up next · film ' + name()) : 'Form check · ' + name());
+    setT(G('fc-name'), nm || 'Waiting for the big screen');
+    setT(G('fc-sub'), plan ? (plan.gen ? 'General check: ' : 'Checks ') + plan.checks.join(', ').toLowerCase() + (plan.best ? '. Best filmed from the ' + plan.best + (/push|plank|bridge/.test(plan.fam) ? ', phone sideways' : '') + '.' : '.') : '');
+    GO.disabled = st === 'load' || st === 'err' || (st === 'aim' && !t.nm);
+    setT(GO, st === 'rec' ? 'Stop and rate' : st === 'load' ? 'Loading…' : mode === 'session' && !t.active ? 'Start now' : 'Start');
+    if(st === 'err'){ msg(err); setT(G('fc-count'), ''); setT(G('fc-cue'), ''); return; }
+    if(st === 'aim'){
+      setT(G('fc-count'), ''); setT(G('fc-cue'), '');
+      if(hint) msg(hint);
+      else if(mode === 'session') msg(!screenSt() ? 'Waiting for the big screen…' : t.active ? '' : (handoff ? 'Swap the phone: ' + pName(3 - who) + ' films ' + name() + ' this time. ' : '') + 'Filming starts by itself when the set begins.');
+      else msg('');
+    }
+  }
+  function showReport(){
+    const r = report; REP.hidden = false;
+    REP.style.setProperty('--gc', r.ok ? gradeCol(r.score) : 'var(--muted)');
+    setT(G('fr-score'), r.ok ? String(r.score) : '–');
+    setT(G('fr-grade'), r.ok ? r.grade : 'No score');
+    const what = r.ok ? (r.hold ? clock(Math.round(r.secs)) + ' hold' : r.reps + (r.reps === 1 ? ' rep' : ' reps')) + (r.gen ? ' · general check' : '') + (r.view !== 'angle' ? ' · filmed from the ' + r.view : '') : '';
+    setT(G('fr-meta'), r.who + ' · ' + r.nm + (what ? ' · ' + what : ''));
+    const M = G('fr-mets'); M.replaceChildren();
+    (r.ok ? r.mets : []).forEach(x => {
+      const li = document.createElement('li'), b = document.createElement('span'), e = document.createElement('em'), i = document.createElement('i'), u = document.createElement('u');
+      b.textContent = x.lab; e.textContent = String(x.score); u.style.width = Math.max(3, x.score) + '%'; u.style.setProperty('--c', gradeCol(x.score));
+      i.appendChild(u); li.append(b, e, i); M.appendChild(li);
+    });
+    const T = G('fr-tips'); T.replaceChildren();
+    const tips = r.ok ? r.tips : [r.why === 'nobody' ? 'Couldn’t find anyone in the picture. Point the camera at the person exercising, whole body in view.' : FORMCHECK.WHY[r.why] || 'Try again.'];
+    tips.forEach(t => { const li = document.createElement('li'); li.textContent = t; T.appendChild(li); });
+    const note = r.ok ? [r.note, screenLinked() ? 'The score is on the big screen.' : ''].filter(Boolean).join(' ') : '';
+    setT(G('fr-note'), note); G('fr-note').hidden = !note;
+    setT(G('fr-again'), mode === 'session' ? (handoff ? 'Next: film ' + name() : 'Film next set') : 'Film again');
+  }
+  function again(){ report = null; REP.hidden = true; setSt('aim'); paint(); }
+
+  // Session mode follows the big screen: filming starts with each set and stops when it ends.
+  setInterval(() => {
+    if(st === 'off' || mode !== 'session') return;
+    const S = screenSt(), t = sessionMove(S);
+    if(st === 'aim' && t.active && t.nm && S.i !== doneStep) startRec(t);
+    else if(st === 'rec' && clip && S && (S.i !== clip.step || !S.on)) stopRec(true);
+    else if(st === 'aim') paint();
+  }, 250);
+  document.addEventListener('visibilitychange', () => {
+    if(st === 'off') return;
+    if(document.visibilityState === 'hidden'){ if(clip) stopRec(false); camOff(); }
+    else if(!stream && st !== 'load' && st !== 'err') camOn().catch(e => { err = camErr(e); setSt('err'); paint(); });
+  });
+
+  G('pd-cam').addEventListener('click', () => open('session'));
+  G('fc-open').addEventListener('click', () => open('free'));
+  G('fc-x').addEventListener('click', close);
+  G('fr-done').addEventListener('click', close);
+  G('fr-again').addEventListener('click', again);
+  GO.addEventListener('click', () => {
+    if(st === 'rec') stopRec(false);
+    else if(st === 'aim'){ const t = target(); startRec(mode === 'session' ? {nm: t.nm, hold: t.hold} : t); }
+  });
+  G('fc-flip').addEventListener('click', async () => {
+    if(st === 'load') return;
+    facing = facing === 'user' ? 'environment' : 'user'; LS.set('pw.fcface', facing); buzz();
+    if(clip) stopRec(false);
+    try{ await camOn(); if(st === 'err'){ setSt(lm ? 'aim' : 'load'); paint(); } }catch(e){ err = camErr(e); setSt('err'); paint(); }
+  });
+  G('fc-who').addEventListener('click', e => {
+    const b = e.target.closest('button'); if(!b) return;
+    who = b.dataset.w === '1' ? 1 : 2; LS.set('pw.fcwho', who); buzz();
+    if(clip){ clip.who = name(); clip.w = who; }
+    handoff = false; paint();
+  });
+  G('fc-turn').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; turns = b.dataset.t === '1'; LS.set('pw.fcturns', turns ? 1 : 0); buzz(); paintHome(); });
+  G('fc-picks').addEventListener('click', e => {
+    const b = e.target.closest('button'); if(!b) return;
+    pick = b.dataset.n; LS.set('pw.fcpick', pick); buzz(); paintHome();
+  });
+  function paintHome(){
+    const P = G('fc-picks');
+    if(!P.children.length) FORMCHECK.PICK.forEach(([n]) => { const b = document.createElement('button'); b.dataset.n = n; b.textContent = n; P.appendChild(b); });
+    [...P.children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.n === pick)));
+    [...G('fc-turn').children].forEach(b => b.setAttribute('aria-pressed', String((b.dataset.t === '1') === turns)));
+    // Standings: this week's averages, and how the last session's duel went.
+    const D = G('fc-duel'); D.replaceChildren();
+    const wk = duelOf(forms.filter(f => f.at >= weekStart().getTime()));
+    if(wk.any){ const p = document.createElement('span'); p.textContent = 'This week'; D.append(p, (wk.lead === 2 ? [2, 1] : [1, 2]).filter(w => wk.n[w-1]).map(w => (wk.lead === w ? '♛ ' : '') + pName(w) + ' ' + wk.avg[w-1] + ' (' + wk.n[w-1] + (wk.n[w-1] === 1 ? ' set)' : ' sets)')).join(' · ')); }
+    const last = forms.find(f => f.rs && !f.g);
+    if(last){ const ld = duelOf(forms.filter(f => f.rs === last.rs)); if(ld.both){ const p = document.createElement('span'); p.textContent = 'Last session'; D.append(p, ld.lead ? pName(ld.lead) + ' won ' + ld.avg[ld.lead-1] + ' to ' + ld.avg[2-ld.lead] : 'A dead heat at ' + ld.avg[0]); } }
+    const H = G('fc-hist'); H.replaceChildren();
+    forms.slice(0, 4).forEach(h => {
+      const li = document.createElement('li'), b = document.createElement('b');
+      b.textContent = String(h.sc); li.append(b, ' ' + pName(h.w) + ' · ' + h.nm + (h.g ? ' (general)' : '') + ' · ' + new Date(h.at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}));
+      H.appendChild(li);
+    });
+  }
+  paintHome();
+  return {paintHome, state: () => ({st, mode, who: name(), clip: clip && {nm: clip.nm, frames: clip.frames.length, ticks: clip.ticks}, report})};
+})();
+/* big screen: the score card, and in coach mode the first tip read out once the rest call is done */
+let fmTimer = 0, fmSay = 0;
+function showForm(f, lead){
+  if(ROLE !== 'screen' || !f || typeof f !== 'object') return;
+  const sc = Math.max(0, Math.min(100, Math.round(Number(f.sc) || 0))), G = id => document.getElementById(id), C = G('fm');
+  C.style.setProperty('--gc', gradeCol(sc));
+  setT(G('fm-who'), 'Form check · ' + str(f.who) + (lead ? ' · ' + lead : ''));
+  setT(G('fm-score'), String(sc)); setT(G('fm-name'), str(f.nm)); setT(G('fm-grade'), str(f.gr));
+  setT(G('fm-tip'), str(f.tip)); setT(G('fm-tip2'), str(f.tip2));
+  C.hidden = false; C.style.animation = 'none'; void C.offsetWidth; C.style.animation = '';
+  clearTimeout(fmTimer); fmTimer = setTimeout(() => { C.hidden = true; }, 16000);
+  clearTimeout(fmSay);
+  if(cfg.voice === 2 && f.tip) fmSay = setTimeout(() => Voice.say([{c: str(f.who) + ', ' + sc + '. ' + str(f.tip) + (lead ? ' ' + lead : '')}]), 3800);
+}
+document.getElementById('fm').addEventListener('click', () => { clearTimeout(fmTimer); document.getElementById('fm').hidden = true; });
 
 /* ---------- wiring ---------- */
 $('#arm-go').addEventListener('click', arm);
