@@ -4174,7 +4174,7 @@ const Coach = (() => {
   async function onJoin(m){
     if(!on || !media) return;
     const old = peers.get(m.f);
-    if(old && !gone(old.pc) && (live(old.pc) || Date.now() - old.mk < 12000)) return;   // already on its way
+    if(old && !m.fresh && !gone(old.pc) && (live(old.pc) || Date.now() - old.mk < 12000)) return;   // already on its way
     if(old) drop(old);
     const pc = new RTCPeerConnection({iceServers: ICE}), p = {pc, r: m.r === 's' ? 's' : 'r', nm: nm(m.nm), mk: Date.now(), k: Math.random().toString(36).slice(2, 8), hear: 0, el: null};
     peers.set(m.f, p);
@@ -4206,7 +4206,9 @@ const Coach = (() => {
     const was = cc.talk; cc.talk = !!m.t;
     if(cc.talk && !was && ROLE === 'screen') Music.duck(2);
     const pc = cc.pc;
-    if((!pc || gone(pc) || (!live(pc) && t - cc.mk > 12000)) && t - cc.joinAt > 4000 && (ROLE === 'screen' || (navigator.mediaDevices && navigator.mediaDevices.getUserMedia))){
+    // A remote calls only once it holds the mic: until a page may use the mic or camera, phones hide their local address from calls
+    // (Safari offers no route at all), and the call to the coach never finds its way across the room's own Wi-Fi.
+    if((!pc || gone(pc) || (!live(pc) && t - cc.mk > 12000)) && t - cc.joinAt > 4000 && (ROLE === 'screen' || mic)){
       cc.joinAt = t; pub('join', {to: cc.id, nm: ROLE === 'screen' ? '' : names()});
     }
     paint();
@@ -4254,9 +4256,9 @@ const Coach = (() => {
       catch(e){ toast(e && e.name === 'NotAllowedError' ? 'Allow the microphone to talk to your coach.' : 'Couldn’t start the microphone.'); return; }
       if(!cc || mic){ s.getTracks().forEach(t => t.stop()); return; }
       mic = s; mic.getAudioTracks().forEach(t => { t.enabled = false; });
-      const tr = cc.pc && cc.pc.getTransceivers()[0];
-      if(tr && !gone(cc.pc)) tr.sender.replaceTrack(mic.getAudioTracks()[0]).catch(() => {});
-      if(!held){ toast('Microphone on. Hold to talk.'); paint(); return; }
+      if(live(cc.pc)){ const tr = cc.pc.getTransceivers()[0]; if(tr) tr.sender.replaceTrack(mic.getAudioTracks()[0]).catch(() => {}); }
+      else { shut(cc.pc); cc.pc = null; cc.joinAt = Date.now(); pub('join', {to: cc.id, nm: names(), fresh: 1}); }
+      if(!held){ toast('Microphone on. Hold Talk while you speak.'); paint(); return; }
     }
     sending = true; mic.getAudioTracks().forEach(t => { t.enabled = true; }); buzz();
     sentAt = Date.now(); pub('talk', {t: 1}); paint();
@@ -4325,7 +4327,7 @@ const Coach = (() => {
     bar.hidden = !show; document.body.classList.toggle('cw-on', show);
     if(!show) return;
     setT($i('cw-who2'), cc.nm); bar.dataset.talk = cc.talk ? '1' : '0';
-    setT($i('cw-say2'), cc.talk ? 'Talking to you' : sending ? 'Hearing you' : live(cc.pc) ? 'On your big screen' : 'Connecting…');
+    setT($i('cw-say2'), cc.talk ? 'Talking to you' : !mic || live(cc.pc) ? (sending ? 'Hearing you' : 'Hold Talk to answer') : gone(cc.pc) ? 'Can’t connect. Trying again…' : 'Connecting…');
     const b = $i('cw-talk'); b.dataset.on = sending ? '1' : '0'; setT(b, sending ? 'Talking…' : 'Hold to talk');
   }
 
@@ -4341,6 +4343,9 @@ const Coach = (() => {
     document.addEventListener('keydown', e => { if(keyOk(e)){ e.preventDefault(); if(!e.repeat){ held = true; talk(true); } } });
     document.addEventListener('keyup', e => { if(keyOk(e)){ e.preventDefault(); held = false; talk(false); } });
     window.addEventListener('blur', () => talk(false));
+    // If the browser held their voice back, the coach's next touch or key starts it.
+    const wake = () => peers.forEach(p => { if(p.el && p.el.paused) p.el.play().catch(() => {}); });
+    window.addEventListener('pointerdown', wake, true); window.addEventListener('keydown', wake, true);
   } else if(ROLE === 'screen'){
     const v = $i('cw-v'), pip = $i('cw-pip');
     const fit = () => { if(v.videoWidth && v.videoHeight) pip.style.setProperty('--ar', Math.max(.5, Math.min(1.8, v.videoWidth / v.videoHeight)).toFixed(3)); };
