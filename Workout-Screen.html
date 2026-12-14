@@ -681,7 +681,7 @@ const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
 const MENU = ['A','B','C','D','U','L','G','X','S1','S2','MF','MF2'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
-const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0', rk:'0'};
+const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0', rk:'0'};
 
 /* Spoken lines. Every string here exists as a recorded clip; {c:...} is a form cue, read only in coach mode. */
 const PH = {ready:'Get ready.', warm:'Warm-up.', rest:'Rest.', go:'Go!', last:'Last round.', sw:'Switch sides.', L:'Left side.', R:'Right side.',
@@ -903,7 +903,7 @@ function paint(ctx, J, an, accent){
   const line = (pts, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for(let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); };
   const disc = (c, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, 7); ctx.fill(); };
   const off = (pt, o) => [pt[0]+o[0], pt[1]+o[1]];
-  const c = (part, far) => hot.has(part) ? (far ? hotFar : accent) : (far ? COL.far : COL.near);
+  const wear = an.wear || {}, c = (part, far) => wear[part] || (hot.has(part) ? (far ? hotFar : accent) : (far ? COL.far : COL.near));
   const limb = (segs, far) => { segs.forEach(s => line([s[0], s[1]], s[2]+3.2, COL.ink)); segs.forEach(s => line([s[0], s[1]], s[2], s[3])); };
   const legSegs = (root, L, far, o) => [[off(root,o), off(L.K,o), 13, c('thigh', far)], [off(L.K,o), off(L.A,o), 10.5, c('shin', far)], [off(L.A,o), off(L.T,o), F ? 9 : 7, far ? COL.far : COL.near]];
   const armSegs = (root, Arm, far, o) => [[off(root,o), off(Arm.E,o), 9.5, c('arm', far)], [off(Arm.E,o), off(Arm.W,o), 8, c('fore', far)]];
@@ -921,8 +921,8 @@ function paint(ctx, J, an, accent){
       const mA = [(J.shA[0]+J.hipA[0])/2, (J.shA[1]+J.hipA[1])/2], mB = [(J.shB[0]+J.hipB[0])/2, (J.shB[1]+J.hipB[1])/2];
       const poly = (pts, w, col) => { ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(q => ctx.lineTo(q[0], q[1])); ctx.closePath(); ctx.fill(); ctx.stroke(); };
       poly([J.shA, J.shB, J.hipB, J.hipA], 15.2, COL.ink);
-      poly([mA, mB, J.hipB, J.hipA], 12, hot.has('core') || hot.has('glute') ? accent : COL.mid);
-      poly([J.shA, J.shB, mB, mA], 12, hot.has('chest') || hot.has('back') ? accent : COL.mid);
+      poly([mA, mB, J.hipB, J.hipA], 12, wear.core || (hot.has('core') || hot.has('glute') ? accent : COL.mid));
+      poly([J.shA, J.shB, mB, mA], 12, wear.chest || (hot.has('chest') || hot.has('back') ? accent : COL.mid));
     } else {
       line(J.spine, 24.2, COL.ink); disc(J.hip, 13.6, COL.ink);
       line(J.spine.slice(0, 6), 21, hot.has('core') ? accent : COL.mid);
@@ -938,7 +938,7 @@ function paint(ctx, J, an, accent){
   const legA = () => { limb(legSegs(J.hipA, J.LA, false, o0), false); joint(J.LA.K, o0); };
   const armB = () => { limb(armSegs(J.shB, J.AB, !F, oB), !F); if(hot.has('delt')) disc(off(J.shB,oB), 7.6, F ? accent : hotFar); joint(J.AB.E, oB); hand(J.AB, !F, oB); if(db.includes('b')) dumb(off(J.AB.H,oB), 90, !F); };
   const armA = () => { limb(armSegs(J.shA, J.AA, false, o0), false); if(hot.has('delt')) disc(J.shA, 7.6, accent); joint(J.AA.E, o0); hand(J.AA, false, o0); if(db.includes('a')) dumb(J.AA.H, 90, false); if(db.includes('g')) dumb(F ? [(J.AA.H[0]+J.AB.H[0])/2, (J.AA.H[1]+J.AB.H[1])/2] : J.AA.H, 0, false); };
-  if(F){ if(an.under) armA(); if(an.legsFront){ torso(); legB(); legA(); } else { legB(); legA(); torso(); } armB(); if(!an.under) armA(); }
+  if(F){ if(an.under) armA(); if(an.legsFront){ torso(); legB(); legA(); } else { legB(); legA(); torso(); } if(an.deco) an.deco(ctx); armB(); if(!an.under) armA(); }
   else { legB(); armB(); torso(); legA(); if(db.includes('hip')) dumb([J.hip[0]+J.lat[0]*14, J.hip[1]+J.lat[1]*14], J.td[0] ? Math.atan2(J.td[0], J.td[1])/R : 90, false); armA(); }
   if(an.g){
     const a = an.g === 'line' ? J.LA.A : J.hip, b = an.g === 'line' ? J.head : J.sh, o = [-J.lat[0]*19, -J.lat[1]*19];
@@ -1280,20 +1280,22 @@ const get = name => { const a = ALIAS[name]; return a ? {an: LIB[a[0]], side: a[
 const CEL = (() => {
 const TAU = Math.PI*2, GAP = 52, SC = [1,.945], SG = [1,-1];
 const SHIRT = ['#33d4bb','#ff6989'], HAIR = ['#624336','#ffcf53'];
-/* what each partner wears: shirt and trim colours, then something for the head, eyes, neck, hands and face, and one extra. Set from the app with dress(). */
+/* what each partner wears: shirt and trim colours, then something for the head, eyes, neck, hands and face, one extra, and the shirt and pants themselves. Set from the app with dress(). */
 const PAL = ['#33d4bb','#ff6989','#ffc44d','#b9a6ff','#5aa9ff','#9be564','#ff8a3d','#eef2f8'];
 const PALN = ['Teal','Pink','Gold','Violet','Blue','Lime','Orange','White'];
 // Every slot of an outfit, in the order of its code, with the names of the choices. The app builds its buttons from this.
-const WEAR = [['Shirt', PALN], ['Trim', PALN],
+const WEAR = [['Colour', PALN], ['Trim', PALN],
   ['Head', ['Nothing','Headband','Cap','Beanie','Crown','Party hat','Bow','Cat ears','Propeller','Chef hat','Viking','Wizard','Cowboy','Top hat','Traffic cone','Rubber duck','Unicorn','Halo','Mohawk','Antennae','Bunny ears','Pirate','Fried egg','Plunger','Santa hat']],
   ['Eyes', ['Nothing','Glasses','Shades','Monocle','3D glasses','Star shades','Heart shades','Eye patch','Googly eyes','Square glasses']],
   ['Neck', ['Nothing','Medal','Towel','Chain','Bow tie','Scarf','Lei','Necktie','Cowbell','Ruff']],
   ['Hands', ['Bare','Sweatbands','Boxing gloves','Pom-poms','Oven mitts','Lobster claws']],
   ['Face', ['Nothing','Moustache','Clown nose','War paint','Bubble gum','Santa beard']],
-  ['Extra', ['Nothing','Cape','Wings','Jetpack','Tutu','Parrot','Balloon']]];
-const KEYS = ['s','c','h','e','n','w','f','b'];
-const KIT = [{s:0, c:2, h:0, e:0, n:0, w:0, f:0, b:0}, {s:1, c:2, h:0, e:0, n:0, w:0, f:0, b:0}];
-// An outfit code is its slot numbers joined by dots. Older codes stop after the wrists; what they leave out is bare.
+  ['Extra', ['Nothing','Cape','Wings','Jetpack','Tutu','Parrot','Balloon']],
+  ['Shirt', ['T-shirt','Tank top','Long sleeve','Crop top','Hoodie','Stripes','Jersey','Hawaiian','Hero suit','Fake abs','Tuxedo tee','Ugly sweater']],
+  ['Pants', ['Shorts','Leggings','Joggers','Track pants','Jeans','Board shorts','Kilt','Lederhosen','Pyjamas','Leopard tights','Clown pants','Hula skirt']]];
+const KEYS = ['s','c','h','e','n','w','f','b','t','p'];
+const KIT = [{s:0, c:2, h:0, e:0, n:0, w:0, f:0, b:0, t:0, p:0}, {s:1, c:2, h:0, e:0, n:0, w:0, f:0, b:0, t:0, p:0}];
+// An outfit code is its slot numbers joined by dots. Older codes stop early; what they leave out is the plain T-shirt and shorts, and bare.
 function kit(code){
   const a = String(code).split('.');
   if(a.length < 6 || a.length > WEAR.length || !a.every((v, i) => /^\d{1,2}$/.test(v) && Number(v) < WEAR[i][1].length)) return '';
@@ -1329,7 +1331,11 @@ const QUIP = {
     "Business up top. Gym down below.", "Needs more cowbell.", "Verily, I doth lift."],
   w: ['', "Sweatbands: 80% of fitness.", "Put 'em up!", "Gimme a B! Gimme a URPEE!", "Fresh out of the oven.", "Feeling a bit pinchy."],
   f: ['', "I moustache you to squat.", "Honk if you love leg day.", "Game face: applied.", "Chewing counts as cardio.", "Santa has been doing squats."],
-  b: ['', "Faster than a speeding burpee.", "Wings: for extra lift.", "Is a jetpack cheating?", "Plié, then squat.", "Polly wants a protein shake.", "Don't let me float away."]
+  b: ['', "Faster than a speeding burpee.", "Wings: for extra lift.", "Is a jetpack cheating?", "Plié, then squat.", "Polly wants a protein shake.", "Don't let me float away."],
+  t: ["Classic tee. Classic me.", "Sun's out, guns out.", "Sleeves for the long haul.", "The abs needed some air.", "Hood up. Mood up.", "Stripes make you faster. Science.",
+    "Put me in, coach!", "Aloha, cardio!", "This looks like a job for... stretching.", "Don't touch. They're very real.", "Black tie. Sweaty tie.", "Knitted by Grandma. Worn with pride."],
+  p: ["Back in the shorts.", "Leg day? Leggings day.", "Comfy pants: engaged.", "Swish swish swish.", "Denim stretches. Mostly.", "Surf's up! So are the squats.",
+    "It's a kilt. A breezy one.", "Yodel-ay-hee-squat!", "Workout? I thought this was a nap.", "Grr. Fierce legs.", "Honk honk! Big pants, big gains.", "Hula counts as cardio."]
 };
 const TADA = ["Ta-da!", "New look. Who's this?", "Fashion emergency: resolved.", "I regret nothing."];
 const NAMES = ['', ''], CHAT = {key:'', list:[], force:null, skip:-1};
@@ -1761,6 +1767,160 @@ function bodywear(ctx, who, J, front, t){
   }
   ctx.restore();
 }
+/* Shirts and pants. A shirt says which parts of the body take its colour and the pants colour the legs, so the figure draws them with its own outline;
+   the prints and the shorts go on after the legs and the body, under the arms. */
+const LONG = new Set(['chest','core','delt','arm','fore']);
+const TOPSET = [OUTFIT, new Set(['chest','core']), LONG, new Set(['chest','delt']), LONG, OUTFIT, OUTFIT, OUTFIT, OUTFIT, OUTFIT, OUTFIT, LONG];
+// Each pair of pants: its colour ('c' takes the trim) and how far down it goes: 0 above the knee, 1 to the knee, 2 to the ankle.
+const PANTSET = [['#344669', 0], ['c', 2], ['#8f98ac', 2], ['#283a66', 2], ['#3e6db5', 2], ['c', 1], ['#c8423a', 1], ['#8a5a33', 0], ['#a9c8ff', 2], ['#f2a33a', 2], ['#ffd23f', 2], ['#58b84a', 1]];
+function clothes(who, J, N, front, t){
+  const k = KIT[who], wear = {}, o = {F:true, hotSet:TOPSET[k.t] || OUTFIT, wear, acc:PAL[k.s]};
+  if(k.t === 9) wear.chest = wear.core = '#f3d7bd';   // fake abs: a picture of a tummy, with sleeves in the shirt colour
+  if(k.t === 10) o.acc = '#262d40';                   // the tuxedo tee is always black
+  const pp = PANTSET[k.p] || PANTSET[0], pc = pp[0] === 'c' ? PAL[k.c] : pp[0];
+  if(pp[1] === 2) wear.thigh = wear.shin = pc;
+  if(k.p === 6) wear.shin = '#2f6b45';                // kilt hose
+  if(k.p === 7) wear.shin = '#e4dcc6';                // and long wool socks with the lederhosen
+  o.deco = ctx => { topwear(ctx, who, J, front, o.acc); legwear(ctx, who, J, N, t, pc); };
+  return o;
+}
+function topwear(ctx, who, J, front, acc){
+  const k = KIT[who], s = k.t; if(!s) return;
+  const tc = PAL[k.c], dk = mix(acc, COL.ink, .3), gold = '#ffd24a', L = Math.hypot(J.hip[0]-J.sh[0], J.hip[1]-J.sh[1]);
+  const pt = (a, b) => [J.sh[0]+J.lat[0]*a-J.td[0]*b, J.sh[1]+J.lat[1]*a-J.td[1]*b];   // a across the shoulders, b down the chest
+  const run = (pts, w, col) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
+  const fig = (pts, col, w) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); shape(ctx, col, w); };
+  const dot = (a, b, r, col) => { const p = pt(a, b); disc(ctx, p[0], p[1], r, col); };
+  // Prints stay on the shirt: the body's four corners, pushed out to the edge of its rounded outline.
+  const clip = () => {
+    const q = [J.shA, J.shB, J.hipB, J.hipA], m = [0, 1].map(i => (q[0][i]+q[1][i]+q[2][i]+q[3][i])/4);
+    ctx.beginPath(); q.forEach((p, i) => { const dx = p[0]-m[0], dy = p[1]-m[1], l = Math.hypot(dx, dy) || 1, x = p[0]+dx/l*5.4, y = p[1]+dy/l*5.4; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.clip();
+  };
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if(s === 1 && front){          // tank top: a scoop at the neck
+    const p = pt(0, -2.4); ctx.beginPath(); ctx.ellipse(p[0], p[1], 6.4, 5.6, 0, 0, TAU); ctx.fillStyle = COL.mid; ctx.fill();
+  } else if(s === 3 && front){   // crop top
+    dot(0, L*.8, 1.2, 'rgba(11,18,32,.4)');
+  } else if(s === 4){            // hoodie: the hood bunched behind the neck, a pocket and strings in front
+    const h = pt(0, -4); ctx.beginPath(); ctx.ellipse(h[0], h[1], 14.5, 8.5, Math.atan2(J.lat[1], J.lat[0]), 0, TAU); shape(ctx, dk, 1.3);
+    if(front){
+      fig([pt(-8, L*.6), pt(8, L*.6), pt(11.5, L+1.5), pt(-11.5, L+1.5)], dk, 1.1);
+      for(const x of [-3, 3]){ run([pt(x, 1), pt(x*1.2, L*.4)], 1.4, tc); dot(x*1.2, L*.4+1.2, 1.4, COL.ink); }
+    }
+  } else if(s === 5){            // stripes
+    ctx.save(); clip(); for(let b = 1; b < L+6; b += 6.4) run([pt(-24, b), pt(24, b)], 2.8, tc); ctx.restore();
+  } else if(s === 6){            // jersey: a number, kept upright on the screen whichever way the figure faces
+    if(front){ const a = pt(-4.8, -1.5), m = pt(0, 4.6), b = pt(4.8, -1.5); fig([a, m, b], tc, 1); }
+    const p = pt(0, L*.5), up = pt(0, 0), M = ctx.getTransform(), d = M.transformPoint(new DOMPoint(p[0], p[1])), u = M.transformPoint(new DOMPoint(up[0], up[1])), sz = Math.hypot(M.c, M.d);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.translate(d.x, d.y); ctx.rotate(Math.atan2(u.x-d.x, d.y-u.y));
+    ctx.font = '800 ' + (15*sz).toFixed(1) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 2.4*sz; ctx.strokeStyle = COL.ink; ctx.strokeText(who ? '7' : '23', 0, 0); ctx.fillStyle = tc; ctx.fillText(who ? '7' : '23', 0, 0);
+    ctx.restore();
+  } else if(s === 7){            // Hawaiian: flowers all over, and a collar
+    ctx.save(); clip();
+    for(const [a, f] of [[-8, .1], [7, .26], [-2, .44], [9, .62], [-9, .72], [2, .9]]){
+      const p = pt(a, L*f); for(let i = 0; i < 5; i++){ const g = i/5*TAU+a; disc(ctx, p[0]+Math.cos(g)*2.3, p[1]+Math.sin(g)*2.3, 1.9, tc); } disc(ctx, p[0], p[1], 1.2, '#fff1a8');
+    }
+    ctx.restore();
+    if(front) for(const x of [-1, 1]) fig([pt(x*1.2, -1.8), pt(x*8, -2.4), pt(x*4.2, 4.4)], mix(acc, '#ffffff', .45), 1);
+  } else if(s === 8 && front){   // hero suit: an emblem with a bolt in it, and a belt
+    fig([pt(0, L*.12), pt(9.5, L*.34), pt(0, L*.58), pt(-9.5, L*.34)], tc, 1.3);
+    fig([pt(1.8, L*.18), pt(-3, L*.37), pt(.2, L*.37), pt(-1.8, L*.52), pt(3.2, L*.31), pt(0, L*.31)], '#fff3a0', .9);
+    ctx.save(); clip(); run([pt(-24, L-.5), pt(24, L-.5)], 3.4, gold); ctx.restore();
+  } else if(s === 9 && front){   // fake abs, drawn on
+    const ab = '#c49572', curve = (a, b, c) => { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(b[0], b[1], c[0], c[1]); ctx.lineWidth = 1.3; ctx.strokeStyle = ab; ctx.stroke(); };
+    for(const x of [-1, 1]) curve(pt(x*11, L*.26), pt(x*6, L*.44), pt(x*.6, L*.3));
+    run([pt(0, L*.4), pt(0, L*.96)], 1.2, ab);
+    for(const f of [.52, .67, .82]) for(const x of [-1, 1]) curve(pt(x*1.5, L*f), pt(x*4.5, L*f+1.8), pt(x*7.5, L*f));
+    dot(0, L*.92, 1, ab);
+  } else if(s === 10 && front){  // tuxedo tee: the shirt and bow tie are printed on
+    fig([pt(-6.5, -2.2), pt(6.5, -2.2), pt(0, L*.78)], '#ffffff', 1);
+    for(const f of [.32, .48, .62]) dot(0, L*f, .95, COL.ink);
+    const o = pt(0, 1.6); for(const x of [-1, 1]) fig([o, pt(x*5.6, -1.2), pt(x*5.6, 4.4)], tc, 1);
+    disc(ctx, o[0], o[1], 1.6, COL.ink);
+    fig([pt(6.2, L*.3), pt(10, L*.3), pt(9.4, L*.38), pt(6.8, L*.38)], tc, .8);
+  } else if(s === 11){           // ugly sweater: zigzags and snowflakes
+    ctx.save(); clip();
+    for(const f of [.14, .66]){ const z = []; for(let a = -24, i = 0; a <= 24; a += 3, i++) z.push(pt(a, L*f+(i % 2 ? 2.4 : -.6))); run(z, 2, tc); }
+    for(let a = -21, i = 0; a <= 21; a += 6, i++) dot(a, L*.4+(i % 2 ? 1.5 : -1.5), 1.5, '#ffffff');
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function legwear(ctx, who, J, N, t, pc){
+  const k = KIT[who], p = k.p, sc = PAL[k.s], tc = PAL[k.c], dk = mix(pc, COL.ink, .35), lt = mix(pc, '#ffffff', .4);
+  const legs = [[J.hipA, J.LA], [J.hipB, J.LB]];
+  const run = (pts, w, col) => { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
+  const pt = (a, b) => [J.sh[0]+J.lat[0]*a-J.td[0]*b, J.sh[1]+J.lat[1]*a-J.td[1]*b];
+  // Frames: the hips (0,0 on the hip, +y up the body) and each piece of leg (0,0 at its top, -y running down it, +x to the outside).
+  const hips = fn => { ctx.save(); ctx.translate(J.hip[0], J.hip[1]); ctx.rotate(-N.t*R); fn(); ctx.restore(); };
+  const seg = (a, b, fn) => {
+    const g = Math.atan2(b[0]-a[0], -(b[1]-a[1])), out = (a[0]-J.hip[0])*Math.cos(g)+(a[1]-J.hip[1])*Math.sin(g) < 0 ? -1 : 1;
+    ctx.save(); ctx.translate(a[0], a[1]); ctx.rotate(g); ctx.scale(out, 1); fn(Math.hypot(b[0]-a[0], b[1]-a[1])); ctx.restore();
+  };
+  const each = fn => legs.forEach(([hip, Lg]) => { seg(hip, Lg.K, l => fn(l, 0)); seg(Lg.K, Lg.A, l => fn(l, 1)); });
+  const band = (col, w = 30) => hips(() => { ctx.fillStyle = col; ctx.fillRect(-w/2, -6, w, 11); });
+  const shorts = (col, len, hem) => { band(col); legs.forEach(([hip, Lg]) => seg(hip, Lg.K, l => { const n = len(l); ctx.fillStyle = col; ctx.fillRect(-7.5, -n, 15, n+1); if(hem){ ctx.fillStyle = hem; ctx.fillRect(-7.5, -n+1, 15, 2); } })); };
+  const socks = col => legs.forEach(([, Lg]) => { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(Lg.A[0], Lg.A[1]-5, 6, 4, 0, 0, TAU); ctx.fill(); });
+  const braces = col => { for(const x of [-1, 1]){ const a = pt(x*7.5, -1), b = pt(x*6.5, Math.hypot(J.hip[0]-J.sh[0], J.hip[1]-J.sh[1])); run([a, b], 4.6, COL.ink); run([a, b], 2.8, col); } };
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if(p === 0){ shorts(pc, () => 18, sc); socks(sc); }
+  else if(p === 5){              // board shorts down to the knee, with a flower on each leg
+    shorts(pc, l => l*.86, null);
+    legs.forEach(([hip, Lg]) => seg(hip, Lg.K, l => { for(let i = 0; i < 5; i++){ const g = i/5*TAU; disc(ctx, Math.cos(g)*2.4, -l*.42+Math.sin(g)*2.4, 2, '#ffffff'); } disc(ctx, 0, -l*.42, 1.2, '#ffd24a'); }));
+    hips(() => { for(const x of [-1.8, 1.8]){ ctx.beginPath(); ctx.moveTo(x, -1); ctx.lineTo(x*1.8, -8); ctx.lineWidth = 1.2; ctx.strokeStyle = '#ffffff'; ctx.stroke(); } });
+    socks(sc);
+  } else if(p === 6){            // kilt, sporran, and a flash on each sock
+    const sw = 1.4*Math.sin(t*2.2+who);
+    hips(() => {
+      ctx.beginPath(); ctx.moveTo(-15.5, 5); ctx.lineTo(15.5, 5); ctx.lineTo(19.5+sw, -27); ctx.lineTo(-19.5+sw, -27); ctx.closePath();
+      ctx.fillStyle = pc; ctx.fill(); ctx.save(); ctx.clip();
+      for(let x = -24; x < 26; x += 7.5){ ctx.fillStyle = 'rgba(25,70,45,.55)'; ctx.fillRect(x, -30, 3.2, 40); ctx.fillStyle = '#ffd24a'; ctx.fillRect(x+5, -30, .8, 40); }
+      for(let y = -26; y < 6; y += 7.5){ ctx.fillStyle = 'rgba(25,70,45,.55)'; ctx.fillRect(-26, y, 52, 3.2); }
+      ctx.restore(); ctx.lineWidth = 1.4; ctx.strokeStyle = COL.ink; ctx.stroke();
+      ctx.fillStyle = '#3a2a22'; ctx.fillRect(-16, -1, 32, 5);
+      ctx.beginPath(); ctx.roundRect(-4.2, -12.5, 8.4, 9.5, 3); shape(ctx, '#efe7d4', 1.1); disc(ctx, 0, -5, 1.1, COL.ink); disc(ctx, -2, -10.5, .9, COL.ink); disc(ctx, 2, -10.5, .9, COL.ink);
+    });
+    legs.forEach(([, Lg]) => seg(Lg.K, Lg.A, () => { ctx.fillStyle = '#e63b3b'; ctx.fillRect(3.5, -6, 3.2, 4.6); }));
+  } else if(p === 7){            // lederhosen: short leather shorts, braces with a bar across, and wool socks
+    shorts(pc, () => 14, null); braces(pc);
+    const a = pt(-7.2, 9), b = pt(7.2, 9), m = pt(0, 9); run([a, b], 4.6, COL.ink); run([a, b], 2.8, pc);
+    for(let i = 0; i < 6; i++){ const g = i/6*TAU; disc(ctx, m[0]+Math.cos(g)*1.8, m[1]+Math.sin(g)*1.8, 1.4, '#ffffff'); } disc(ctx, m[0], m[1], 1, '#ffd24a');
+    legs.forEach(([, Lg]) => seg(Lg.K, Lg.A, () => { ctx.fillStyle = '#2f6b45'; ctx.fillRect(-6.4, -5, 12.8, 3); }));
+  } else if(p === 10){           // clown pants: huge, spotty, held up by braces
+    legs.forEach(([hip, Lg]) => { run([hip, Lg.K, Lg.A], 25.4, COL.ink); });
+    legs.forEach(([hip, Lg]) => { run([hip, Lg.K, Lg.A], 22, pc); });
+    each((l, shin) => { for(let y = 5; y < l-2; y += 8) disc(ctx, (y % 16 < 8 ? 4.5 : -4.5)*(shin ? .8 : 1), -y, 2.5, '#e63b3b'); });
+    band('#e63b3b', 42); braces('#e63b3b');
+  } else if(p === 11){           // hula skirt, swaying
+    band('#7a5a2f');
+    hips(() => {
+      for(const [w, pass] of [[4.4, 0], [2.6, 1]]) for(let i = -8; i <= 8; i++){
+        const x = i*1.9, sw = 2.2*Math.sin(t*3.4+i*.5+who), bx = i*2.45+sw;
+        ctx.beginPath(); ctx.moveTo(x, -1); ctx.quadraticCurveTo(x+sw*.3, -14, bx, -27+Math.abs(i)*.4); ctx.lineWidth = w; ctx.strokeStyle = pass ? (i % 2 ? '#58b84a' : '#8fd86b') : COL.ink; ctx.stroke();
+      }
+      for(const x of [-8, 0, 8]) disc(ctx, x, 0, 3, '#ff6989');
+    });
+  } else {                       // long ones: the legs already wear the colour, so the waist and the details
+    band(p === 2 || p === 1 ? dk : pc);
+    if(p === 2){                 // joggers: cuffs and a drawstring
+      legs.forEach(([, Lg]) => seg(Lg.K, Lg.A, l => { ctx.fillStyle = dk; ctx.fillRect(-6.3, -l, 12.6, 5); }));
+      hips(() => { for(const x of [-2.2, 2.2]){ ctx.beginPath(); ctx.moveTo(x, -1); ctx.lineTo(x*1.5, -8); ctx.lineWidth = 1.2; ctx.strokeStyle = '#ffffff'; ctx.stroke(); } });
+    } else if(p === 3){          // track pants: two stripes down the outside
+      each(l => { ctx.fillStyle = '#ffffff'; ctx.fillRect(2.2, -l, 1.6, l); ctx.fillStyle = tc; ctx.fillRect(4.4, -l, 1.6, l); });
+    } else if(p === 4){          // jeans: a seam, rolled cuffs and a couple of rivets
+      each(l => { ctx.fillStyle = lt; ctx.fillRect(-.4, -l, .8, l); });
+      legs.forEach(([, Lg]) => seg(Lg.K, Lg.A, l => { ctx.fillStyle = lt; ctx.fillRect(-6.3, -l, 12.6, 4); }));
+      hips(() => { ctx.fillStyle = '#8a5a33'; ctx.fillRect(-15, -1, 30, 3.4); ctx.fillStyle = '#ffd24a'; ctx.fillRect(-2, -1.2, 4, 3.8); });
+    } else if(p === 8){          // pyjamas: polka dots
+      each((l, shin) => { for(let y = 4; y < l-1; y += 6.5) disc(ctx, (Math.round(y/6.5) % 2 ? 2.6 : -2.6), -y, 1.5, '#ffffff'); });
+      hips(() => { ctx.fillStyle = '#ffffff'; ctx.fillRect(-15, -6, 30, 2.4); });
+    } else if(p === 9){          // leopard tights
+      each((l, shin) => { for(let y = 3.5, i = 0; y < l-1; y += 5.2, i++){ ctx.beginPath(); ctx.ellipse((i % 3 - 1)*2.8, -y, 1.9, 1.3, i, 0, TAU); ctx.lineWidth = 1; ctx.strokeStyle = '#5a3517'; ctx.stroke(); disc(ctx, (i % 3 - 1)*2.8, -y, .7, '#7a4a1f'); } });
+    }
+  }
+  ctx.restore();
+}
 function person(ctx, who, P, t){
   const her = who === 1, scale = SC[who], shirt = SHIRT[who], hair = HAIR[who];
   const turn = P.turn == null ? 1 : P.turn, front = turn >= 0 && !P.down;
@@ -1772,7 +1932,7 @@ function person(ctx, who, P, t){
   P.J = J;
   ctx.save(); ctx.translate(P.x, P.lift || 0); if(P.rot) ctx.rotate(P.rot);
   ctx.scale(SG[who]*scale*(Math.abs(turn) < .12 ? (turn < 0 ? -.12 : .12) : turn), scale);
-  const outfit = {F:true, hotSet:OUTFIT, legsFront:!!P.sit};
+  const outfit = clothes(who, J, N, front, t); outfit.legsFront = !!P.sit;
   const [x, y] = J.head, sway = .1*Math.sin(t*4+(her ? 2.4 : 0))+(P.pony || 0);
   if(her && front){
     ctx.save(); ctx.translate(x-10, y+9); ctx.rotate(sway);
@@ -1781,17 +1941,7 @@ function person(ctx, who, P, t){
     disc(ctx, 0, 0, 3, shirt); ctx.restore();
   }
   if(front) backwear(ctx, who, J, true, t);
-  paint(ctx, J, outfit, shirt);
-  ctx.save(); ctx.translate(J.hip[0], J.hip[1]); ctx.rotate(-N.t*R);
-  ctx.fillStyle = '#344669'; ctx.fillRect(-15, -6, 30, 11); ctx.restore();
-  for(const [hip, leg] of [[J.hipA,J.LA],[J.hipB,J.LB]]){
-    const dx = leg.K[0]-hip[0], dy = leg.K[1]-hip[1];
-    ctx.save(); ctx.translate(hip[0], hip[1]); ctx.rotate(Math.atan2(dx, -dy));
-    ctx.fillStyle = '#344669'; ctx.fillRect(-7.5, -18, 15, 19);
-    ctx.fillStyle = shirt; ctx.fillRect(-7.5, -17, 15, 2);
-    ctx.restore();
-    ctx.fillStyle = shirt; ctx.beginPath(); ctx.ellipse(leg.A[0], leg.A[1]-5, 6, 4, 0, 0, TAU); ctx.fill();
-  }
+  paint(ctx, J, outfit, outfit.acc);
   if(!front) backwear(ctx, who, J, false, t);
   bodywear(ctx, who, J, front, t);
   ctx.save(); ctx.translate(x, y); ctx.rotate(-(N.t+N.hd)*R*.85);
@@ -3288,33 +3438,35 @@ function onState(m, retained){
 
 /* ---------- characters: what the two of you wear on the finish screen ---------- */
 const KIT_SLOTS = FIGURE.wear;   // every slot of an outfit with the names of its choices; the first two are colours
+const KIT_ORDER = [0, 1, 8, 9, 2, 3, 4, 5, 6, 7];   // how the buttons line up: colours, shirt and pants, then the rest. Codes keep their own order.
 const KIT_ACTS = ['idle'].concat(FIGURE.acts('w'), FIGURE.acts('s'));
 let kitAct = 0, kitT0 = 0, kitMin = !!LS.get('pw.kitmin', false);   // folded away or not: each phone's own choice, never sent across
 // Hand the saved outfits to the figure and bring the buttons up to date.
 function dressKit(){
   FIGURE.names(cfg.p1, cfg.p2); FIGURE.dress(0, cfg.k1); FIGURE.dress(1, cfg.k2);
   const host = E['kit-cols'];
-  // Each slot is a row: a small arrow back to the one before, and the big button on to the next. Under them, a button for a whole random look.
+  // Each column: the name, a button for a whole random look right under the preview, then a row for each slot:
+  // a small arrow back to the one before, and the big button on to the next.
   if(!host.firstChild) [1, 2].forEach(n => {
-    const col = document.createElement('div'); col.className = 'kit-col'; col.appendChild(document.createElement('b'));
-    KIT_SLOTS.forEach((s, i) => {
+    const col = document.createElement('div'), dice = document.createElement('button');
+    col.className = 'kit-col'; dice.className = 'kit-dice'; dice.dataset.who = n; dice.dataset.slot = 'all'; dice.textContent = 'Surprise me';
+    col.append(document.createElement('b'), dice);
+    KIT_ORDER.forEach(i => {
       const row = document.createElement('div'), back = document.createElement('button'), b = document.createElement('button'), l = document.createElement('i'), v = document.createElement('span');
       row.className = 'kit-row'; back.className = 'kit-back'; back.textContent = '‹'; back.dataset.d = '-1';
       back.dataset.who = b.dataset.who = n; back.dataset.slot = b.dataset.slot = i; b.append(l, v); row.append(back, b); col.appendChild(row);
     });
-    const dice = document.createElement('button'); dice.className = 'kit-dice'; dice.dataset.who = n; dice.dataset.slot = 'all'; dice.textContent = 'Surprise me';
-    col.appendChild(dice); host.appendChild(col);
+    host.appendChild(col);
   });
   [1, 2].forEach(n => {
     const col = host.children[n - 1], parts = cfg['k' + n].split('.').map(Number), name = cfg['p' + n];
-    setT(col.firstChild, name);
-    KIT_SLOTS.forEach((s, i) => {
-      const row = col.children[i + 1], b = row.lastChild, val = s[1][parts[i]], what = name + ', ' + s[0].toLowerCase();
+    setT(col.firstChild, name); col.children[1].setAttribute('aria-label', 'A surprise outfit for ' + name);
+    KIT_ORDER.forEach((i, j) => {
+      const s = KIT_SLOTS[i], row = col.children[j + 2], b = row.lastChild, val = s[1][parts[i]], what = name + ', ' + s[0].toLowerCase();
       setT(b.firstChild, i < 2 ? s[0] : s[0] + ' ' + parts[i] + '/' + (s[1].length - 1));
       setT(b.lastChild, val); b.style.setProperty('--sw', i < 2 ? FIGURE.pal[parts[i]] : 'transparent');
       b.setAttribute('aria-label', what + ': ' + val + '. Tap for the next one.'); row.firstChild.setAttribute('aria-label', what + ': back to the one before.');
     });
-    col.lastChild.setAttribute('aria-label', 'A surprise outfit for ' + name);
   });
 }
 // A whole new look: any colours, and each other slot left bare one time in four so the look can breathe.
