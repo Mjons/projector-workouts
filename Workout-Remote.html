@@ -230,6 +230,8 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .cc-talk{min-height:118px;border-radius:28px;background:var(--text);color:var(--ink);font:800 clamp(2rem,10vw,3.2rem)/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
 .cc-talk:disabled{opacity:.3}
 .cc-talk[data-on="1"],#cw-talk[data-on="1"]{background:var(--ember);color:var(--ink)}
+.cc-dbg,.cw-dbg{margin:0;font:500 .72rem/1.3 ui-monospace,Menlo,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere}
+.cw-dbg{grid-column:1/-1;padding:0 6px}
 .cc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
 .cc-row input{min-width:0;height:60px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--panel);font:600 1.05rem var(--body)}
 #cc-go{height:60px;padding:0 22px;border-radius:18px;background:var(--ok);color:var(--ink);font:800 1.3rem/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
@@ -254,7 +256,7 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 #cw-bar[data-talk="1"] .cw-st span{color:var(--ok);font-weight:600}
 #cw-end{height:64px;padding:0 12px;border-radius:14px;background:var(--raise);border:1px solid var(--line);font:600 .92rem var(--body);color:var(--muted)}
 #cw-talk{height:64px;padding:0 8px;border-radius:16px;background:var(--text);color:var(--ink);font:800 1.55rem/1 var(--display);white-space:nowrap;letter-spacing:.08em;text-transform:uppercase}
-body.cw-on #v-pad{padding-bottom:calc(max(18px,env(safe-area-inset-bottom)) + 92px)}
+body.cw-on #v-pad{padding-bottom:calc(max(18px,env(safe-area-inset-bottom)) + 124px)}
 body.cw-on #v-pad .pd-mu .mu-keys{display:none}
 body.cw-on #v-home{padding-bottom:120px}
 body.fc-on #cw-bar{display:none}
@@ -629,9 +631,10 @@ body.fc-on{overflow:hidden}
   <div class="cc-me" id="cc-me" data-on="0" data-hear="0" data-them="0" data-rep="0"><video id="cc-them" playsinline muted autoplay></video><video id="cc-v" playsinline muted autoplay></video><p class="cc-hint">Go on screen to put your camera and voice on their big screen. Hold the talk button while you speak and let go to listen. They answer the same way from their remote.</p><p class="cc-st" id="cc-st" role="status"></p><p class="cc-hear" id="cc-hear" hidden></p><p class="cc-fc" id="cc-fc" hidden></p><button class="cc-rep" id="cc-rep" hidden aria-label="Form check result. Tap to hide."><b id="cr-score"></b><span><strong id="cr-grade"></strong><small id="cr-meta"></small></span><ol id="cr-tips"></ol></button></div>
   <button class="cc-talk" id="cc-talk" data-on="0" disabled>Hold to talk</button>
   <div class="cc-row"><input id="cc-nm" autocomplete="off" maxlength="20" placeholder="Your name" aria-label="Your name, as their screen shows it"><button id="cc-go" data-on="0">Go on screen</button></div>
+  <p class="cc-dbg" id="cc-dbg"></p>
 </section>
 <div id="cw-pip" hidden data-talk="0"><video id="cw-v" playsinline autoplay></video><p class="cw-tag"><b id="cw-who">Coach</b><span id="cw-say"></span></p><button id="cw-snd" hidden>Tap to hear your coach</button></div>
-<div id="cw-bar" hidden data-talk="0" role="region" aria-label="Talk to your coach"><p class="cw-st"><b id="cw-who2">Coach</b><span id="cw-say2" role="status"></span></p><button id="cw-talk" data-on="0">Hold to talk</button><button id="cw-end">End</button></div>
+<div id="cw-bar" hidden data-talk="0" role="region" aria-label="Talk to your coach"><p class="cw-st"><b id="cw-who2">Coach</b><span id="cw-say2" role="status"></span></p><button id="cw-talk" data-on="0">Hold to talk</button><button id="cw-end">End</button><p class="cw-dbg" id="cw-dbg"></p></div>
 <div id="arm" hidden><button id="arm-go" autofocus><span class="eyebrow">Big screen</span><b>Tap to arm</b><span>Turns on sound and full screen and keeps the display awake. Then put this down and drive from the remote, or just tap the screen to pause.</span></button></div>
 <div id="mu-yt" hidden><div id="mu-yt-el"></div></div>
 <section id="fc" hidden data-st="off" aria-label="Form check camera">
@@ -4155,7 +4158,12 @@ const Coach = (() => {
   let media = null, on = false, busy = false, talking = false, beatAt = 0, myName = '';
   const peers = new Map();   // peer id -> {pc, r: 's' screen or 'r' remote, nm, mk: made at, k: offer tag, hear: their talk lasts until, el: audio}
   try{ myName = nm(localStorage.getItem('pw.coachName') || ''); }catch(e){}
-  const beat = () => { if(on){ beatAt = Date.now(); pub('live', {nm: myName || 'Coach', t: talking ? 1 : 0}); } };
+  // Call diagnostics: every call message carries this page's version, so a phone still on an old copy says so; candidate types show the routes tried.
+  const CALLV = 5;
+  const errTxt = e => ((e && e.name) || 'Error') + ': ' + String((e && e.message) || '').slice(0, 90);
+  const cands = d => { if(!d || !d.sdp) return '-'; const t = new Set(); d.sdp.replace(/a=candidate:\S+ \d+ \w+ \d+ (\S+) \d+ typ (\w+)/g, (x, ip, ty) => { t.add(ty + (ty === 'host' && /\.local$/.test(ip) ? '(mdns)' : '')); return x; }); return t.size ? Array.from(t).join('+') : 'none'; };
+  let jr = 0, lastErr = '';   // coach: calls asked for by remotes, the last error making an offer
+  const beat = () => { if(on){ beatAt = Date.now(); pub('live', {nm: myName || 'Coach', t: talking ? 1 : 0, v: CALLV}); } };
   async function goOn(){
     if(on || busy) return;
     if(!can){ toast('This browser can’t make video calls.'); return; }
@@ -4193,7 +4201,7 @@ const Coach = (() => {
     const old = peers.get(m.f);
     if(old && !m.fresh && !gone(old.pc) && (live(old.pc) || Date.now() - old.mk < 12000)) return;   // already on its way
     if(old) drop(old);
-    const pc = new RTCPeerConnection({iceServers: ICE}), p = {pc, r: m.r === 's' ? 's' : 'r', nm: nm(m.nm), mk: Date.now(), k: Math.random().toString(36).slice(2, 8), hear: 0, el: null};
+    const pc = new RTCPeerConnection({iceServers: ICE}), p = {pc, r: m.r === 's' ? 's' : 'r', v: Number(m.v) || 0, sent: false, ans: false, err: '', nm: nm(m.nm), mk: Date.now(), k: Math.random().toString(36).slice(2, 8), hear: 0, el: null};
     peers.set(m.f, p);
     pc.onconnectionstatechange = () => { if(pc.connectionState === 'failed' && peers.get(m.f) === p){ drop(p); peers.delete(m.f); } paint(); };
     if(p.r === 's') media.getTracks().forEach(t => pc.addTrack(t, media));
@@ -4208,34 +4216,34 @@ const Coach = (() => {
     try{
       await pc.setLocalDescription(await pc.createOffer());
       await iceDone(pc);
-      if(peers.get(m.f) === p) pub('sdp', {to: m.f, k: p.k, d: desc(pc)});
-    }catch(e){ if(peers.get(m.f) === p){ drop(p); peers.delete(m.f); } }
+      if(peers.get(m.f) === p){ pub('sdp', {to: m.f, k: p.k, d: desc(pc)}); p.sent = true; }
+    }catch(e){ lastErr = errTxt(e); if(peers.get(m.f) === p){ drop(p); peers.delete(m.f); } }
     paint();
   }
 
   /* ---- the Screen and the remotes ---- */
-  let camT = null, fcNow = null, fcAt = 0;   // the Film form camera's track, and what it is doing, for the coach
+  let camT = null, fcNow = null, fcAt = 0; const dbg = {j: 0, o: 0, a: 0, err: ''};   // the Film form camera's track, and what it is doing, for the coach
   const trOf = (pc, k) => pc && pc.getTransceivers().find(t => t.receiver && t.receiver.track && t.receiver.track.kind === k);
   let cc = null, mic = null, sending = false, sentAt = 0, hearYou = 0;   // cc: the coach on the line {id, nm, at, talk, pc, mk, joinAt}
   const names = () => [cfg.p1, cfg.p2].map(nm).filter(Boolean).join(' & ');
   function onLive(m){
     const t = Date.now();
     if(cc && cc.id !== m.f && t - cc.at < 8000) return;   // one coach at a time
-    if(!cc || cc.id !== m.f){ end(); cc = {id: m.f, nm: '', at: t, talk: false, pc: null, mk: 0, joinAt: 0}; }
-    cc.at = t; cc.nm = nm(m.nm) || 'Coach';
+    if(!cc || cc.id !== m.f){ end(); cc = {id: m.f, nm: '', v: 0, at: t, talk: false, pc: null, mk: 0, joinAt: 0}; }
+    cc.at = t; cc.nm = nm(m.nm) || 'Coach'; cc.v = Number(m.v) || 0;
     const was = cc.talk; cc.talk = !!m.t;
     if(cc.talk && !was && ROLE === 'screen') Music.duck(2);
     const pc = cc.pc;
     // A remote calls only once it holds the mic: until a page may use the mic or camera, phones hide their local address from calls
     // (Safari offers no route at all), and the call to the coach never finds its way across the room's own Wi-Fi.
     if((!pc || gone(pc) || (!live(pc) && t - cc.mk > 12000)) && t - cc.joinAt > 4000 && (ROLE === 'screen' || mic || camT)){
-      cc.joinAt = t; pub('join', {to: cc.id, nm: ROLE === 'screen' ? '' : names()});
+      cc.joinAt = t; dbg.j++; pub('join', {to: cc.id, v: CALLV, nm: ROLE === 'screen' ? '' : names()});
     }
     paint();
   }
   async function onOffer(m){
     if(!cc || m.f !== cc.id) return;
-    const me = cc; shut(me.pc);
+    dbg.o++; const me = cc; shut(me.pc);
     const pc = new RTCPeerConnection({iceServers: ICE}); me.pc = pc; me.mk = Date.now();
     pc.onconnectionstatechange = () => paint();
     if(ROLE === 'screen') pc.ontrack = e => attach(e.streams[0] || new MediaStream([e.track]));
@@ -4249,8 +4257,8 @@ const Coach = (() => {
       }
       await pc.setLocalDescription(await pc.createAnswer());
       await iceDone(pc);
-      if(me.pc === pc && cc === me) pub('sdp', {to: me.id, k: m.k, d: desc(pc)});
-    }catch(e){ if(me.pc === pc){ shut(pc); me.pc = null; } }
+      if(me.pc === pc && cc === me){ pub('sdp', {to: me.id, k: m.k, d: desc(pc)}); dbg.a++; }
+    }catch(e){ dbg.err = errTxt(e); if(me.pc === pc){ shut(pc); me.pc = null; } }
     paint();
   }
   function attach(stream){
@@ -4278,8 +4286,8 @@ const Coach = (() => {
       catch(e){ toast(e && e.name === 'NotAllowedError' ? 'Allow the microphone to talk to your coach.' : 'Couldn’t start the microphone.'); return; }
       if(!cc || mic){ s.getTracks().forEach(t => t.stop()); return; }
       mic = s; mic.getAudioTracks().forEach(t => { t.enabled = false; });
-      if(live(cc.pc)){ const tr = trOf(cc.pc, 'audio'); if(tr) tr.sender.replaceTrack(mic.getAudioTracks()[0]).catch(() => {}); }
-      else { shut(cc.pc); cc.pc = null; cc.joinAt = Date.now(); pub('join', {to: cc.id, nm: names(), fresh: 1}); }
+      if(live(cc.pc)){ const tr = trOf(cc.pc, 'audio'); if(tr) tr.sender.replaceTrack(mic.getAudioTracks()[0]).catch(e => { dbg.err = errTxt(e); }); }
+      else { shut(cc.pc); cc.pc = null; cc.joinAt = Date.now(); dbg.j++; pub('join', {to: cc.id, v: CALLV, nm: names(), fresh: 1}); }
       if(!held){ toast('Microphone on. Hold Talk while you speak.'); paint(); return; }
     }
     sending = true; mic.getAudioTracks().forEach(t => { t.enabled = true; }); buzz();
@@ -4290,8 +4298,8 @@ const Coach = (() => {
   function cam(s){
     camT = s ? s.getVideoTracks()[0] || null : null;
     if(ROLE !== 'remote' || COACH || !cc) return;
-    if(live(cc.pc)){ const tv = trOf(cc.pc, 'video'); if(tv) tv.sender.replaceTrack(camT).catch(() => {}); }
-    else if(camT){ shut(cc.pc); cc.pc = null; cc.joinAt = Date.now(); pub('join', {to: cc.id, nm: names(), fresh: 1}); }
+    if(live(cc.pc)){ const tv = trOf(cc.pc, 'video'); if(tv) tv.sender.replaceTrack(camT).catch(e => { dbg.err = errTxt(e); }); }
+    else if(camT){ shut(cc.pc); cc.pc = null; cc.joinAt = Date.now(); dbg.j++; pub('join', {to: cc.id, v: CALLV, nm: names(), fresh: 1}); }
     paint();
   }
   function fc(x){
@@ -4308,8 +4316,8 @@ const Coach = (() => {
     if(m.to && m.to !== ME) return;
     if(COACH){
       const p = peers.get(m.f);
-      if(m.y === 'join' && (m.r === 's' || m.r === 'r')) onJoin(m);
-      else if(m.y === 'sdp' && p && m.k === p.k && okSdp(m.d) && m.d.type === 'answer' && p.pc.signalingState === 'have-local-offer') p.pc.setRemoteDescription({type: 'answer', sdp: m.d.sdp}).then(paint, () => {});
+      if(m.y === 'join' && (m.r === 's' || m.r === 'r')){ if(m.r === 'r') jr++; onJoin(m); }
+      else if(m.y === 'sdp' && p && m.k === p.k && okSdp(m.d) && m.d.type === 'answer' && p.pc.signalingState === 'have-local-offer') p.pc.setRemoteDescription({type: 'answer', sdp: m.d.sdp}).then(() => { p.ans = true; paint(); }, e => { p.err = errTxt(e); paint(); });
       else if(m.y === 'talk' && p){ p.hear = m.t ? Date.now() + 4000 : 0; paint(); }
       else if(m.y === 'gone' && p){ drop(p); peers.delete(m.f); paint(); }
       else if(m.y === 'stop') goOff('They ended the call from their remote.');
@@ -4364,6 +4372,10 @@ const Coach = (() => {
     let sc = null, hn = '';
     peers.forEach(p => { if(p.r === 's'){ if(!sc || live(p.pc)) sc = p; } else if(p.hear > now) hn = p.nm || 'They'; });
     setT($i('cc-st'), sc && live(sc.pc) ? 'On their big screen' : sc ? 'Connecting to their big screen…' : 'Waiting for their big screen…');
+    const pl = Array.from(peers.values());
+    setT($i('cc-dbg'), !on ? 'v' + CALLV : 'v' + CALLV + ' · remote asked ' + jr + (lastErr ? ' · error ' + lastErr : '') + (pl.some(p => p.r === 'r') ? '' : ' · no call from their remote')
+      + pl.map(p => ' | ' + (p.r === 's' ? 'screen' : 'remote') + ' v' + (p.v || '?') + (p.v !== CALLV ? ' RELOAD IT' : '') + ': offer ' + (p.sent ? 'sent' : 'not sent') + ', answer ' + (p.ans ? 'got' : 'waiting')
+        + ', ice ' + p.pc.iceConnectionState + ', me ' + cands(p.pc.localDescription) + ', them ' + cands(p.pc.remoteDescription) + (p.err ? ', error ' + p.err : '')).join(''));
     box.dataset.hear = hn ? '1' : '0'; $i('cc-hear').hidden = !hn; setT($i('cc-hear'), hn ? hn + ' · talking' : '');
     // their Film form camera, while it's on
     const fcOn = !!(fcSeen && fcSeen.st !== 'off' && now - fcSeen.at < 15000), src = fcOn && peers.get(fcSeen.f), vs = (src && src.vs) || null, tv = $i('cc-them');
@@ -4394,6 +4406,10 @@ const Coach = (() => {
     bar.hidden = !show; document.body.classList.toggle('cw-on', show);
     if(!show) return;
     setT($i('cw-who2'), cc.nm); bar.dataset.talk = cc.talk ? '1' : '0';
+    const pc = cc.pc;
+    setT($i('cw-dbg'), ['v' + CALLV + (cc.v !== CALLV ? ' (coach v' + (cc.v || '?') + ')' : ''), 'mic ' + (mic ? 'on' : 'off'), 'cam ' + (camT ? 'on' : 'off'), 'asked ' + dbg.j, 'offers ' + dbg.o, 'answered ' + dbg.a,
+      pc ? 'ice ' + pc.iceConnectionState + ', ' + cst(pc) : 'no call', pc ? 'me ' + cands(pc.localDescription) + ', coach ' + cands(pc.remoteDescription) : '', dbg.err ? 'error ' + dbg.err : ''].filter(Boolean).join(' · '));
+    if(cc.v !== CALLV){ setT($i('cw-say2'), cc.v < CALLV ? 'Ask your coach to reload their page' : 'Reload this page'); return; }
     setT($i('cw-say2'), cc.talk ? 'Talking to you' : !mic || live(cc.pc) ? (sending ? 'Hearing you' : 'Hold Talk to answer') : gone(cc.pc) ? 'Can’t connect. Trying again…' : 'Connecting…');
     const b = $i('cw-talk'); b.dataset.on = sending ? '1' : '0'; setT(b, sending ? 'Talking…' : 'Hold to talk');
   }
