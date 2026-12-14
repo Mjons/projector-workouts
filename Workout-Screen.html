@@ -108,7 +108,7 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .seg button[aria-pressed="true"]{background:var(--text);color:var(--ink)}
 .pair{display:flex;gap:8px}
 .pair input{width:11.5em;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font:600 1rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em}
-.pair.names input{width:7.4em;font-family:var(--body);letter-spacing:0}
+.pair.names input{width:7.4em;font-family:var(--body);letter-spacing:0} body[data-pl="1"] #nm-2{display:none}
 .pair button{height:44px;padding:0 16px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:600 .95rem var(--body)}
 
 /* big screen */
@@ -558,6 +558,7 @@ body.fc-on{overflow:hidden}
     <div class="set"><span>Stretch length</span><div class="seg" role="group" aria-label="Stretch length" data-k="sLen"><button id="set-slen-45" data-v="45">45 min</button><button id="set-slen-52" data-v="52">52 min</button><button id="set-slen-60" data-v="60">60 min</button></div></div>
     <div class="set"><span>Voice</span><div class="seg" role="group" aria-label="Voice" data-k="voice"><button id="set-voice-2" data-v="2">Coach</button><button id="set-voice-1" data-v="1">Names only</button><button id="set-voice-0" data-v="0">Off</button></div></div>
     <div class="set"><span>Big screen preview</span><div class="seg" role="group" aria-label="Big screen preview" data-k="view"><button id="set-view-list" data-v="list">List</button><button id="set-view-cards" data-v="cards">Cards</button></div></div>
+    <div class="set"><span>Players</span><div class="seg" role="group" aria-label="Players" data-k="pl"><button id="set-pl-2" data-v="2">Two</button><button id="set-pl-1" data-v="1">One</button></div></div>
     <div class="set"><label for="nm-1">Your names</label><div class="pair names"><input id="nm-1" autocomplete="off" maxlength="14" aria-label="First name"><input id="nm-2" autocomplete="off" maxlength="14" aria-label="Second name"><button id="nm-save">Save</button></div></div>
     <div class="set"><label for="pair-code">Pairing code</label><div class="pair"><input id="pair-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24"><button id="pair-save">Save</button></div></div>
     <div class="set" id="set-qr" hidden><span>Scan to add a remote</span><div class="pr-qr sm" id="set-qr-el"></div></div>
@@ -1063,7 +1064,7 @@ const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
 const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','S1','S2','S3','Y','MF','MF2'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
-const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0.0.0', rk:'0', l1:'', l2:''};
+const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', pl:'2', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0.0.0', rk:'0', l1:'', l2:''};
 
 /* Spoken lines. Every string here exists as a recorded clip; {c:...} is a form cue, read only in coach mode. */
 const PH = {ready:'Get ready.', warm:'Warm-up.', rest:'Rest.', go:'Go!', last:'Last round.', sw:'Switch sides.', L:'Left side.', R:'Right side.',
@@ -1074,9 +1075,11 @@ const nm = n => n + '.';
 const intro = (name, rounds) => name + '. ' + NUMW[rounds][0].toUpperCase() + NUMW[rounds].slice(1) + ' rounds.';
 const roundDone = r => 'Round ' + NUMW[r] + ' done.';
 
+/* One player: the buddy moves drop out; a two-station move stays, and you do one station after the other. */
+const posesFor = (S, c) => c.pl === '1' ? S.poses.filter(p => p[2] !== 2 || (p[4] && p[4].alt)) : S.poses;
 function build(key, c){
-  const S = SESS[key], st = [];
-  const pick = m => { const o = (c.equip === 'db' && m.db) ? Object.assign({}, m, m.db) : m; return {n:o.n, cue:o.cue, easy:o.easy||'', hard:o.hard||'', sw:!!o.sw, alt:o.alt||null}; };
+  const S = SESS[key], st = [], solo = c.pl === '1';
+  const pick = m => { const o = (c.equip === 'db' && m.db) ? Object.assign({}, m, m.db) : m; return {n:o.n, cue:o.cue, easy:o.easy||'', hard:o.hard||'', sw:!!o.sw, alt:solo ? null : (o.alt||null)}; };
   // fig = which move the figure demonstrates on this step; side = L/R for sided holds
   const add = (k, d, lab, m, ctx, blk, say, x) => st.push(Object.assign({k, d, lab, name:m.n, cue:m.cue, easy:m.easy||'', hard:m.hard||'', alt:m.alt||null, sw:(k==='work'||k==='hold') && !!m.sw, ctx, blk, say:say.filter(Boolean), fig:m.fig||m.n}, (m.tg || m.ch) ? {tg:m.tg||'', ch:m.ch||''} : null, x||{}));
   if(S.type === 'w'){
@@ -1114,15 +1117,21 @@ function build(key, c){
       if(i < cd.length-1) add('rest', 6, 'Up next', cd[i+1], 'Stretch ' + (i+2) + ' of ' + cd.length, 'Cool-down', [nextUp(cd[i+1].n)]);
     });
   } else {
-    const P = S.poses, target = (LEN_S[c.sLen] || 45) * 60;
+    const P = posesFor(S, c), target = (LEN_S[c.sLen] || 45) * 60;
     let holds = 0, over = 10;
     P.forEach((p, i) => { holds += p[2] ? 2 : 1; if(p[2]) over += p[2] === 2 ? 12 : 6; if(i < P.length-1) over += 10; });
     const H = Math.max(30, Math.round((target - over) / holds));
-    const pm = p => Object.assign({n:p[0], cue:p[1]}, p[4]);
+    const pm = p => Object.assign({n:p[0], cue:p[1]}, p[4], solo ? {alt:null} : null);
     add('ready', 10, 'Get ready', pm(P[0]), 'Pose 1 of ' + P.length, '', [PH.ready, nextUp(P[0][0])]);
     P.forEach((p, i) => {
       const ctx = 'Pose ' + (i+1) + ' of ' + P.length, lab = p[3] || 'Hold';
-      if(p[2] === 2){
+      if(p[2] === 2 && solo){
+        // on your own: both stations, one after the other
+        const a2 = p[4].alt, second = Object.assign(pm(p), {n:a2.n});
+        add('hold', H, lab + ' · ' + a2.a, pm(p), ctx, '', [nm(p[0]), {c:p[1]}]);
+        add('switch', 12, 'Next station', Object.assign({}, second, {cue:'Move to the other station.'}), ctx, '', [nextUp(a2.n)]);
+        add('hold', H, lab + ' · ' + a2.b, second, ctx, '', []);
+      } else if(p[2] === 2){
         // with your partner: one receives (or takes the first station), swap, then the other
         const st2 = !!(p[4] && p[4].alt), who = [c.p1 || DEF.p1, c.p2 || DEF.p2];
         add('hold', H, st2 ? lab : lab + ' ' + who[0], pm(p), ctx, '', [nm(p[0]), {c:p[1]}], {rnd:1, who:1});
@@ -1153,7 +1162,7 @@ function build(key, c){
 /* What a session contains, for the preview. */
 function outline(key, c){
   const S = SESS[key];
-  const pick = m => { const o = (c.equip === 'db' && m.db) ? Object.assign({}, m, m.db) : m; return {n:o.n, share:!!o.alt}; };
+  const pick = m => { const o = (c.equip === 'db' && m.db) ? Object.assign({}, m, m.db) : m; return {n:o.n, share:c.pl !== '1' && !!o.alt}; };
   if(S.type === 'w'){
     const P = S.pace || {}, L = P.len || LEN_W, R = L[c.wLen] || L.std, F = P.fin || [2,30,15];
     const blk = (t, list, n, on, off) => ({t, note:n + ' rounds, ' + on + ' on and ' + off + ' off', m:list.map(pick)});
@@ -1166,8 +1175,8 @@ function outline(key, c){
       {t:'Cool-down', note:COOL.length + ' stretches, 45 seconds each', m:COOL.map(pick)}
     ]);
   }
-  const sided = S.poses.filter(p => p[2] === 1).length, duo = S.poses.filter(p => p[2] === 2).length;
-  return [{t:'Poses', note:S.poses.length + ' poses, ' + sided + ' of them on both sides' + (duo ? ', ' + duo + ' with your partner' : ''), m:S.poses.map(p => ({n:p[0], share:!!(p[4] && p[4].alt)}))}];
+  const P = posesFor(S, c), sided = P.filter(p => p[2] === 1).length, duo = c.pl === '1' ? 0 : P.filter(p => p[2] === 2).length;
+  return [{t:'Poses', note:P.length + ' poses, ' + sided + ' of them on both sides' + (duo ? ', ' + duo + ' with your partner' : ''), m:P.map(p => ({n:p[0], share:c.pl !== '1' && !!(p[4] && p[4].alt)}))}];
 }
 const gearOf = (key, c) => { const g = SESS[key].gear; return typeof g === 'string' ? g : (g ? g[c.equip] || g.bw : ''); };
 if(typeof module !== 'undefined') module.exports = {SESS, ORDER, MENU, LEN_W, LEN_S, DEF, PH, WARMUP, COOL, build, outline, gearOf};
@@ -3302,6 +3311,7 @@ function cleanCfg(o){
   if(own(LEN_S, String(o.sLen))) c.sLen = String(o.sLen);
   if(o.voice === 0 || o.voice === 1 || o.voice === 2) c.voice = o.voice;
   if(o.view === 'list' || o.view === 'cards') c.view = o.view;
+  if(o.pl === '1' || o.pl === '2') c.pl = o.pl;   // how many of you are working out
   if(o.rk === '0' || o.rk === '1') c.rk = o.rk;
   if(o.fh === '0' || o.fh === '1') c.fh = o.fh;   // form duel: raw scores, or beat your own average   // a surprise outfit at every finish, or not
   ['p1','p2'].forEach(k => { if(typeof o[k] === 'string'){ const v = o[k].replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 14); if(v && !/^Player [12]$/.test(v)) c[k] = v; } });   // the old default names give way to the new ones
@@ -3376,7 +3386,7 @@ function todayPlan(){
 }
    // this phone has met its partner in this room at least once
 const minCache = new Map();
-const mins = key => { const k = key + cfg.equip + cfg.wLen + cfg.sLen; if(!minCache.has(k)) minCache.set(k, Math.round(build(key, cfg).total / 60)); return minCache.get(k); };
+const mins = key => { const k = key + cfg.equip + cfg.wLen + cfg.sLen + cfg.pl; if(!minCache.has(k)) minCache.set(k, Math.round(build(key, cfg).total / 60)); return minCache.get(k); };
 const curKey = () => (sel && own(SESS, sel)) ? sel : (todayPlan()[0] || nextKey('w'));   // what's planned for today comes up first
 
 const E = {};
@@ -4712,7 +4722,7 @@ function renderHome(){
   setT(E['pv-title'], S.title); setT(E['pv-sub'], S.sub + ' · about ' + mins(key) + ' min');
   setT(E['pv-gear'], 'You need: ' + gearOf(key, cfg));
   setT(E['pv-go'], 'Start ' + S.title);
-  const sig = key + '|' + cfg.equip + '|' + cfg.wLen + '|' + cfg.sLen;
+  const sig = key + '|' + cfg.equip + '|' + cfg.wLen + '|' + cfg.sLen + '|' + cfg.pl;
   if(sig !== pvSig){
     pvSig = sig; if(io) thumbs.forEach(t => io.unobserve(t.cv));
     thumbs = []; E['pv-blocks'].replaceChildren();
@@ -4728,6 +4738,7 @@ function renderHome(){
       d.append(h, g); E['pv-blocks'].appendChild(d);
     });
   }
+  document.body.dataset.pl = cfg.pl;
   document.querySelectorAll('.seg').forEach(seg => {
     const cur = String(cfg[seg.dataset.k]);
     seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === cur)));
