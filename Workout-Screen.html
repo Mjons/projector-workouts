@@ -262,6 +262,44 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
 .kit-h button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;margin:-11px 0;padding:0;letter-spacing:inherit;text-transform:inherit;text-align:left}
 .kit-h i{padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font:600 .82rem/1 var(--body);font-style:normal;letter-spacing:.02em;text-transform:none;color:var(--text)}
 .kit.min>:not(.kit-h){display:none}
+.cal.min>:not(.kit-h){display:none}
+.cal-body{display:grid;gap:12px}
+.cal-lib{display:flex;flex-wrap:wrap;gap:6px;margin:0 -6px;padding:6px;border-radius:14px}
+.cal-lib.over{box-shadow:0 0 0 2px var(--amber) inset}
+.cal-lib button{touch-action:none;-webkit-touch-callout:none;min-height:38px;padding:0 11px;border-radius:10px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--ph);font:700 .92rem/1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--text);cursor:grab}
+.cal-lib button[aria-pressed="true"]{background:var(--ph);color:var(--ink)}
+@media (max-width:600px){.cal-lib{gap:5px}.cal-lib button{min-height:34px;padding:0 9px;font-size:.84rem}}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cal-nav button{min-height:40px;padding:0 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font:600 .9rem var(--body);color:var(--text)}
+.cal-nav button:disabled{opacity:.35;cursor:default}
+.cal-nav b{font:700 1rem var(--display);letter-spacing:.1em;text-transform:uppercase;text-align:center}
+.cal-grid{display:grid;gap:14px}
+.cal-wk{display:grid;gap:6px}
+.cal-wk h4{margin:0;font:700 .8rem var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.cal-days{display:grid;gap:6px}
+.cal-day{display:grid;grid-template-columns:4.4em minmax(0,1fr);gap:8px;align-items:center;padding:6px 8px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.cal-day[data-when="today"]{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset}
+.cal-day[data-when="past"]{opacity:.55}
+.cal-dh{margin:0;display:grid;line-height:1.05}
+.cal-dh b{font:800 1.1rem var(--display);text-transform:uppercase}
+.cal-dh span{font-size:.78rem;color:var(--muted)}
+.cal-day[data-when="today"] .cal-dh span{color:var(--amber);font-weight:600}
+.cal-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.cal-slot{position:relative;display:flex;min-height:44px;border-radius:10px}
+.cal-add{flex:1;border-radius:10px;border:1.5px dashed var(--line);color:var(--muted);font:500 1.2rem/1 var(--body)}
+.cal-it{flex:1;min-width:0;padding:6px 26px 6px 9px;border-radius:10px;background:var(--raise);border-left:4px solid var(--ph);text-align:left;font:700 .9rem/1.05 var(--display);letter-spacing:.02em;text-transform:uppercase;color:var(--text);-webkit-touch-callout:none;cursor:grab}
+.cal-it.done::before{content:"✓ ";color:var(--ok)}
+.cal-it.lift{opacity:.3}
+.cal-x{position:absolute;top:0;right:0;width:28px;height:100%;border-radius:0 10px 10px 0;color:var(--muted);font:500 1.15rem/1 var(--body)}
+.cal-slot.over>.cal-add,.cal-slot.over>.cal-it{outline:2px solid var(--amber);outline-offset:1px}
+.cal-ghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;padding:10px 14px;border-radius:12px;background:var(--ph);color:var(--ink);font:800 1rem/1 var(--display);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.55)}
+body.cal-drag,body.cal-drag *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
+@media (min-width:900px){
+  .cal-days{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .cal-day{grid-template-columns:none;align-content:start;align-items:stretch}
+  .cal-slots{grid-template-columns:none}
+  .cal-it{font-size:.84rem}
+}
 /* pairing */
 .pr{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px 20px;border-color:color-mix(in srgb,var(--amber) 55%,var(--line))}
 .pr-qr{width:min(40vw,168px);aspect-ratio:1;border-radius:10px;background:#fff;overflow:hidden}
@@ -306,6 +344,15 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
       <button class="go" id="pv-go">Start</button>
     </section>
   </div>
+  <section class="sets cal" id="cal" aria-label="Plan">
+    <h3 class="kit-h"><button id="cal-min" aria-expanded="true" aria-controls="cal-body"><span>Plan</span><i id="cal-min-t">Hide</i></button></h3>
+    <div class="cal-body" id="cal-body">
+      <div class="cal-lib" id="cal-lib" role="group" aria-label="Routines to plan"></div>
+      <div class="cal-nav"><button id="cal-prev">‹ Earlier</button><b id="cal-range"></b><button id="cal-next">Later ›</button></div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <p class="note" id="cal-note"></p>
+    </div>
+  </section>
   <section class="mu" id="mu" aria-label="Music">
     <div class="mu-hd"><h3>Music</h3><button id="mu-x" hidden>Close</button></div>
     <p class="mu-now" id="mu-now"></p>
@@ -559,6 +606,42 @@ const SESS = {
       M('Jump lunges', 'Switch legs in the air, land soft.', 'Fast alternating reverse lunges'),
       M('Jump rope', 'Small bounces, quick wrists, stay on your toes.', 'Heel raises, no rope')
     ]},
+  PS: {type:'w', title:'Push Day', sub:'Chest, shoulders and triceps', tag:'Push', gear:'Dumbbells, bench, TRX, jump rope, rower or air bike',
+    b1: [
+      M('Dumbbell bench press', 'Elbows at 45 degrees. Press up and squeeze.', 'Lighter weight', 'Slow 3-second lower', {alt:{n:'Floor press', a:'On the bench', b:'On the floor'}}),
+      M('Overhead press', 'Brace your core. Press straight up, biceps by your ears.', 'Lighter weight', 'Slow 3-second lower'),
+      M('Dumbbell chest flys', 'On your back, soft elbows. Open your arms wide, then hug the weights back together.', 'Lighter weight', 'Slow 3-second lower'),
+      M('Bench dips', 'Hands on the bench edge. Shoulders down, bend elbows to 90.', 'Feet closer, knees bent', 'Legs straight')
+    ],
+    b2: [
+      M('TRX chest press', 'Face away from the anchor, body straight. Lower your chest between your hands, press back.', 'Stand more upright', 'Walk your feet back'),
+      M('Lateral raises', 'Soft elbows. Lift to shoulder height, lower slowly.', 'Lighter weight', 'Pause at the top'),
+      M('Overhead triceps extensions', 'One dumbbell in both hands. Elbows point up, lower it behind your head.', 'Lighter weight', 'Slow 3-second lower'),
+      M('Triceps kickbacks', 'Hinged over, elbows high and still. Straighten your arms back and squeeze.', 'Lighter weight', 'Pause 1 second at the top')
+    ],
+    fin: [
+      M('Row or bike', 'Hard, steady effort. Long strokes, legs first.', 'Easier pace', '', {alt:{n:'Air bike', a:'Rower', b:'Air bike'}}),
+      M('Hand-release push-ups', 'Chest to floor, lift your hands, press up as one piece.', 'Knees down', 'Feet up on the bench'),
+      M('Jump rope', 'Small bounces, quick wrists, stay on your toes.', 'Heel raises, no rope')
+    ]},
+  PL: {type:'w', title:'Pull Day', sub:'Back, biceps and rear delts', tag:'Pull', gear:'Dumbbells, a kettlebell, bench, TRX, a band, stability ball, rower or air bike',
+    b1: [
+      M('TRX rows', 'Lean back, body straight. Pull your chest to your hands.', 'Stand more upright', 'Walk your feet forward', {alt:{n:'Bent-over rows', a:'TRX rows', b:'Dumbbell rows'}}),
+      M('Dumbbell pullovers', 'On the bench, one dumbbell over your chest. Lower it behind your head, pull it back over.', 'Lighter weight', 'Slow 3-second lower'),
+      M('Single-arm rows', 'Hand on the bench, flat back. Pull to your hip. Switch arms halfway.', 'Lighter weight', 'Pause at the top', {sw:true}),
+      M('Reverse flys', 'Hinged over, soft elbows. Open arms wide, squeeze shoulder blades.', 'Lighter weight', 'Pause at the top')
+    ],
+    b2: [
+      M('Biceps curls', 'Elbows pinned to your ribs. Curl up, lower slowly.', 'Lighter weight', 'Slow 3-second lower'),
+      M('Band pull-aparts', 'Arms straight out front. Pull the band apart and squeeze your shoulder blades.', 'Lighter band', 'Pause 2 seconds each rep'),
+      M('Hammer curls', 'Palms face each other, elbows pinned. Curl one side, then the other.', 'Lighter weight', 'Slow 3-second lower'),
+      M('Stability ball back extensions', 'Hips on the ball, feet wide. Lift your chest until your body is one line, lower slowly.', 'Smaller range', 'Hold the top 2 seconds')
+    ],
+    fin: [
+      M('Row or bike', 'Hard, steady effort. Long strokes, legs first.', 'Easier pace', '', {alt:{n:'Air bike', a:'Rower', b:'Air bike'}}),
+      M('Kettlebell swings', 'Hinge, hike the bell back, snap your hips. Arms stay loose.', 'Lighter bell', 'Heavier bell'),
+      M('Superman pulls', 'Chest just off the floor. Pull elbows to your back pockets.', 'Keep your feet down', 'Hold each squeeze 2 seconds')
+    ]},
   X: {type:'w', title:'P90X Inspired', sub:'Push, pull, plyometrics and core', tag:'Full body', gear:{bw:'A mat', db:'Dumbbells, a mat'},
     b1: [
       M('Tempo push-ups', 'Three seconds down, one second up.', 'Knees down', 'Pause at the bottom'),
@@ -576,6 +659,32 @@ const SESS = {
       M('High knees', 'Stay tall, pump your arms.', 'Fast march'),
       M('Squat jumps', 'Land soft, straight into the next one.', 'Air squats, no jump'),
       M('Mountain climbers', 'Hands under shoulders, hips level, quick knees.', 'Slow step-ins')
+    ]},
+  // The hard one. pace: its own clock and rounds. One door bar between two people: whoever is off the bar does the floor version, and they trade every round.
+  X2: {type:'w', title:'P90X Advanced', sub:'Pull-up bar, plyometrics and core', tag:'High intensity', gear:{bw:'A door pull-up bar, a mat, a chair, a wall', db:'A door pull-up bar, dumbbells, a mat, a chair, a wall'},
+    pace: {on:45, off:15, rb:30, fin:[3,30,10], len:{short:[2,2,2], std:[3,3,2], long:[3,3,3]}},
+    b1: [
+      M('Pull-ups', 'Palms away, hands just outside your shoulders. Chest to the bar, then all the way down.', 'Feet on a chair, or jump up and lower for 5 seconds', 'Pause 2 seconds at the top', {alt:{n:'Superman pulls', a:'Pull-ups', b:'Superman pulls'}, db:{alt:{n:'Bent-over rows', a:'Pull-ups', b:'Bent-over rows'}}}),
+      M('Decline push-ups', 'Feet up on the chair, hands on the floor. One straight line, chest to the floor.', 'Feet on the floor', 'Three seconds down'),
+      M('Squat jumps', 'Land soft, straight into the next one.', 'Air squats, no jump', 'Sit deeper, jump higher', {db:{n:'Thrusters', cue:'Weights at your shoulders. Squat, drive up and press overhead.', easy:'Lighter weight', hard:'No pause between reps'}}),
+      M('Burpees', 'Chest to floor, jump up, reach overhead.', 'Step back, no jump', 'Add a push-up at the bottom')
+    ],
+    b2: [
+      M('Chin-ups', 'Palms facing you, hands shoulder width. Chin over the bar, no swinging.', 'Feet on a chair, or jump up and lower for 5 seconds', 'Three seconds down', {alt:{n:'Reverse snow angels', a:'Chin-ups', b:'Reverse snow angels'}, db:{alt:{n:'Biceps curls', a:'Chin-ups', b:'Biceps curls'}}}),
+      M('Jump lunges', 'Switch legs in the air, land soft.', 'Fast alternating reverse lunges', 'Back knee kisses the floor'),
+      M('Wall sit', 'Back flat on the wall, thighs parallel, knees over ankles.', 'Sit higher', 'Hold a dumbbell on your thighs'),
+      M('Plank up-downs', 'Forearms to hands and back. Hips steady.', 'Knees down', 'Faster, hips still', {db:{n:'Renegade rows', cue:'Plank on the dumbbells, feet wide. Row one side, then the other.', easy:'Knees down', hard:'Push-up between rows'}})
+    ],
+    b3: [
+      M('Hanging knee raises', 'Dead hang, no swinging. Knees to your chest, lower slowly.', 'One knee at a time', 'Straight legs, toes to hip height', {alt:{n:'Reverse crunches', a:'Hanging knee raises', b:'Reverse crunches'}}),
+      M('Plank jacks', 'Plank position. Jump feet wide and back together.', 'Step feet out one at a time', 'Faster'),
+      M('Russian twists', 'Lean back, rotate from the ribs, touch the floor each side.', 'Heels down', 'Feet off the floor'),
+      M('Bicycle crunches', 'Slow and controlled. Elbow to opposite knee.', 'Feet stay on the floor', 'Pause on each side')
+    ],
+    fin: [
+      M('Sprint on the spot', 'Fast knees, fast arms.', 'Fast march'),
+      M('Tuck jumps', 'Jump and pull your knees to your chest. Land soft, go again.', 'Squat jumps'),
+      M('Mountain climbers', 'Hands under shoulders, hips level, quick knees.', 'Slow step-ins', 'Knee to opposite elbow')
     ]},
   S1: {type:'s', title:'Stretch 1', sub:'Hips, hamstrings and low back', tag:'Stretch', gear:'A mat, a wall, a towel', poses: [
     ['Seated breathing', 'Cross-legged, tall spine. Breathe in for 4, out for 6.'],
@@ -678,7 +787,7 @@ const SESS = {
   ]}
 };
 const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
-const MENU = ['A','B','C','D','U','L','G','X','S1','S2','MF','MF2'];
+const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','S1','S2','MF','MF2'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
 const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0', rk:'0'};
@@ -698,28 +807,31 @@ function build(key, c){
   // fig = which move the figure demonstrates on this step; side = L/R for sided holds
   const add = (k, d, lab, m, ctx, blk, say, x) => st.push(Object.assign({k, d, lab, name:m.n, cue:m.cue, easy:m.easy||'', hard:m.hard||'', alt:m.alt||null, sw:(k==='work'||k==='hold') && !!m.sw, ctx, blk, say:say.filter(Boolean), fig:m.fig||m.n}, (m.tg || m.ch) ? {tg:m.tg||'', ch:m.ch||''} : null, x||{}));
   if(S.type === 'w'){
-    const R = LEN_W[c.wLen] || LEN_W.std;
+    const P = S.pace || {}, L = P.len || LEN_W, R = L[c.wLen] || L.std, F = P.fin || [2,30,15];
     const wu = WARMUP.map(pick), cd = COOL.map(pick);
     add('ready', 10, 'Get ready', wu[0], 'First move', 'Warm-up', [PH.ready, PH.warm, nextUp(wu[0].n)]);
     wu.forEach((m, i) => {
       add('work', 40, 'Warm-up', m, 'Move ' + (i+1) + ' of ' + wu.length, 'Warm-up', [nm(m.n), {c:m.cue}]);
       if(i < wu.length-1) add('rest', 8, 'Up next', wu[i+1], 'Move ' + (i+2) + ' of ' + wu.length, 'Warm-up', [nextUp(wu[i+1].n)]);
     });
-    const circuit = (name, list, rounds, W, Rs, lead, rb) => {
-      const ms = list.map(pick);
+    // fl: the partners start this circuit the other way round, so shared kit comes out even over the session
+    const circuit = (name, list, rounds, W, Rs, lead, rb, fl) => {
+      const ms = list.map(pick), rx = r => fl ? {rnd:r, fl:1} : {rnd:r};
       add('break', lead, 'Rest', {n:name, cue:rounds + ' rounds. ' + W + ' seconds on, ' + Rs + ' off.', fig:ms[0].n}, 'Get set', name, [intro(name, rounds), nextUp(ms[0].n), {c:ms[0].cue}]);
       for(let r = 1; r <= rounds; r++){
         ms.forEach((m, i) => {
           const rc = 'Round ' + r + ' of ' + rounds;
-          add('work', W, 'Work', m, rc + ' · Move ' + (i+1) + ' of ' + ms.length, name, [i === 0 && r === rounds && rounds > 1 ? PH.last : null, nm(m.n), PH.go], {rnd:r});
-          if(i < ms.length-1) add('rest', Rs, 'Rest · up next', ms[i+1], rc, name, [PH.rest, nextUp(ms[i+1].n), r === 1 ? {c:ms[i+1].cue} : (ms[i+1].alt ? PH.swap : null)], {rnd:r});
-          else if(r < rounds) add('rest', rb, 'Rest · up next', ms[0], 'Round ' + r + ' done · grab water', name, [roundDone(r), PH.water, nextUp(ms[0].n), ms[0].alt ? PH.swap : null], {rnd:r+1});
+          add('work', W, 'Work', m, rc + ' · Move ' + (i+1) + ' of ' + ms.length, name, [i === 0 && r === rounds && rounds > 1 ? PH.last : null, nm(m.n), PH.go], rx(r));
+          if(i < ms.length-1) add('rest', Rs, 'Rest · up next', ms[i+1], rc, name, [PH.rest, nextUp(ms[i+1].n), r === 1 ? {c:ms[i+1].cue} : (ms[i+1].alt ? PH.swap : null)], rx(r));
+          else if(r < rounds) add('rest', rb, 'Rest · up next', ms[0], 'Round ' + r + ' done · grab water', name, [roundDone(r), PH.water, nextUp(ms[0].n), ms[0].alt ? PH.swap : null], rx(r+1));
         });
       }
     };
-    circuit('Circuit 1', S.b1, R[0], 40, 20, 30, 45);
-    circuit('Circuit 2', S.b2, R[1], 40, 20, 60, 45);
-    circuit('Finisher', S.fin, 2, 30, 15, 60, 20);
+    const W = P.on || 40, Rs = P.off || 20, rb = P.rb || 45;
+    circuit('Circuit 1', S.b1, R[0], W, Rs, 30, rb);
+    circuit('Circuit 2', S.b2, R[1], W, Rs, 60, rb, !!S.pace);
+    if(S.b3) circuit('Circuit 3', S.b3, R[2], W, Rs, 60, rb);
+    circuit('Finisher', S.fin, F[0], F[1], F[2], 60, 20);
     add('break', 30, 'Rest', {n:'Cool-down', cue:'Slow your breathing. Five easy stretches.', fig:cd[0].n}, 'Almost done', 'Cool-down', [PH.cool, nextUp(cd[0].n)]);
     cd.forEach((m, i) => {
       add('hold', 45, 'Hold', m, 'Stretch ' + (i+1) + ' of ' + cd.length, 'Cool-down', [nm(m.n), {c:m.cue}]);
@@ -767,14 +879,16 @@ function outline(key, c){
   const S = SESS[key];
   const pick = m => { const o = (c.equip === 'db' && m.db) ? Object.assign({}, m, m.db) : m; return {n:o.n, share:!!o.alt}; };
   if(S.type === 'w'){
-    const R = LEN_W[c.wLen] || LEN_W.std;
+    const P = S.pace || {}, L = P.len || LEN_W, R = L[c.wLen] || L.std, F = P.fin || [2,30,15];
+    const blk = (t, list, n, on, off) => ({t, note:n + ' rounds, ' + on + ' on and ' + off + ' off', m:list.map(pick)});
     return [
       {t:'Warm-up', note:WARMUP.length + ' moves, 40 seconds each', m:WARMUP.map(pick)},
-      {t:'Circuit 1', note:R[0] + ' rounds, 40 on and 20 off', m:S.b1.map(pick)},
-      {t:'Circuit 2', note:R[1] + ' rounds, 40 on and 20 off', m:S.b2.map(pick)},
-      {t:'Finisher', note:'2 rounds, 30 on and 15 off', m:S.fin.map(pick)},
+      blk('Circuit 1', S.b1, R[0], P.on || 40, P.off || 20),
+      blk('Circuit 2', S.b2, R[1], P.on || 40, P.off || 20)
+    ].concat(S.b3 ? [blk('Circuit 3', S.b3, R[2], P.on || 40, P.off || 20)] : [], [
+      blk('Finisher', S.fin, F[0], F[1], F[2]),
       {t:'Cool-down', note:COOL.length + ' stretches, 45 seconds each', m:COOL.map(pick)}
-    ];
+    ]);
   }
   const sided = S.poses.filter(p => p[2] === 1).length, duo = S.poses.filter(p => p[2] === 2).length;
   return [{t:'Poses', note:S.poses.length + ' poses, ' + sided + ' of them on both sides' + (duo ? ', ' + duo + ' with your partner' : ''), m:S.poses.map(p => ({n:p[0], share:!!(p[4] && p[4].alt)}))}];
@@ -954,6 +1068,12 @@ function paintProps(ctx, an, ext){
     if(p[0] === 'box'){ rect(p[1], 0, p[2], p[3], 5, COL.prop); rect(p[1], p[3]-5, p[2], p[3], 2.5, COL.propHi); }
     else if(p[0] === 'chair'){ const xb = p[1], xf = p[2], h = p[3], w = xb < xf ? 4 : -4; rect(xb, 0, xb+w, h+44, 2, COL.prop); rect(xf, 0, xf-w, h, 2, COL.prop); rect(xb, h-4.5, xf, h, 2, COL.propHi); }
     else if(p[0] === 'wall'){ rect(p[1], 0, p[1]+(p[1] > 0 ? 7 : -7), 196, 0, COL.prop); }
+    else if(p[0] === 'door' || p[0] === 'doorS'){
+      // a doorway with a pull-up bar across it: seen straight on (half width, bar height), or from the side (x, bar height) with the bar end-on. The camera leaves headroom above it for the name tags.
+      const y = p[2], bar = (x0, x1) => { [[6.8, COL.ink], [4, COL.steel]].forEach(s => { ctx.strokeStyle = s[1]; ctx.lineWidth = s[0]; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); }); };
+      if(p[0] === 'door'){ const x = p[1]; rect(-x-9, 0, -x, y+24, 0, COL.prop); rect(x, 0, x+9, y+24, 0, COL.prop); rect(-x-9, y+15, x+9, y+24, 0, COL.prop); bar(-x+2, x-2); rect(-x, y-4.6, -x+4.4, y+4.6, 1.5, COL.propHi); rect(x-4.4, y-4.6, x, y+4.6, 1.5, COL.propHi); }
+      else { const x = p[1]; rect(x-9, y+15, x+9, y+27, 0, COL.prop); rect(x-9, 0, x-7.4, y+15, 0, COL.prop); rect(x+7.4, 0, x+9, y+15, 0, COL.prop); bar(x, x); }
+    }
     else if(p[0] === 'pl'){ ctx.strokeStyle = COL.propHi; ctx.lineWidth = p[5]; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(p[1], p[2]); ctx.lineTo(p[3], p[4]); ctx.stroke(); }
     else if(p[0] === 'pd'){ ctx.strokeStyle = COL.propHi; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.arc(p[1], p[2], p[3], 0, 7); ctx.stroke(); ctx.fillStyle = COL.prop; ctx.beginPath(); ctx.arc(p[1], p[2], p[3]-1.7, 0, 7); ctx.fill(); ctx.fillStyle = COL.propHi; ctx.beginPath(); ctx.arc(p[1], p[2], 4, 0, 7); ctx.fill(); }
   });
@@ -1001,6 +1121,8 @@ const altF = (stand, k) => ({keys:[stand, k, mf(k)], seq:[[1,.9,.3],[0,.8,.15],[
 const run = (k, d) => ({keys:[k, sw(k)], seq:[[0,d,.03],[1,d,.03]]});
 const two = (a, b, t) => ({keys:[a, b], seq:[[1,t[0],t[1]],[0,t[2],t[3]]]});
 const RO = x => J => [['roller', x + J.hip[0]*.5, 7.5, 7.5]];  // the body slides over it, so it travels half as far
+const BAR = 214;   // the door bar: high enough to hang from with the feet just off the floor
+const DP = shH => { const phi = Math.asin((shH-62)/136.5); return {hip:[-66+86.5*Math.cos(phi), 62+86.5*Math.sin(phi)], t:90-phi/R, la:[-66,62], fa:172, aa:[70,4], hd:-10}; };   // a plank with the feet up on a chair
 
 const LIB = {
   // warm-up and cool-down
@@ -1086,6 +1208,12 @@ const LIB = {
   'Sprint on the spot': Object.assign({hot:'thigh core'}, run({hip:[0,96], t:12, laf:[95,186], lbf:[181,180], aaw:[215,150], abw:[125,45]}, .15)),
   'Plank up-downs': {hot:'core arm delt', keys:[Object.assign({}, FP, {aa:[fx+26,4], ab:[fx+26,4]}), Object.assign({}, MP, {aa:[hx+3,4], ab:[fx+26,4]}), Object.assign({}, HP, {aa:[hx+3,4], ab:[hx+3,4]}), Object.assign({}, MP, {aa:[fx+26,4], ab:[hx+3,4]})], seq:[[1,.35,.05],[2,.35,.25],[3,.35,.05],[0,.35,.25]]},
   'Squat pulses': {hot:'thigh glute', keys:[sq({aaw:[85,75]}), {hip:[-20,60], t:27, la:[0,8], aaw:[85,75]}], seq:[[1,.3,0],[0,.3,0]]},
+  // P90X advanced: the door bar. Pull-ups are seen from behind, the other two from the side.
+  'Pull-ups': Object.assign({v:'f', hot:'back arm', props:[['door',50,BAR]]}, two({hip:[0,BAR-106], aa:[-27,BAR], ea:1, laf:[183,181], sha:.8}, {hip:[0,BAR-60], aa:[-27,BAR], ea:1, laf:[183,181], sha:.8, ars:.85, so:[0,-3]}, [.8,.35,1.1,.3])),
+  'Chin-ups': Object.assign({hot:'arm back', props:[['doorS',0,BAR]]}, two({hip:[-2,BAR-106], t:0, aa:[0,BAR], laf:[172,194], lbf:[176,200]}, {hip:[.7,BAR-55.2], t:-10, hd:10, aa:[0,BAR], laf:[166,200], lbf:[171,207]}, [.8,.35,1.1,.3])),
+  'Hanging knee raises': Object.assign({hot:'core thigh', props:[['doorS',0,BAR]]}, two({hip:[-2,BAR-106], t:0, aa:[0,BAR], laf:[180,183]}, {hip:[-8,BAR-104], t:9, bd:5, hd:-4, aa:[0,BAR], laf:[62,184]}, [.9,.45,1.2,.25])),
+  'Decline push-ups': Object.assign({hot:'chest delt arm core', g:'line', props:[['box',-112,-54,42]]}, two(DP(57), DP(25), [1.2,.15,.9,.25])),
+  'Tuck jumps': {hot:'thigh glute core shin', keys:[{hip:[-14,66], t:24, la:[0,8], aaw:[205,195]}, {hip:[-3,106], t:3, la:[-2,18], fa:150, aaw:[60,40]}, {hip:[-2,114], t:10, laf:[78,188], fa:160, aaw:[140,100]}], seq:[[1,.16,0],[2,.16,.1],[1,.14,0],[0,.22,.24]]},
   // stretches
   'Seated breathing': {hot:'core', keys:[{hip:[0,11], t:0, laf:[80,255], lbf:[84,256], fa:280, fb:280, aa:[36,26]}]},
   'Cat-cow': Object.assign({hot:'back core'}, two(QD({bd:8, hd:42}), QD({bd:-6, hd:-38}), [1.8,.7,1.8,.7])),
@@ -1128,6 +1256,13 @@ const LIB = {
   'Biceps curls': Object.assign({hot:'arm', db:['a','b']}, two(st({aaw:[178,176]}), st({aaw:[176,30]}), [.8,.3,1.0,.2])),
   'Overhead triceps extensions': Object.assign({hot:'arm', db:['g']}, two(st({aaw:[4,0]}), st({aaw:[8,-160]}), [1.0,.2,.9,.3])),
   'Lateral raises': Object.assign({v:'f', hot:'delt', db:['a','b']}, two(fstand({aaf:[186,184]}), fstand({aaf:[262,264]}), [.9,.3,1.1,.2])),
+  'Bench dips': Object.assign({hot:'arm', props:[['box',-56,-8,45]]}, two({hip:[-6,52], t:-7, la:[52,8], aa:[-14,49]}, {hip:[-2,26], t:-7, la:[52,8], aa:[-14,49]}, [1.1,.2,.9,.25])),
+  'Dumbbell chest flys': Object.assign({v:'f', top:1, hot:'chest', db:['a','b']}, two({hip:[0,60], laf:[184,182], tha:.9, sha:.35, aaf:[268,272]}, {hip:[0,60], laf:[184,182], tha:.9, sha:.35, aaf:[268,272], ars:.2}, [1.2,.3,1.1,.25])),
+  'TRX chest press': Object.assign({hot:'chest arm', g:'line', dyn:J => [['strap', -60, 205, J.AA.H[0], J.AA.H[1]]]}, two({hip:[36.8,86.8], t:25, la:[0,14], fa:140, aa:[104,110]}, {hip:[55.9,74.6], t:40, la:[0,14], fa:140, aa:[98,98]}, [1.0,.2,.9,.3])),
+  'Triceps kickbacks': Object.assign({hot:'arm', g:'spine', db:['a','b']}, two({hip:[-16,88], t:65, la:[0,8], aaw:[246,172]}, {hip:[-16,88], t:65, la:[0,8], aaw:[246,252]}, [.8,.4,.9,.2])),
+  'Dumbbell pullovers': Object.assign({hot:'back chest', db:['g'], props:[['box',-86,8,42]]}, two({shp:[-50,53], t:270, la:[40,8], aaw:[-6,4]}, {shp:[-50,53], t:270, la:[40,8], aaw:[-74,-92]}, [1.2,.3,1.1,.3])),
+  'Hammer curls': {hot:'arm', db:['a','b'], keys:[st({aaw:[178,176], abw:[178,176]}), st({aaw:[172,26], abw:[178,176]}), st({aaw:[178,176], abw:[172,26]})], seq:[[1,.6,.3],[0,.6,.1],[2,.6,.3],[0,.6,.1]]},
+  'Stability ball back extensions': Object.assign({hot:'back glute', dyn:() => [['ball', 6, 28, 28]]}, two(Object.assign({hip:[0,60], t:112, bd:4, la:[-74,20], fa:172, hd:-4}, HH), Object.assign({hip:[0,60], t:64, bd:-2, la:[-74,20], fa:172, hd:-8}, HH), [1.1,.5,1.1,.3])),
   'Stability ball rollouts': Object.assign({hot:'core', dyn:J => [['ball', J.AA.W[0]-3, 28, 28]]}, two({hip:[-3.8,49.8], t:40, laf:[175,268], fa:270, aa:[54,60], hd:-10}, {hip:[13.6,47.8], t:72, laf:[198,268], fa:270, aa:[104,58], hd:-14}, [1.2,.3,1.1,.2])),
   'Row or bike': Object.assign({hot:'thigh back arm', props:[['pl',-46,14,74,14,3.2],['pl',74,14,84,0,3],['pl',-40,14,-46,0,3],['pd',92,30,21],['pl',52,6,64,34,4]], dyn:J => [['seat', J.hip[0], 15.5], ['chain', J.AA.H[0], J.AA.H[1], 92, 42]]}, two({hip:[20,31], t:20, la:[56,22], fa:55, aa:[84,58], hd:-8}, {hip:[-28,31], t:-15, la:[56,22], fa:55, aa:[-18,58], hd:6}, [.7,.2,1.0,.12])),
   'Jump rope': {hot:'shin', period:.5, fn:u => { const c = Math.max(0, Math.cos(u*2*Math.PI)), h = c*c; return {hip:[0,93+8*h], t:2, la:[0,9+9*h], fa:112+38*h, aaw:[172,118]}; }, dyn:(J, u) => [['loop', J.AA.H[0], J.AA.H[1], J.hip[0]+34*Math.sin(u*2*Math.PI), 99-97*Math.cos(u*2*Math.PI)]]},
@@ -1267,7 +1402,7 @@ Object.keys(LIB).forEach(name => {
     (an.dyn ? an.dyn(J, i/40, B) : []).forEach(d => { if(d[0] === 'ball' || d[0] === 'roller' || d[0] === 'stick') see([d[1], d[2]], d[3]+2); else if(d[0] === 'pso') see([d[1], d[2]/2], 11); else if(d[0] === 'cane'){ see([d[1], d[2]-12], 4); see([d[3], d[4]+22], 6); } else if(d[0] === 'kb') see([d[1], d[2]], 22); else if(d[0] === 'loop') see([d[3], d[4]], 4); else if(d[0] === 'seat') see([d[1], d[2]], 10); else { see([d[1], d[2]], 4); see([d[3], d[4]], 4); } });
   }
   (an.props || []).forEach(p => { if(p[0] === 'pl'){ see([p[1],p[2]],2); see([p[3],p[4]],2); } else if(p[0] === 'pd') see([p[1],p[2]], p[3]+2); });
-  (an.props || []).forEach(p => { if(p[0] === 'box'){ see([p[1],0],0); see([p[2],p[3]],0); } else if(p[0] === 'chair'){ see([p[1],p[3]+44],3); see([p[2],0],3); } else if(p[0] === 'wall'){ see([p[1]+(p[1] > 0 ? 7 : -7), 150], 0); } });
+  (an.props || []).forEach(p => { if(p[0] === 'box'){ see([p[1],0],0); see([p[2],p[3]],0); } else if(p[0] === 'chair'){ see([p[1],p[3]+44],3); see([p[2],0],3); } else if(p[0] === 'wall'){ see([p[1]+(p[1] > 0 ? 7 : -7), 150], 0); } else if(p[0] === 'door'){ see([-p[1]-9, 0], 0); see([p[1]+9, p[2]+32], 0); } else if(p[0] === 'doorS'){ see([p[1]-9, 0], 0); see([p[1]+9, p[2]+42], 0); } });
   if(!an.top) y0 = Math.min(y0, 0);
   an.ext = {x0, x1, y0, y1}; an.over = over;
 });
@@ -2531,13 +2666,37 @@ const ROOM = (() => {
   try{ const here = location.pathname + location.search; if(roomOf(LS.get('pw.room', '')) === room){ if(m) history.replaceState(null, '', here); } else history.replaceState(null, '', here + '#room=' + room); }catch(e){}
   return room;
 })();
-let paired = LS.get('pw.paired', '') === ROOM;   // this phone has met its partner in this room at least once
+let paired = LS.get('pw.paired', '') === ROOM;
+/* The plan: routines put on the days ahead, two slots a day. The Screen holds it and passes it on with the settings. A remote keeps its own
+   edits, marked unsent, until the Screen has taken them, so planning on the phone while the projector is off still sticks. */
+function dayKey(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function dayAt(d, n){ const x = new Date(d); x.setDate(x.getDate() + n); return x; }   // calendar days, safe across clock changes
+function weekStart(){ const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
+function cleanPlan(o){
+  const p = {}; if(!o || typeof o !== 'object' || Array.isArray(o)) return p;
+  const floor = dayKey(dayAt(weekStart(), -35));   // older days fall away
+  Object.keys(o).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= floor).sort().slice(0, 150).forEach(d => {
+    const a = Array.isArray(o[d]) ? o[d] : [], v = [0, 1].map(i => typeof a[i] === 'string' && own(SESS, a[i]) ? a[i] : '');
+    if(v[0] || v[1]) p[d] = v;
+  });
+  return p;
+}
+let plan = cleanPlan(LS.get('pw.plan', {}));
+let planDirty = ROLE === 'remote' && LS.get('pw.planDirty', '') === ROOM, planAt = Number(LS.get('pw.planAt', 0)) || 0, planSentAt = 0, planCmdAt = 0;
+let calW = 0, calSig = '', calArm = '', calDrag = null, calQuiet = 0, calMin = !!LS.get('pw.calmin', false);
+// Today's planned routines that haven't been done yet today, in slot order.
+function todayPlan(){
+  const v = plan[dayKey(new Date())]; if(!v) return [];
+  const t0 = new Date(); t0.setHours(0,0,0,0); const did = logs.filter(l => l.at >= t0.getTime()).map(l => l.key);
+  return v.filter(k => { if(!k) return false; const j = did.indexOf(k); if(j < 0) return true; did.splice(j, 1); return false; });
+}
+   // this phone has met its partner in this room at least once
 const minCache = new Map();
 const mins = key => { const k = key + cfg.equip + cfg.wLen + cfg.sLen; if(!minCache.has(k)) minCache.set(k, Math.round(build(key, cfg).total / 60)); return minCache.get(k); };
-const curKey = () => (sel && own(SESS, sel)) ? sel : nextKey('w');
+const curKey = () => (sel && own(SESS, sel)) ? sel : (todayPlan()[0] || nextKey('w'));   // what's planned for today comes up first
 
 const E = {};
-['arm','toast','hm-role','hm-link','hm-week','hm-note','hm-tiles','hm-prev','pv-tag','pv-title','pv-sub','pv-gear','pv-blocks','pv-go','pair-code','nm-1','nm-2','st-fig','st-cv2','st-tag1','st-tag2','pd-share',
+['arm','toast','hm-role','hm-link','hm-week','hm-note','hm-tiles','hm-prev','cal','cal-min','cal-min-t','cal-body','cal-lib','cal-prev','cal-next','cal-range','cal-grid','cal-note','pv-tag','pv-title','pv-sub','pv-gear','pv-blocks','pv-go','pair-code','nm-1','nm-2','st-fig','st-cv2','st-tag1','st-tag2','pd-share',
  'v-stage','st-where','st-total','st-bar','st-fill','st-main','st-left','st-phase','st-name','st-cue','st-easy','st-hard','st-pair','st-arc','st-time','st-next','st-link','st-over','st-cv','st-view','st-clock',
  'v-pad','pd-link','pd-ttl','pd-phase','pd-name','pd-time','pd-ctx','pd-fill','pd-next','pd-pause','pd-end',
  'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','mu-pls','mu-new','mu-name','mu-mk','mu-plgo','mu-pldel','kit','kit-min','kit-min-t','kit-pv','kit-cv','kit-cols','pd-mu','pd-mu-open','pd-mu-ttl','pr','pr-qr','pr-h','pr-a','pr-b','pr-x','set-qr','set-qr-el'].forEach(id => { E[id] = document.getElementById(id); });
@@ -3217,10 +3376,10 @@ function weekTally(){
   return {w, s};
 }
 function saveData(publish){
-  LS.set('pw.cfg', cfg); LS.set('pw.logs', logs); LS.set('pw.music', Music.lib()); LS.set('pw.pls', Music.pls());
+  LS.set('pw.cfg', cfg); LS.set('pw.logs', logs); LS.set('pw.music', Music.lib()); LS.set('pw.pls', Music.pls()); LS.set('pw.plan', plan);
   if(publish && ROLE === 'screen'){ dataT = Date.now(); LS.set('pw.dataT', dataT); pubData(); }
 }
-const pubData = () => Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), music: Music.lib(), pls: Music.pls()}, true);
+const pubData = () => Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), music: Music.lib(), pls: Music.pls(), plan}, true);
 // The big screen sends its saved settings and history every time it connects. One that has none of its own waits first, so whatever the room
 // already holds reaches it before it speaks, and then speaks with the lowest stamp there is, so real data always wins over its blank slate.
 let helloT = 0;
@@ -3241,7 +3400,7 @@ function onData(m){
   dataT = m.t; LS.set('pw.dataT', dataT);
   const c = cleanCfg(m.cfg); if(m.cv !== 2) delete c.equip;
   if(Date.now() < kitHold){ kitEcho = {k1: c.k1, k2: c.k2}; delete c.k1; delete c.k2; }   // an older echo must not undo a fresh tap
-  applyCfg(c); logs = cleanLogs(m.logs); Music.setLib(m.music, m.pls); saveData(false);
+  applyCfg(c); logs = cleanLogs(m.logs); Music.setLib(m.music, m.pls); if(m.plan && typeof m.plan === 'object') gotPlan(m.plan); saveData(false);
   if(curView === 'home') renderHome();
 }
 
@@ -3408,7 +3567,7 @@ function elapsed(){
 }
 function shareOf(s){
   if(!s.alt) return null;
-  const flip = (s.rnd || 1) % 2 === 0;
+  const flip = ((s.rnd || 1) + (s.fl || 0)) % 2 === 0;
   return {a: flip ? cfg.p2 : cfg.p1, b: flip ? cfg.p1 : cfg.p2};
 }
 function pushState(){
@@ -3487,7 +3646,7 @@ function pickSession(k){
   if(ROLE === 'remote' && screenLinked()) send('peek', {key: k});
 }
 function renderHome(){
-  const key = curKey(), S = SESS[key], nw = nextKey('w'), ns = nextKey('s');
+  const key = curKey(), S = SESS[key], nw = nextKey('w'), ns = nextKey('s'), tp = todayPlan();
   setT(E['hm-role'], ROLE === 'remote' ? 'Remote' : 'Big screen');
   const host = E['hm-tiles'];
   host.style.setProperty('--n', MENU.length);
@@ -3502,13 +3661,14 @@ function renderHome(){
     setT(b.children[0], T.tag); setT(b.children[1], T.title);
     const sp = b.children[2], txt = T.sub + ' · ' + mins(k) + ' min';
     if(sp.dataset.t !== txt){ sp.dataset.t = txt; sp.replaceChildren(); const u = document.createElement('u'); u.style.textDecoration = 'none'; u.textContent = T.sub + ' · '; sp.append(u, mins(k) + ' min'); }
-    const next = k === nw || k === ns; let em = b.querySelector('em');
-    if(next && !em){ em = document.createElement('em'); em.textContent = 'Next'; b.appendChild(em); } else if(!next && em) em.remove();
+    const lab = tp.includes(k) ? 'Today' : k === nw || k === ns ? 'Next' : ''; let em = b.querySelector('em');
+    if(lab && !em){ em = document.createElement('em'); b.appendChild(em); } else if(!lab && em){ em.remove(); em = null; }
+    if(em) setT(em, lab);
   });
   const wt = weekTally(), wk = 'Workouts this week ' + dots(wt.w, 4) + ' · Stretch days ' + dots(wt.s, 2);
   if(E['hm-week'].dataset.t !== wk){ E['hm-week'].dataset.t = wk; E['hm-week'].replaceChildren(); [['Workouts this week', dots(wt.w, 4)], ['Stretch days', dots(wt.s, 2)]].forEach(a => { const sp = document.createElement('span'), b = document.createElement('b'); sp.textContent = a[0] + ' '; b.textContent = a[1]; sp.appendChild(b); E['hm-week'].appendChild(sp); }); }
   E['hm-prev'].dataset.phase = S.type === 's' ? 'hold' : 'work'; E['hm-prev'].dataset.view = cfg.view;
-  setT(E['pv-tag'], S.tag + (key === nw || key === ns ? ' · next in rotation' : ''));
+  setT(E['pv-tag'], S.tag + (tp.includes(key) ? ' · planned for today' : key === nw || key === ns ? ' · next in rotation' : ''));
   setT(E['pv-title'], S.title); setT(E['pv-sub'], S.sub + ' · about ' + mins(key) + ' min');
   setT(E['pv-gear'], 'You need: ' + gearOf(key, cfg));
   setT(E['pv-go'], 'Start ' + S.title);
@@ -3535,7 +3695,7 @@ function renderHome(){
   if(document.activeElement !== E['pair-code']) E['pair-code'].value = ROOM;
   if(document.activeElement !== E['nm-1']) E['nm-1'].value = cfg.p1; if(document.activeElement !== E['nm-2']) E['nm-2'].value = cfg.p2;
   E['pv-go'].disabled = ROLE === 'remote' && !screenLinked();
-  paintLink(); paintNote(); fitHome(); Music.paint();
+  renderCal(); paintLink(); paintNote(); fitHome(); Music.paint();
 }
 function thumbFrame(ts){
   requestAnimationFrame(thumbFrame);
@@ -3556,6 +3716,162 @@ function paintNote(){
   setT(E['hm-note'], t);
 }
 
+/* ---------- plan: drag routines onto the days ahead ---------- */
+const WD = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], WDL = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dShort = d => d.getDate() + ' ' + MON[d.getMonth()];
+const CAL_MIN = -4, CAL_MAX = 12;   // weeks back and weeks ahead
+function setDirty(v){ planDirty = v; LS.set('pw.planDirty', v ? ROOM : ''); }
+// A remote hands its plan to the Screen in the background, again every few seconds until the Screen sends the same plan back.
+function planSend(){
+  if(ROLE !== 'remote' || !planDirty || !screenLinked()) return;
+  planSentAt = Date.now();
+  Link.pub('cmd', {id: 'p' + Math.random().toString(36).slice(2, 9) + planSentAt.toString(36), t: 'plan', plan, at: planAt}, false);
+}
+// The Screen's plan, arriving with its settings. A remote with edits of its own keeps them until the Screen has them too.
+function gotPlan(o){
+  const p = cleanPlan(o);
+  if(planDirty){ if(JSON.stringify(p) !== JSON.stringify(plan)) return; setDirty(false); }
+  plan = p;
+}
+// Screen: a plan from a remote. One sent before the newest one it has seen is a late copy and is dropped.
+function takePlan(c){
+  if(!c.plan || typeof c.plan !== 'object') return;
+  const at = Number(c.at) || 0; if(at && at < planCmdAt) return;
+  planCmdAt = Math.max(planCmdAt, at); plan = cleanPlan(c.plan); saveData(true);
+  if(curView === 'home') renderHome();
+}
+function commitPlan(p){
+  p = cleanPlan(p); if(JSON.stringify(p) === JSON.stringify(plan)) return;
+  plan = p; buzz();
+  if(ROLE === 'screen') saveData(true);
+  else { planAt = Date.now(); LS.set('pw.plan', plan); LS.set('pw.planAt', planAt); setDirty(true); planSend(); }
+  renderHome();
+}
+function putSlot(p, d, i, k){ const v = (p[d] || ['', '']).slice(); v[i] = k; p[d] = v; }
+const phaseOf = k => SESS[k].type === 's' ? 'hold' : 'work';
+function renderCal(){
+  const lib = E['cal-lib'];
+  if(!lib.firstChild) MENU.forEach(k => {
+    const b = document.createElement('button'); b.dataset.k = k; b.dataset.phase = phaseOf(k); b.textContent = SESS[k].title; lib.appendChild(b);
+  });
+  lib.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === calArm)));
+  E['cal-prev'].disabled = calW <= CAL_MIN; E['cal-next'].disabled = calW >= CAL_MAX;
+  setT(E['cal-note'], calArm ? 'Now tap the days for ' + SESS[calArm].title + '. Tap it again up top when you’re done.'
+    : 'Drag a routine onto a day, two a day at most, or tap one and then tap the days. Drag a planned one to move it, or back up to the list to take it off. Today’s plan comes up first in the preview.');
+  const today = dayKey(new Date()), w0 = dayAt(weekStart(), 7 * calW);
+  setT(E['cal-range'], dShort(w0) + ' – ' + dShort(dayAt(w0, 13)));
+  const sig = [JSON.stringify(plan), calW, today, calArm, logs.length, logs[0] ? logs[0].at : 0].join('|');
+  if(calDrag || sig === calSig) return;   // never pull the grid out from under a drag
+  calSig = sig;
+  const did = {}; logs.forEach(l => { const d = dayKey(new Date(l.at)); (did[d] = did[d] || []).push(l.key); });
+  const f = document.activeElement, fs = f && E['cal-grid'].contains(f) ? f.closest('.cal-slot') : null, fk = fs ? fs.dataset.d + '/' + fs.dataset.i : '';
+  const frag = document.createDocumentFragment();
+  for(let w = 0; w < 2; w++){
+    const wk = document.createElement('section'), h = document.createElement('h4'), days = document.createElement('div'), n = calW + w;
+    wk.className = 'cal-wk'; days.className = 'cal-days';
+    h.textContent = n === 0 ? 'This week' : n === 1 ? 'Next week' : n === -1 ? 'Last week' : 'Week of ' + dShort(dayAt(w0, 7 * w));
+    for(let i = 0; i < 7; i++){
+      const day = dayAt(w0, 7 * w + i), d = dayKey(day), v = plan[d] || ['', ''], left = (did[d] || []).slice(), say = WDL[i] + ' ' + dShort(day);
+      const cell = document.createElement('div'), dh = document.createElement('p'), b = document.createElement('b'), sp = document.createElement('span'), slots = document.createElement('div');
+      cell.className = 'cal-day'; cell.dataset.when = d < today ? 'past' : d === today ? 'today' : 'next';
+      dh.className = 'cal-dh'; b.textContent = WD[i]; sp.textContent = d === today ? 'Today' : dShort(day); dh.append(b, sp);
+      slots.className = 'cal-slots';
+      v.forEach((k, si) => {
+        const s = document.createElement('div'); s.className = 'cal-slot'; s.dataset.d = d; s.dataset.i = si;
+        if(k){
+          const it = document.createElement('button'), x = document.createElement('button'), j = left.indexOf(k);
+          if(j >= 0) left.splice(j, 1);
+          it.className = 'cal-it' + (j >= 0 ? ' done' : ''); it.dataset.k = k; it.dataset.phase = phaseOf(k); it.textContent = SESS[k].title;
+          it.setAttribute('aria-label', SESS[k].title + ', ' + say + (j >= 0 ? ', done' : ''));
+          x.className = 'cal-x'; x.textContent = '×'; x.setAttribute('aria-label', 'Take ' + SESS[k].title + ' off ' + say);
+          s.append(it, x);
+        } else {
+          const a = document.createElement('button'); a.className = 'cal-add'; a.textContent = '+';
+          a.setAttribute('aria-label', 'Empty slot, ' + say + (calArm ? '. Tap to plan ' + SESS[calArm].title : ''));
+          s.append(a);
+        }
+        slots.appendChild(s);
+      });
+      cell.append(dh, slots); days.appendChild(cell);
+    }
+    wk.append(h, days); frag.appendChild(wk);
+  }
+  E['cal-grid'].replaceChildren(frag);
+  if(fk){ const s = E['cal-grid'].querySelector('.cal-slot[data-d="' + fk.split('/')[0] + '"][data-i="' + fk.split('/')[1] + '"]'); if(s && s.firstChild) s.firstChild.focus(); }
+}
+// Dragging: a routine from the list, or a planned one from its slot. A mouse drags at once; a finger on the list drags at once too,
+// while a finger on a planned one holds still for a moment first, so swiping across the days still scrolls the page.
+function calTarget(x, y){
+  const t = document.elementFromPoint(x, y); if(!t) return null;
+  const s = t.closest('.cal-slot'); if(s) return {d: s.dataset.d, i: Number(s.dataset.i), el: s};
+  return t.closest('#cal-lib') ? {lib: true, el: E['cal-lib']} : null;
+}
+function calMove(){
+  const g = calDrag; if(!g || !g.on) return;
+  g.el.style.transform = 'translate(' + g.x + 'px,' + g.y + 'px) translate(-50%,-135%)';
+  const t = calTarget(g.x, g.y), el = t ? t.el : null;
+  if(g.over !== el){ if(g.over) g.over.classList.remove('over'); g.over = el; if(el) el.classList.add('over'); }
+}
+function calLift(){
+  const g = calDrag; if(!g || g.on) return;
+  clearTimeout(g.hold); g.on = true;
+  const el = document.createElement('div'); el.className = 'cal-ghost'; el.dataset.phase = phaseOf(g.k); el.textContent = SESS[g.k].title;
+  document.body.appendChild(el); g.el = el; document.body.classList.add('cal-drag'); g.src.classList.add('lift');
+  buzz(); calMove(); requestAnimationFrame(calEdge);
+}
+// Near the top or bottom of the window the page scrolls along, so a routine can reach any day on a phone.
+function calEdge(){
+  const g = calDrag; if(!g || !g.on) return;
+  const m = 56, h = window.innerHeight, v = g.y < m ? g.y - m : g.y > h - m ? g.y - h + m : 0;
+  if(v && g.over !== E['cal-lib']){ window.scrollBy(0, v / 3); calMove(); }
+  requestAnimationFrame(calEdge);
+}
+function calDrop(t){
+  const g = calDrag; if(!g) return;
+  calDrag = null; clearTimeout(g.hold);
+  if(g.el) g.el.remove(); if(g.over) g.over.classList.remove('over'); g.src.classList.remove('lift'); document.body.classList.remove('cal-drag');
+  if(!g.on) return;
+  calQuiet = Date.now() + 450;   // the click that follows a drag isn't a tap
+  const p = Object.assign({}, plan);
+  if(t && t.lib){ if(g.from) putSlot(p, g.from.d, g.from.i, ''); }
+  else if(t && g.from){ const was = (p[t.d] || ['', ''])[t.i]; putSlot(p, t.d, t.i, g.k); putSlot(p, g.from.d, g.from.i, was); }   // onto a taken slot: they swap
+  else if(t) putSlot(p, t.d, t.i, g.k);
+  commitPlan(p); renderCal();
+}
+E['cal-body'].addEventListener('pointerdown', e => {
+  if(calDrag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const b = e.target.closest('#cal-lib button, .cal-it'); if(!b) return;
+  const s = b.closest('.cal-slot'), wait = e.pointerType !== 'mouse' && !!s;
+  calDrag = {k: b.dataset.k, from: s ? {d: s.dataset.d, i: Number(s.dataset.i)} : null, src: b, id: e.pointerId,
+    x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false, el: null, over: null, wait, hold: wait ? setTimeout(calLift, 320) : 0};
+});
+document.addEventListener('pointermove', e => {
+  const g = calDrag; if(!g || e.pointerId !== g.id) return;
+  g.x = e.clientX; g.y = e.clientY;
+  if(!g.on){ if(Math.hypot(g.x - g.x0, g.y - g.y0) < 8) return; if(g.wait){ calDrop(null); return; } calLift(); }
+  calMove();
+});
+document.addEventListener('pointerup', e => { const g = calDrag; if(g && e.pointerId === g.id) calDrop(g.on ? calTarget(e.clientX, e.clientY) : null); });
+document.addEventListener('pointercancel', e => { if(calDrag && e.pointerId === calDrag.id) calDrop(null); });
+document.addEventListener('touchmove', e => { if(calDrag && calDrag.on && e.cancelable) e.preventDefault(); }, {passive: false});
+E['cal-body'].addEventListener('contextmenu', e => { if(e.target.closest('#cal-lib button, .cal-it')) e.preventDefault(); });
+// Tapping: a routine in the list picks it up for tapping onto days; a planned one shows in the preview.
+E['cal-body'].addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b || Date.now() < calQuiet) return;
+  if(b === E['cal-prev'] || b === E['cal-next']){ calW = Math.max(CAL_MIN, Math.min(CAL_MAX, calW + (b === E['cal-next'] ? 1 : -1))); buzz(); renderCal(); return; }
+  if(b.parentNode === E['cal-lib']){ calArm = calArm === b.dataset.k ? '' : b.dataset.k; buzz(); renderCal(); return; }
+  const s = b.closest('.cal-slot'); if(!s) return;
+  const p = Object.assign({}, plan), d = s.dataset.d, i = Number(s.dataset.i);
+  if(b.classList.contains('cal-x')){ putSlot(p, d, i, ''); commitPlan(p); }
+  else if(calArm){ putSlot(p, d, i, calArm); commitPlan(p); }
+  else if(b.classList.contains('cal-it')){ pickSession(b.dataset.k); try{ E['hm-prev'].scrollIntoView({behavior: 'smooth', block: 'start'}); }catch(err){} }
+  else toast('Drag a routine here, or tap one up top and then tap the days.');
+});
+function foldCal(){ E.cal.classList.toggle('min', calMin); E['cal-min'].setAttribute('aria-expanded', String(!calMin)); setT(E['cal-min-t'], calMin ? 'Show' : 'Hide'); }
+E['cal-min'].addEventListener('click', () => { calMin = !calMin; LS.set('pw.calmin', calMin); foldCal(); buzz(); });
+foldCal();
+
 /* ---------- remote ---------- */
 function send(t, x){
   buzz(); keepAwake(false);
@@ -3572,6 +3888,7 @@ function remoteTick(){
   const now = Date.now();
   if(remoteTick.at && now - remoteTick.at > 2000) padGrace();   // this phone was asleep: give the link a moment to come back
   remoteTick.at = now;
+  if(planDirty && now - planSentAt > 4000) planSend();
   if(pending){
     if(scr.st && scr.st.ack === pending.c.id) pending = null;
     else if(Date.now() - pending.at > 900){ if(pending.tries >= 3){ pending = null; toast('The big screen didn’t answer. Check that it’s open and online.'); } else flush(); }
@@ -3885,6 +4202,7 @@ function goHome(){ if(done) Voice.stop(); clearTimeout(doneTimer); done = null; 
 function handleCmd(c){
   if(typeof c.id !== 'string' || c.id.length > 40 || seen.includes(c.id)) return;
   seen.push(c.id); if(seen.length > 60) seen.shift();
+  if(c.t === 'plan'){ remoteAt = Date.now(); takePlan(c); return; }   // sent in the background: it leaves the ack of the remote's last tap alone
   ack = c.id; remoteAt = Date.now();
   switch(c.t){
     case 'start': if(typeof c.key === 'string' && own(SESS, c.key)){ if(applyCfg(c.cfg)) saveData(true); startRun(c.key); } break;
