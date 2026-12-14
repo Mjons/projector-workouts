@@ -27,7 +27,7 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 :focus-visible{outline:3px solid var(--amber);outline-offset:3px}
 [data-phase="work"]{--ph:var(--ember)} [data-phase="rest"],[data-phase="break"]{--ph:var(--ice)} [data-phase="hold"]{--ph:var(--lilac)}
-[data-phase="ready"],[data-phase="switch"]{--ph:var(--amber)} [data-phase="done"]{--ph:var(--ok)}
+[data-phase="ready"],[data-phase="switch"],[data-phase="setup"]{--ph:var(--amber)} [data-phase="done"]{--ph:var(--ok)}
 .pad{min-height:100%;max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:18px;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
 .eyebrow{margin:0;font:600 .84rem/1 var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
 h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-transform:uppercase;text-wrap:balance}
@@ -142,6 +142,21 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .st-clock .trk{stroke:var(--line)} .st-clock .arc{stroke:var(--ph);stroke-linecap:round;stroke-dasharray:289.03;stroke-dashoffset:0;transition:stroke-dashoffset .12s linear}
 .st-time{position:absolute;inset:0;display:grid;place-items:center;font:800 min(24vh,11.5vw)/1 var(--display);font-variant-numeric:tabular-nums}
 .st-time.long{font-size:min(16.5vh,8vw)}
+/* set up: every station of the coming circuit, shown for 30 seconds before it starts */
+.st-setup{display:none;grid-column:1/3;align-self:stretch;min-width:0;min-height:0;grid-template-rows:auto auto auto minmax(0,1fr);gap:.5vh}
+#v-stage[data-phase="setup"] .st-setup{display:grid}
+#v-stage[data-phase="setup"] .st-fig,#v-stage[data-phase="setup"] .st-left{display:none}
+.st-setup h2{margin:0;font:800 clamp(1.8rem,10vh,6.5rem)/.9 var(--display);text-transform:uppercase}
+.su-note{margin:0;font:500 clamp(.9rem,3.5vh,2rem)/1.2 var(--body);color:var(--muted)}
+.su-grid{display:grid;grid-template-columns:repeat(var(--c,4),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);grid-auto-flow:dense;gap:1.4vh 1vw;min-height:0;margin-top:1.2vh}
+.su-st{position:relative;margin:0;min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:.5vh;padding:1vh .8vw 1.3vh;border-radius:2.2vh;background:color-mix(in srgb,var(--ink) 62%,transparent);border:1px solid var(--line)}
+.su-st.two{grid-column:span 2}
+.su-st i{position:absolute;z-index:1;top:1vh;left:1vw;font:800 clamp(1rem,4.2vh,2.3rem)/1 var(--display);font-style:normal;color:var(--ph)}
+.su-cvs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);min-height:0}
+.su-cvs span{position:relative;min-height:0}
+.su-cvs canvas{position:absolute;inset:0;width:100%;height:100%}
+.su-st figcaption{text-align:center;font:700 clamp(.8rem,3.2vh,1.8rem)/1.05 var(--display);letter-spacing:.04em;text-transform:uppercase;text-wrap:balance}
+.su-st figcaption u{display:block;margin-top:.25em;text-decoration:none;font:500 .66em/1.15 var(--body);letter-spacing:0;text-transform:none;color:var(--muted)}
 .st-foot{display:flex;justify-content:space-between;align-items:baseline;gap:3vw;font:600 clamp(1rem,4.6vh,2.5rem)/1.1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .st-foot b{color:var(--text);font-weight:700}
 .st-foot span:last-child{flex:none;font-size:.62em;letter-spacing:.12em}
@@ -157,6 +172,9 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
   .st-phase{font-size:clamp(1.1rem,5.4vw,2.2rem)} .st-name{font-size:calc(var(--fit,1)*var(--fitw,1)*clamp(2rem,11.5vw,5rem))}
   .st-cue{font-size:calc(var(--fit,1)*clamp(1rem,4.4vw,1.6rem))} .st-alt{font-size:clamp(.85rem,3.4vw,1.15rem)}
   .st-top,.st-foot{font-size:clamp(.8rem,3.6vw,1.3rem)}
+  #v-stage[data-phase="setup"] .st-main{grid-template-rows:minmax(0,1fr) auto}
+  .st-setup{grid-column:1} .st-setup h2{font-size:clamp(1.8rem,10vw,4rem)} .su-note{font-size:clamp(.9rem,3.6vw,1.3rem)}
+  .su-grid{grid-template-columns:repeat(2,minmax(0,1fr))} .su-st figcaption{font-size:clamp(.8rem,3.6vw,1.3rem)} .su-st i{font-size:clamp(1rem,4.6vw,1.6rem)}
 }
 
 /* remote */
@@ -180,6 +198,49 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .pd-row button:active,.pd-big:active{transform:scale(.985);filter:brightness(1.12)}
 #pd-end[data-arm="1"]{background:var(--ember);color:var(--ink);border-color:transparent}
 #v-pad.busy .pd-big{opacity:.75}
+
+/* coach: their own page follows the session; on the big screen their camera sits in a corner; both sides hold a button to talk */
+#v-coach{position:fixed;inset:0;display:grid;grid-template-rows:auto auto minmax(150px,1fr) auto auto;gap:12px;
+  padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.cc-me{position:relative;min-height:0;display:grid;place-items:center;overflow:hidden;border-radius:20px;background:#000;border:1px solid var(--line)}
+.cc-me video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.cc-me[data-on="0"] video,.cc-me[data-on="0"] .cc-st,.cc-me[data-on="1"] .cc-hint{display:none}
+.cc-me[data-hear="1"]{box-shadow:inset 0 0 0 4px var(--ice)}
+.cc-hint{margin:0;padding:18px;max-width:36ch;text-align:center;color:var(--muted)}
+.cc-st{position:absolute;z-index:1;top:10px;left:10px;margin:0;padding:6px 12px;border-radius:99px;background:color-mix(in srgb,var(--ink) 78%,transparent);font:600 .88rem/1.2 var(--body)}
+.cc-hear{position:absolute;z-index:1;left:10px;right:10px;bottom:10px;margin:0;padding:10px 14px;border-radius:14px;background:var(--ice);color:var(--ink);font:800 1.3rem/1 var(--display);letter-spacing:.06em;text-transform:uppercase;text-align:center}
+.cc-talk,#cw-talk{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.cc-talk{min-height:118px;border-radius:28px;background:var(--text);color:var(--ink);font:800 clamp(2rem,10vw,3.2rem)/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
+.cc-talk:disabled{opacity:.3}
+.cc-talk[data-on="1"],#cw-talk[data-on="1"]{background:var(--ember);color:var(--ink)}
+.cc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.cc-row input{min-width:0;height:60px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--panel);font:600 1.05rem var(--body)}
+#cc-go{height:60px;padding:0 22px;border-radius:18px;background:var(--ok);color:var(--ink);font:800 1.3rem/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
+#cc-go[data-on="1"]{background:var(--raise);color:var(--text);border:1px solid var(--line)}
+#cc-go:disabled{opacity:.6}
+/* the coach on the big screen: a small tile in the bottom-left corner, clear of the figure; it grows and glows while they talk */
+#cw-pip{--ar:.75;position:fixed;z-index:14;left:max(2vw,env(safe-area-inset-left));bottom:max(11vh,env(safe-area-inset-bottom));height:min(26vh,calc(15vw / var(--ar)));aspect-ratio:var(--ar);
+  overflow:hidden;border-radius:2vh;background:#000;box-shadow:0 0 0 2px var(--line),0 2vh 6vh #000a;transition:height .3s ease,box-shadow .2s}
+#cw-pip[data-talk="1"]{height:min(46vh,calc(36vw / var(--ar)));box-shadow:0 0 0 .6vh var(--ok),0 0 6vh color-mix(in srgb,var(--ok) 55%,transparent)}
+#cw-pip video{display:block;width:100%;height:100%;object-fit:cover}
+.cw-tag{position:absolute;left:0;right:0;bottom:0;margin:0;display:grid;gap:.3vh;padding:2.4vh .9vw 1.1vh;background:linear-gradient(transparent,#000d);font:600 clamp(.7rem,1.9vh,1.1rem)/1.15 var(--body);color:var(--muted)}
+.cw-tag b{font:800 clamp(.9rem,3.2vh,1.9rem)/1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cw-pip[data-talk="1"] .cw-tag{padding:3vh 1.2vw 1.4vh;font-size:clamp(.8rem,2.5vh,1.5rem)} #cw-pip[data-talk="1"] .cw-tag b{font-size:clamp(1.1rem,4.4vh,2.6rem)}
+#cw-pip[data-talk="1"] .cw-tag span{color:var(--ok)}
+#cw-snd{position:absolute;top:1.4vh;left:50%;transform:translateX(-50%);padding:1vh 1.4vw;border-radius:99px;background:var(--amber);color:var(--ink);font:700 clamp(.8rem,2.4vh,1.3rem)/1 var(--body);white-space:nowrap}
+/* the remote: answer the coach */
+#cw-bar{position:fixed;z-index:12;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:620px;margin:0 auto;
+  display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 40px #000b}
+.cw-st{margin:0;padding-left:6px;display:grid;gap:3px;min-width:0;max-width:31vw}
+.cw-st b{font:800 1.15rem/1 var(--display);letter-spacing:.06em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cw-st span{color:var(--muted);font-size:.82rem;line-height:1.15}
+#cw-bar[data-talk="1"] .cw-st span{color:var(--ok);font-weight:600}
+#cw-end{height:64px;padding:0 12px;border-radius:14px;background:var(--raise);border:1px solid var(--line);font:600 .92rem var(--body);color:var(--muted)}
+#cw-talk{height:64px;padding:0 8px;border-radius:16px;background:var(--text);color:var(--ink);font:800 1.55rem/1 var(--display);white-space:nowrap;letter-spacing:.08em;text-transform:uppercase}
+body.cw-on #v-pad{padding-bottom:calc(max(18px,env(safe-area-inset-bottom)) + 92px)}
+body.cw-on #v-pad .pd-mu .mu-keys{display:none}
+body.cw-on #v-home{padding-bottom:120px}
+body.fc-on #cw-bar{display:none}
 
 #arm{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:color-mix(in srgb,var(--ink) 93%,transparent);backdrop-filter:blur(8px)}
 #arm-go{display:grid;gap:12px;justify-items:center;text-align:center;max-width:560px;padding:44px 30px;border-radius:28px;background:var(--panel);border:2px solid var(--amber)}
@@ -481,6 +542,8 @@ body.fc-on{overflow:hidden}
     <div class="set"><label for="nm-1">Your names</label><div class="pair names"><input id="nm-1" autocomplete="off" maxlength="14" aria-label="First name"><input id="nm-2" autocomplete="off" maxlength="14" aria-label="Second name"><button id="nm-save">Save</button></div></div>
     <div class="set"><label for="pair-code">Pairing code</label><div class="pair"><input id="pair-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24"><button id="pair-save">Save</button></div></div>
     <div class="set" id="set-qr" hidden><span>Scan to add a remote</span><div class="pr-qr sm" id="set-qr-el"></div></div>
+    <div class="set"><span>Invite a coach</span><div class="pair"><button id="coach-share">Share coach link</button></div></div>
+    <p class="note" id="coach-note">Your coach opens the link to follow your session live, and can come on the big screen with camera and voice. Hold Talk on the remote to answer. Anyone with the link can do this, so only send it to your coach.</p>
   </section>
   <p class="note" id="hm-note"></p>
 </main>
@@ -489,6 +552,7 @@ body.fc-on{overflow:hidden}
   <header class="st-top"><span id="st-where"></span><span id="st-duel"></span><span id="st-total"></span></header>
   <div class="st-bar" id="st-bar"><i id="st-fill"></i></div>
   <div class="st-main" id="st-main">
+    <div class="st-setup" id="st-setup"><p class="st-phase">Set up</p><h2 id="su-name"></h2><p class="su-note" id="su-note"></p><div class="su-grid" id="su-grid"></div></div>
     <div class="st-fig" id="st-fig"><canvas id="st-cv"></canvas><canvas id="st-cv2" hidden></canvas><b id="st-tag1" hidden></b><b id="st-tag2" hidden></b><span id="st-view" hidden>Seen from above</span></div>
     <div class="st-left" id="st-left">
       <p class="st-phase" id="st-phase"></p>
@@ -535,6 +599,22 @@ body.fc-on{overflow:hidden}
   </div>
 </section>
 
+<section id="v-coach" hidden data-phase="rest" aria-label="Coach">
+  <header class="pd-top"><span class="chip" id="cc-link" data-s="off">Connecting</span><b>Coaching</b></header>
+  <div class="pd-now">
+    <p class="pd-phase" id="cc-phase"></p>
+    <h2 class="pd-name" id="cc-name"></h2>
+    <p class="pd-time" id="cc-time"></p>
+    <p class="pd-ctx" id="cc-ctx"></p>
+    <div class="pd-bar"><i id="cc-fill"></i></div>
+    <p class="pd-next" id="cc-next"></p>
+  </div>
+  <div class="cc-me" id="cc-me" data-on="0" data-hear="0"><video id="cc-v" playsinline muted autoplay></video><p class="cc-hint">Go on screen to put your camera and voice on their big screen. Hold the talk button while you speak and let go to listen. They answer the same way from their remote.</p><p class="cc-st" id="cc-st" role="status"></p><p class="cc-hear" id="cc-hear" hidden></p></div>
+  <button class="cc-talk" id="cc-talk" data-on="0" disabled>Hold to talk</button>
+  <div class="cc-row"><input id="cc-nm" autocomplete="off" maxlength="20" placeholder="Your name" aria-label="Your name, as their screen shows it"><button id="cc-go" data-on="0">Go on screen</button></div>
+</section>
+<div id="cw-pip" hidden data-talk="0"><video id="cw-v" playsinline autoplay></video><p class="cw-tag"><b id="cw-who">Coach</b><span id="cw-say"></span></p><button id="cw-snd" hidden>Tap to hear your coach</button></div>
+<div id="cw-bar" hidden data-talk="0" role="region" aria-label="Talk to your coach"><p class="cw-st"><b id="cw-who2">Coach</b><span id="cw-say2" role="status"></span></p><button id="cw-talk" data-on="0">Hold to talk</button><button id="cw-end">End</button></div>
 <div id="arm" hidden><button id="arm-go" autofocus><span class="eyebrow">Big screen</span><b>Tap to arm</b><span>Turns on sound and full screen and keeps the display awake. Then put this down and drive from the remote, or just tap the screen to pause.</span></button></div>
 <div id="mu-yt" hidden><div id="mu-yt-el"></div></div>
 <section id="fc" hidden data-st="off" aria-label="Form check camera">
@@ -967,7 +1047,7 @@ const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', p1:'Micha
 
 /* Spoken lines. Every string here exists as a recorded clip; {c:...} is a form cue, read only in coach mode. */
 const PH = {ready:'Get ready.', warm:'Warm-up.', rest:'Rest.', go:'Go!', last:'Last round.', sw:'Switch sides.', L:'Left side.', R:'Right side.',
-  water:'Grab some water.', cool:'Cool-down. Slow your breathing.', done:'Session complete. Nice work.', ended:'Session ended.', armed:'Screen ready.', swap:'Swap places.'};
+  water:'Grab some water.', cool:'Cool-down. Slow your breathing.', done:'Session complete. Nice work.', ended:'Session ended.', armed:'Screen ready.', swap:'Swap places.', setup:'Set up your stations.'};   // setup has no recorded clip yet: the browser voice reads it
 const NUMW = ['zero','one','two','three','four'];
 const nextUp = n => 'Next up: ' + n + '.';
 const nm = n => n + '.';
@@ -990,6 +1070,9 @@ function build(key, c){
     // fl: the partners start this circuit the other way round, so shared kit comes out even over the session
     const circuit = (name, list, rounds, W, Rs, lead, rb, fl) => {
       const ms = list.map(pick), rx = r => fl ? {rnd:r, fl:1} : {rnd:r};
+      // 30 seconds to lay out every station, ahead of the circuit's own countdown. kit = the stations, in order.
+      add('setup', 30, 'Set up', {n:name, cue:'Get every station ready.', fig:ms[0].n}, ms.length + ' stations', name, [PH.setup],
+        Object.assign({kit:ms.map(m => m.alt ? {n:m.n, alt:m.alt} : {n:m.n}), note:rounds + ' rounds · ' + W + ' seconds on, ' + Rs + ' off'}, fl ? {fl:1} : null));
       add('break', lead, 'Rest', {n:name, cue:rounds + ' rounds. ' + W + ' seconds on, ' + Rs + ' off.', fig:ms[0].n}, 'Get set', name, [intro(name, rounds), nextUp(ms[0].n), {c:ms[0].cue}]);
       for(let r = 1; r <= rounds; r++){
         ms.forEach((m, i) => {
@@ -1037,12 +1120,12 @@ function build(key, c){
   let acc = 0;
   st.forEach((s, i) => {
     s.t0 = acc; acc += s.d;
-    const need = (act(s) || s.k === 'break') ? 1 : 2;
+    const lead = s.k === 'break' || s.k === 'setup', need = (act(s) || lead) ? 1 : 2;
     let found = 0, txt = '';
     for(let j = i+1; j < st.length; j++){
       if(act(st[j]) && ++found === need){ txt = (act(s) && st[j].name === s.name && (st[j].side || st[j].who)) ? (st[j].who ? 'Swap places' : 'Other side') : st[j].name; break; }
     }
-    s.nxLab = s.k === 'break' ? 'First up' : (need === 1 ? 'Next' : 'Then');
+    s.nxLab = lead ? 'First up' : (need === 1 ? 'Next' : 'Then');
     s.nx = txt || 'Finish';
   });
   return {steps: st, total: acc};
@@ -3177,17 +3260,19 @@ if(typeof module !== 'undefined') module.exports = FORMCHECK;
 (() => {
 'use strict';
 const ROLE = document.body.dataset.role === 'remote' ? 'remote' : 'screen';
+// Coach mode: the Remote page opened with #coach=<room>. It follows that room without joining it as a remote; it keeps nothing and sends no commands.
+const COACH = ROLE === 'remote' && /[#&]coach=[a-z0-9-]{4,}/i.test(location.hash || '');
 const $ = s => document.querySelector(s);
 const LS = {
-  get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
-  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  get(k, d){ if(COACH) return d; try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ if(COACH) return; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 const setT = (el, t) => { if(el.textContent !== t) el.textContent = t; };
 const str = x => typeof x === 'string' ? x.slice(0, 140) : '';
 const clock = sec => sec >= 60 ? Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0') : String(sec);
 const fmt = ms => { const s = Math.max(0, Math.round(ms/1000)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-const PHC = {work:'#ff6b3d', rest:'#56d2e2', break:'#56d2e2', hold:'#b9a6ff', ready:'#ffc44d', switch:'#ffc44d', done:'#74e0a4'};
+const PHC = {work:'#ff6b3d', rest:'#56d2e2', break:'#56d2e2', hold:'#b9a6ff', ready:'#ffc44d', switch:'#ffc44d', setup:'#ffc44d', done:'#74e0a4'};
 
 function cleanCfg(o){
   const c = {};
@@ -3235,6 +3320,7 @@ function newRoom(){
   return Array.from(r, (b, i) => (i === 5 ? '-' : '') + A[b % A.length]).join('');
 }
 const ROOM = (() => {
+  if(COACH) return roomOf(/[#&]coach=([^&]+)/i.exec(location.hash)[1]);   // a coach visits: nothing saved, the address keeps the room
   const had = roomOf(LS.get('pw.room', '')), m = /[#&]room=([^&]+)/.exec(location.hash || ''), got = m ? roomOf(m[1]) : '';
   let room = had.length >= 4 ? had : '';
   if(got.length >= 4 && got !== room){ room = got; if(ROLE === 'remote'){ dataT = 0; LS.set('pw.dataT', 0); } }   // a remote that joins another room takes that room's settings and history
@@ -3275,7 +3361,7 @@ const curKey = () => (sel && own(SESS, sel)) ? sel : (todayPlan()[0] || nextKey(
 
 const E = {};
 ['arm','toast','hm-role','hm-link','hm-week','hm-note','hm-tiles','hm-prev','cal','cal-min','cal-min-t','cal-body','cal-lib','cal-prev','cal-next','cal-range','cal-grid','cal-note','pv-tag','pv-title','pv-sub','pv-gear','pv-blocks','pv-go','pair-code','nm-1','nm-2','st-fig','st-cv2','st-tag1','st-tag2','pd-share',
- 'v-stage','st-where','st-total','st-bar','st-fill','st-main','st-left','st-phase','st-name','st-cue','st-easy','st-hard','st-pair','st-arc','st-time','st-next','st-link','st-over','st-cv','st-view','st-clock',
+ 'v-stage','st-where','st-total','st-bar','st-fill','st-main','st-left','st-phase','st-name','st-cue','st-easy','st-hard','st-pair','st-arc','st-time','st-next','st-link','st-over','st-cv','st-view','st-clock','su-name','su-note','su-grid',
  'v-pad','pd-link','pd-ttl','pd-phase','pd-name','pd-time','pd-ctx','pd-fill','pd-next','pd-pause','pd-end',
  'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','mu-pls','mu-new','mu-name','mu-mk','mu-plgo','mu-pldel','kit','kit-min','kit-min-t','kit-pv','kit-cv','kit-cols','pd-mu','pd-mu-open','pd-mu-ttl','pr','pr-qr','pr-h','pr-a','pr-b','pr-x','set-qr','set-qr-el'].forEach(id => { E[id] = document.getElementById(id); });
 const RING = 289.03;
@@ -3995,7 +4081,7 @@ const Link = (() => {
         const o = {clientId: 'pw' + ROLE[0] + SID + Math.random().toString(36).slice(2, 6), keepalive: 25, reconnectPeriod: 3000, connectTimeout: 9000, clean: true};
         if(ROLE === 'screen') o.will = {topic: base + 'state', payload: JSON.stringify({gone: 1, sid: SID}), qos: 0, retain: true};
         const c = mqtt.connect(u, o);
-        c.on('connect', () => { c.subscribe(ROLE === 'screen' ? [base + 'cmd', base + 'hi', base + 'data'] : [base + 'state', base + 'data'], {qos: 0}, () => { if(on.up) on.up(); }); });
+        c.on('connect', () => { c.subscribe(ROLE === 'screen' ? [base + 'cmd', base + 'hi', base + 'data', base + 'rtc'] : COACH ? [base + 'state', base + 'rtc'] : [base + 'state', base + 'data', base + 'rtc'], {qos: 0}, () => { if(on.up) on.up(); }); });
         c.on('message', (topic, payload, pkt) => {
           let m; try{ m = JSON.parse(String(payload)); }catch(e){ return; }
           const k = topic.slice(base.length); if(m && typeof m === 'object' && on[k]) on[k](m, !!(pkt && pkt.retain));
@@ -4009,6 +4095,284 @@ const Link = (() => {
   const online = () => clients.some(c => c.connected);
   return {start, pub, online};
 })();
+
+/* ---------- coach: someone far away follows the session live, comes on the big screen with camera and voice, and you talk back ----------
+   The coach opens the Remote page with #coach=<room>. That page keeps nothing, sends no commands and never says hi, so it can't take over
+   the room or steer the session, and a coach who uses the app for themselves keeps their own room. Going on screen calls the Screen and every
+   remote in the room over WebRTC; the offers and answers ride the relay on the rtc topic. The Screen shows the camera and plays the voice;
+   a remote sends its mic back. Walkie-talkie: each side's mic is live only while its talk button is held, so the big screen's speakers
+   never feed a microphone. Messages: live (the coach, every 2 s, with the talk flag), join, sdp, talk (a remote), bye, gone, stop. */
+const Coach = (() => {
+  const can = typeof RTCPeerConnection === 'function';
+  const ICE = Array.isArray(window.__ICE) ? window.__ICE : [{urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']}];
+  const ME = Math.random().toString(36).slice(2, 10), R = COACH ? 'c' : ROLE === 'screen' ? 's' : 'r';
+  const $i = id => document.getElementById(id);
+  const nm = x => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+  let seq = 0, held = false;
+  const pub = (y, x) => Link.pub('rtc', Object.assign({id: ME + (++seq).toString(36), f: ME, r: R, y}, x || {}), false);
+  const got = new Set(), gotQ = [];   // both relays carry every message: act on the first copy
+  const cst = pc => pc ? (pc.connectionState || pc.iceConnectionState) : 'closed';
+  const live = pc => cst(pc) === 'connected' || cst(pc) === 'completed';
+  const gone = pc => cst(pc) === 'failed' || cst(pc) === 'closed';
+  const shut = pc => { if(pc){ try{ pc.close(); }catch(e){} } };
+  const desc = pc => ({type: pc.localDescription.type, sdp: pc.localDescription.sdp});
+  const okSdp = d => d && typeof d === 'object' && (d.type === 'offer' || d.type === 'answer') && typeof d.sdp === 'string' && d.sdp.length < 60000;
+  // One message per side, candidates included: wait for gathering (or 2.5 s) instead of trickling them over the relay.
+  const iceDone = pc => new Promise(res => {
+    if(pc.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, 2500), f = () => { if(pc.iceGatheringState === 'complete'){ clearTimeout(t); pc.removeEventListener('icegatheringstatechange', f); res(); } };
+    pc.addEventListener('icegatheringstatechange', f);
+  });
+  // Press and hold: pointer (captured, so sliding off the button still counts as holding) or Space/Enter on the focused button.
+  function hold(el, fn){
+    let down = false;
+    const up = () => { if(!down) return; down = false; held = false; fn(false); };
+    el.addEventListener('pointerdown', e => { if(e.button > 0 || el.disabled) return; e.preventDefault(); down = true; held = true; try{ el.setPointerCapture(e.pointerId); }catch(x){} fn(true); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(k => el.addEventListener(k, up));
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('keydown', e => { if((e.key === ' ' || e.key === 'Enter') && !e.repeat){ e.preventDefault(); e.stopPropagation(); down = true; held = true; fn(true); } });
+    el.addEventListener('keyup', e => { if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); e.stopPropagation(); up(); } });
+  }
+
+  /* ---- the coach's page ---- */
+  let media = null, on = false, busy = false, talking = false, beatAt = 0, myName = '';
+  const peers = new Map();   // peer id -> {pc, r: 's' screen or 'r' remote, nm, mk: made at, k: offer tag, hear: their talk lasts until, el: audio}
+  try{ myName = nm(localStorage.getItem('pw.coachName') || ''); }catch(e){}
+  const beat = () => { if(on){ beatAt = Date.now(); pub('live', {nm: myName || 'Coach', t: talking ? 1 : 0}); } };
+  async function goOn(){
+    if(on || busy) return;
+    if(!can){ toast('This browser can’t make video calls.'); return; }
+    busy = true; paint();
+    try{
+      if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('insecure'), {name: 'Insecure'});
+      media = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 24, max: 30}},
+        audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
+      media.getAudioTracks().forEach(t => { t.enabled = false; });
+      const v = $i('cc-v'); v.srcObject = media; v.play().catch(() => {});
+      on = true; beat(); keepAwake(true);
+    }catch(e){
+      media = null;
+      toast(e && e.name === 'NotAllowedError' ? 'Allow the camera and microphone to go on their screen.' : e && e.name === 'Insecure' ? 'The camera needs the app’s https address.' : 'Couldn’t start the camera and microphone.');
+    }
+    busy = false; paint();
+  }
+  function goOff(note){
+    if(!on) return;
+    talk(false); pub('bye'); on = false;
+    peers.forEach(drop); peers.clear();
+    if(media){ media.getTracks().forEach(t => t.stop()); media = null; }
+    $i('cc-v').srcObject = null; if(note) toast(note); paint();
+  }
+  function drop(p){ shut(p.pc); if(p.el){ p.el.srcObject = null; p.el.remove(); p.el = null; } }
+  function talk(x){
+    x = !!x && on;
+    if(x === talking) return;
+    talking = x; if(media) media.getAudioTracks().forEach(t => { t.enabled = x; });
+    buzz(); beat(); paint();
+  }
+  // A screen or a remote saw us live and asks to connect: the coach always makes the offer.
+  async function onJoin(m){
+    if(!on || !media) return;
+    const old = peers.get(m.f);
+    if(old && !gone(old.pc) && (live(old.pc) || Date.now() - old.mk < 12000)) return;   // already on its way
+    if(old) drop(old);
+    const pc = new RTCPeerConnection({iceServers: ICE}), p = {pc, r: m.r === 's' ? 's' : 'r', nm: nm(m.nm), mk: Date.now(), k: Math.random().toString(36).slice(2, 8), hear: 0, el: null};
+    peers.set(m.f, p);
+    pc.onconnectionstatechange = () => { if(pc.connectionState === 'failed' && peers.get(m.f) === p){ drop(p); peers.delete(m.f); } paint(); };
+    if(p.r === 's') media.getTracks().forEach(t => pc.addTrack(t, media));
+    else {
+      pc.addTransceiver('audio', {direction: 'recvonly'});
+      pc.ontrack = e => {
+        if(!p.el){ p.el = document.createElement('audio'); p.el.autoplay = true; document.body.appendChild(p.el); }
+        p.el.srcObject = e.streams[0] || new MediaStream([e.track]); p.el.play().catch(() => {});
+      };
+    }
+    try{
+      await pc.setLocalDescription(await pc.createOffer());
+      await iceDone(pc);
+      if(peers.get(m.f) === p) pub('sdp', {to: m.f, k: p.k, d: desc(pc)});
+    }catch(e){ if(peers.get(m.f) === p){ drop(p); peers.delete(m.f); } }
+    paint();
+  }
+
+  /* ---- the Screen and the remotes ---- */
+  let cc = null, mic = null, sending = false, sentAt = 0, hearYou = 0;   // cc: the coach on the line {id, nm, at, talk, pc, mk, joinAt}
+  const names = () => [cfg.p1, cfg.p2].map(nm).filter(Boolean).join(' & ');
+  function onLive(m){
+    const t = Date.now();
+    if(cc && cc.id !== m.f && t - cc.at < 8000) return;   // one coach at a time
+    if(!cc || cc.id !== m.f){ end(); cc = {id: m.f, nm: '', at: t, talk: false, pc: null, mk: 0, joinAt: 0}; }
+    cc.at = t; cc.nm = nm(m.nm) || 'Coach';
+    const was = cc.talk; cc.talk = !!m.t;
+    if(cc.talk && !was && ROLE === 'screen') Music.duck(2);
+    const pc = cc.pc;
+    if((!pc || gone(pc) || (!live(pc) && t - cc.mk > 12000)) && t - cc.joinAt > 4000 && (ROLE === 'screen' || (navigator.mediaDevices && navigator.mediaDevices.getUserMedia))){
+      cc.joinAt = t; pub('join', {to: cc.id, nm: ROLE === 'screen' ? '' : names()});
+    }
+    paint();
+  }
+  async function onOffer(m){
+    if(!cc || m.f !== cc.id) return;
+    const me = cc; shut(me.pc);
+    const pc = new RTCPeerConnection({iceServers: ICE}); me.pc = pc; me.mk = Date.now();
+    pc.onconnectionstatechange = () => paint();
+    if(ROLE === 'screen') pc.ontrack = e => attach(e.streams[0] || new MediaStream([e.track]));
+    try{
+      await pc.setRemoteDescription({type: 'offer', sdp: m.d.sdp});
+      if(ROLE !== 'screen'){
+        const tr = pc.getTransceivers()[0];
+        if(tr){ tr.direction = 'sendonly'; if(mic) await tr.sender.replaceTrack(mic.getAudioTracks()[0]); }
+      }
+      await pc.setLocalDescription(await pc.createAnswer());
+      await iceDone(pc);
+      if(me.pc === pc && cc === me) pub('sdp', {to: me.id, k: m.k, d: desc(pc)});
+    }catch(e){ if(me.pc === pc){ shut(pc); me.pc = null; } }
+    paint();
+  }
+  function attach(stream){
+    const v = $i('cw-v'); if(v.srcObject === stream) return;
+    v.srcObject = stream; v.muted = false;
+    // The Screen was tapped to arm, so sound usually may play. If the browser still says no, play muted and ask for a tap.
+    const p = v.play(); if(p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => {}); paint(); });
+    paint();
+  }
+  function end(){
+    if(!cc) return;
+    shut(cc.pc); cc = null; say(false);
+    if(mic){ mic.getTracks().forEach(t => t.stop()); mic = null; }
+    const v = $i('cw-v'); if(v.srcObject){ v.srcObject = null; }
+    paint();
+  }
+  // The remote's talk button. The first press asks for the mic; if the prompt ate the press, hold again.
+  async function say(x){
+    if(!x){ if(sending){ sending = false; if(mic) mic.getAudioTracks().forEach(t => { t.enabled = false; }); pub('talk', {t: 0}); } paint(); return; }
+    if(!cc || sending) return;
+    if(!mic){
+      if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ toast('The microphone needs the app’s https address.'); return; }
+      let s;
+      try{ s = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}}); }
+      catch(e){ toast(e && e.name === 'NotAllowedError' ? 'Allow the microphone to talk to your coach.' : 'Couldn’t start the microphone.'); return; }
+      if(!cc || mic){ s.getTracks().forEach(t => t.stop()); return; }
+      mic = s; mic.getAudioTracks().forEach(t => { t.enabled = false; });
+      const tr = cc.pc && cc.pc.getTransceivers()[0];
+      if(tr && !gone(cc.pc)) tr.sender.replaceTrack(mic.getAudioTracks()[0]).catch(() => {});
+      if(!held){ toast('Microphone on. Hold to talk.'); paint(); return; }
+    }
+    sending = true; mic.getAudioTracks().forEach(t => { t.enabled = true; }); buzz();
+    sentAt = Date.now(); pub('talk', {t: 1}); paint();
+  }
+
+  /* ---- messages ---- */
+  function msg(m){
+    if(!can || typeof m.id !== 'string' || typeof m.f !== 'string' || m.f === ME || got.has(m.id)) return;
+    got.add(m.id); gotQ.push(m.id); if(gotQ.length > 400) got.delete(gotQ.shift());
+    if(m.to && m.to !== ME) return;
+    if(COACH){
+      const p = peers.get(m.f);
+      if(m.y === 'join' && (m.r === 's' || m.r === 'r')) onJoin(m);
+      else if(m.y === 'sdp' && p && m.k === p.k && okSdp(m.d) && m.d.type === 'answer' && p.pc.signalingState === 'have-local-offer') p.pc.setRemoteDescription({type: 'answer', sdp: m.d.sdp}).then(paint, () => {});
+      else if(m.y === 'talk' && p){ p.hear = m.t ? Date.now() + 4000 : 0; paint(); }
+      else if(m.y === 'gone' && p){ drop(p); peers.delete(m.f); paint(); }
+      else if(m.y === 'stop') goOff('They ended the call from their remote.');
+      return;
+    }
+    if(m.r === 'c'){
+      if(m.y === 'live') onLive(m);
+      else if(m.y === 'sdp' && okSdp(m.d) && m.d.type === 'offer') onOffer(m);
+      else if(m.y === 'bye' && cc && m.f === cc.id) end();
+    } else if(m.r === 'r' && m.y === 'talk' && ROLE === 'screen'){ hearYou = m.t ? Date.now() + 4000 : 0; paint(); }
+  }
+
+  /* ---- painting ---- */
+  function paint(){
+    if(COACH) paintCoach();
+    else if(ROLE === 'screen') paintPip();
+    else paintBar();
+  }
+  function paintCoach(){
+    const st = screenSt(), going = !!(st && st.on), now = Date.now();
+    $i('v-coach').dataset.phase = going && own(PHC, st.k) && st.k !== 'done' ? st.k : 'rest';
+    const chip = $i('cc-link'); let s = 'off', t;
+    if(st){ s = 'on'; t = going ? 'Following live' : 'Their big screen is on'; } else if(!Link.online()){ s = 'warn'; t = 'No connection'; } else t = 'Waiting for their big screen';
+    chip.dataset.s = s; setT(chip, t);
+    if(going){
+      const dt = st.p ? 0 : Math.max(0, now - scr.at), rem = Math.max(0, (Number(st.rem) || 0) - dt);
+      setT($i('cc-phase'), (st.p ? 'Paused · ' : '') + str(st.lab)); setT($i('cc-name'), str(st.nm)); setT($i('cc-time'), clock(Math.ceil(rem / 1000)));
+      setT($i('cc-ctx'), str(st.ttl) + (st.ctx ? ' · ' + str(st.ctx) : '')); setT($i('cc-next'), str(st.nx));
+      $i('cc-fill').style.width = Math.max(0, Math.min(100, 100 * ((Number(st.el) || 0) + dt) / (Number(st.tot) || 1))).toFixed(1) + '%';
+    } else {
+      setT($i('cc-phase'), ''); setT($i('cc-time'), ''); setT($i('cc-next'), ''); $i('cc-fill').style.width = '0%';
+      setT($i('cc-name'), st ? 'No session yet' : 'Not linked yet');
+      setT($i('cc-ctx'), st ? 'Their session shows here the moment it starts.' : 'Their session shows here once their big screen is open.');
+    }
+    const box = $i('cc-me'); box.dataset.on = on ? '1' : '0';
+    let sc = null, hn = '';
+    peers.forEach(p => { if(p.r === 's'){ if(!sc || live(p.pc)) sc = p; } else if(p.hear > now) hn = p.nm || 'They'; });
+    setT($i('cc-st'), sc && live(sc.pc) ? 'On their big screen' : sc ? 'Connecting to their big screen…' : 'Waiting for their big screen…');
+    box.dataset.hear = hn ? '1' : '0'; $i('cc-hear').hidden = !hn; setT($i('cc-hear'), hn ? hn + ' · talking' : '');
+    const go = $i('cc-go'); go.dataset.on = on ? '1' : '0'; go.disabled = busy; setT(go, busy ? 'Starting…' : on ? 'Leave screen' : 'Go on screen');
+    const b = $i('cc-talk'); b.disabled = !on; b.dataset.on = talking ? '1' : '0'; setT(b, talking ? 'Talking…' : 'Hold to talk');
+  }
+  function paintPip(){
+    const pip = $i('cw-pip'), v = $i('cw-v'), show = !!(cc && v.srcObject);
+    pip.hidden = !show; if(!show) return;
+    setT($i('cw-who'), cc.nm);
+    setT($i('cw-say'), cc.talk ? 'Talking' : hearYou > Date.now() ? 'Listening to you' : 'Hold Talk to answer');
+    pip.dataset.talk = cc.talk ? '1' : '0'; $i('cw-snd').hidden = !v.muted;
+  }
+  function paintBar(){
+    const bar = $i('cw-bar'), show = !!cc;
+    bar.hidden = !show; document.body.classList.toggle('cw-on', show);
+    if(!show) return;
+    setT($i('cw-who2'), cc.nm); bar.dataset.talk = cc.talk ? '1' : '0';
+    setT($i('cw-say2'), cc.talk ? 'Talking to you' : sending ? 'Hearing you' : live(cc.pc) ? 'On your big screen' : 'Connecting…');
+    const b = $i('cw-talk'); b.dataset.on = sending ? '1' : '0'; setT(b, sending ? 'Talking…' : 'Hold to talk');
+  }
+
+  /* ---- wiring ---- */
+  if(COACH){
+    document.title = 'Coach · Projector workout';
+    $i('cc-nm').value = myName;
+    $i('cc-nm').addEventListener('change', e => { myName = nm(e.target.value); try{ localStorage.setItem('pw.coachName', myName); }catch(x){} beat(); });
+    $i('cc-go').addEventListener('click', () => { buzz(); if(on) goOff(); else goOn(); });
+    hold($i('cc-talk'), talk);
+    // Space anywhere on the page talks too, for a coach at a laptop.
+    const keyOk = e => e.key === ' ' && !(e.target && e.target.closest && e.target.closest('input,button,textarea'));
+    document.addEventListener('keydown', e => { if(keyOk(e)){ e.preventDefault(); if(!e.repeat){ held = true; talk(true); } } });
+    document.addEventListener('keyup', e => { if(keyOk(e)){ e.preventDefault(); held = false; talk(false); } });
+    window.addEventListener('blur', () => talk(false));
+  } else if(ROLE === 'screen'){
+    const v = $i('cw-v'), pip = $i('cw-pip');
+    const fit = () => { if(v.videoWidth && v.videoHeight) pip.style.setProperty('--ar', Math.max(.5, Math.min(1.8, v.videoWidth / v.videoHeight)).toFixed(3)); };
+    v.addEventListener('loadedmetadata', fit); v.addEventListener('resize', fit);
+    const unmute = () => { if(v.srcObject && v.muted){ v.muted = false; v.play().catch(() => { v.muted = true; }); paint(); } };
+    window.addEventListener('pointerdown', unmute, true); window.addEventListener('keydown', unmute, true);
+  } else {
+    hold($i('cw-talk'), say);
+    $i('cw-end').addEventListener('click', () => { if(!cc) return; buzz(); pub('stop', {to: cc.id}); end(); });
+    window.addEventListener('blur', () => say(false));
+  }
+  window.addEventListener('pagehide', () => { if(COACH){ if(on) pub('bye'); } else if(cc) pub('gone', {to: cc.id}); });
+  setInterval(() => {
+    if(!can) return;
+    const t = Date.now();
+    if(COACH){ if(on && t - beatAt >= 2000) beat(); }
+    else if(cc && t - cc.at > 8000) end();   // the coach's page went quiet
+    if(cc && cc.talk && ROLE === 'screen') Music.duck(2);
+    if(sending && t - sentAt >= 1500){ sentAt = t; pub('talk', {t: 1}); }
+    paint();
+  }, 1000);
+  return {msg, paint, state: () => ({on, talking, sending, cc: cc && {nm: cc.nm, talk: cc.talk, pc: cst(cc.pc)}, peers: Array.from(peers.values(), p => ({r: p.r, pc: cst(p.pc), hear: p.hear > Date.now()})), mic: !!mic, hearYou: hearYou > Date.now()})};
+})();
+// The coach link: the Remote page in coach mode for this room.
+$('#coach-share').addEventListener('click', async () => {
+  let url = '';
+  if(/^https?:$/.test(location.protocol)){ try{ const u = new URL('Workout-Remote.html', location.href); u.search = ''; u.hash = 'coach=' + ROOM; url = u.href; }catch(e){} }
+  if(!url){ toast('Open the app from its web address to share a coach link.'); return; }
+  setT(document.getElementById('coach-note'), 'Coach link: ' + url + ' . Anyone with it can follow your session and come on your big screen, so only send it to your coach.');
+  try{ if(navigator.share){ await navigator.share({title: 'Coach my workout', text: 'Follow my workout live and come on my big screen:', url}); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
+  try{ await navigator.clipboard.writeText(url); toast('Coach link copied. Send it to your coach.'); }catch(e){ toast('Copy the coach link under the button.'); }
+});
 const screenLinked = () => scr.live && !!scr.st && Date.now() < scr.exp;
 // The pad stays up through a short gap in the link, so a missed heartbeat or a phone waking up doesn't bounce to the session list and back.
 const padOn = () => scr.live && !!scr.st && !!scr.st.on && (screenLinked() || Date.now() < scr.hold);
@@ -4155,7 +4519,7 @@ function pushState(){
   if(run){
     const s = run.steps[run.idx];
     st = {on:1, sid:SID, v:++ver, ack, armed:armed ? 1 : 0, key:run.key, ttl:run.title, i:run.idx, n:run.steps.length, k:s.k, lab:s.lab, nm:s.name,
-      ctx:(s.blk ? s.blk + ' · ' : '') + s.ctx, nx:s.nxLab + ': ' + s.nx, sh:s.alt ? shareOf(s).a + ': ' + s.alt.a + ' · ' + shareOf(s).b + ': ' + s.alt.b : '',
+      ctx:(s.blk ? s.blk + ' · ' : '') + s.ctx, nx:s.nxLab + ': ' + s.nx, sh:s.alt ? shareOf(s).a + ': ' + s.alt.a + ' · ' + shareOf(s).b + ': ' + s.alt.b : (s.kit ? s.kit.map(k => k.n).join(' · ') : ''),
       rem:Math.round(run.paused ? run.remain : Math.max(0, run.endAt - Date.now())), d:run.dur, p:run.paused ? 1 : 0,
       el:Math.round(elapsed()), tot:run.total * 1000};
   } else st = {on:0, sid:SID, v:++ver, ack, armed:armed ? 1 : 0};
@@ -4471,6 +4835,7 @@ function flush(){
 }
 function remoteTick(){
   if(ROLE !== 'remote') return;
+  if(COACH){ showView(); Coach.paint(); return; }
   const now = Date.now();
   if(remoteTick.at && now - remoteTick.at > 2000) padGrace();   // this phone was asleep: give the link a moment to come back
   remoteTick.at = now;
@@ -4500,6 +4865,23 @@ function remoteTick(){
 }
 
 /* ---------- big screen: engine ---------- */
+/* set-up screen: every station of the coming circuit as an animated card; a shared station shows both spots and who starts where */
+let setupCvs = [], setupFor = null;
+function paintSetup(s){
+  if(setupFor === s) return;
+  setupFor = s; setupCvs = []; E['su-grid'].replaceChildren();
+  if(s.k !== 'setup') return;
+  setT(E['su-name'], s.name); setT(E['su-note'], s.note + ' · ' + s.cue);
+  let units = 0;
+  s.kit.forEach((k, i) => {
+    const f = document.createElement('figure'), n = document.createElement('i'), box = document.createElement('div'), c = document.createElement('figcaption');
+    f.className = 'su-st' + (k.alt ? ' two' : ''); box.className = 'su-cvs'; n.textContent = String(i + 1); c.textContent = k.n; units += k.alt ? 2 : 1;
+    (k.alt ? [k.n, k.alt.n] : [k.n]).forEach(name => { const w = document.createElement('span'), cv = document.createElement('canvas'); w.appendChild(cv); box.appendChild(w); if(FIGURE.has(name)) setupCvs.push({cv, name}); });
+    if(k.alt){ const who = shareOf({alt:k.alt, rnd:1, fl:s.fl}), u = document.createElement('u'); u.textContent = who.a + ': ' + k.alt.a + ' · ' + who.b + ': ' + k.alt.b; c.appendChild(u); }
+    f.append(n, box, c); E['su-grid'].appendChild(f);
+  });
+  E['su-grid'].style.setProperty('--c', String(units <= 5 ? Math.max(units, 1) : Math.ceil(units / 2)));
+}
 function paintStep(){
   const s = run.steps[run.idx];
   E['v-stage'].dataset.phase = s.k;
@@ -4514,6 +4896,7 @@ function paintStep(){
   const b = document.createElement('b'); b.textContent = s.nx; E['st-next'].appendChild(b);
   E['st-over'].hidden = !run.paused;
   E['st-view'].hidden = !FIGURE.isTop(s.fig);
+  paintSetup(s);
   fit();
 }
 function fit(){
@@ -4823,6 +5206,7 @@ function figFrame(){
     name = '__done';
     if(done.couple) t = done.cheerAt == null ? 0 : (performance.now()-done.cheerAt)/1000;
   }
+  if(run && run.steps[run.idx].k === 'setup'){ setupCvs.forEach(c => FIGURE.draw(c.cv, c.name, t, {accent: PHC.setup})); return; }
   const ok = name && FIGURE.has(name) && FIGURE.draw(cv, name, t, {anat: !!(run && (run.steps[run.idx].tg || run.steps[run.idx].ch)),
     side, accent: PHC[ph] || PHC.rest, couple: done && done.couple, act: done && done.act, still: done && done.cheerAt == null
   });
@@ -4834,10 +5218,10 @@ function figFrame(){
 function showView(){
   let v;
   if(ROLE === 'screen') v = (run || done) ? 'stage' : 'home';
-  else v = padOn() ? 'pad' : 'home';
+  else v = COACH ? 'coach' : padOn() ? 'pad' : 'home';
   if(v !== curView){
     curView = v; document.body.dataset.view = v; Music.sheet(false);
-    ['home','stage','pad'].forEach(id => { document.getElementById('v-' + id).hidden = id !== v; });
+    ['home','stage','pad','coach'].forEach(id => { document.getElementById('v-' + id).hidden = id !== v; });
     if(v === 'home') renderHome();
     if(v === 'stage') fit();
     try{ window.scrollTo(0, 0); }catch(e){}
@@ -5314,17 +5698,24 @@ Link.start(ROLE === 'screen' ? {
   down: () => { paintLink(); },
   cmd: m => handleCmd(m),
   hi: m => { const was = remoteLinked(); remoteAt = Date.now(); if(m.n || !was){ pushState(); paintLink(); } },
-  data: m => onData(m)
+  data: m => onData(m),
+  rtc: m => Coach.msg(m)
+} : COACH ? {
+  up: () => { remoteTick(); },
+  down: () => { remoteTick(); },
+  state: onState,
+  rtc: m => Coach.msg(m)
 } : {
   up: () => { hiFirst = true; Link.pub('hi', {n: 1}, false); remoteTick(); if(curView === 'home') renderHome(); },
   down: () => { paintLink(); if(curView === 'home') renderHome(); },
   state: onState,
-  data: m => onData(m)
+  data: m => onData(m),
+  rtc: m => Coach.msg(m)
 });
 setInterval(tick, 100);
 if(ROLE === 'remote'){
   setInterval(remoteTick, 200);
-  setInterval(() => { Link.pub('hi', {n: hiFirst ? 1 : 0}, false); hiFirst = false; }, 3000);
+  if(!COACH) setInterval(() => { Link.pub('hi', {n: hiFirst ? 1 : 0}, false); hiFirst = false; }, 3000);
 } else {
   setInterval(() => { pushState(); paintLink(); }, 3000);
   requestAnimationFrame(figFrame);
