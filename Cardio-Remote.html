@@ -61,6 +61,12 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
 .lane .tg u{text-decoration:none;margin-left:.4em} .lane .tg[data-p="on"] u{color:var(--ok)} .lane .tg[data-p="low"] u,.lane .tg[data-p="high"] u{color:var(--amber)}
 .lane .sub{font:500 .8rem/1.3 var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
 /* music */
+#wd-rows{display:grid;gap:8px}
+.wr{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;align-items:center}
+.wr button{min-height:52px;padding:0}
+.wr .mid{display:grid;gap:2px;min-height:52px;align-content:center;padding:0 12px;border-radius:14px;background:var(--raise);border:1px solid var(--line);text-align:left;text-transform:none;letter-spacing:0;font:600 1rem var(--body)}
+.wr .mid i{font:700 .72rem var(--display);font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.wr .sw{display:inline-block;width:.9em;height:.9em;border-radius:50%;margin-right:.4em;vertical-align:-.1em;border:1px solid #0006}
 #mu-line{margin:0 0 10px;font:500 .95rem/1.3 var(--body)} #mu-line[data-bad="1"]{color:var(--amber)}
 #mu-pls{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 #mu-pls button{flex:0 1 auto;min-height:40px;font-size:.92rem;text-transform:none;letter-spacing:.02em}
@@ -79,6 +85,12 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
     <form class="row" id="pair-f"><input id="pair-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="abcde-fghij" aria-label="Pairing code"><button type="submit" style="flex:0 0 auto">Pair</button></form>
   </section>
 
+  <section id="ward" hidden>
+    <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Wardrobe</h2><button id="wd-done" style="flex:0 0 auto;background:var(--amber);color:var(--ink);border-color:transparent">Done</button></div>
+    <div class="row" id="wd-who" style="margin-bottom:10px"></div>
+    <button id="wd-sur" style="width:100%;margin-bottom:10px">Surprise me</button>
+    <div id="wd-rows"></div>
+  </section>
   <div id="ui" class="off">
     <div style="display:grid;gap:12px">
       <section id="now">
@@ -90,6 +102,7 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
       </section>
 
       <button id="go">Start ride</button>
+      <div class="row"><button id="pz" hidden>Pause</button><button id="wardb">Wardrobe</button></div>
 
       <div class="lanes">
         <div class="lane bk"><h3 id="b-h">Bike</h3><div class="who" id="b-who"></div><div class="big"><span id="b-c">0</span><small>rpm</small></div><div class="tg" id="b-tg" hidden>Target <b></b><u></u></div><div class="sub" id="b-sub"></div></div>
@@ -207,7 +220,8 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
     else { setT($('seg'), 'Ready'); setT($('nx'), 'Press start when you’re on the machine'); }
     setT($('gap'), s.gap || ''); $('threat').hidden = !s.threat; setT($('threat'), s.threat || ''); $('threat').dataset.hot = s.hot ? '1' : '0';
     $('evt').hidden = !s.evt; if(s.evt){ setT($('evt').children[0], s.evt[0]); setT($('evt').children[1], s.evt[1]); }
-    setT($('go'), s.ride ? 'Stop ride' : 'Start ride'); $('go').dataset.on = s.ride ? '1' : '0';
+    setT($('go'), s.ride ? 'Stop ride' : 'Start ride'); $('pz').hidden = !s.ride; setT($('pz'), s.paused ? 'Resume' : 'Pause'); $('pz').setAttribute('aria-pressed', String(!!s.paused)); setT($('wardb'), s.ride && !s.paused ? 'Pause + Wardrobe' : 'Wardrobe');
+    paintWard(s); $('go').dataset.on = s.ride ? '1' : '0';
     // lanes
     for(const [k, L, u] of [['b', s.b, 'rpm'], ['r', s.r, 'spm']]){
       chip($(k + '-who'), L); setT($(k + '-c'), L.who ? L.c : 0); tg($(k + '-tg'), L);
@@ -248,6 +262,36 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
   $('repair').addEventListener('click', () => { $('pair').hidden = false; setT($('pair-p'), 'Type the code shown on the big screen under Remote.'); $('pair-in').value = room; $('pair-in').focus(); });
   $('pair-f').addEventListener('submit', e => { e.preventDefault(); const v = roomOf($('pair-in').value); if(v.length < 4){ setT($('pair-p'), 'That code looks too short. It is two groups of five letters and numbers.'); return; }
     room = v; LS.set('cardio.room', room); clearTimeout(wait); wait = null; $('pair-in').blur(); connect(); });
+  /* the wardrobe: every slot of an outfit, in the workout app's order, with its names */
+  const PALN = ['Teal','Pink','Gold','Violet','Blue','Lime','Orange','White'], PALC = ['#33d4bb','#ff6989','#ffc44d','#b9a6ff','#5aa9ff','#9be564','#ff8a3d','#eef2f8'];
+  const WEAR = [['Colour', PALN], ['Trim', PALN],
+  ['Head', ['Nothing','Headband','Cap','Beanie','Crown','Party hat','Bow','Cat ears','Propeller','Chef hat','Viking','Wizard','Cowboy','Top hat','Traffic cone','Rubber duck','Unicorn','Halo','Mohawk','Antennae','Bunny ears','Pirate','Fried egg','Plunger','Santa hat']],
+  ['Eyes', ['Nothing','Glasses','Shades','Monocle','3D glasses','Star shades','Heart shades','Eye patch','Googly eyes','Square glasses']],
+  ['Neck', ['Nothing','Medal','Towel','Chain','Bow tie','Scarf','Lei','Necktie','Cowbell','Ruff']],
+  ['Hands', ['Bare','Sweatbands','Boxing gloves','Pom-poms','Oven mitts','Lobster claws']],
+  ['Face', ['Nothing','Moustache','Clown nose','War paint','Bubble gum','Santa beard']],
+  ['Extra', ['Nothing','Cape','Wings','Jetpack','Tutu','Parrot','Balloon']],
+  ['Shirt', ['T-shirt','Tank top','Long sleeve','Crop top','Hoodie','Stripes','Jersey','Hawaiian','Hero suit','Fake abs','Tuxedo tee','Ugly sweater']],
+  ['Pants', ['Shorts','Leggings','Joggers','Track pants','Jeans','Board shorts','Kilt','Lederhosen','Pyjamas','Leopard tights','Clown pants','Hula skirt']],
+  ['Hair', ['Usual','Bald','Ponytail','Buzz cut','Spiky','Afro','Pigtails','Bun','Long','Bob','Bowl cut','Mullet','Quiff','Beehive','Space buns','Curly']],
+  ['Hair colour', ['Usual','Black','Brown','Blonde','Ginger','Grey','Pink','Blue','Green','Purple']]];
+  const KIT_ORDER = [0, 1, 10, 11, 8, 9, 2, 3, 4, 5, 6, 7];
+  let wdWho = 0, wdSig = '';
+  function paintWard(s){
+    const on = !!(s && s.ward); $('ward').hidden = !on; $('ui').hidden = on; if(!on) return;
+    const names = s.who || ['1', '2'], k = s.kits[wdWho], sig = JSON.stringify([names, wdWho, k]); if(sig === wdSig) return; wdSig = sig;
+    const wb = $('wd-who'); wb.replaceChildren(); names.forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', String(i === wdWho)); b.addEventListener('click', () => { wdWho = i; wdSig = ''; paintWard(st); }); wb.appendChild(b); });
+    setT($('wd-sur'), 'Surprise me · ' + names[wdWho]);
+    const box = $('wd-rows'); if(!box.firstChild) KIT_ORDER.forEach(i => { const r = document.createElement('div'), a = document.createElement('button'), m = document.createElement('button'), b = document.createElement('button');
+      r.className = 'wr'; a.textContent = '‹'; b.textContent = '›'; m.className = 'mid'; m.append(document.createElement('i'), document.createElement('span'));
+      a.addEventListener('click', () => send('kit', {w: wdWho, s: i, d: -1})); b.addEventListener('click', () => send('kit', {w: wdWho, s: i, d: 1})); m.addEventListener('click', () => send('kit', {w: wdWho, s: i, d: 1}));
+      r.append(a, m, b); r.dataset.s = i; box.appendChild(r); });
+    box.querySelectorAll('.wr').forEach(r => { const i = Number(r.dataset.s), v = k[i], lab = r.querySelector('.mid'); setT(lab.children[0], WEAR[i][0]);
+      const sp = lab.children[1]; sp.replaceChildren(); if(i < 2){ const d = document.createElement('b'); d.className = 'sw'; d.style.background = PALC[v]; sp.appendChild(d); } sp.append(WEAR[i][1][v] || '–'); });
+  }
+  $('wardb').addEventListener('click', () => send('ward', {on: true})); $('wd-done').addEventListener('click', () => send('ward', {on: false}));
+  $('wd-sur').addEventListener('click', () => send('surprise', {w: wdWho}));
+  $('pz').addEventListener('click', () => send('pause', {on: !(st && st.paused)}));
   window.REMOTE = {get st(){ return st; }, get room(){ return room; }, send};
   connect();
 })();

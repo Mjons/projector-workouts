@@ -89,6 +89,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sn-hint{margin:10px 0 0;font:500 .8rem/1.35 var(--body);color:var(--muted)}
 #mu-yt{pointer-events:auto;height:clamp(54px,calc(var(--u)*15),150px);aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#000;box-shadow:0 0 0 1px var(--line)}
 #mu-yt iframe{display:block;width:100%;height:100%;border:0}
+#wd{display:none;position:fixed;inset:0;pointer-events:none;z-index:4}
+body.ward #wd{display:block} body.ward .hud{display:none}
+.wd-top{position:absolute;top:max(2vh,env(safe-area-inset-top));left:0;right:0;text-align:center;text-shadow:0 2px 12px #000}
+.wd-top b{display:block;font:800 clamp(1.6rem,7vh,3.6rem)/1 var(--display);letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}
+.wd-top span{font:600 clamp(.8rem,2.6vh,1.2rem) var(--display);letter-spacing:.12em;text-transform:uppercase;color:#f4e6d8}
+.wq{position:absolute;top:24%;left:12%;max-width:30%;margin:0;padding:10px 16px;border-radius:18px;background:#fffaf0;color:#2a1a22;font:700 clamp(.9rem,3vh,1.5rem)/1.2 var(--display);letter-spacing:.03em;opacity:0;transform:translateY(8px) scale(.9);transition:opacity .3s,transform .3s;box-shadow:0 6px 20px #0008}
+.wq.r{left:auto;right:12%} .wq.on{opacity:1;transform:none}
+.wd-bar{position:absolute;left:0;right:0;bottom:max(2vh,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;pointer-events:auto}
+.wd-bar button{min-height:44px;padding:0 16px;border-radius:12px;background:#2a1a22cc;border:1px solid #d9a93a;color:#f4e6d8;font:700 1rem var(--display);letter-spacing:.08em;text-transform:uppercase}
+.wd-bar button.pri{background:#d9a93a;color:#2a1a22}
 #rmt{position:fixed;top:0;right:0;bottom:0;width:min(94vw,440px);display:grid;grid-template-rows:auto 1fr;gap:8px;padding:14px;background:color-mix(in srgb,var(--ink) 94%,transparent);border-left:1px solid var(--line);z-index:5}
 #rmt header{display:flex;align-items:center;justify-content:space-between}
 #rmt header b{font:700 1rem var(--display);letter-spacing:.14em;text-transform:uppercase}
@@ -155,6 +165,8 @@ button{font:inherit;color:inherit;cursor:pointer}
       <button id="b-bike">Connect bike sensor</button>
       <button id="b-row">Connect rower</button>
       <button id="b-ride" class="pri">Start test ride</button>
+      <button id="b-pause" hidden>Pause</button>
+      <button id="b-ward">Wardrobe</button>
       <button id="b-snd" aria-pressed="false">Sound</button>
       <button id="b-rmt" aria-pressed="false">Remote</button>
       <button id="b-players"></button>
@@ -185,6 +197,11 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="sn-row"><button id="fx-on" aria-pressed="true">On</button><button id="fx-vd">Vol −</button><span id="fx-vol">70%</span><button id="fx-vu">Vol +</button><button id="fx-test">Test</button></div>
   </div>
 </aside>
+<div id="wd">
+  <div class="wd-top"><b>Wardrobe</b><span>Change outfits on the remote · or tap Surprise me</span></div>
+  <p class="wq" id="wq-0"></p><p class="wq r" id="wq-1"></p>
+  <div class="wd-bar"><button id="wd-s0">Surprise ▸</button><button id="wd-done" class="pri">Done</button><button id="wd-s1">◂ Surprise</button></div>
+</div>
 <aside id="rmt" hidden>
   <header><b>Phone remote</b><button id="rm-x">Close</button></header>
   <div class="rm-body">
@@ -492,7 +509,7 @@ const CARDIO = (() => {
   const state = {
     // who: 'you' (a connected machine), 'ai' (the rival), 'demo' (simulated) or '' (empty lane).
     // w: effort in watts. v: world speed in m/s. d: metres covered in the world since the ride began.
-    cast: {bike: 0, solo: 0},
+    cast: {bike: 0, solo: 0}, ward: false,
     bike: {on: false, rpm: 0, watts: null, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Bike'},
     row: {on: false, live: {rowing: false, spm: 0, speed: 0, pace: 0, at: -1e9}, spm: 0, speed: 0, pace: 0, watts: 0, dist: 0, strokeState: 0, catchAt: 0, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Rower'},
     demo: false, ride: null, seg: null, result: null,
@@ -595,6 +612,8 @@ const CARDIO = (() => {
   const bikeTarget = seg => Math.round(rpmFor(state.level.bike * seg.mult));
   function startRide(at){ state.ride = {t0: performance.now() - (at || 0) * 1000}; state.bike.d = state.row.d = 0; state.result = null; segSeen = -1; keepAwake(); SFX.play('start'); log('Test ride started'); }
   let segSeen = -1, segMult = 1, beeped = 9;
+  function pauseRide(on){ const R0 = state.ride; if(!R0 || !!R0.pAt === !!on) return; const now = performance.now();
+    if(on){ R0.pAt = now; SFX.play('down'); log('Ride paused'); } else { R0.pz = (R0.pz || 0) + now - R0.pAt; R0.pAt = 0; if(state.ward) wardrobe(false); SFX.play('up'); log('Ride resumed'); } }
   function stopRide(why){
     if(why === 'finished') SFX.play('fanfare');
     state.ride = null; state.seg = null; log('Test ride ' + (why || 'stopped'));
@@ -607,7 +626,7 @@ const CARDIO = (() => {
   }
   function rideTick(now){
     if(!state.ride){ state.seg = null; return; }
-    let t = (now - state.ride.t0) / 1000;
+    const R0 = state.ride; let t = ((R0.pAt || now) - R0.t0 - (R0.pz || 0)) / 1000;
     for(let i = 0; i < RIDE.length; i++){ if(t < RIDE[i].d){ state.seg = Object.assign({i, left: RIDE[i].d - t, next: RIDE[i + 1] || null}, RIDE[i]); return; } t -= RIDE[i].d; }
     stopRide('finished');
   }
@@ -639,7 +658,7 @@ const CARDIO = (() => {
   const WCOUNT = [8, 8, 25, 10, 10, 6, 6, 7, 12, 12, 16, 10];
   const kitOf = (code, d) => { const a = String(code || '').split('.'); if(a.length < 6 || a.length > 12 || !a.every((v, i) => /^\d{1,2}$/.test(v) && Number(v) < WCOUNT[i])) a.splice(0, a.length, ...d.split('.')); while(a.length < 12) a.push('0'); return a.map(Number); };
   let CAST = null;
-  function readCast(){ let c = {}; try{ c = JSON.parse(localStorage.getItem('pw.cfg') || '{}') || {}; }catch(e){}
+  function readCast(){ if(state.ward && CAST) return; let c = {}; try{ c = JSON.parse(localStorage.getItem('pw.cfg') || '{}') || {}; }catch(e){}
     const nm = (v, d) => typeof v === 'string' && v.trim() ? v.trim().slice(0, 14) : d;
     CAST = [{n: nm(c.p1, 'Michael'), k: kitOf(c.k1, '0.2.0.0.0.0.0.0.0.0.0.0')}, {n: nm(c.p2, 'Jenn'), k: kitOf(c.k2, '1.2.0.0.0.0.0.0.0.0.0.0')}]; }
   readCast(); addEventListener('storage', e => { if(e.key === 'pw.cfg') readCast(); });
@@ -648,6 +667,46 @@ const CARDIO = (() => {
     if(O.who === 'ai' || !O.who) return state.cast.solo; return l === 'bike' ? state.cast.bike : 1 - state.cast.bike; }
   const castLine = () => state.players === 1 ? 'Rider: ' + CAST[state.cast.solo].n : CAST[state.cast.bike].n + ' bike · ' + CAST[1 - state.cast.bike].n + ' row';
   function swapCast(){ if(state.players === 1) state.cast.solo = 1 - state.cast.solo; else state.cast.bike = 1 - state.cast.bike; save(); log('Riders: ' + castLine()); }
+
+  /* ---- the wardrobe: change outfits from the remote while the ride waits; saved back to the workout app ---- */
+  const KEYS = ['s','c','h','e','n','w','f','b','t','p','hs','hc'], KIT_ORDER = [0, 1, 10, 11, 8, 9, 2, 3, 4, 5, 6, 7];
+  const QUIP = {
+    h: ['', "Headband on. Game on.", "Cap on. Brain off. Let's go.", "Cosy head, strong legs.", "Royalty never skips leg day.", "Every rep is a party.",
+      "Cute and dangerous.", "Meow means one more rep.", "Cleared for takeoff.", "Today's special: abs.", "To Valhalla! After stretching.", "Abra-cardio!",
+      "Yeehaw! Giddy up, glutes.", "Fancy a spot of cardio?", "I am a cone. Go around.", "The duck is my coach now.", "Majestic. Slightly sweaty.",
+      "I never skip a rep. Honest.", "Hair by wind resistance.", "Take me to your squat rack.", "Hop to it!", "Arrr! Shiver me hamstrings.",
+      "Sunny side up, like me.", "Don't ask. It's stuck.", "Ho ho hold that plank."],
+    e: ['', "I can see my progress.", "Too cool to warm up.", "Indubitably swole.", "This workout is in 3D!", "I am the star here.", "I heart cardio. Sort of.",
+      "Arrr. Depth perception is overrated.", "I see everything. Twice.", "It's hip to be square."],
+    n: ['', "First place. Obviously.", "Sweat happens.", "Bling it on.", "Dressed up to sweat down.", "Scarf weather. Squat weather.", "Aloha, endorphins.",
+      "Business up top. Gym down below.", "Needs more cowbell.", "Verily, I doth lift."],
+    w: ['', "Sweatbands: 80% of fitness.", "Put 'em up!", "Gimme a B! Gimme a URPEE!", "Fresh out of the oven.", "Feeling a bit pinchy."],
+    f: ['', "I moustache you to squat.", "Honk if you love leg day.", "Game face: applied.", "Chewing counts as cardio.", "Santa has been doing squats."],
+    b: ['', "Faster than a speeding burpee.", "Wings: for extra lift.", "Is a jetpack cheating?", "Plié, then squat.", "Polly wants a protein shake.", "Don't let me float away."],
+    t: ["Classic tee. Classic me.", "Sun's out, guns out.", "Sleeves for the long haul.", "The abs needed some air.", "Hood up. Mood up.", "Stripes make you faster. Science.",
+      "Put me in, coach!", "Aloha, cardio!", "This looks like a job for... stretching.", "Don't touch. They're very real.", "Black tie. Sweaty tie.", "Knitted by Grandma. Worn with pride."],
+    p: ["Back in the shorts.", "Leg day? Leggings day.", "Comfy pants: engaged.", "Swish swish swish.", "Denim stretches. Mostly.", "Surf's up! So are the squats.",
+      "It's a kilt. A breezy one.", "Yodel-ay-hee-squat!", "Workout? I thought this was a nap.", "Grr. Fierce legs.", "Honk honk! Big pants, big gains.", "Hula counts as cardio."],
+    hs: ["Back to my usual do.", "Aerodynamic.", "Swish swish.", "Low maintenance. High reps.", "Spikes for speed.", "The bigger the hair, the closer to the stars.",
+      "Twice the bounce.", "Bun and done.", "Hair flip. Hair flip. Lunge.", "Sharp bob, sharp form.", "Did it myself. With a bowl.", "Business in front. Burpees in back.",
+      "One quiff, fifty squats.", "Buzzing with energy.", "Two buns. No regrets.", "Curls get the gains."],
+    hc: ["Natural. Mostly.", "Black, like my coffee.", "Brown and down to squat.", "Blondes bounce higher.", "Ginger snap!", "Silver fox. Golden glutes.",
+      "Pretty in pink. Pretty sweaty.", "Feeling blue? Nope, just my hair.", "Green means go!", "Purple reign."]
+  };
+  const TADA = ["Ta-da!", "New look. Who's this?", "Fashion emergency: resolved.", "I regret nothing."];
+  
+  function wardrobe(on){ if(!!state.ward === !!on) return; if(on && state.ride && !state.ride.pAt) pauseRide(true); state.ward = !!on; readCast();
+    document.body.classList.toggle('ward', state.ward); SFX.play(on ? 'sparkle' : 'click'); log(on ? 'Wardrobe open' : 'Wardrobe closed'); }
+  function saveKits(){ let c = {}; try{ c = JSON.parse(localStorage.getItem('pw.cfg') || '{}') || {}; }catch(e){}
+    c.k1 = CAST[0].k.join('.'); c.k2 = CAST[1].k.join('.'); try{ localStorage.setItem('pw.cfg', JSON.stringify(c)); localStorage.setItem('pw.dataT', JSON.stringify(Date.now())); }catch(e){} }   // newest wins: the workout app passes it on to its remote
+  const quipEl = [$('wq-0'), $('wq-1')], quipT = [0, 0];
+  function say(who, text){ if(!text) return; const el = quipEl[who]; el.textContent = text; el.classList.add('on'); clearTimeout(quipT[who]); quipT[who] = setTimeout(() => el.classList.remove('on'), 3200); }
+  function kitStep(who, slot, d){ const k = CAST[who].k, n = WCOUNT[slot]; k[slot] = ((k[slot] + d) % n + n) % n; saveKits(); SFX.play('sparkle');
+    const q = QUIP[KEYS[slot]]; say(who, q && q[k[slot]] ? q[k[slot]] : TADA[Math.floor(Math.random() * TADA.length)]); }
+  function kitSurprise(who){ let lock = ''; try{ lock = (JSON.parse(localStorage.getItem('pw.cfg') || '{}') || {})['l' + (who + 1)] || ''; }catch(e){}
+    const keep = new Set(String(lock).split('.').filter(Boolean).map(Number)), k = CAST[who].k;
+    for(let i = 0; i < 12; i++) if(!keep.has(i)) k[i] = i > 1 && Math.random() < 0.25 ? 0 : Math.floor(Math.random() * WCOUNT[i]);
+    saveKits(); SFX.play('fanfare'); say(who, TADA[Math.floor(Math.random() * TADA.length)]); }
 
   /* ---- simulated effort: the AI rival, and demo data standing in for a person ---- */
   function simEffort(L, now, isBike, mul, wobble){
@@ -703,10 +762,11 @@ const CARDIO = (() => {
     $('b-vbike').setAttribute('aria-pressed', String(state.view.bike === 'fp')); $('b-vrow').setAttribute('aria-pressed', String(state.view.row === 'fp'));
     const res = state.result && now < state.result.until ? state.result : null;
     $('seg').hidden = !s && !res;
-    if(s){ setT($('seg-name'), s.n + ' · ' + clock(Math.ceil(s.left))); setT($('seg-sub'), s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'); }
+    if(s && state.ride.pAt){ setT($('seg-name'), 'Paused · ' + clock(Math.ceil(s.left))); setT($('seg-sub'), 'Resume when you’re ready · Wardrobe on the remote'); }
+    else if(s){ setT($('seg-name'), s.n + ' · ' + clock(Math.ceil(s.left))); setT($('seg-sub'), s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'); }
     else if(res){ setT($('seg-name'), 'Finish'); setT($('seg-sub'), res.text); }
-    setT($('b-ride'), state.ride ? 'Stop test ride' : 'Start test ride');
-    hud.classList.toggle('quiet', !!state.ride && now - touchedAt > 7000 && $('snd').hidden && $('log').hidden && $('rmt').hidden);
+    setT($('b-ride'), state.ride ? 'Stop test ride' : 'Start test ride'); $('b-pause').hidden = !state.ride; setT($('b-pause'), state.ride && state.ride.pAt ? 'Resume' : 'Pause');
+    hud.classList.toggle('quiet', !!state.ride && !state.ride.pAt && !state.ward && now - touchedAt > 7000 && $('snd').hidden && $('log').hidden && $('rmt').hidden);
   }
   /* during a ride the buttons fade after a few seconds, so nothing sits over the picture on the projector; a tap anywhere brings them back */
   const hud = document.querySelector('.hud'); let touchedAt = performance.now(), hush = 0;
@@ -725,6 +785,9 @@ const CARDIO = (() => {
   const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   $('b-players').addEventListener('click', () => { state.players = state.players === 1 ? 2 : 1; save(); log('Players: ' + state.players); });
   $('b-cast').addEventListener('click', swapCast);
+  $('b-pause').addEventListener('click', () => pauseRide(!state.ride.pAt));
+  $('b-ward').addEventListener('click', () => wardrobe(!state.ward)); $('wd-done').addEventListener('click', () => wardrobe(false));
+  [0, 1].forEach(w => $('wd-s' + w).addEventListener('click', () => kitSurprise(w)));
   $('b-rival').addEventListener('click', () => { state.rival = cycle(Object.keys(RIVAL), state.rival); save(); log('AI rival: ' + state.rival); });
   $('b-vbike').addEventListener('click', () => { state.view.bike = state.view.bike === 'fp' ? 'chase' : 'fp'; save(); });
   $('b-vrow').addEventListener('click', () => { state.view.row = state.view.row === 'fp' ? 'chase' : 'fp'; save(); });
@@ -750,7 +813,8 @@ const CARDIO = (() => {
     const A = 'abcdefghjkmnpqrstuvwxyz23456789', roomOf = s => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
     const LS = {get: k => { try{ return localStorage.getItem(k); }catch(e){ return null; } }, set: (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} }};
     const parse = k => { try{ return JSON.parse(LS.get(k) || 'null'); }catch(e){ return LS.get(k); } };
-    let room = roomOf(parse('pw.room')); if(room.length < 4) room = roomOf(LS.get('cardio.room'));
+    const hm = /[#&]room=([^&]+)/.exec(location.hash || ''); let room = hm ? roomOf(hm[1]) : '';   /* the workout app passes its code in the address */
+    if(room.length < 4) room = roomOf(parse('pw.room')); if(room.length < 4) room = roomOf(LS.get('cardio.room'));
     if(room.length < 4){ const r = new Uint8Array(10); try{ crypto.getRandomValues(r); }catch(e){ for(let i = 0; i < 10; i++) r[i] = Math.random() * 256 | 0; } room = Array.from(r, (b, i) => (i === 5 ? '-' : '') + A[b % A.length]).join(''); }
     LS.set('cardio.room', room); if(roomOf(parse('pw.room')).length < 4) LS.set('pw.room', JSON.stringify(room));   /* a fresh phone: the workout app takes this code too */
     const base = 'pwk1/' + room + '/cardio/', SID = Math.random().toString(36).slice(2, 10), urls = window.__BROKERS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
@@ -884,7 +948,7 @@ const CARDIO = (() => {
     const B = state.bike, R = state.row, s = state.seg, now = performance.now(), res = state.result && now < state.result.until ? state.result.text : '';
     const ev = $('evt'), showEv = ev.classList.contains('show');
     const bt = s && B.who ? bikeTarget(s) : null, rt = s && R.who ? s.spm : null;
-    return {ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
+    return {ward: !!state.ward, paused: !!(state.ride && state.ride.pAt), kits: CAST.map(c => c.k.slice()), who: CAST.map(c => c.n), ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
       players: state.players, rival: state.rival, cast: castLine(), names: [castOf('bike') >= 0 ? CAST[castOf('bike')].n : '', castOf('row') >= 0 ? CAST[castOf('row')].n : ''], rivals: Object.keys(RIVAL), lv: LEVELS, level: state.level, view: state.view, demo: !!state.demo,
       gap: $('gap').textContent, threat: txt('threat'), hot: $('threat').dataset.hot === '1', evt: showEv ? [ev.children[0].textContent, ev.children[1].textContent] : null,
       b: {who: B.who, on: !!B.on, st: $('bk-st').textContent, c: Math.round(B.rpm), k: Math.round(B.kmh), w: Math.round(B.w), tg: bt, p: verdict(B.rpm, bt, 4)},
@@ -903,6 +967,10 @@ const CARDIO = (() => {
       case 'view': if((m.m === 'bike' || m.m === 'row') && (m.v === 'fp' || m.v === 'chase')){ state.view[m.m] = m.v; save(); } break;
       case 'demo': $('b-demo').click(); break;
       case 'cast': swapCast(); break;
+      case 'pause': pauseRide(m.on !== false && !(state.ride && state.ride.pAt && m.on == null)); break;
+      case 'ward': wardrobe(m.on !== false); break;
+      case 'kit': if((m.w === 0 || m.w === 1) && Number.isInteger(m.s) && m.s >= 0 && m.s < 12 && (m.d === 1 || m.d === -1)){ if(!state.ward) wardrobe(true); kitStep(m.w, m.s, m.d); } break;
+      case 'surprise': if(m.w === 0 || m.w === 1){ if(!state.ward) wardrobe(true); kitSurprise(m.w); } break;
       case 'mu': if(m.a === 'toggle') MUSIC.toggle(); else if(m.a === 'next') MUSIC.step(1); else if(m.a === 'prev') MUSIC.step(-1); else if(m.a === 'vol' && (m.d === 10 || m.d === -10)) MUSIC.setVol(m.d);
         else if(m.a === 'shuf') MUSIC.setShuf(!MUSIC.info.sh); else if(m.a === 'pl' && typeof m.id === 'string') MUSIC.plPlay(m.id); break;
       case 'fx': if(m.a === 'on'){ SFX.setOn(!SFX.on); fxPaint(); } else if(m.a === 'vol' && (m.d === 10 || m.d === -10)){ SFX.setVol(SFX.vol + m.d / 100); fxPaint(); } break;
@@ -920,7 +988,7 @@ const CARDIO = (() => {
   if(q.get('players') === '1' || q.get('players') === '2') state.players = Number(q.get('players'));
   if(q.get('view')){ const v = q.get('view'); state.view.bike = /b/.test(v) ? 'fp' : 'chase'; state.view.row = /r/.test(v) ? 'fp' : 'chase'; }
   if(q.get('demo')){ state.demo = true; $('b-demo').setAttribute('aria-pressed', 'true'); startRide(Number(q.get('at')) || 0); }
-  return {state, log, RIDE, effortSpeed, rpmFor, sfx: SFX, music: MUSIC, link: LINK, castOf, cast: () => CAST, swapCast};
+  return {state, log, RIDE, effortSpeed, rpmFor, sfx: SFX, music: MUSIC, link: LINK, castOf, cast: () => CAST, swapCast, wardrobe, kitStep, kitSurprise, pauseRide};
 })();
 </script>
 <script type="module">
@@ -1586,6 +1654,129 @@ function world(T){
     }
   }
 
+
+  /* ---------- the wardrobe: a dressing room with a big mirror, the two of you trying things on ----------
+     A fake mirror: the room carries on behind the glass, and a second copy of each person stands there, mirrored (the group is
+     scaled -1 in depth), striking the same pose. The camera stands behind you, so you see your backs and, in the glass, your fronts. */
+  const ROOM = (() => {
+    let built = false, scene, cam, figs = [], refl, sparks, sparkG, bulbs = [], t0 = 0, burst = [0, 0];
+    const POSES = ['hips', 'flex', 'wave', 'pose', 'kiss', 'point'];
+    const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+    const V3 = (x, y, z) => new T.Vector3(x, y, z);
+    function stander(parent, x, who){
+      const g = new T.Group(); g.position.set(x, 0, 1.15); parent.add(g);
+      const torso = new T.Mesh(CYL, own('#ffffff')); torso.userData.th = 0.3; torso.castShadow = true; g.add(torso);
+      const hips = mesh(SPH, smoothM(0x232b3d), g, 0, 0, 0, 0.17, 0.13, 0.15);
+      const head = mesh(SPH, smoothM(SKIN), g, 0, 0, 0, 0.12);
+      const up = [0, 1].map(() => limb(g, SKIN, 0.075)), fore = [0, 1].map(() => limb(g, SKIN, 0.065));
+      const hands = [0, 1].map(() => mesh(SPH, smoothM(0x222222), g, 0, 0, 0, 0.045));
+      const legs = [0, 1].map(() => [limb(g, 0x232b3d, 0.12), limb(g, SKIN, 0.095), mesh(BOX, smoothM(0x222222), g, 0, 0, 0, 0.1, 0.07, 0.24)]);
+      const r = makeRig(g, {jersey: torso.material, torso, head, plain: [], arms: up.concat(fore), hands, legs, hips});
+      r.P = {torso, hips, head, up, fore, hands, legs}; r.who = -2; r.fig = who; r.sig = ''; r.ht = [V3(-0.2, 1.0, 0), V3(0.2, 1.0, 0)]; r.pose = 'hips'; r.poseAt = 0; r.twirl = -9;
+      return r;
+    }
+    function build(){
+      built = true; scene = new T.Scene(); scene.background = new T.Color('#2a1a22'); scene.fog = new T.Fog('#2a1a22', 9, 16);
+      cam = new T.PerspectiveCamera(46, 16 / 9, 0.05, 60);
+      scene.add(new T.HemisphereLight('#fff1e0', '#5a3a2a', 0.9));
+      const key = new T.DirectionalLight('#fff4e6', 1.4); key.position.set(2.5, 5, 4); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+      Object.assign(key.shadow.camera, {left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 14}); scene.add(key);
+      const warm = new T.PointLight('#ffd7a0', 2.2, 7, 1.6); warm.position.set(0, 2.9, 0.6); scene.add(warm);
+      // the room on this side of the glass, and its copy beyond it
+      refl = new T.Group(); refl.scale.z = -1; scene.add(refl);
+      const W = 6.4, D = 5.5;
+      const floorTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d'); for(let i = 0; i < 8; i++){ x.fillStyle = i % 2 ? '#9a6440' : '#ab7350'; x.fillRect(0, i * 32, 256, 32); x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect((i * 71) % 256, i * 32, 2, 32); } const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(3, 6); return tx; })();
+      const floor = new T.Mesh(new T.PlaneGeometry(W, D * 2), new T.MeshStandardMaterial({map: floorTex, roughness: 0.55})); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+      const wallM = new T.MeshStandardMaterial({color: '#f1e2d3', roughness: 0.9}), H = 3.4;
+      const side = (par) => { for(const s of [-1, 1]){ const w = new T.Mesh(new T.PlaneGeometry(D, H), wallM); w.position.set(s * W / 2, H / 2, D / 2); w.rotation.y = -s * Math.PI / 2; par.add(w);
+          const cur = part(par, 'cy', '#7a1f3d', s * (W / 2 - 0.25), H / 2, 1.3, 0.22, H, 0.4); cur.receiveShadow = true; part(par, 'cy', '#d9a93a', s * (W / 2 - 0.25), 2.0, 1.3, 0.24, 0.06, 0.42); }
+        const rug = new T.Mesh(new T.PlaneGeometry(2.2, 3.2), new T.MeshStandardMaterial({color: '#b3203c', roughness: 0.95})); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.006, 1.8); rug.receiveShadow = true; par.add(rug);
+        for(const s of [-1, 1]){ part(par, 'cy', '#3a2a22', s * 2.6, 0.35, 0.55, 0.26, 0.7, 0.26); part(par, 's', '#3f8f4a', s * 2.6, 1.0, 0.55, 0.4, 0.52, 0.4); part(par, 's', '#5aa95c', s * 2.5, 1.3, 0.45, 0.28); } };
+      side(scene); side(refl);
+      // the back wall beyond the glass (the wall behind the camera, seen in the mirror)
+      const back = new T.Mesh(new T.PlaneGeometry(W, H), wallM); back.position.set(0, H / 2, D); back.rotation.y = Math.PI; refl.add(back);
+      // the wall with the mirror in it
+      const MW = 3.4, MH = 2.5, MB = 0.12, wm = new T.MeshStandardMaterial({color: '#e9d4c2', roughness: 0.9});
+      for(const [x, y, w, h] of [[-(MW / 2 + (W / 2 - MW / 2) / 2), H / 2, W / 2 - MW / 2, H], [(MW / 2 + (W / 2 - MW / 2) / 2), H / 2, W / 2 - MW / 2, H], [0, MB / 2, MW, MB], [0, (H + MB + MH) / 2, MW, H - MB - MH]]){ const p = new T.Mesh(new T.BoxGeometry(w, h, 0.08), wm); p.position.set(x, y, -0.04); scene.add(p); }
+      // a gold frame and vanity bulbs
+      const gold = {metalness: 0.75, roughness: 0.28};
+      for(const [x, y, w, h] of [[0, MB - 0.04, MW + 0.3, 0.12], [0, MB + MH + 0.04, MW + 0.3, 0.12], [-MW / 2 - 0.07, MB + MH / 2, 0.14, MH + 0.2], [MW / 2 + 0.07, MB + MH / 2, 0.14, MH + 0.2]]) part(scene, 'box', '#d9a93a', x, y, 0.02, w, h, 0.1, 0, 0, 0, gold);
+      for(const s of [-1, 1]) for(const y of [0, 1]) part(scene, 's', '#e8bd52', s * (MW / 2 + 0.07), MB + y * MH, 0.06, 0.13, 0.13, 0.13, 0, 0, 0, gold);
+      part(scene, 's', '#e8bd52', 0, MB + MH + 0.2, 0.04, 0.36, 0.22, 0.1, 0, 0, 0, gold); part(scene, 'heart', '#ff5379', 0, MB + MH + 0.22, 0.12, 0.12, 0.12, 0.2);
+      for(let i = 0; i < 9; i++){ const b = part(scene, 's', '#fff6d8', -MW / 2 + 0.2 + i * (MW - 0.4) / 8, MB + MH + 0.13, 0.12, 0.07, 0.07, 0.07, 0, 0, 0, {emissive: '#ffe2a0', emissiveIntensity: 1.6}); bulbs.push(b); }
+      for(const s of [-1, 1]) for(let i = 0; i < 5; i++){ const b = part(scene, 's', '#fff6d8', s * (MW / 2 + 0.2), MB + 0.35 + i * (MH - 0.7) / 4, 0.1, 0.065, 0.065, 0.065, 0, 0, 0, {emissive: '#ffe2a0', emissiveIntensity: 1.6}); bulbs.push(b); }
+      // the glass: a faint tint and a couple of streaks of shine
+      const glass = new T.Mesh(new T.PlaneGeometry(MW, MH), new T.MeshStandardMaterial({color: '#cfe6ff', transparent: true, opacity: 0.07, roughness: 0.05, metalness: 0.2, depthWrite: false})); glass.position.set(0, MB + MH / 2, 0.001); scene.add(glass);
+      for(const [x, w] of [[-0.9, 0.18], [-0.55, 0.07], [0.85, 0.12]]){ const s = new T.Mesh(new T.PlaneGeometry(w, MH * 1.3), new T.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: 0.06, depthWrite: false})); s.position.set(x, MB + MH / 2, 0.004); s.rotation.z = 0.5; scene.add(s); }
+      // the two of you, and the two of you in the mirror
+      figs = [stander(scene, -0.85, 0), stander(scene, 0.85, 1), stander(refl, -0.85, 0), stander(refl, 0.85, 1)];   // apart, so each reflection shows in the gap between you
+      // sparkles
+      const N = 90, pos = new Float32Array(N * 3); sparkG = new T.BufferGeometry(); sparkG.setAttribute('position', new T.BufferAttribute(pos, 3));
+      sparks = new T.Points(sparkG, new T.PointsMaterial({color: '#fff1b0', size: 0.05, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false})); scene.add(sparks);
+      sparks.userData.p = Array.from({length: N}, () => ({x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0, life: 0}));
+    }
+    // two-bone arm: the elbow bends toward a pole
+    const tA = V3(0, 0, 0), tB = V3(0, 0, 0), tD = V3(0, 0, 0), tP = V3(0, 0, 0), tE = V3(0, 0, 0);
+    function arm(up, fore, hand, sh, target, pole){
+      tD.subVectors(target, sh); const reach = 0.58, d = Math.min(tD.length(), reach); tD.normalize(); tB.copy(sh).addScaledVector(tD, d);
+      const a = (0.3 * 0.3 - 0.29 * 0.29 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, 0.09 - a * a));
+      tP.copy(pole).addScaledVector(tD, -pole.dot(tD)).normalize(); tE.copy(sh).addScaledVector(tD, a).addScaledVector(tP, h);
+      put(up, sh.x, sh.y, sh.z, tE.x, tE.y, tE.z); put(fore, tE.x, tE.y, tE.z, tB.x, tB.y, tB.z); hand.position.copy(tB);
+    }
+    const goal = [V3(0, 0, 0), V3(0, 0, 0)], poles = [V3(0, 0, 0), V3(0, 0, 0)], shv = V3(0, 0, 0);
+    function strike(r, t, dt){
+      const P = r.P, s0 = r.fig ? 1 : -1, ph = t * 1.3 + r.fig * 2;
+      if(t - r.poseAt > 4.2 + r.fig * 0.7){ r.poseAt = t; let n; do n = POSES[Math.floor(Math.random() * POSES.length)]; while(n === r.pose); r.pose = n; }
+      const tw = (t - r.twirl) / 1.4, spin = tw >= 0 && tw < 1;
+      r.g.rotation.y = spin ? ease(tw) * Math.PI * 2 : Math.sin(ph * 0.6) * (r.pose === 'hips' ? 0.35 : 0.12);
+      const sway = Math.sin(ph * 1.2) * 0.025, bob = spin ? Math.sin(tw * Math.PI) * 0.06 : 0, hy = 0.98 + bob, hx = sway * 0.6, sy = hy + 0.55, sx = sway, sz = 0.03;
+      put(P.torso, hx, hy + 0.04, 0, sx, sy, sz); P.hips.position.set(hx, hy, 0); P.head.position.set(sx * 1.1, sy + 0.2, sz - 0.01);
+      [-1, 1].forEach((s, i) => { const fz = s === s0 ? -0.06 : 0.05, fx = s * 0.13, fy = 0.06, hipx = hx + s * 0.1, k = knee(hy, 0, fy, fz, 0.46, 0.48, -1);
+        put(P.legs[i][0], hipx, hy, 0, fx, k[0], k[1]); put(P.legs[i][1], fx, k[0], k[1], fx, fy, fz); P.legs[i][2].position.set(fx, 0.035, fz - 0.05); });
+      // where the hands want to be, for this pose
+      const pose = spin ? 'twirl' : r.pose;
+      [-1, 1].forEach((s, i) => {
+        const lead = s === -s0, wav = Math.sin(t * 9) * 0.08;
+        let g = [s * 0.21, hy + 0.08, 0.02], p = [s, -0.1, 0.45];   // hand on the hip, elbow out
+        if(pose === 'twirl'){ g = [s * 0.62, sy - 0.05, 0]; p = [0, -1, 0]; }
+        else if(pose === 'flex'){ g = [s * 0.3, sy + 0.25, -0.05]; p = [s, -0.7, 0]; }
+        else if(pose === 'wave' && lead){ g = [s * 0.34 + wav, sy + 0.38, -0.12]; p = [s, -0.4, 0]; }
+        else if(pose === 'pose' && lead){ g = [s * 0.06, sy + 0.32, 0.1]; p = [s, 0.4, 0]; }
+        else if(pose === 'kiss' && lead){ const q = (t * 0.6) % 1; g = q < 0.5 ? [s * 0.05, sy + 0.17, -0.2] : [s * 0.5, sy + 0.2, -0.45]; p = [s, -0.6, 0]; }
+        else if(pose === 'point' && lead){ g = [s * 0.18, sy + 0.05, -0.6]; p = [s, -0.8, 0]; }
+        goal[i].set(...g); poles[i].set(...p).normalize();
+        r.ht[i].lerp(goal[i], Math.min(1, dt * 7));
+        shv.set(sx + s * 0.17, sy - 0.05, sz); arm(P.up[i], P.fore[i], P.hands[i], shv, r.ht[i], poles[i]);
+      });
+      anchorRig(r, P.head, [sx, sy, sz], [hx, hy, 0], P.torso.quaternion, P.hands.map(m => m.position));
+    }
+    function open(){ if(!built) build(); t0 = clock; figs.forEach(r => { r.poseAt = clock - Math.random() * 3; }); }
+    function frame(dt, w, h){
+      const t = clock, cast = CARDIO.cast ? CARDIO.cast() : null;
+      figs.forEach((r, i) => {
+        const who = r.fig, me = cast && cast[who], sig = me ? me.k.join('.') + me.n : '';
+        if(sig !== r.sig){ const first = !r.sig; r.sig = sig; try{ dressRig(r, me ? who : -1, me && me.k, me && me.n, false); }catch(err){ CARDIO.log('Wardrobe outfit error: ' + err.message); } if(i >= 2) r.tag.visible = false; if(!first && i < 2){ r.twirl = t; burst[who] = t; } }
+        if(i >= 2){ const o = figs[i - 2]; r.twirl = o.twirl; r.pose = o.pose; r.poseAt = o.poseAt; r.ht.forEach((v, k) => v.copy(o.ht[k])); }   // the reflection copies its person
+        strike(r, t, dt);
+        for(const fn of r.anim){ try{ fn(t, 0); }catch(e){} }
+        r.tag.position.y += 0.08;
+      });
+      // sparkles: a gentle drift, and a shower round whoever just changed
+      const ps = sparks.userData.p, pa = sparkG.attributes.position;
+      ps.forEach((p, k) => {
+        if(p.life <= 0){ const who = k % 2, hot = t - burst[who] < 0.9; if(hot || Math.random() < dt * 0.8){ p.x = (who ? 0.85 : -0.85) + (Math.random() - 0.5) * (hot ? 0.8 : 2.5); p.y = hot ? 0.3 + Math.random() * 1.8 : 2.6; p.z = 1.15 + (Math.random() - 0.5) * 0.8; p.vx = (Math.random() - 0.5) * 0.3; p.vy = hot ? 0.4 + Math.random() * 0.6 : -0.15; p.vz = (Math.random() - 0.5) * 0.3; p.life = hot ? 1.2 : 3; } }
+        p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; pa.setXYZ(k, p.x, p.life > 0 ? p.y : -9, p.z);
+      }); pa.needsUpdate = true; sparks.material.size = 0.035 + 0.02 * Math.sin(t * 7);
+      bulbs.forEach((b, k) => { b.material.emissiveIntensity = 1.3 + 0.4 * Math.sin(t * 3 + k * 0.7); });
+      // the camera: behind your shoulders, drifting slowly
+      const u = ease((t - t0) / 2.2), back = (h > w ? 6.4 : 3.9) + (1 - u) * 1.6;   // straight behind the two of you: the mirror shows each of you in the gap between
+      cam.position.set(Math.sin(t * 0.16) * 0.3, 1.6 + (1 - u) * 0.5, 1.15 + back); cam.lookAt(0, 1.3, -1.2);
+      cam.aspect = w / h; cam.fov = h > w ? 62 : 46; cam.updateProjectionMatrix();
+      R.setScissorTest(false); R.setViewport(0, 0, w, h); R.setClearColor(0x2a1a22); R.clear(); R.render(scene, cam); R.setScissorTest(true);
+    }
+    return {open, frame};
+  })();
+
   /* ---------- animals: every moving part is one mesh, sculpted from rounded pieces and painted by vertex ---------- */
   const fur = new T.MeshStandardMaterial({vertexColors: true, roughness: 0.9});
   const hide = new T.MeshStandardMaterial({vertexColors: true, roughness: 0.5});
@@ -2151,7 +2342,7 @@ function world(T){
     let r = rnd() * list.reduce((s, e) => s + e[1], 0);
     for(const [k, w] of list){ r -= w; if(r <= 0){ if(k === 'wolves' || k === 'croc'){ if(!EV.chase(k)) EV.birds(); } else EV[k](); return; } }
   }
-  let nextFree = 12, lastSeg = -1, lastT0 = null, intro0 = -99;
+  let nextFree = 12, lastSeg = -1, lastT0 = null, intro0 = -99, wardOn = false;
   // build the animals a little at a time after the page starts, so the first of each kind does not cause a stutter
   { const warm = [['deer-buck', () => A.deer('buck')], ['deer-doe', () => A.deer('doe')], ['deer-fawn', () => A.deer('fawn')], ['fox', A.fox], ['hen', () => A.duck(false)], ['duckling', () => A.duck(true)], ['duckling', () => A.duck(true)], ['duckling', () => A.duck(true)], ['duckling', () => A.duck(true)], ['duckling', () => A.duck(true)],
       ['wolf', A.wolf], ['wolf', A.wolf], ['wolf', A.wolf], ['croc', A.croc], ['bear', A.bear], ['serpent', A.serpent], ['dragon', A.dragon], ['geese', A.geese], ['fish', A.fish]];
@@ -2178,6 +2369,9 @@ function world(T){
     // auto quality: drop resolution, then shadows, if the phone struggles
     slow = slow * 0.97 + (dt > 0.036 ? 1 : 0) * 0.03;
     if(slow > 0.6 && quality > 0 && tAll > 6){ quality--; slow = 0; if(quality === 1){ pixelRatio = 1; R.setPixelRatio(1); } else { R.shadowMap.enabled = false; scene.traverse(o => { if(o.material) o.material.needsUpdate = true; }); } CARDIO.log('Graphics: quality lowered to ' + quality + ' for smoother frames'); }
+    // the wardrobe takes over the screen while it is open; the ride waits behind it
+    if(S.ward){ if(!wardOn){ wardOn = true; ROOM.open(); sfx.wind(0); sfx.rain(0); } const w = cv.clientWidth, h = cv.clientHeight; if(cv.width !== Math.round(w * R.getPixelRatio()) || cv.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false); ROOM.frame(dt, w, h); return; }
+    wardOn = false;
 
     // where each lane is along the route
     for(const l of ['bike', 'row']) if(S[l].who) lanes[l].p += S[l].v * dt;
