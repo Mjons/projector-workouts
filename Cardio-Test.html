@@ -1380,11 +1380,12 @@ function world(T){
   const RB = makeRig(bike, {jersey: bJersey, torso: bTorso, head: bHead, plain: [bHelm, bGlass], arms: bArms, hands: bHands, legs: bLegs, hips: bHips});
   const rHands = [-1, 1].map(() => mesh(SPH, smoothM(SKIN), boat, 0, 0, 0, 0.045));
   const RW = makeRig(boat, {jersey: rJersey, torso: rTorso, head: rHead, plain: [rCap], arms: rArms, hands: rHands, legs: rLegs, hips: null});
-  [RB.hd, RB.nk, RB.hp, RB.free, RB.tag].forEach(m => bOwn.push(m));   // your own first-person view: no head or back in the way, the hands stay
+  [RB.hd, RB.nk, RB.hp, RB.free, RB.tag].forEach(m => bOwn.push(m));
+  const rOwn = [rTorso, rHead, rCap, RW.hd, RW.nk, RW.hp, RW.free, RW.tag];   // the same in the boat   // your own first-person view: no head or back in the way, the hands stay
   function nameTag(r, text, col){
     const x = r.nameCv.getContext('2d'); x.clearRect(0, 0, 256, 64); r.tag.visible = !!text; if(!text) return;
     x.font = '800 34px "Barlow Condensed", "Arial Narrow", sans-serif'; const w = Math.min(240, x.measureText(text).width + 34);
-    x.fillStyle = 'rgba(11,18,32,0.72)'; x.beginPath(); x.roundRect(128 - w / 2, 8, w, 48, 24); x.fill(); x.fillStyle = col; x.fillRect(128 - w / 2 + 18, 50, w - 36, 3);
+    x.fillStyle = 'rgba(11,18,32,0.72)'; x.beginPath(); if(x.roundRect) x.roundRect(128 - w / 2, 8, w, 48, 24); else x.rect(128 - w / 2, 8, w, 48); x.fill(); x.fillStyle = col; x.fillRect(128 - w / 2 + 18, 50, w - 36, 3);
     x.fillStyle = '#f4f0e6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text.toUpperCase(), 128, 31); r.nameTex.needsUpdate = true;
   }
 
@@ -1531,8 +1532,8 @@ function world(T){
     for(const [r, l] of [[RB, 'bike'], [RW, 'row']]){
       const L = S[l], person = CARDIO.castOf ? CARDIO.castOf(l) : -1, cast = CARDIO.cast ? CARDIO.cast() : null, me = person >= 0 && cast ? cast[person] : null;
       const sig = person + '|' + (me ? me.k.join('.') + me.n : '') + '|' + (L.who === 'ai');
-      if(sig !== r.sig){ r.sig = sig; try{ dressRig(r, me ? person : -1, me && me.k, me && me.n, L.who === 'ai'); }catch(err){ CARDIO.log('Outfit error: ' + err.message); } }
-      for(const fn of r.anim) fn(t, L.v);
+      if(sig !== r.sig){ r.sig = sig; try{ dressRig(r, me ? person : -1, me && me.k, me && me.n, L.who === 'ai'); }catch(err){ CARDIO.log('Outfit error: ' + err.message); try{ dressRig(r, -1, null, '', L.who === 'ai'); }catch(e2){} } }
+      for(const fn of r.anim){ try{ fn(t, L.v); }catch(err){ r.anim = []; CARDIO.log('Outfit motion error: ' + err.message); break; } }
     }
   }
 
@@ -2195,25 +2196,25 @@ function world(T){
       const cam = cams[i]; cam.aspect = vw / vh;
       const own = v.kind === 'fp' ? v.lane : v.lanes.length === 1 ? v.lanes[0] : null;
       const P = own ? lanes[own].p : (v.lanes.length ? v.lanes.reduce((s, l) => s + lanes[l].p, 0) / v.lanes.length : lanes.bike.p);
-      const relOf = l => { const r = lanes[l].p - P; return own ? r : clamp(r, -4, 4); };
-      bike.visible = !!B.who && Math.abs(relOf('bike')) < 400; boat.visible = !!W.who && Math.abs(relOf('row')) < 400;
+      const relOf = l => { const r = lanes[l].p - P; return own ? (l === own ? r : clamp(r, -0.6, 9)) : clamp(r, -2.5, 2.5); };   // the other rider stays in the picture: a little behind or up ahead
+      bike.visible = !!B.who; boat.visible = !!W.who;
       const surge = phase < 0.38 ? Math.sin(phase / 0.38 * Math.PI) * 0.22 : 0;
       bike.position.set(ROADX, 0, RZ - relOf('bike')); boat.position.set(RIVX, Math.sin(phase * Math.PI * 2) * 0.015, RZ - relOf('row') - surge);
       const spd = own ? S[own].v : both ? (B.v + W.v) / 2 : B.who ? B.v : W.v;
       layoutKinds(P); layoutProps(P, clock); layoutClouds(P, clock); layoutActors(P); layoutStreaks(P, spd); pools.forEach(p => p.place(P));
       groundU.uP.value = P; rTex.offset.y = (P / TILE) % 1; water.uniforms.uPm.value = P % 628.3185;
       water.uniforms.uBoat.value.set(RIVX, boat.position.z); water.uniforms.uWake.value = W.who ? clamp(W.v / 5, 0, 1) : 0;
-      bOwn.forEach(m => { m.visible = !(v.kind === 'fp' && v.lane === 'bike') && !m.userData.off; });
+      bOwn.forEach(m => { m.visible = !(v.kind === 'fp' && v.lane === 'bike') && !m.userData.off; }); rOwn.forEach(m => { m.visible = !(v.kind === 'fp' && v.lane === 'row') && !m.userData.off; });
       const k2 = clamp((spd - 5) / 13, 0, 1);
       if(v.kind === 'fp' && v.lane === 'bike'){
         const bob = Math.sin(ang * 2) * 0.015;
-        cam.position.set(ROADX, 1.72 + bob, bike.position.z - 0.32); cam.lookAt(ROADX, 1.05, bike.position.z - 24); cam.rotation.z += Math.sin(ang) * 0.008;
+        cam.position.set(ROADX, 1.95 + bob, bike.position.z + 0.4); cam.lookAt(ROADX, -1.15, bike.position.z - 12); cam.rotation.z += Math.sin(ang) * 0.008;
         fovs[i] = lerp(fovs[i], 72 + k2 * 16, dt * 2);
       } else if(v.kind === 'fp'){
-        cam.position.set(RIVX, 1.0, boat.position.z - 3.1); cam.lookAt(RIVX, 0.55, boat.position.z - 40); cam.rotation.z += Math.sin(phase * Math.PI * 2) * 0.006;
+        cam.position.set(RIVX, 1.42, boat.position.z + 0.12); cam.lookAt(RIVX, 0.05, boat.position.z - 14); cam.rotation.z += Math.sin(phase * Math.PI * 2) * 0.006;
         fovs[i] = lerp(fovs[i], 74 + k2 * 14, dt * 2);
       } else {
-        const solo = v.lanes.length === 1, cx = !v.lanes.length || both && !solo ? 1.6 : (solo ? v.lanes[0] : B.who ? 'bike' : 'row') === 'bike' ? ROADX + 0.9 : RIVX - 1.4;
+        const solo = v.lanes.length === 1, cx = !v.lanes.length || both && !solo ? 1.6 : (solo ? v.lanes[0] : B.who ? 'bike' : 'row') === 'bike' ? ROADX + (both ? 2.4 : 0.9) : RIVX - (both ? 2.9 : 1.4);   // with a rival on the other lane, lean toward the middle so both fit
         const fz = solo ? (v.lanes[0] === 'bike' ? bike : boat).position.z : RZ;
         const tgtX = cam.userData.x == null ? cx : lerp(cam.userData.x, cx, Math.min(1, dt * 2)); cam.userData.x = tgtX;
         const chasing = running.filter(r => r.chase && !r.over && (v.lanes.includes(r.lane))), want = chasing.length ? clamp(Math.max(...chasing.map(r => r.gap)) + 8, 9.5, 30) : 9.5;
