@@ -44,6 +44,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .bar button.pri{background:var(--amber);color:var(--ink);border-color:transparent}
 .bar button[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
 .bar button:disabled{opacity:.45;cursor:default}
+.lvl{justify-self:start;min-height:34px;padding:0 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line);font:700 .85rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.card.row .lvl{justify-self:end}
+.card h2 i[data-s="ai"]{color:#b9a6ff}
 .note{margin:0;text-align:center;font:500 .86rem/1.3 var(--body);color:var(--muted);text-shadow:0 1px 6px #000}
 #log{position:fixed;top:0;right:0;bottom:0;width:min(94vw,520px);display:grid;grid-template-rows:auto 1fr;gap:8px;padding:14px;background:color-mix(in srgb,var(--ink) 94%,transparent);border-left:1px solid var(--line);z-index:5}
 #log header{display:flex;gap:8px;align-items:center;justify-content:space-between}
@@ -68,12 +71,14 @@ button{font:inherit;color:inherit;cursor:pointer}
       <div class="big"><span id="bk-rpm">0</span><small>rpm</small></div>
       <div class="tgt" id="bk-tgt" hidden>Target <b id="bk-tn"></b><u id="bk-tp"></u></div>
       <div class="sub" id="bk-sub">Spin the pedals to wake the sensor, then connect.</div>
+      <button class="lvl" id="bk-lvl"></button>
     </section>
     <section class="card row" aria-label="Rower">
       <h2>Rower <i id="rw-st" data-s="off">not connected</i></h2>
       <div class="big"><span id="rw-spm">0</span><small>strokes/min</small></div>
       <div class="tgt" id="rw-tgt" hidden>Target <b id="rw-tn"></b><u id="rw-tp"></u></div>
       <div class="sub" id="rw-sub">On the monitor, open the Connect screen, then connect.</div>
+      <button class="lvl" id="rw-lvl"></button>
     </section>
   </div>
   <div>
@@ -81,6 +86,8 @@ button{font:inherit;color:inherit;cursor:pointer}
       <button id="b-bike">Connect bike sensor</button>
       <button id="b-row">Connect rower</button>
       <button id="b-ride" class="pri">Start test ride</button>
+      <button id="b-players"></button>
+      <button id="b-rival"></button>
       <button id="b-demo" aria-pressed="false">Demo data</button>
       <button id="b-log" aria-pressed="false">Log</button>
     </div>
@@ -151,9 +158,12 @@ const CARDIO = (() => {
   'use strict';
   const $ = id => document.getElementById(id);
   const state = {
-    bike: {on: false, rpm: 0, watts: null, name: ''},
-    row: {on: false, spm: 0, speed: 0, pace: 0, watts: 0, dist: 0, strokeState: 0, catchAt: 0, name: ''},
-    demo: false, ride: null, seg: null
+    // who: 'you' (a connected machine), 'ai' (the rival), 'demo' (simulated) or '' (empty lane).
+    // w: effort in watts. v: world speed in m/s. d: metres covered in the world since the ride began.
+    bike: {on: false, rpm: 0, watts: null, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Bike'},
+    row: {on: false, rowing: false, spm: 0, speed: 0, pace: 0, watts: 0, dist: 0, strokeState: 0, catchAt: 0, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Rower'},
+    demo: false, ride: null, seg: null, result: null,
+    players: 1, rival: 'even', level: {bike: 150, row: 150}
   };
   /* ---- log ---- */
   const lines = [], seen = {};
@@ -206,8 +216,8 @@ const CARDIO = (() => {
     try{ const r = await svc.getCharacteristic(BLE.PM.rate), v = new Uint8Array([2]); await (r.writeValueWithResponse ? r.writeValueWithResponse(v) : r.writeValue(v)); }catch(e){ log('Rower: sample rate left at default (' + e.message + ')'); }
     const R = state.row;
     const sub = async (id, kind, fn) => { try{ const ch = await svc.getCharacteristic(id); ch.addEventListener('characteristicvaluechanged', e => { const p = fn(e.target.value); raw(kind, e.target.value, p); }); await ch.startNotifications(); return true; }catch(e){ log('Rower: ' + kind + ' not available (' + e.message + ')'); return false; } };
-    const a = await sub(BLE.PM.general, 'rower status', d => { const p = BLE.pmGeneral(d); if(p){ if(p.strokeState === 2 && R.strokeState !== 2) R.catchAt = performance.now(); R.strokeState = p.strokeState; R.dist = p.dist; } return p; });
-    const b = await sub(BLE.PM.extra1, 'rower rate', d => { const p = BLE.pmExtra1(d); if(p){ R.spm = p.spm; R.speed = p.speed; R.pace = p.pace; R.at = performance.now(); } return p; });
+    const a = await sub(BLE.PM.general, 'rower status', d => { const p = BLE.pmGeneral(d); if(p){ if(p.strokeState === 2 && R.strokeState !== 2) R.catchAt = performance.now(); R.strokeState = p.strokeState; R.dist = p.dist; R.rowing = p.rowingState === 1; } return p; });
+    const b = await sub(BLE.PM.extra1, 'rower rate', d => { const p = BLE.pmExtra1(d); if(p){ R.spm = !R.rowing ? 0 : p.spm <= 60 ? p.spm : R.spm; R.speed = p.speed; R.pace = p.pace; R.at = performance.now(); }   /* the PM5 sometimes reports a junk rate on the first stroke after a pause */ return p; });
     await sub(BLE.PM.stroke2, 'rower stroke', d => { const p = BLE.pmStroke2(d); if(p) R.watts = p.watts; return p; });
     if(!a && !b) throw new Error('The monitor did not offer its rowing data.');
     R.on = true; rowTries = 0; log('Rower connected: ' + R.name);
@@ -232,16 +242,34 @@ const CARDIO = (() => {
   async function keepAwake(){ try{ if(!wl && navigator.wakeLock){ wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } }catch(e){} }
   document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && (state.ride || state.bike.on || state.row.on)) keepAwake(); });
 
-  /* ---- the test ride: a short cadence script, the way a workout would hand it over ---- */
+  /* ---- effort: watts on both machines, and how fast that carries you ----
+     Bike: an air bike's fan resists with the cube of its speed, so watts ≈ AIR × rpm³. That is an estimate;
+     the level setting soaks up the error, since speed comes from effort relative to your own level.
+     Rower: the PM5's speed, turned into watts the way Concept2 does it (2.8 × speed³). */
+  const AIR = 0.00085, LEVELS = [80, 110, 150, 200, 260], RIVAL = {easy: 0.85, even: 1, hard: 1.15};
+  const SPEED = {base: 6.5, exp: 0.6, max: 24};   // at your level's steady watts you move at 6.5 m/s; double the watts is about 1.5× faster
+  const effortSpeed = (w, lvl) => w > 3 ? Math.min(SPEED.max, SPEED.base * Math.pow(w / lvl, SPEED.exp)) : 0;
+  const rpmFor = w => Math.cbrt(Math.max(0, w) / AIR);
+
+  /* ---- the test ride: a short script of efforts, the way a workout would hand it over ---- */
   const RIDE = [
-    {n: 'Easy', d: 45, rpm: 55, spm: 20, mood: 0},
-    {n: 'Steady', d: 45, rpm: 62, spm: 24, mood: 1},
-    {n: 'Push', d: 30, rpm: 70, spm: 28, mood: 2},
-    {n: 'Sprint', d: 20, rpm: 80, spm: 32, mood: 3},
-    {n: 'Easy', d: 40, rpm: 52, spm: 20, mood: 0}
+    {n: 'Easy', d: 45, mult: 0.6, spm: 20, mood: 0},
+    {n: 'Steady', d: 45, mult: 1, spm: 24, mood: 1},
+    {n: 'Push', d: 30, mult: 1.5, spm: 28, mood: 2},
+    {n: 'Sprint', d: 20, mult: 2.2, spm: 32, mood: 3},
+    {n: 'Easy', d: 40, mult: 0.6, spm: 20, mood: 0}
   ];
-  function startRide(at){ state.ride = {t0: performance.now() - (at || 0) * 1000}; keepAwake(); log('Test ride started'); }
-  function stopRide(why){ state.ride = null; state.seg = null; log('Test ride ' + (why || 'stopped')); }
+  const bikeTarget = seg => Math.round(rpmFor(state.level.bike * seg.mult));
+  function startRide(at){ state.ride = {t0: performance.now() - (at || 0) * 1000}; state.bike.d = state.row.d = 0; state.result = null; keepAwake(); log('Test ride started'); }
+  function stopRide(why){
+    state.ride = null; state.seg = null; log('Test ride ' + (why || 'stopped'));
+    const B = state.bike, R = state.row;
+    if(why === 'finished' && B.who && R.who){
+      const gap = Math.round(Math.abs(B.d - R.d)), win = B.d >= R.d ? B : R;
+      state.result = {text: gap < 1 ? 'Dead heat!' : win.label + (win.label === 'You' ? ' win' : ' wins') + ' by ' + gap + ' m', until: performance.now() + 15000};
+      log('Result: ' + state.result.text + ' (bike ' + Math.round(B.d) + ' m, rower ' + Math.round(R.d) + ' m)');
+    }
+  }
   function rideTick(now){
     if(!state.ride){ state.seg = null; return; }
     let t = (now - state.ride.t0) / 1000;
@@ -249,12 +277,26 @@ const CARDIO = (() => {
     stopRide('finished');
   }
 
-  /* ---- demo data: stands in for the sensors so the page can be tried anywhere ---- */
-  function demoTick(now){
-    const s = state.seg, t = now / 1000, B = state.bike, R = state.row;
-    const rpm = (s ? s.rpm : 60) + Math.sin(t * 0.7) * 3 + Math.sin(t * 2.3) * 1.2, spm = (s ? s.spm : 22) + Math.sin(t * 0.5 + 1) * 1.4;
-    B.rpm += (rpm - B.rpm) * 0.05; R.spm += (spm - R.spm) * 0.05;
-    R.speed = R.spm * 0.17; R.pace = R.speed > 0.2 ? 500 / R.speed : 0; R.watts = 2.8 * Math.pow(R.speed, 3); R.dist += R.speed * 0.1; R.at = now;
+  /* ---- who is in each lane ---- */
+  function seat(){
+    const B = state.bike, R = state.row;
+    B.who = B.on ? 'you' : ''; R.who = R.on ? 'you' : '';
+    if(state.players === 2){ if(state.demo){ if(!B.who) B.who = 'demo'; if(!R.who) R.who = 'demo'; } }
+    else {
+      if(!B.who && !R.who && state.demo) B.who = 'demo';     // demo stands in for you on the bike
+      if(B.who && !R.who) R.who = 'ai'; else if(R.who && !B.who) B.who = 'ai';
+    }
+    const solo = state.players === 1 && (B.who === 'ai' || R.who === 'ai');
+    B.label = B.who === 'ai' ? 'AI' : solo ? 'You' : 'Bike'; R.label = R.who === 'ai' ? 'AI' : solo ? 'You' : 'Rower';
+  }
+
+  /* ---- simulated effort: the AI rival, and demo data standing in for a person ---- */
+  function simEffort(L, now, isBike, mul, wobble){
+    const s = state.seg, lvl = state.level[isBike ? 'bike' : 'row'], t = now / 1000 + (isBike ? 0 : 40);
+    const w = lvl * (s ? s.mult : 1) * mul * (1 + wobble * (Math.sin(t * 0.31) * 0.6 + Math.sin(t * 1.7) * 0.4));
+    L.w += (w - L.w) * 0.06;
+    if(isBike){ L.rpm = rpmFor(L.w); }
+    else { L.speed = Math.cbrt(L.w / 2.8); L.pace = 500 / L.speed; L.spm = (s ? s.spm : 24) * Math.pow(L.w / (lvl * (s ? s.mult : 1)), 0.3); L.dist += L.speed * 0.1; L.at = now; }
   }
 
   /* ---- paint ---- */
@@ -266,20 +308,39 @@ const CARDIO = (() => {
     const d = v - target, p = d < -tol ? 'low' : d > tol ? 'high' : 'on';
     el.dataset.p = p; setT(el.children[0], String(target)); setT(el.children[1], p === 'low' ? 'Push' : p === 'high' ? 'Ease off' : 'On pace');
   }
+  function chip(id, L, dev, tries){
+    if(L.who === 'ai') return setChip(id, 'ai', 'AI rival · ' + state.rival);
+    if(L.who === 'demo') return setChip(id, 'wait', 'demo data');
+    if(L.on) return setChip(id, 'on', 'connected');
+    setChip(id, dev && tries ? 'wait' : 'off', dev && tries ? 'reconnecting' : 'not connected');
+  }
   function tick(){
-    const now = performance.now(), B = state.bike, R = state.row;
-    rideTick(now);
-    if(state.demo) demoTick(now);
-    else { B.rpm = B.on ? meter.value(now) : 0; if(R.on && now - (R.at || 0) > 5000){ R.spm = 0; R.speed = 0; } if(!R.on){ R.spm = 0; R.speed = 0; } }
+    const now = performance.now(), B = state.bike, R = state.row, dt = 0.1;
+    rideTick(now); seat();
+    // real machines
+    if(B.who === 'you'){ B.rpm = meter.value(now); B.w = B.watts != null && B.watts > 0 ? B.watts : AIR * Math.pow(B.rpm, 3); }
+    if(R.who === 'you'){ if(!R.rowing || now - (R.at || 0) > 4000){ R.spm = 0; R.speed = 0; } R.w = 2.8 * Math.pow(R.speed, 3); }   // stopped rowing means stopped
+    // simulated ones
+    if(B.who === 'ai') simEffort(B, now, true, RIVAL[state.rival], 0.06); else if(B.who === 'demo') simEffort(B, now, true, 0.97, 0.12);
+    if(R.who === 'ai') simEffort(R, now, false, RIVAL[state.rival], 0.06); else if(R.who === 'demo') simEffort(R, now, false, 0.97, 0.12);
+    for(const [L, k] of [[B, 'bike'], [R, 'row']]){
+      if(!L.who){ L.w = 0; if(L !== B || !B.on) L.rpm = 0; if(L === R){ R.spm = 0; R.speed = 0; } }
+      L.v += (effortSpeed(L.w, state.level[k]) - L.v) * Math.min(1, dt * 2.5); if(L.v < 0.02) L.v = 0;
+      L.d += L.v * dt; L.kmh = L.v * 3.6;
+    }
     const s = state.seg;
     setT($('bk-rpm'), String(Math.round(B.rpm))); setT($('rw-spm'), String(Math.round(R.spm)));
-    if(!state.demo){ setChip('bk-st', B.on ? 'on' : (bikeDev && bikeTries ? 'wait' : 'off'), B.on ? 'connected' : (bikeDev && bikeTries ? 'reconnecting' : 'not connected')); setChip('rw-st', R.on ? 'on' : (rowDev && rowTries ? 'wait' : 'off'), R.on ? 'connected' : (rowDev && rowTries ? 'reconnecting' : 'not connected')); }
-    else { setChip('bk-st', 'wait', 'demo data'); setChip('rw-st', 'wait', 'demo data'); }
-    pace($('bk-tgt'), B.rpm, s ? s.rpm : null, 4); pace($('rw-tgt'), R.spm, s ? s.spm : null, 2);
-    if(B.on || state.demo) setT($('bk-sub'), (state.demo ? 'Simulated sensor' : B.name) + (B.watts != null ? ' · ' + B.watts + ' W' : ''));
-    if(R.on || state.demo) setT($('rw-sub'), (R.pace > 0 && R.pace < 600 ? clock(R.pace) + ' /500 m' : '–:–– /500 m') + ' · ' + Math.round(R.watts) + ' W · ' + Math.round(R.dist) + ' m');
-    $('seg').hidden = !s;
-    if(s){ setT($('seg-name'), s.n + ' · ' + clock(Math.ceil(s.left))); setT($('seg-sub'), s.next ? 'Next: ' + s.next.n + ' · bike ' + s.next.rpm + ' · rower ' + s.next.spm : 'Last one'); }
+    chip('bk-st', B, bikeDev, bikeTries); chip('rw-st', R, rowDev, rowTries);
+    pace($('bk-tgt'), B.rpm, s && B.who ? bikeTarget(s) : null, 4); pace($('rw-tgt'), R.spm, s && R.who ? s.spm : null, 2);
+    if(B.who) setT($('bk-sub'), Math.round(B.kmh) + ' km/h · ' + Math.round(B.w) + ' W' + (B.who === 'you' ? (B.watts != null ? '' : ' (est)') + ' · ' + B.name : ''));
+    if(R.who) setT($('rw-sub'), Math.round(R.kmh) + ' km/h · ' + Math.round(R.w) + ' W · ' + (R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '–:––') + ' /500 m');
+    setT($('bk-lvl'), 'Level ' + state.level.bike + ' W'); setT($('rw-lvl'), 'Level ' + state.level.row + ' W');
+    setT($('b-players'), state.players === 1 ? '1 player + AI' : '2 players');
+    $('b-rival').hidden = state.players !== 1; setT($('b-rival'), 'AI: ' + state.rival);
+    const res = state.result && now < state.result.until ? state.result : null;
+    $('seg').hidden = !s && !res;
+    if(s){ setT($('seg-name'), s.n + ' · ' + clock(Math.ceil(s.left))); setT($('seg-sub'), s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'); }
+    else if(res){ setT($('seg-name'), 'Finish'); setT($('seg-sub'), res.text); }
     setT($('b-ride'), state.ride ? 'Stop test ride' : 'Start test ride');
   }
   setInterval(tick, 100);
@@ -288,7 +349,15 @@ const CARDIO = (() => {
   $('b-bike').addEventListener('click', connectBike);
   $('b-row').addEventListener('click', connectRower);
   $('b-ride').addEventListener('click', () => { if(state.ride) stopRide(); else startRide(); });
-  $('b-demo').addEventListener('click', () => { state.demo = !state.demo; $('b-demo').setAttribute('aria-pressed', String(state.demo)); if(!state.demo){ state.row.dist = 0; state.row.watts = 0; state.row.pace = 0; } log('Demo data ' + (state.demo ? 'on' : 'off')); });
+  // settings stay put between visits
+  const save = () => { try{ localStorage.setItem('cardio-test', JSON.stringify({players: state.players, rival: state.rival, level: state.level})); }catch(e){} };
+  try{ const v = JSON.parse(localStorage.getItem('cardio-test') || 'null'); if(v){ if(v.players === 1 || v.players === 2) state.players = v.players; if(RIVAL[v.rival]) state.rival = v.rival; if(v.level){ for(const k of ['bike', 'row']) if(LEVELS.includes(v.level[k])) state.level[k] = v.level[k]; } } }catch(e){}
+  const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
+  $('b-players').addEventListener('click', () => { state.players = state.players === 1 ? 2 : 1; save(); log('Players: ' + state.players); });
+  $('b-rival').addEventListener('click', () => { state.rival = cycle(Object.keys(RIVAL), state.rival); save(); log('AI rival: ' + state.rival); });
+  $('bk-lvl').addEventListener('click', () => { state.level.bike = cycle(LEVELS, state.level.bike); save(); log('Bike level: ' + state.level.bike + ' W'); });
+  $('rw-lvl').addEventListener('click', () => { state.level.row = cycle(LEVELS, state.level.row); save(); log('Rower level: ' + state.level.row + ' W'); });
+  $('b-demo').addEventListener('click', () => { state.demo = !state.demo; $('b-demo').setAttribute('aria-pressed', String(state.demo)); if(!state.demo){ state.row.dist = 0; state.row.watts = 0; state.row.pace = 0; state.row.speed = 0; } log('Demo data ' + (state.demo ? 'on' : 'off')); });
   const showLog = on => { $('log').hidden = !on; $('b-log').setAttribute('aria-pressed', String(on)); if(on){ $('lg-pre').textContent = lines.join('\n'); $('lg-pre').scrollTop = 1e9; } };
   $('b-log').addEventListener('click', () => showLog($('log').hidden));
   $('lg-x').addEventListener('click', () => showLog(false));
@@ -299,8 +368,9 @@ const CARDIO = (() => {
   else note('Connect one or both machines. Close any other app that is linked to them first: a sensor talks to one device at a time.');
   // ?demo=1 starts with simulated data and the test ride already going (&at=seconds jumps into it).
   const q = new URLSearchParams(location.search);
+  if(q.get('players') === '1' || q.get('players') === '2') state.players = Number(q.get('players'));
   if(q.get('demo')){ state.demo = true; $('b-demo').setAttribute('aria-pressed', 'true'); startRide(Number(q.get('at')) || 0); }
-  return {state, log, RIDE};
+  return {state, log, RIDE, effortSpeed, rpmFor};
 })();
 </script>
 <script type="module">
@@ -332,11 +402,21 @@ function world(T){
   const inst = (geo, material, n) => { const m = new T.InstancedMesh(geo, material, n); m.frustumCulled = false; scene.add(m); return m; };
   const NT = 150, trees = [], cone = inst(new T.ConeGeometry(1.7, 5.2, 6), mat(0xffffff), NT), trunk = inst(new T.CylinderGeometry(0.22, 0.3, 1.6, 5), mat(0x5a4230), NT), tc = new T.Color();
   for(let i = 0; i < NT; i++){ const left = rnd() < 0.5, x = left ? ROADX - 4.5 - rnd() * 70 : RIVX + 9 + rnd() * 70; trees.push({x, z: rnd() * L, s: 0.7 + rnd() * 1.3}); cone.setColorAt(i, tc.setHSL(0.36 + rnd() * 0.08, 0.42, 0.24 + rnd() * 0.12)); }
-  const ND = 44, dash = inst(new T.BoxGeometry(0.16, 0.02, 2.4), mat(0xe9e2cf), ND);
+  const ND = 110, dash = inst(new T.BoxGeometry(0.16, 0.02, 2.4), mat(0xe9e2cf), ND);
   const NR = 40, ripple = inst(new T.BoxGeometry(1.5, 0.02, 0.09), new T.MeshBasicMaterial({color: 0x9fd8ee, transparent: true, opacity: 0.5}), NR), rip = [];
   for(let i = 0; i < NR; i++) rip.push({x: RIVX - 5.6 + rnd() * 11.2, z: rnd() * L, w: 0.5 + rnd()});
+  // roadside posts every 5 m: close to the camera, so they sell the speed
+  const NP = 88, post = inst(new T.BoxGeometry(0.14, 0.9, 0.14), mat(0xe9e2cf), NP), postTop = inst(new T.BoxGeometry(0.16, 0.16, 0.16), mat(0xff6b3d), NP);
+  // speed streaks: thin light lines that stretch and brighten as the pace climbs
+  const NS = 70, streakMat = new T.MeshBasicMaterial({color: 0xfff3d6, transparent: true, opacity: 0, depthWrite: false, fog: false}), streak = inst(new T.BoxGeometry(0.03, 0.03, 1), streakMat, NS), stk = [];
+  for(let i = 0; i < NS; i++){ const side = rnd() < 0.5 ? -1 : 1; stk.push({x: (side < 0 ? ROADX - 1.5 - rnd() * 6 : RIVX - 7 + rnd() * 14), y: 0.3 + rnd() * 3.2, z: rnd() * L}); }
   const wrap = (z0, travel) => -L + 30 + ((z0 + travel) % L);
-  function scroll(travel){
+  function scroll(travel, spd){
+    const k = Math.max(0, Math.min(1, (spd - 7) / 10));
+    streakMat.opacity = k * 0.55;
+    for(let i = 0; i < NP; i++){ dummy.position.set(ROADX - 3.3, 0.45, wrap(i * (L / NP), travel)); dummy.scale.setScalar(1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); post.setMatrixAt(i, dummy.matrix); dummy.position.y = 0.98; dummy.updateMatrix(); postTop.setMatrixAt(i, dummy.matrix); }
+    for(let i = 0; i < NS; i++){ const s = stk[i]; dummy.position.set(s.x, s.y, wrap(s.z, travel * 1.6)); dummy.scale.set(1, 1, 0.5 + spd * 0.45); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); streak.setMatrixAt(i, dummy.matrix); }
+    post.instanceMatrix.needsUpdate = postTop.instanceMatrix.needsUpdate = streak.instanceMatrix.needsUpdate = true; streak.visible = k > 0.01;
     for(let i = 0; i < NT; i++){ const t = trees[i], z = wrap(t.z, travel); dummy.position.set(t.x, 2.6 * t.s + 1.2, z); dummy.scale.setScalar(t.s); dummy.rotation.set(0, i, 0); dummy.updateMatrix(); cone.setMatrixAt(i, dummy.matrix); dummy.position.y = 0.8; dummy.scale.set(1, 1.2, 1); dummy.updateMatrix(); trunk.setMatrixAt(i, dummy.matrix); }
     for(let i = 0; i < ND; i++){ dummy.position.set(ROADX, 0.04, wrap(i * (L / ND), travel)); dummy.scale.setScalar(1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); dash.setMatrixAt(i, dummy.matrix); }
     for(let i = 0; i < NR; i++){ const r = rip[i]; dummy.position.set(r.x, 0.05, wrap(r.z, travel)); dummy.scale.set(r.w, 1, 1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); ripple.setMatrixAt(i, dummy.matrix); }
@@ -392,33 +472,31 @@ function world(T){
     boat.position.y = Math.sin(p * Math.PI * 2) * 0.015;
   }
 
-  // Each machine's pace is turned into the same world speed, so a bike and a boat can share a road and a race.
-  const REF = {rpm: 60, spm: 24, speed: 6.5};
-  let dB = 0, dR = 0, travel = 0, ang = 0, phase = 0.9, lastCatch = 0, last = performance.now(), sB = 0, sR = 0;
+  // Speed and distance come from CARDIO (effort in watts against each lane's level); the world only draws them.
+  let fov = 52, travel = 0, ang = 0, phase = 0.9, lastCatch = 0, last = performance.now();
   const gapEl = document.getElementById('gap');
   function size(){ const w = cv.clientWidth, h = cv.clientHeight; if(cv.width !== Math.round(w * R.getPixelRatio()) || cv.height !== Math.round(h * R.getPixelRatio())){ R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } }
   function frame(now){
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000); last = now; size();
-    const B = S.bike, W = S.row, bOn = B.on || S.demo, rOn = W.on || S.demo;
-    sB += ((bOn ? B.rpm / REF.rpm * REF.speed : 0) - sB) * Math.min(1, dt * 3); sR += ((rOn ? W.spm / REF.spm * REF.speed : 0) - sR) * Math.min(1, dt * 3);
-    dB += sB * dt; dR += sR * dt;
+    const B = S.bike, W = S.row, bOn = !!B.who, rOn = !!W.who, sB = B.v, sR = W.v;
     ang += B.rpm / 60 * Math.PI * 2 * dt;
     // the stroke follows the real catch when the monitor reports it, and the stroke rate otherwise
-    if(W.catchAt && W.catchAt !== lastCatch){ lastCatch = W.catchAt; phase = 0; }
+    if(W.who === 'you' && W.catchAt && W.catchAt !== lastCatch){ lastCatch = W.catchAt; phase = 0; }
     else if(W.spm > 0) phase = (phase + W.spm / 60 * dt) % 1;
-    const both = bOn && rOn, lead = both ? dB - dR : 0, off = Math.max(-4, Math.min(4, lead / 4));
+    const both = bOn && rOn, lead = both ? B.d - W.d : 0, off = Math.max(-4, Math.min(4, lead / 4));   // the real gap can be any size; on screen it is capped so nobody leaves the picture
     travel += (both ? (sB + sR) / 2 : bOn ? sB : rOn ? sR : 0) * dt;
-    if(both && Math.abs(lead) > 16){ const fix = (Math.abs(lead) - 16) * Math.sign(lead) / 2; dB -= fix; dR += fix; }   // nobody gets left out of sight
+    bTorso.material.color.setHex(B.who === 'ai' ? 0xa48cff : 0xff6b3d); rTorso.material.color.setHex(W.who === 'ai' ? 0xa48cff : 0x56d2e2);
     bike.visible = bOn || !rOn; boat.visible = rOn || !bOn;
     bike.position.set(ROADX, 0, -9 - off); boat.position.x = RIVX; boat.position.z = -9 + off - (phase < 0.38 ? Math.sin(phase / 0.38 * Math.PI) * 0.22 : 0);
     poseBike(ang, Math.min(1, B.rpm / 90)); poseBoat(phase);
-    scroll(travel);
+    const spd = both ? (sB + sR) / 2 : bOn ? sB : rOn ? sR : 0;
+    scroll(travel, spd);
     const mood = MOOD[S.seg ? S.seg.mood : 0]; sky.lerp(mood, Math.min(1, dt * 0.8)); hor.copy(sky).lerp(GLOW, 0.42); scene.fog.color.copy(hor);
     const css = 'linear-gradient(#' + sky.getHexString() + ',#' + hor.getHexString() + ' 46%)'; if(css !== skyCss){ skyCss = css; cv.style.background = css; }
     const cx = both ? 1.6 : bOn && !rOn ? ROADX + 1.2 : rOn && !bOn ? RIVX - 1.6 : 1.6;
-    const tall = cam.aspect < 1; cam.position.x += (cx - cam.position.x) * Math.min(1, dt * 2); cam.position.y = tall ? 7 : 3; cam.position.z = tall ? 17 : 0.5; cam.lookAt(cam.position.x, tall ? -1.5 : 0.2, -9);
-    const t = both && Math.abs(lead) > 1.5 ? (lead > 0 ? 'Bike' : 'Rower') + ' leads by ' + Math.round(Math.abs(lead)) + ' m' : '';
+    const tall = cam.aspect < 1; cam.position.x += (cx - cam.position.x) * Math.min(1, dt * 2); cam.position.y = tall ? 7 : 3; cam.position.z = tall ? 17 : 0.5; const k2 = Math.max(0, Math.min(1, (spd - 5) / 13)); fov += ((52 + k2 * 20) - fov) * Math.min(1, dt * 2); if(Math.abs(cam.fov - fov) > 0.05){ cam.fov = fov; cam.updateProjectionMatrix(); } cam.position.y += Math.sin(now * 0.031) * 0.03 * k2; cam.position.x += Math.sin(now * 0.023) * 0.02 * k2; cam.lookAt(cam.position.x, tall ? -1.5 : 0.2, -9);
+    const ahead = lead > 0 ? B.label : W.label, t = both && Math.abs(lead) > 1.5 ? ahead + (ahead === 'You' ? ' lead' : ' leads') + ' by ' + Math.round(Math.abs(lead)) + ' m' : '';
     if(gapEl.textContent !== t) gapEl.textContent = t;
     R.render(scene, cam);
   }
