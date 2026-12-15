@@ -265,7 +265,7 @@ const BLE = (() => {
   const PM = {
     disc: 'ce060000-43e5-11e4-916c-0800200c9a66', info: 'ce060010-43e5-11e4-916c-0800200c9a66', ctl: 'ce060020-43e5-11e4-916c-0800200c9a66',
     row: 'ce060030-43e5-11e4-916c-0800200c9a66', general: 'ce060031-43e5-11e4-916c-0800200c9a66', extra1: 'ce060032-43e5-11e4-916c-0800200c9a66',
-    rate: 'ce060034-43e5-11e4-916c-0800200c9a66', stroke2: 'ce060036-43e5-11e4-916c-0800200c9a66'
+    rate: 'ce060034-43e5-11e4-916c-0800200c9a66', fw: 'ce060014-43e5-11e4-916c-0800200c9a66', stroke2: 'ce060036-43e5-11e4-916c-0800200c9a66'
   };
   // General status: elapsed time (0.01 s), distance (0.1 m), ... stroke state at byte 10 (2 = driving, 4 = recovery).
   const pmGeneral = d => d.byteLength < 11 ? null : {t: u24(d, 0) / 100, dist: u24(d, 3) / 10, workoutState: d.getUint8(8), rowingState: d.getUint8(9), strokeState: d.getUint8(10)};
@@ -536,11 +536,62 @@ const CARDIO = (() => {
   }
   const note = t => { $('note').textContent = t; };
 
+  /* ---- one link per machine, one attempt at a time ----
+     A PM5 shows error 12008 when something asks it for a Bluetooth connection while it still holds one. So this page
+     never makes two attempts at once, hangs up cleanly before every retry and whenever the page is left, waits long
+     enough for the monitor to let go, gives up on an attempt that hangs, and stops retrying after a few goes. */
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  function keeper(name, link, lost, isOn){
+    const WAIT = [4, 8, 15, 30];   /* seconds before each automatic retry */
+    const k = {dev: null, busy: false, timer: 0, tries: 0, status: '', quietUntil: 0, gone: false, job: null};
+    k.hangUp = () => { const d = k.dev; if(!d) return false; let was = false; try{ was = d.gatt.connected; k.quietUntil = Date.now() + 400; d.gatt.disconnect(); }catch(e){} return was; };   /* also calls off an attempt still in flight */
+    k.stop = () => { clearTimeout(k.timer); k.timer = 0; };
+    k.open = async () => {
+      if(k.busy) return false; k.busy = true; k.stop(); k.status = 'connecting';
+      try{
+        if(k.dev.gatt.connected){ k.hangUp(); lost(); await pause(1500); }   /* a half-open link: hang up, give the machine a moment to let go */
+        /* never a second request while one is still out: an attempt that outlives its 15 s is waited on again, not doubled */
+        const job = k.job || (k.job = link(k.dev).finally(() => { k.job = null; })); job.catch(() => {});
+        await Promise.race([job, pause(15000).then(() => { throw new Error('no answer after 15 s'); })]);
+        k.tries = 0; k.status = ''; return true;
+      }catch(e){ k.status = ''; k.hangUp(); lost(); throw e; }
+      finally{ k.busy = false; }
+    };
+    k.again = () => {
+      if(k.timer || k.busy || k.gone || !k.dev) return;
+      if(k.tries >= WAIT.length){ k.tries = 0; k.status = ''; log(name + ': gave up reconnecting. Tap its Connect button to try again.'); note(name + ' did not come back. Wake it up, then tap its Connect button.'); return; }
+      const sec = WAIT[k.tries++]; k.status = 'reconnecting'; log(name + ': trying again in ' + sec + ' s (' + k.tries + ' of ' + WAIT.length + ')');
+      k.timer = setTimeout(() => { k.timer = 0; if(k.dev.gatt.connected && isOn()){ k.tries = 0; k.status = ''; return; }   /* a slow attempt got there in the meantime */
+        k.open().then(ok => { if(ok) keepAwake(); }).catch(e => { log(name + ' reconnect failed: ' + e.message); k.again(); }); }, sec * 1000);
+    };
+    k.take = dev => {   /* the machine picked in the chooser; one listener per machine, however often it is picked */
+      if(k.dev && k.dev !== dev){ k.hangUp(); try{ k.dev.ongattserverdisconnected = null; }catch(e){} }
+      k.stop(); k.tries = 0; k.dev = dev;
+      dev.ongattserverdisconnected = () => { lost(); if(Date.now() < k.quietUntil || k.gone || k.busy) return; log(name + ' disconnected'); k.again(); };
+    };
+    return k;
+  }
+  async function connect(k, label, opts, healthy, named){
+    if(!navigator.bluetooth){ note(noBt()); return; }
+    const brief = t => { note(t); setTimeout(() => { if($('note').textContent === t) note(''); }, 6000); };
+    if(k.busy){ brief(label + ': still connecting. Give it a few seconds.'); return; }
+    k.stop();   /* the chooser is opening: no automatic attempt underneath it */
+    try{
+      const dev = await navigator.bluetooth.requestDevice(opts);
+      if(k.busy) return;
+      if(k.dev && dev.id === k.dev.id && dev.gatt.connected && healthy()){ log(label + ': already connected'); brief(label + ' is already connected.'); return; }
+      named(dev); k.take(dev);
+      await k.open(); keepAwake(); note('');
+    }catch(e){
+      log(label + ' connect failed: ' + e.message);
+      if(e.name !== 'NotFoundError') note(label + ': ' + e.message); else if(k.dev && !k.dev.gatt.connected && k.tries) k.again();   /* chooser closed: carry on with the retries */
+    }
+  }
+
   /* ---- bike: a pedal cadence sensor ---- */
   const meter = BLE.cadenceMeter();
-  let bikeDev = null, bikeTries = 0;
-  async function bikeLink(){
-    const server = await bikeDev.gatt.connect();
+  async function bikeLink(dev){
+    const server = await dev.gatt.connect();
     let how = '';
     try{
       const ch = await (await server.getPrimaryService(0x1816)).getCharacteristic(0x2A5B);
@@ -552,47 +603,30 @@ const CARDIO = (() => {
       ch.addEventListener('characteristicvaluechanged', e => { const p = BLE.power(e.target.value); raw('bike power', e.target.value, p); state.bike.watts = p.watts; if(p.crankRevs != null) meter.push(p.crankRevs, p.crankT, performance.now()); });
       await ch.startNotifications(); how = 'power service';
     }
-    state.bike.on = true; bikeTries = 0; log('Bike connected: ' + state.bike.name + ' (' + how + ')');
+    state.bike.on = true; log('Bike connected: ' + state.bike.name + ' (' + how + ')');
   }
-  async function connectBike(){
-    if(!navigator.bluetooth){ note(noBt()); return; }
-    try{
-      bikeDev = await navigator.bluetooth.requestDevice({filters: [{services: [0x1816]}, {services: [0x1818]}], optionalServices: [0x1816, 0x1818]});
-      state.bike.name = bikeDev.name || 'sensor'; setChip('bk-st', 'wait', 'connecting');
-      bikeDev.addEventListener('gattserverdisconnected', () => { state.bike.on = false; meter.reset(); log('Bike disconnected'); retry('bike'); });
-      await bikeLink(); keepAwake();
-    }catch(e){ log('Bike connect failed: ' + e.message); if(e.name !== 'NotFoundError') note('Bike sensor: ' + e.message); }
-  }
+  const bikeK = keeper('Bike', bikeLink, () => { state.bike.on = false; meter.reset(); }, () => state.bike.on);
+  const connectBike = () => connect(bikeK, 'Bike sensor', {filters: [{services: [0x1816]}, {services: [0x1818]}], optionalServices: [0x1816, 0x1818]}, () => state.bike.on, dev => { state.bike.name = dev.name || 'sensor'; });
 
   /* ---- rower: Concept2 PM5 ---- */
-  let rowDev = null, rowTries = 0;
-  async function rowLink(){
-    const server = await rowDev.gatt.connect(), svc = await server.getPrimaryService(BLE.PM.row);
+  async function rowLink(dev){
+    const server = await dev.gatt.connect(), svc = await server.getPrimaryService(BLE.PM.row);
     // Ask for updates four times a second. Not every firmware allows it, and the default of twice a second is fine.
     try{ const r = await svc.getCharacteristic(BLE.PM.rate), v = new Uint8Array([2]); await (r.writeValueWithResponse ? r.writeValueWithResponse(v) : r.writeValue(v)); }catch(e){ log('Rower: sample rate left at default (' + e.message + ')'); }
     const R = state.row, M = R.live;
     const sub = async (id, kind, fn) => { try{ const ch = await svc.getCharacteristic(id); ch.addEventListener('characteristicvaluechanged', e => { const p = fn(e.target.value); raw(kind, e.target.value, p); }); await ch.startNotifications(); return true; }catch(e){ log('Rower: ' + kind + ' not available (' + e.message + ')'); return false; } };
     const a = await sub(BLE.PM.general, 'rower status', d => { const p = BLE.pmGeneral(d); if(p){ if(p.strokeState === 2 && R.strokeState !== 2) R.catchAt = performance.now(); R.strokeState = p.strokeState; M.rowing = p.rowingState === 1; } return p; });
     const b = await sub(BLE.PM.extra1, 'rower rate', d => { const p = BLE.pmExtra1(d); if(p){ M.spm = !M.rowing ? 0 : p.spm <= 60 ? p.spm : M.spm; M.speed = p.speed; M.pace = p.pace; M.at = performance.now(); }   /* the PM5 sometimes reports a junk rate on the first stroke after a pause */ return p; });
-    await sub(BLE.PM.stroke2, 'rower stroke', d => BLE.pmStroke2(d));
     if(!a && !b) throw new Error('The monitor did not offer its rowing data.');
-    R.on = true; rowTries = 0; log('Rower connected: ' + R.name);
+    R.on = true; M.at = performance.now(); log('Rower connected: ' + R.name);
+    if(!R.fw){ R.fw = '?'; server.getPrimaryService(BLE.PM.info).then(sv => sv.getCharacteristic(BLE.PM.fw)).then(c => c.readValue()).then(v => { R.fw = new TextDecoder().decode(v).replace(/\0/g, '').trim() || '?'; log('Rower firmware version: ' + R.fw); }).catch(e => log('Rower firmware version: could not read (' + e.message + ')')); }
   }
-  async function connectRower(){
-    if(!navigator.bluetooth){ note(noBt()); return; }
-    try{
-      rowDev = await navigator.bluetooth.requestDevice({filters: [{services: [BLE.PM.disc]}, {namePrefix: 'PM5'}], optionalServices: [BLE.PM.info, BLE.PM.ctl, BLE.PM.row]});
-      state.row.name = rowDev.name || 'PM5'; setChip('rw-st', 'wait', 'connecting');
-      rowDev.addEventListener('gattserverdisconnected', () => { state.row.on = false; log('Rower disconnected'); retry('row'); });
-      await rowLink(); keepAwake();
-    }catch(e){ log('Rower connect failed: ' + e.message); if(e.name !== 'NotFoundError') note('Rower: ' + e.message); }
-  }
-  // A dropped link is retried a few times before giving up.
-  function retry(which){
-    const bike = which === 'bike', n = bike ? ++bikeTries : ++rowTries;
-    if(n > 5){ log((bike ? 'Bike' : 'Rower') + ': gave up reconnecting. Use the connect button.'); return; }
-    setTimeout(() => { (bike ? bikeLink() : rowLink()).catch(e => { log((bike ? 'Bike' : 'Rower') + ' reconnect ' + n + ' failed: ' + e.message); retry(which); }); }, 1500 * n);
-  }
+  const rowK = keeper('Rower', rowLink, () => { state.row.on = false; }, () => state.row.on);
+  const connectRower = () => connect(rowK, 'Rower', {filters: [{services: [BLE.PM.disc]}, {namePrefix: 'PM5'}], optionalServices: [BLE.PM.info, BLE.PM.ctl, BLE.PM.row]}, () => state.row.on && performance.now() - state.row.live.at < 6000, dev => { state.row.name = dev.name || 'PM5'; });
+  /* leaving the page (back to workouts, a reload, closing the tab): hang up first, so nothing is left half-connected */
+  const dropLinks = () => { for(const k of [bikeK, rowK]){ k.gone = true; k.stop(); k.hangUp(); } };
+  addEventListener('pagehide', dropLinks);
+  addEventListener('pageshow', e => { if(e.persisted) bikeK.gone = rowK.gone = false; });
   const noBt = () => 'This browser has no Bluetooth. Use Chrome or Edge on Android, Windows, a Mac or a Chromebook, on a secure (https) page. iPhones and iPads do not support it.';
   let wl = null;
   async function keepAwake(){ try{ if(!wl && navigator.wakeLock){ wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } }catch(e){} }
@@ -732,11 +766,11 @@ const CARDIO = (() => {
     const d = v - target, p = d < -tol ? 'low' : d > tol ? 'high' : 'on';
     el.dataset.p = p; setT(el.querySelector('b'), String(target)); setT(el.querySelector('u'), p === 'low' ? 'Push' : p === 'high' ? 'Ease off' : 'On pace');
   }
-  function chip(id, L, dev, tries){
+  function chip(id, L, k){
     if(L.who === 'ai') return setChip(id, 'ai', 'AI rival · ' + state.rival);
     if(L.who === 'demo') return setChip(id, 'wait', 'demo data');
     if(L.on) return setChip(id, 'on', 'connected');
-    setChip(id, dev && tries ? 'wait' : 'off', dev && tries ? 'reconnecting' : 'not connected');
+    setChip(id, k.status ? 'wait' : 'off', k.status || 'not connected');
   }
   function tick(){
     const now = performance.now(), B = state.bike, R = state.row, dt = 0.1;
@@ -756,7 +790,7 @@ const CARDIO = (() => {
     if(s){ if(s.i !== segSeen){ if(segSeen >= 0) SFX.play(s.mult >= segMult ? 'up' : 'down'); segSeen = s.i; segMult = s.mult; beeped = 9; }
       const c = Math.ceil(s.left); if(c <= 3 && c >= 1 && c !== beeped){ beeped = c; SFX.play('count'); } }
     setT($('bk-rpm'), String(Math.round(B.rpm))); setT($('rw-spm'), String(Math.round(R.spm)));
-    chip('bk-st', B, bikeDev, bikeTries); chip('rw-st', R, rowDev, rowTries);
+    chip('bk-st', B, bikeK); chip('rw-st', R, rowK);
     pace($('bk-tgt'), B.rpm, s && B.who ? bikeTarget(s) : null, 4); pace($('rw-tgt'), R.spm, s && R.who ? s.spm : null, 2);
     if(B.who) setT($('bk-sub'), Math.round(B.kmh) + '\u00a0km/h · ' + Math.round(B.w) + '\u00a0W' + (B.who === 'you' ? (B.watts != null ? '' : '\u00a0(est)') : B.who === 'ai' && B.on ? ' · pedal to take over' : ''));
     if(R.who) setT($('rw-sub'), Math.round(R.kmh) + '\u00a0km/h · ' + Math.round(R.w) + '\u00a0W · ' + (R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '–:––') + '\u00a0/500\u00a0m' + (R.who === 'ai' && R.on ? ' · row to take over' : ''));
@@ -943,7 +977,7 @@ const CARDIO = (() => {
       const NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path'); sv.setAttribute('viewBox', '-4 -4 ' + (q.n + 8) + ' ' + (q.n + 8)); sv.setAttribute('shape-rendering', 'crispEdges'); pa.setAttribute('d', q.d); sv.appendChild(pa); $('rm-qr').appendChild(sv); $('rm-qr').hidden = false; }catch(e){ log('QR: ' + e.message); } }
   }
   const showRmt = on => { $('rmt').hidden = !on; $('b-rmt').setAttribute('aria-pressed', String(on)); if(on){ showSnd(false); showLog(false); } };
-  const goHome = () => { if(state.ride) stopRide(); LINK.leave('Workout-Screen.html#room=' + LINK.room); };
+  const goHome = () => { if(state.ride) stopRide(); dropLinks(); LINK.leave('Workout-Screen.html#room=' + LINK.room); };
   $('b-home').addEventListener('click', goHome);
   $('b-rmt').addEventListener('click', () => showRmt($('rmt').hidden)); $('rm-x').addEventListener('click', () => showRmt(false));
   setInterval(() => { const t = LINK.seen ? 'Remote connected' : LINK.online ? 'Relay connected. Waiting for the remote…' : 'Connecting to the relay…'; const el = $('rm-st'); el.dataset.s = LINK.seen ? 'on' : 'off'; setT(el, t);
