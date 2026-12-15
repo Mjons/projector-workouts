@@ -8,6 +8,7 @@
 <title>Cardio link test</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.18.0/dist/mqtt.min.js" async></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#0b1220;--raise:#141d30;--line:#2b3854;--text:#f4f0e6;--muted:#9ba8c0;--ember:#ff6b3d;--ice:#56d2e2;--amber:#ffc44d;--ok:#74e0a4;
@@ -18,28 +19,38 @@ body{background:var(--ink);color:var(--text);font:500 1rem/1.35 var(--body);over
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;cursor:pointer}
 #world{position:fixed;inset:0;width:100%;height:100%;display:block;background:linear-gradient(#141d30,#3a4a70 46%)}
-.hud{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto auto;gap:1.4vh;pointer-events:none;
-  padding:max(1.6vh,env(safe-area-inset-top)) max(2vw,env(safe-area-inset-right)) max(1.6vh,env(safe-area-inset-bottom)) max(2vw,env(safe-area-inset-left))}
-.hud{grid-template-columns:minmax(0,1fr)}
-.hud>*{pointer-events:auto;min-width:0}
-.top{display:flex;justify-content:space-between;align-items:flex-start;gap:2vw}
-.top h1{margin:0;font:700 clamp(.8rem,2.6vh,1.3rem)/1 var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
-.seg{justify-self:center;text-align:center;padding:1vh 2.4vw;border-radius:2vh;background:color-mix(in srgb,var(--ink) 72%,transparent);border:1px solid var(--line);backdrop-filter:blur(6px)}
-.seg b{display:block;font:800 clamp(1.4rem,6vh,3.4rem)/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--amber)}
-.seg span{font:600 clamp(.8rem,2.6vh,1.3rem)/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.gap{font:700 clamp(.8rem,2.8vh,1.4rem)/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--text);text-shadow:0 2px 8px #000}
-.cards{display:grid;grid-template-columns:1fr 1fr;gap:2vw;align-items:end}
-.card{--c:var(--ember);display:grid;gap:.4vh;padding:1.4vh 1.6vw;border-radius:2.2vh;border-left:6px solid var(--c);background:color-mix(in srgb,var(--ink) 78%,transparent);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);backdrop-filter:blur(6px);max-width:44vw;justify-self:start;min-width:min(30vw,340px)}
-.card.row{--c:var(--ice);justify-self:end;text-align:right}
-.card h2{margin:0;display:flex;gap:.8em;align-items:baseline;font:700 clamp(.8rem,2.6vh,1.3rem)/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--c)}
+.hud{--u:1vh;position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:calc(var(--u)*1.2);pointer-events:none;
+  padding:max(1.4vh,env(safe-area-inset-top)) max(1.6vw,env(safe-area-inset-right)) max(1.4vh,env(safe-area-inset-bottom)) max(1.6vw,env(safe-area-inset-left))}
+.hud>*{min-width:0}
+.ctl{grid-row:3;grid-column:1;pointer-events:auto;transition:opacity .45s}
+.hud.quiet .ctl{opacity:0;pointer-events:none}
+.tap{grid-row:3;grid-column:1;align-self:end;justify-self:center;opacity:0;transition:opacity .45s;font:600 .8rem var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--text);text-shadow:0 1px 6px #000}
+.hud.quiet .tap{opacity:.5}
+/* everything that reports sits along the top edge, over the sky, so nothing covers the riders or what is chasing them */
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:1.2vw;align-items:start}
+.col{display:grid;gap:calc(var(--u)*.9);justify-items:start;min-width:0}
+.col.r{justify-items:end}
+.ctr{display:grid;gap:calc(var(--u)*.8);justify-items:center;min-width:0;max-width:44vw}
+.seg{text-align:center;padding:calc(var(--u)*.8) calc(var(--u)*2.4);border-radius:calc(var(--u)*1.8);background:color-mix(in srgb,var(--ink) 66%,transparent);border:1px solid var(--line);backdrop-filter:blur(5px)}
+.seg b{display:block;font:800 clamp(1.3rem,calc(var(--u)*5.6),3.2rem)/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--amber);font-variant-numeric:tabular-nums}
+.seg span{font:600 clamp(.74rem,calc(var(--u)*2.4),1.25rem)/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.gap{font:700 clamp(.8rem,calc(var(--u)*2.8),1.4rem)/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--text);text-shadow:0 2px 8px #000;text-align:center}
+.gap:empty{display:none}
+.card{--c:var(--ember);display:grid;gap:calc(var(--u)*.5);max-width:100%;min-width:0;overflow:hidden;padding:calc(var(--u)*.9) calc(var(--u)*1.6) calc(var(--u)*1);border-radius:calc(var(--u)*1.8);border:1px solid var(--line);border-left:5px solid var(--c);background:color-mix(in srgb,var(--ink) 66%,transparent);backdrop-filter:blur(5px)}
+.card.row{--c:var(--ice);border-left:1px solid var(--line);border-right:5px solid var(--c);text-align:right}
+.card h2{margin:0;min-width:0;display:flex;gap:.7em;align-items:baseline;white-space:nowrap;font:700 clamp(.7rem,calc(var(--u)*2.3),1.15rem)/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--c)}
 .card.row h2{flex-direction:row-reverse}
-.card h2 i{font:600 .78em var(--body);font-style:normal;letter-spacing:0;text-transform:none;color:var(--muted)}
-.card h2 i[data-s="on"]{color:var(--ok)} .card h2 i[data-s="wait"]{color:var(--amber)}
-.big{font:800 clamp(2.6rem,12.5vh,7rem)/.86 var(--display);font-variant-numeric:tabular-nums}
-.big small{font:700 .2em var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-left:.4em}
-.tgt{font:600 clamp(.85rem,2.9vh,1.5rem)/1.1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.tgt b{color:var(--text)} .tgt[data-p="on"] u{color:var(--ok)} .tgt[data-p="low"] u,.tgt[data-p="high"] u{color:var(--amber)} .tgt u{text-decoration:none;margin-left:.6em}
-.sub{font:500 clamp(.75rem,2.3vh,1.1rem)/1.2 var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
+.card h2 i{font:600 .82em var(--body);font-style:normal;letter-spacing:0;text-transform:none;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.card h2 i[data-s="on"]{color:var(--ok)} .card h2 i[data-s="wait"]{color:var(--amber)} .card h2 i[data-s="ai"]{color:#b9a6ff}
+.stat{display:flex;align-items:center;gap:calc(var(--u)*1.8)}
+.card.row .stat{flex-direction:row-reverse}
+.big{white-space:nowrap;font:800 clamp(1.9rem,calc(var(--u)*8.4),4.6rem)/.84 var(--display);font-variant-numeric:tabular-nums}
+.big small{font:700 clamp(.6rem,calc(var(--u)*1.9),1rem)/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-left:.35em}
+.side{display:grid;gap:calc(var(--u)*.3);min-width:0}
+.tgt{display:flex;flex-wrap:wrap;gap:0 .6em;font:600 clamp(.78rem,calc(var(--u)*2.5),1.3rem)/1.05 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tgt span,.tgt u{white-space:nowrap} .card.row .tgt{justify-content:flex-end}
+.tgt b{color:var(--text)} .tgt[data-p="on"] u{color:var(--ok)} .tgt[data-p="low"] u,.tgt[data-p="high"] u{color:var(--amber)} .tgt u{text-decoration:none}
+.sub{font:500 clamp(.7rem,calc(var(--u)*2),1rem)/1.2 var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
 .bar{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px}
 .bar::-webkit-scrollbar{display:none}
 .bar::before,.bar::after{content:'';margin:auto}
@@ -48,16 +59,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .bar button.pri{background:var(--amber);color:var(--ink);border-color:transparent}
 .bar button[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
 .bar button:disabled{opacity:.45;cursor:default}
-.lvl{justify-self:start;min-height:34px;padding:0 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line);font:700 .85rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.card.row .lvl{justify-self:end}
-.card h2 i[data-s="ai"]{color:#b9a6ff}
-.mid{display:grid;align-content:space-between;justify-items:center;gap:1vh;pointer-events:none}
-#evt{opacity:0;transform:translateY(-8px) scale(.96);transition:opacity .35s,transform .35s;text-align:center;padding:1.2vh 2.6vw;border-radius:2vh;background:color-mix(in srgb,var(--ink) 70%,transparent);border:1px solid var(--line);backdrop-filter:blur(6px)}
+#evt{opacity:0;transform:translateY(-8px) scale(.96);transition:opacity .35s,transform .35s;text-align:center;padding:calc(var(--u)*.8) calc(var(--u)*2.4);border-radius:calc(var(--u)*1.8);background:color-mix(in srgb,var(--ink) 66%,transparent);border:1px solid var(--line);backdrop-filter:blur(5px)}
 #evt.show{opacity:1;transform:none}
-#evt b{display:block;font:800 clamp(1.3rem,5.6vh,3rem)/1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--ok)}
-#evt span{font:600 clamp(.8rem,2.6vh,1.3rem)/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#evt b{display:block;font:800 clamp(1.15rem,calc(var(--u)*4.8),2.7rem)/1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--ok)}
+#evt span{font:600 clamp(.74rem,calc(var(--u)*2.4),1.25rem)/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 #evt[data-tone="scary"] b{color:#ff5a4a} #evt[data-tone="gold"] b{color:var(--amber)}
-#threat{padding:.7vh 1.6vw;border-radius:1.4vh;background:#3a0f12cc;border:1px solid #ff5a4a;font:800 clamp(.9rem,3.4vh,1.8rem)/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:#ffd0c8}
+#threat{padding:calc(var(--u)*.6) calc(var(--u)*1.8);border-radius:calc(var(--u)*1.4);text-align:center;background:#3a0f12cc;border:1px solid #ff5a4a;font:800 clamp(.85rem,calc(var(--u)*3.1),1.7rem)/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:#ffd0c8}
 #threat[data-hot="1"]{animation:hot .5s infinite alternate}
 @keyframes hot{to{background:#a3171dee;color:#fff}}
 #flash{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 35%,#d0101aee 100%);z-index:2}
@@ -80,14 +87,29 @@ button{font:inherit;color:inherit;cursor:pointer}
 #mu-list button.pri{text-align:center;font:700 .92rem var(--display);letter-spacing:.06em;text-transform:uppercase}
 #mu-list button[data-cur="1"]{border-color:var(--amber);color:var(--amber)}
 .sn-hint{margin:10px 0 0;font:500 .8rem/1.35 var(--body);color:var(--muted)}
-#mu-yt{position:fixed;z-index:3;right:max(2vw,env(safe-area-inset-right));top:max(1.6vh,env(safe-area-inset-top));height:clamp(54px,15vh,150px);aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#000;box-shadow:0 0 0 1px var(--line)}
+#mu-yt{pointer-events:auto;height:clamp(54px,calc(var(--u)*15),150px);aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#000;box-shadow:0 0 0 1px var(--line)}
 #mu-yt iframe{display:block;width:100%;height:100%;border:0}
+#rmt{position:fixed;top:0;right:0;bottom:0;width:min(94vw,440px);display:grid;grid-template-rows:auto 1fr;gap:8px;padding:14px;background:color-mix(in srgb,var(--ink) 94%,transparent);border-left:1px solid var(--line);z-index:5}
+#rmt header{display:flex;align-items:center;justify-content:space-between}
+#rmt header b{font:700 1rem var(--display);letter-spacing:.14em;text-transform:uppercase}
+#rmt button{min-height:40px;padding:0 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line);font:700 .92rem var(--display);letter-spacing:.06em;text-transform:uppercase}
+.rm-body{overflow:auto;display:grid;align-content:start;gap:12px}
+.rm-body p{margin:0;font:500 .92rem/1.4 var(--body);color:var(--muted)}
+#rm-qr{justify-self:center;width:min(58vw,58vh,230px);background:#fff;border-radius:10px;padding:6px} #rm-qr svg{display:block;width:100%;height:auto}
+#rm-code{justify-self:center;font:800 clamp(1.6rem,7vh,2.4rem)/1 var(--display);letter-spacing:.14em;color:var(--amber);user-select:all}
+#rm-st{font:600 .9rem/1.3 var(--body)!important;color:var(--text)!important} #rm-st[data-s="on"]{color:var(--ok)!important} #rm-st[data-s="off"]{color:var(--amber)!important}
+.rm-pip{justify-self:start;font:700 .8rem var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--ok);text-shadow:0 1px 6px #000}
 #log{position:fixed;top:0;right:0;bottom:0;width:min(94vw,520px);display:grid;grid-template-rows:auto 1fr;gap:8px;padding:14px;background:color-mix(in srgb,var(--ink) 94%,transparent);border-left:1px solid var(--line);z-index:5}
 #log header{display:flex;gap:8px;align-items:center;justify-content:space-between}
 #log header b{font:700 1rem var(--display);letter-spacing:.14em;text-transform:uppercase}
 #log header button{min-height:36px;padding:0 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line);font:700 .9rem var(--display);letter-spacing:.08em;text-transform:uppercase}
 #log pre{margin:0;overflow:auto;font:12px/1.4 ui-monospace,Consolas,monospace;color:#cfe;white-space:pre-wrap;word-break:break-all}
-@media (orientation:portrait){ .card,.card.row{max-width:none;min-width:0;justify-self:stretch;padding:1.2vh 3vw} .card h2{flex-wrap:wrap;gap:.2em .8em} .big{font-size:clamp(2.2rem,8vh,4.6rem)} .big small{display:block;margin:.3em 0 0;font-size:.24em} }
+@media (orientation:portrait){
+  .hud{--u:1.3vw}
+  .top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1vh 2vw}
+  .col.l{grid-column:1;grid-row:1} .col.r{grid-column:2;grid-row:1} .ctr{grid-column:1/3;grid-row:2;max-width:none;justify-self:center}
+  .stat{flex-wrap:wrap;gap:calc(var(--u)*.6) calc(var(--u)*1.8)} .card.row .stat{justify-content:flex-start}
+}
 </style>
 </head>
 <body>
@@ -95,35 +117,49 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="flash"></div>
 <div class="hud">
   <div class="top">
-    <h1>Cardio link test</h1>
-    <div class="seg" id="seg" hidden><b id="seg-name"></b><span id="seg-sub"></span></div>
-    <span></span>
+    <div class="col l">
+      <section class="card bike" aria-label="Bike">
+        <h2>Assault bike <i id="bk-st" data-s="off">not connected</i></h2>
+        <div class="stat">
+          <div class="big"><span id="bk-rpm">0</span><small>rpm</small></div>
+          <div class="side">
+            <div class="tgt" id="bk-tgt" hidden><span>Target <b id="bk-tn"></b></span><u id="bk-tp"></u></div>
+            <div class="sub" id="bk-sub">Spin the pedals to wake the sensor, then connect.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="ctr">
+      <div class="seg" id="seg" hidden><b id="seg-name"></b><span id="seg-sub"></span></div>
+      <div class="gap" id="gap"></div>
+      <div id="threat" hidden></div>
+      <div id="evt"><b></b><span></span></div>
+    </div>
+    <div class="col r">
+      <section class="card row" aria-label="Rower">
+        <h2>Rower <i id="rw-st" data-s="off">not connected</i></h2>
+        <div class="stat">
+          <div class="big"><span id="rw-spm">0</span><small>spm</small></div>
+          <div class="side">
+            <div class="tgt" id="rw-tgt" hidden><span>Target <b id="rw-tn"></b></span><u id="rw-tp"></u></div>
+            <div class="sub" id="rw-sub">On the monitor, open the Connect screen, then connect.</div>
+          </div>
+        </div>
+      </section>
+      <div id="mu-yt" hidden><div id="mu-yt-el"></div></div>
+    </div>
   </div>
-  <div class="mid"><div id="evt"><b></b><span></span></div><div style="display:grid;gap:1vh;justify-items:center"><div class="gap" id="gap"></div><div id="threat" hidden></div></div></div>
-  <div class="cards">
-    <section class="card bike" aria-label="Bike">
-      <h2>Assault bike <i id="bk-st" data-s="off">not connected</i></h2>
-      <div class="big"><span id="bk-rpm">0</span><small>rpm</small></div>
-      <div class="tgt" id="bk-tgt" hidden>Target <b id="bk-tn"></b><u id="bk-tp"></u></div>
-      <div class="sub" id="bk-sub">Spin the pedals to wake the sensor, then connect.</div>
-      <button class="lvl" id="bk-lvl"></button>
-    </section>
-    <section class="card row" aria-label="Rower">
-      <h2>Rower <i id="rw-st" data-s="off">not connected</i></h2>
-      <div class="big"><span id="rw-spm">0</span><small>strokes/min</small></div>
-      <div class="tgt" id="rw-tgt" hidden>Target <b id="rw-tn"></b><u id="rw-tp"></u></div>
-      <div class="sub" id="rw-sub">On the monitor, open the Connect screen, then connect.</div>
-      <button class="lvl" id="rw-lvl"></button>
-    </section>
-  </div>
-  <div>
+  <div class="ctl">
     <div class="bar">
       <button id="b-bike">Connect bike sensor</button>
       <button id="b-row">Connect rower</button>
       <button id="b-ride" class="pri">Start test ride</button>
       <button id="b-snd" aria-pressed="false">Sound</button>
+      <button id="b-rmt" aria-pressed="false">Remote</button>
       <button id="b-players"></button>
       <button id="b-rival"></button>
+      <button id="bk-lvl"></button>
+      <button id="rw-lvl"></button>
       <button id="b-vbike"></button>
       <button id="b-vrow"></button>
       <button id="b-demo" aria-pressed="false">Demo data</button>
@@ -131,8 +167,8 @@ button{font:inherit;color:inherit;cursor:pointer}
     </div>
     <p class="note" id="note"></p>
   </div>
+  <div class="tap">Tap for buttons</div>
 </div>
-<div id="mu-yt" hidden><div id="mu-yt-el"></div></div>
 <aside id="snd" hidden>
   <header><b>Sound</b><button id="sn-x">Close</button></header>
   <div class="sn-body">
@@ -145,6 +181,17 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p class="sn-hint" id="mu-hint"></p>
     <h3>Sound effects</h3>
     <div class="sn-row"><button id="fx-on" aria-pressed="true">On</button><button id="fx-vd">Vol −</button><span id="fx-vol">70%</span><button id="fx-vu">Vol +</button><button id="fx-test">Test</button></div>
+  </div>
+</aside>
+<aside id="rmt" hidden>
+  <header><b>Phone remote</b><button id="rm-x">Close</button></header>
+  <div class="rm-body">
+    <p>Point the camera of the phone you’ll hold at this code. It opens the cardio remote, already paired.</p>
+    <div id="rm-qr" hidden></div>
+    <div id="rm-code"></div>
+    <p>Or open <b>Cardio-Remote.html</b> on that phone and type the code. A phone already paired with the workout app joins by itself.</p>
+    <p id="rm-st" data-s="off">Starting the link…</p>
+    <p>Connecting the bike and the rower still happens here: Bluetooth needs a tap on this phone.</p>
   </div>
 </aside>
 <aside id="log" hidden>
@@ -431,7 +478,8 @@ const MUSIC = (() => {
     $('mu-shuf').addEventListener('click', () => setShuf(!shuf)); $('mu-vd').addEventListener('click', () => setVol(-10)); $('mu-vu').addEventListener('click', () => setVol(10));
     paint();
   }
-  return {init, play, toggle, step, plPlay, setVol, setShuf, get playing(){ return playing; }, get title(){ return title; }};
+  return {init, play, toggle, step, plPlay, setVol, setShuf, get playing(){ return playing; }, get title(){ return title; },
+    get info(){ return {t: title, p: playing, v: vol, sh: shuf, e: err, pl: curPl, own, pls: pls.map(o => [o.id, o.n, o.it.length])}; }};
 })();
 </script>
 <script>
@@ -599,7 +647,7 @@ const CARDIO = (() => {
   function pace(el, v, target, tol){
     el.hidden = target == null; if(target == null) return;
     const d = v - target, p = d < -tol ? 'low' : d > tol ? 'high' : 'on';
-    el.dataset.p = p; setT(el.children[0], String(target)); setT(el.children[1], p === 'low' ? 'Push' : p === 'high' ? 'Ease off' : 'On pace');
+    el.dataset.p = p; setT(el.querySelector('b'), String(target)); setT(el.querySelector('u'), p === 'low' ? 'Push' : p === 'high' ? 'Ease off' : 'On pace');
   }
   function chip(id, L, dev, tries){
     if(L.who === 'ai') return setChip(id, 'ai', 'AI rival · ' + state.rival);
@@ -627,9 +675,9 @@ const CARDIO = (() => {
     setT($('bk-rpm'), String(Math.round(B.rpm))); setT($('rw-spm'), String(Math.round(R.spm)));
     chip('bk-st', B, bikeDev, bikeTries); chip('rw-st', R, rowDev, rowTries);
     pace($('bk-tgt'), B.rpm, s && B.who ? bikeTarget(s) : null, 4); pace($('rw-tgt'), R.spm, s && R.who ? s.spm : null, 2);
-    if(B.who) setT($('bk-sub'), Math.round(B.kmh) + ' km/h · ' + Math.round(B.w) + ' W' + (B.who === 'you' ? (B.watts != null ? '' : ' (est)') + ' · ' + B.name : B.who === 'ai' && B.on ? ' · pedal to take over' : ''));
-    if(R.who) setT($('rw-sub'), Math.round(R.kmh) + ' km/h · ' + Math.round(R.w) + ' W · ' + (R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '–:––') + ' /500 m' + (R.who === 'ai' && R.on ? ' · row to take over' : ''));
-    setT($('bk-lvl'), 'Level ' + state.level.bike + ' W'); setT($('rw-lvl'), 'Level ' + state.level.row + ' W');
+    if(B.who) setT($('bk-sub'), Math.round(B.kmh) + '\u00a0km/h · ' + Math.round(B.w) + '\u00a0W' + (B.who === 'you' ? (B.watts != null ? '' : '\u00a0(est)') : B.who === 'ai' && B.on ? ' · pedal to take over' : ''));
+    if(R.who) setT($('rw-sub'), Math.round(R.kmh) + '\u00a0km/h · ' + Math.round(R.w) + '\u00a0W · ' + (R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '–:––') + '\u00a0/500\u00a0m' + (R.who === 'ai' && R.on ? ' · row to take over' : ''));
+    setT($('bk-lvl'), 'Bike level ' + state.level.bike + ' W'); setT($('rw-lvl'), 'Rower level ' + state.level.row + ' W');
     setT($('b-players'), state.players === 1 ? '1 player + AI' : '2 players');
     $('b-rival').hidden = state.players !== 1; setT($('b-rival'), 'AI: ' + state.rival);
     setT($('b-vbike'), 'Bike cam: ' + (state.view.bike === 'fp' ? '1st person' : 'chase')); setT($('b-vrow'), 'Boat cam: ' + (state.view.row === 'fp' ? '1st person' : 'chase'));
@@ -639,7 +687,13 @@ const CARDIO = (() => {
     if(s){ setT($('seg-name'), s.n + ' · ' + clock(Math.ceil(s.left))); setT($('seg-sub'), s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'); }
     else if(res){ setT($('seg-name'), 'Finish'); setT($('seg-sub'), res.text); }
     setT($('b-ride'), state.ride ? 'Stop test ride' : 'Start test ride');
+    hud.classList.toggle('quiet', !!state.ride && now - touchedAt > 7000 && $('snd').hidden && $('log').hidden && $('rmt').hidden);
   }
+  /* during a ride the buttons fade after a few seconds, so nothing sits over the picture on the projector; a tap anywhere brings them back */
+  const hud = document.querySelector('.hud'); let touchedAt = performance.now(), hush = 0;
+  addEventListener('pointerdown', () => { if(hud.classList.contains('quiet')) hush = Date.now(); touchedAt = performance.now(); hud.classList.remove('quiet'); }, true);
+  addEventListener('keydown', () => { touchedAt = performance.now(); hud.classList.remove('quiet'); }, true);
+  addEventListener('click', e => { if(Date.now() - hush < 700){ hush = 0; e.stopPropagation(); e.preventDefault(); } }, true);   /* the tap that brings the buttons back does not also press one */
   setInterval(tick, 100);
 
   /* ---- buttons ---- */
@@ -671,6 +725,160 @@ const CARDIO = (() => {
   $('lg-x').addEventListener('click', () => showLog(false));
   $('lg-copy').addEventListener('click', async () => { try{ await navigator.clipboard.writeText(lines.join('\n')); setT($('lg-copy'), 'Copied'); }catch(e){ setT($('lg-copy'), 'Select it by hand'); } setTimeout(() => setT($('lg-copy'), 'Copy'), 1600); });
 
+  /* ---- phone remote: the workout app's relays and pairing code, on cardio topics of its own ---- */
+  const LINK = (() => {
+    const A = 'abcdefghjkmnpqrstuvwxyz23456789', roomOf = s => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
+    const LS = {get: k => { try{ return localStorage.getItem(k); }catch(e){ return null; } }, set: (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} }};
+    const parse = k => { try{ return JSON.parse(LS.get(k) || 'null'); }catch(e){ return LS.get(k); } };
+    let room = roomOf(parse('pw.room')); if(room.length < 4) room = roomOf(LS.get('cardio.room'));
+    if(room.length < 4){ const r = new Uint8Array(10); try{ crypto.getRandomValues(r); }catch(e){ for(let i = 0; i < 10; i++) r[i] = Math.random() * 256 | 0; } room = Array.from(r, (b, i) => (i === 5 ? '-' : '') + A[b % A.length]).join(''); }
+    LS.set('cardio.room', room); if(roomOf(parse('pw.room')).length < 4) LS.set('pw.room', JSON.stringify(room));   /* a fresh phone: the workout app takes this code too */
+    const base = 'pwk1/' + room + '/cardio/', SID = Math.random().toString(36).slice(2, 10), urls = window.__BROKERS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+    let clients = [], seenAt = 0, seq = 0, onCmd = () => {}; const ids = [];
+    function start(handler){
+      onCmd = handler; let tries = 0;
+      const go = () => { if(typeof mqtt === 'undefined' || !mqtt.connect){ if(++tries < 60) setTimeout(go, 500); else log('Remote link: the relay library did not load'); return; }
+        clients = urls.map(u => { try{
+          const c = mqtt.connect(u, {clientId: 'pwc' + SID + Math.random().toString(36).slice(2, 6), keepalive: 25, reconnectPeriod: 3000, connectTimeout: 9000, clean: true});
+          c.on('connect', () => { c.subscribe(base + 'cmd', {qos: 0}); log('Remote link: relay up (' + u.split('/')[2] + ')'); pub(); });
+          c.on('message', (t, p) => { let m; try{ m = JSON.parse(String(p)); }catch(e){ return; } if(!m || typeof m !== 'object' || typeof m.id !== 'string' || ids.includes(m.id)) return;
+            ids.push(m.id); if(ids.length > 80) ids.shift(); const fresh = Date.now() - seenAt > 12000; seenAt = Date.now(); if(fresh){ log('Remote joined'); flashPip(); } try{ onCmd(m); }catch(e){ log('Remote command failed: ' + e.message); } pub(); });
+          c.on('error', () => {}); return c; }catch(e){ return null; } }).filter(Boolean); };
+      go();
+    }
+    let snap = () => ({});
+    function pub(){ const s = JSON.stringify(Object.assign({sid: SID, q: ++seq}, snap())); clients.forEach(c => { if(c.connected){ try{ c.publish(base + 'state', s, {qos: 0}); }catch(e){} } }); }
+    let pip = 0; const flashPip = () => { pip = Date.now(); };
+    setInterval(() => { if(Date.now() - seenAt < 15000) pub(); }, 600);   /* a remote is watching: keep it fresh */
+    setInterval(() => { if(Date.now() - seenAt >= 15000) pub(); }, 4000);
+    return {room, start, pub, setSnap: f => { snap = f; }, get online(){ return clients.some(c => c.connected); }, get seen(){ return Date.now() - seenAt < 12000; }, get pip(){ return Date.now() - pip < 4000; }};
+  })();
+  function qrPath(text){
+    const data = Array.from(new TextEncoder().encode(text));
+    // per version: error-correction codewords per block, blocks, data codewords in each, extra blocks holding one more
+    const T = [[10,1,16,0],[16,1,28,0],[26,1,44,0],[18,2,32,0],[24,2,43,0],[16,4,27,0],[18,4,31,0],[22,2,38,2],[22,3,36,2]];
+    let v = 0, cap = 0;
+    for(; v < T.length; v++){ cap = T[v][1] * T[v][2] + T[v][3] * (T[v][2] + 1); if(data.length + 2 <= cap) break; }
+    if(v === T.length) return null;
+    const [ecN, g1, dN, g2] = T[v++], n = 17 + 4 * v;
+    // mode, length, the bytes and the terminator land on a byte boundary; pad bytes fill the rest
+    const nib = [4, data.length >> 4, data.length & 15]; data.forEach(b => nib.push(b >> 4, b & 15)); nib.push(0);
+    const cw = []; for(let i = 0; i < nib.length; i += 2) cw.push(nib[i] << 4 | nib[i + 1]);
+    for(let i = 0; cw.length < cap; i++) cw.push(i % 2 ? 17 : 236);
+    // Reed-Solomon over GF(256)
+    const exp = new Uint8Array(512), log = new Uint8Array(256);
+    for(let i = 0, x = 1; i < 255; i++){ exp[i] = exp[i + 255] = x; log[x] = i; x <<= 1; if(x & 256) x ^= 285; }
+    const mul = (a, b) => a && b ? exp[log[a] + log[b]] : 0;
+    let gen = [1];
+    for(let i = 0; i < ecN; i++){ const nx = new Array(gen.length + 1).fill(0); gen.forEach((c, j) => { nx[j] ^= c; nx[j + 1] ^= mul(c, exp[i]); }); gen = nx; }
+    const blocks = [], ecs = [];
+    for(let b = 0, at = 0; b < g1 + g2; b++){
+      const len = dN + (b < g1 ? 0 : 1), blk = cw.slice(at, at + len), r = new Array(ecN).fill(0); at += len;
+      blk.forEach(d => { const f = d ^ r.shift(); r.push(0); if(f) for(let j = 1; j <= ecN; j++) r[j - 1] ^= mul(gen[j], f); });
+      blocks.push(blk); ecs.push(r);
+    }
+    const out = [];
+    for(let i = 0; i <= dN; i++) blocks.forEach(b => { if(i < b.length) out.push(b[i]); });
+    for(let i = 0; i < ecN; i++) ecs.forEach(r => out.push(r[i]));
+    // the grid: m = dark or light, fn = fixed pattern (never masked, never data)
+    const m = Array.from({length: n}, () => new Uint8Array(n)), fn = Array.from({length: n}, () => new Uint8Array(n));
+    const put = (x, y, on) => { if(x >= 0 && y >= 0 && x < n && y < n){ m[y][x] = on ? 1 : 0; fn[y][x] = 1; } };
+    [[3, 3], [n - 4, 3], [3, n - 4]].forEach(([cx, cy]) => { for(let dy = -4; dy <= 4; dy++) for(let dx = -4; dx <= 4; dx++){ const d = Math.max(Math.abs(dx), Math.abs(dy)); put(cx + dx, cy + dy, d !== 2 && d !== 4); } });
+    for(let i = 8; i < n - 8; i++){ put(i, 6, i % 2 === 0); put(6, i, i % 2 === 0); }
+    const al = v < 2 ? [] : v < 7 ? [6, n - 7] : [6, (n - 1) / 2, n - 7];
+    al.forEach(cy => al.forEach(cx => { if((cx === 6 && cy === 6) || (cx === 6 && cy === n - 7) || (cx === n - 7 && cy === 6)) return; for(let dy = -2; dy <= 2; dy++) for(let dx = -2; dx <= 2; dx++) put(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }));
+    const format = mask => {
+      let rem = mask; for(let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >> 9) * 1335);
+      const bits = (mask << 10 | rem) ^ 21522, bit = i => (bits >> i) & 1;
+      for(let i = 0; i <= 5; i++) put(8, i, bit(i));
+      put(8, 7, bit(6)); put(8, 8, bit(7)); put(7, 8, bit(8));
+      for(let i = 9; i < 15; i++) put(14 - i, 8, bit(i));
+      for(let i = 0; i < 8; i++) put(n - 1 - i, 8, bit(i));
+      for(let i = 8; i < 15; i++) put(8, n - 15 + i, bit(i));
+      put(8, n - 8, 1);
+    };
+    format(0);
+    if(v >= 7){
+      let rem = v; for(let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >> 11) * 7973);
+      const bits = v << 12 | rem;
+      for(let i = 0; i < 18; i++){ const a = n - 11 + i % 3, b = Math.floor(i / 3), on = (bits >> i) & 1; put(a, b, on); put(b, a, on); }
+    }
+    // data snakes up and down in two-module columns from the bottom right, skipping the timing column
+    let k = 0;
+    for(let right = n - 1; right >= 1; right -= 2){
+      if(right === 6) right = 5;
+      for(let j = 0; j < n; j++) for(let c = 0; c < 2; c++){
+        const x = right - c, y = ((right + 1) & 2) ? j : n - 1 - j;
+        if(!fn[y][x]){ m[y][x] = k < out.length * 8 ? (out[k >> 3] >> (7 - (k & 7))) & 1 : 0; k++; }
+      }
+    }
+    const MASK = [(x, y) => (x + y) % 2, (x, y) => y % 2, (x, y) => x % 3, (x, y) => (x + y) % 3, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2,
+      (x, y) => x * y % 2 + x * y % 3, (x, y) => (x * y % 2 + x * y % 3) % 2, (x, y) => ((x + y) % 2 + x * y % 3) % 2];
+    const flip = i => { for(let y = 0; y < n; y++) for(let x = 0; x < n; x++) if(!fn[y][x] && MASK[i](x, y) === 0) m[y][x] ^= 1; };
+    // the mask that leaves the fewest long runs, blocks, finder look-alikes and the most even balance
+    const score = () => {
+      let p = 0, dark = 0;
+      for(let a = 0; a < n; a++) for(let dir = 0; dir < 2; dir++){
+        let run = 0, last = -1, line = '';
+        for(let b = 0; b < n; b++){
+          const c = dir ? m[b][a] : m[a][b]; line += c;
+          if(c === last) run++; else { if(run >= 5) p += run - 2; run = 1; last = c; }
+        }
+        if(run >= 5) p += run - 2;
+        for(let i = 0; i + 11 <= n; i++){ const s = line.substr(i, 11); if(s === '10111010000' || s === '00001011101') p += 40; }
+      }
+      for(let y = 0; y < n; y++) for(let x = 0; x < n; x++){
+        dark += m[y][x];
+        if(x < n - 1 && y < n - 1 && m[y][x] === m[y][x + 1] && m[y][x] === m[y + 1][x] && m[y][x] === m[y + 1][x + 1]) p += 3;
+      }
+      return p + 10 * Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n));
+    };
+    let best = 0, low = Infinity;
+    for(let i = 0; i < 8; i++){ flip(i); format(i); const s = score(); if(s < low){ low = s; best = i; } flip(i); }
+    flip(best); format(best);
+    let d = '';
+    for(let y = 0; y < n; y++) for(let x = 0; x < n; x++){ if(!m[y][x]) continue; let w = 1; while(x + w < n && m[y][x + w]) w++; d += 'M' + x + ' ' + y + 'h' + w + 'v1h-' + w + 'z'; x += w; }
+    return {n, d};
+  }
+  
+  {
+    $('rm-code').textContent = LINK.room;
+    if(/^https?:$/.test(location.protocol)){ try{ const u = new URL('Cardio-Remote.html', location.href); u.search = ''; u.hash = 'room=' + LINK.room; const q = qrPath(u.href);
+      const NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path'); sv.setAttribute('viewBox', '-4 -4 ' + (q.n + 8) + ' ' + (q.n + 8)); sv.setAttribute('shape-rendering', 'crispEdges'); pa.setAttribute('d', q.d); sv.appendChild(pa); $('rm-qr').appendChild(sv); $('rm-qr').hidden = false; }catch(e){ log('QR: ' + e.message); } }
+  }
+  const showRmt = on => { $('rmt').hidden = !on; $('b-rmt').setAttribute('aria-pressed', String(on)); if(on){ showSnd(false); showLog(false); } };
+  $('b-rmt').addEventListener('click', () => showRmt($('rmt').hidden)); $('rm-x').addEventListener('click', () => showRmt(false));
+  setInterval(() => { const t = LINK.seen ? 'Remote connected' : LINK.online ? 'Relay connected. Waiting for the remote…' : 'Connecting to the relay…'; const el = $('rm-st'); el.dataset.s = LINK.seen ? 'on' : 'off'; setT(el, t);
+    setT($('b-rmt'), LINK.seen ? 'Remote ✓' : 'Remote'); }, 500);
+  const verdict = (v, t, tol) => t == null ? '' : v - t < -tol ? 'low' : v - t > tol ? 'high' : 'on';
+  const txt = id => { const e = $(id); return e && !e.hidden ? e.textContent : ''; };
+  LINK.setSnap(() => {
+    const B = state.bike, R = state.row, s = state.seg, now = performance.now(), res = state.result && now < state.result.until ? state.result.text : '';
+    const ev = $('evt'), showEv = ev.classList.contains('show');
+    const bt = s && B.who ? bikeTarget(s) : null, rt = s && R.who ? s.spm : null;
+    return {ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
+      players: state.players, rival: state.rival, rivals: Object.keys(RIVAL), lv: LEVELS, level: state.level, view: state.view, demo: !!state.demo,
+      gap: $('gap').textContent, threat: txt('threat'), hot: $('threat').dataset.hot === '1', evt: showEv ? [ev.children[0].textContent, ev.children[1].textContent] : null,
+      b: {who: B.who, on: !!B.on, st: $('bk-st').textContent, c: Math.round(B.rpm), k: Math.round(B.kmh), w: Math.round(B.w), tg: bt, p: verdict(B.rpm, bt, 4)},
+      r: {who: R.who, on: !!R.on, st: $('rw-st').textContent, c: Math.round(R.spm), k: Math.round(R.kmh), w: Math.round(R.w), pace: R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '', tg: rt, p: verdict(R.spm, rt, 2)},
+      mu: MUSIC.info, fx: {on: SFX.on, v: Math.round(SFX.vol * 100)}, bt: !!navigator.bluetooth};
+  });
+  LINK.start(m => {
+    SFX.unlock();
+    const lvl = (k, d) => { const i = LEVELS.indexOf(state.level[k]); state.level[k] = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, (i < 0 ? 0 : i) + d))]; save(); };
+    switch(m.k){
+      case 'ride': if(state.ride && m.on !== true){ stopRide(); log('Remote: ride stopped'); } else if(!state.ride && m.on !== false){ startRide(); log('Remote: ride started'); } break;
+      case 'players': if(m.n === 1 || m.n === 2){ state.players = m.n; save(); } break;
+      case 'rival': if(RIVAL[m.v]){ state.rival = m.v; save(); } break;
+      case 'lvl': if((m.m === 'bike' || m.m === 'row') && (m.d === 1 || m.d === -1)) lvl(m.m, m.d); break;
+      case 'view': if((m.m === 'bike' || m.m === 'row') && (m.v === 'fp' || m.v === 'chase')){ state.view[m.m] = m.v; save(); } break;
+      case 'demo': $('b-demo').click(); break;
+      case 'mu': if(m.a === 'toggle') MUSIC.toggle(); else if(m.a === 'next') MUSIC.step(1); else if(m.a === 'prev') MUSIC.step(-1); else if(m.a === 'vol' && (m.d === 10 || m.d === -10)) MUSIC.setVol(m.d);
+        else if(m.a === 'shuf') MUSIC.setShuf(!MUSIC.info.sh); else if(m.a === 'pl' && typeof m.id === 'string') MUSIC.plPlay(m.id); break;
+      case 'fx': if(m.a === 'on'){ SFX.setOn(!SFX.on); fxPaint(); } else if(m.a === 'vol' && (m.d === 10 || m.d === -10)){ SFX.setVol(SFX.vol + m.d / 100); fxPaint(); } break;
+    }
+  });
+
   log('Page loaded. Bluetooth ' + (navigator.bluetooth ? 'available' : 'NOT available') + ' · secure page ' + window.isSecureContext + ' · ' + navigator.userAgent);
   if(!navigator.bluetooth){ note(noBt()); $('b-bike').disabled = true; $('b-row').disabled = true; }
   else note('Connect one or both machines. Close any other app that is linked to them first: a sensor talks to one device at a time.');
@@ -679,7 +887,7 @@ const CARDIO = (() => {
   if(q.get('players') === '1' || q.get('players') === '2') state.players = Number(q.get('players'));
   if(q.get('view')){ const v = q.get('view'); state.view.bike = /b/.test(v) ? 'fp' : 'chase'; state.view.row = /r/.test(v) ? 'fp' : 'chase'; }
   if(q.get('demo')){ state.demo = true; $('b-demo').setAttribute('aria-pressed', 'true'); startRide(Number(q.get('at')) || 0); }
-  return {state, log, RIDE, effortSpeed, rpmFor, sfx: SFX, music: MUSIC};
+  return {state, log, RIDE, effortSpeed, rpmFor, sfx: SFX, music: MUSIC, link: LINK};
 })();
 </script>
 <script type="module">

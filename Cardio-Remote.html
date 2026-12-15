@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cardio remote">
+<title>Cardio remote</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.18.0/dist/mqtt.min.js" async></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0b1220;--raise:#141d30;--card:#111a2b;--line:#2b3854;--text:#f4f0e6;--muted:#9ba8c0;--ember:#ff6b3d;--ice:#56d2e2;--amber:#ffc44d;--ok:#74e0a4;--ai:#b9a6ff;--bad:#ff5a4a;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;--body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--ink);color:var(--text);font:500 1rem/1.35 var(--body)}
+body{min-height:100dvh;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;min-height:48px;padding:0 14px;border-radius:14px;background:var(--raise);border:1px solid var(--line);font:700 1.05rem var(--display);letter-spacing:.06em;text-transform:uppercase}
+button:active{transform:scale(.97)}
+button[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
+button:disabled{opacity:.4}
+main{max-width:560px;margin:0 auto;display:grid;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font:800 1.35rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase}
+#st{display:flex;align-items:center;gap:7px;font:600 .85rem var(--body);color:var(--muted)}
+#st i{width:10px;height:10px;border-radius:50%;background:var(--amber)} #st[data-s="on"] i{background:var(--ok)} #st[data-s="off"] i{background:var(--bad)}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>button{flex:1 1 0}
+.num{min-width:4.2em;text-align:center;font:800 1.2rem var(--display);font-variant-numeric:tabular-nums}
+.lbl{flex:0 0 5.2em;font:700 .9rem var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+/* pairing */
+#pair p{margin:0 0 10px;color:var(--muted);font-size:.95rem}
+#pair input{flex:1 1 auto;min-width:0;min-height:48px;padding:0 14px;border-radius:14px;background:var(--ink);border:1px solid var(--line);font:700 1.2rem var(--display);letter-spacing:.12em;text-transform:lowercase}
+/* now */
+#now{text-align:center;display:grid;gap:6px}
+#seg{font:800 clamp(2rem,11vw,3rem)/1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--amber);font-variant-numeric:tabular-nums}
+#nx{font:600 .95rem var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+#gap{font:700 1.05rem var(--display);letter-spacing:.1em;text-transform:uppercase}
+#threat{justify-self:center;padding:6px 14px;border-radius:12px;background:#3a0f12;border:1px solid var(--bad);font:800 1.05rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:#ffd0c8}
+#threat[data-hot="1"]{animation:hot .5s infinite alternate} @keyframes hot{to{background:#a3171d;color:#fff}}
+#evt b{display:block;font:800 1.3rem/1.1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--ok)}
+#evt span{font:600 .9rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#go{width:100%;min-height:64px;font-size:1.4rem;background:var(--amber);color:var(--ink);border-color:transparent}
+#go[data-on="1"]{background:var(--raise);color:var(--text);border-color:var(--bad)}
+/* lanes */
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lane{--c:var(--ember);background:var(--card);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:16px;padding:10px 12px;display:grid;gap:2px;min-width:0}
+.lane.rw{--c:var(--ice)}
+.lane h3{margin:0;font:700 .85rem var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--c)}
+.lane .who{font:600 .78rem var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .lane .who[data-s="ai"]{color:var(--ai)} .lane .who[data-s="on"]{color:var(--ok)}
+.lane .big{font:800 2.8rem/.9 var(--display);font-variant-numeric:tabular-nums}
+.lane .big small{font:700 .8rem var(--display);letter-spacing:.1em;color:var(--muted);margin-left:.3em}
+.lane .tg{font:700 .9rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)} .lane .tg b{color:var(--text)}
+.lane .tg u{text-decoration:none;margin-left:.4em} .lane .tg[data-p="on"] u{color:var(--ok)} .lane .tg[data-p="low"] u,.lane .tg[data-p="high"] u{color:var(--amber)}
+.lane .sub{font:500 .8rem/1.3 var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
+/* music */
+#mu-line{margin:0 0 10px;font:500 .95rem/1.3 var(--body)} #mu-line[data-bad="1"]{color:var(--amber)}
+#mu-pls{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#mu-pls button{flex:0 1 auto;min-height:40px;font-size:.92rem;text-transform:none;letter-spacing:.02em}
+#mu-pls button[data-cur="1"]{border-color:var(--amber);color:var(--amber)}
+.note{margin:0;color:var(--muted);font-size:.85rem;text-align:center}
+.off{opacity:.45;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Cardio remote</h1><div id="st" data-s="wait"><i></i><span id="st-t">Starting…</span></div></header>
+
+  <section id="pair" hidden>
+    <h2>Pair with the big screen</h2>
+    <p id="pair-p">On the big screen tap <b>Remote</b>. Scan its code with this phone’s camera, or type the pairing code here.</p>
+    <form class="row" id="pair-f"><input id="pair-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="abcde-fghij" aria-label="Pairing code"><button type="submit" style="flex:0 0 auto">Pair</button></form>
+  </section>
+
+  <div id="ui" class="off">
+    <div style="display:grid;gap:12px">
+      <section id="now">
+        <div id="seg">Ready</div>
+        <div id="nx">Press start when you’re on the machine</div>
+        <div id="gap"></div>
+        <div id="threat" hidden></div>
+        <div id="evt" hidden><b></b><span></span></div>
+      </section>
+
+      <button id="go">Start ride</button>
+
+      <div class="lanes">
+        <div class="lane bk"><h3>Bike</h3><div class="who" id="b-who"></div><div class="big"><span id="b-c">0</span><small>rpm</small></div><div class="tg" id="b-tg" hidden>Target <b></b><u></u></div><div class="sub" id="b-sub"></div></div>
+        <div class="lane rw"><h3>Rower</h3><div class="who" id="r-who"></div><div class="big"><span id="r-c">0</span><small>spm</small></div><div class="tg" id="r-tg" hidden>Target <b></b><u></u></div><div class="sub" id="r-sub"></div></div>
+      </div>
+
+      <section>
+        <h2>Race</h2>
+        <div class="row" style="margin-bottom:8px"><button id="p1">1 player + AI</button><button id="p2">2 players</button></div>
+        <div class="row" id="rivals"></div>
+      </section>
+
+      <section>
+        <h2>Effort level</h2>
+        <div class="row" style="margin-bottom:8px"><span class="lbl">Bike</span><button data-lvl="bike" data-d="-1">−</button><span class="num" id="lv-bike">–</span><button data-lvl="bike" data-d="1">+</button></div>
+        <div class="row"><span class="lbl">Rower</span><button data-lvl="row" data-d="-1">−</button><span class="num" id="lv-row">–</span><button data-lvl="row" data-d="1">+</button></div>
+      </section>
+
+      <section>
+        <h2>Camera</h2>
+        <div class="row" style="margin-bottom:8px"><span class="lbl">Bike</span><button data-view="bike" data-v="chase">Chase</button><button data-view="bike" data-v="fp">1st person</button></div>
+        <div class="row"><span class="lbl">Boat</span><button data-view="row" data-v="chase">Chase</button><button data-view="row" data-v="fp">1st person</button></div>
+      </section>
+
+      <section>
+        <h2>Music</h2>
+        <p id="mu-line">Nothing playing</p>
+        <div class="row" style="margin-bottom:8px"><button data-mu="prev">Prev</button><button data-mu="toggle" id="mu-play" style="background:var(--amber);color:var(--ink);border-color:transparent">Play</button><button data-mu="next">Next</button></div>
+        <div class="row"><button data-mu="vol" data-d="-10">Vol −</button><span class="num" id="mu-vol">–</span><button data-mu="vol" data-d="10">Vol +</button><button data-mu="shuf" id="mu-shuf">Shuffle</button></div>
+        <div id="mu-pls"></div>
+      </section>
+
+      <section>
+        <h2>Sound effects</h2>
+        <div class="row"><button id="fx-on">On</button><button data-fx="vol" data-d="-10">Vol −</button><span class="num" id="fx-vol">–</span><button data-fx="vol" data-d="10">Vol +</button></div>
+      </section>
+
+      <section>
+        <h2>Testing</h2>
+        <div class="row"><button id="demo">Demo data</button><button id="repair">Change code</button></div>
+      </section>
+
+      <p class="note" id="foot">Connect the bike and the rower on the big screen phone: Bluetooth needs a tap there.</p>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const setT = (el, t) => { t = String(t); if(el.textContent !== t) el.textContent = t; };
+  const roomOf = s => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
+  const LS = {get: k => { try{ return localStorage.getItem(k); }catch(e){ return null; } }, set: (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} }};
+  const parse = k => { try{ return JSON.parse(LS.get(k) || 'null'); }catch(e){ return LS.get(k); } };
+
+  /* The code: from a scanned link, else the one this phone used last, else the workout app's own pairing on this phone. */
+  let room = '';
+  { const m = /[#&]room=([^&]+)/.exec(location.hash || ''), fromHash = m ? roomOf(m[1]) : '';
+    room = fromHash.length >= 4 ? fromHash : roomOf(LS.get('cardio.room')).length >= 4 ? roomOf(LS.get('cardio.room')) : roomOf(parse('pw.room'));
+    if(room.length >= 4){ LS.set('cardio.room', room); if(m){ try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){} } } else room = ''; }
+
+  const urls = window.__BROKERS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+  const ME = Math.random().toString(36).slice(2, 8);
+  let clients = [], st = null, stAt = 0, lastSid = '', lastQ = 0, n = 0, wait = null;
+
+  function connect(){
+    clients.forEach(c => { try{ c.end(true); }catch(e){} }); clients = []; st = null; stAt = 0; lastSid = ''; lastQ = 0;
+    $('pair').hidden = !!room; if(!room){ paint(); return; }
+    let tries = 0;
+    const go = () => {
+      if(typeof mqtt === 'undefined' || !mqtt.connect){ if(++tries < 60) setTimeout(go, 500); else { setT($('st-t'), 'Could not load the link. Check the internet.'); $('st').dataset.s = 'off'; } return; }
+      const base = 'pwk1/' + room + '/cardio/', mine = room;
+      clients = urls.map(u => { try{
+        const c = mqtt.connect(u, {clientId: 'pwr' + ME + Math.random().toString(36).slice(2, 6), keepalive: 25, reconnectPeriod: 3000, connectTimeout: 9000, clean: true});
+        c.on('connect', () => { c.subscribe(base + 'state', {qos: 0}); send('hi'); });
+        c.on('message', (t, p) => { if(mine !== room) return; let m; try{ m = JSON.parse(String(p)); }catch(e){ return; } if(!m || typeof m !== 'object' || typeof m.sid !== 'string') return;
+          if(m.sid === lastSid && m.q <= lastQ) return;   // the second relay delivers the same message again
+          lastSid = m.sid; lastQ = m.q; st = m; stAt = Date.now(); paint(); });
+        c.on('error', () => {}); return c; }catch(e){ return null; } }).filter(Boolean);
+    };
+    go(); paint();
+  }
+  function send(k, extra){
+    if(!room) return; const m = Object.assign({id: ME + '-' + (++n), k}, extra || {}), s = JSON.stringify(m);
+    clients.forEach(c => { if(c.connected){ try{ c.publish('pwk1/' + room + '/cardio/cmd', s, {qos: 0}); }catch(e){} } });
+    if(navigator.vibrate && k !== 'hi'){ try{ navigator.vibrate(12); }catch(e){} }
+  }
+  setInterval(() => send('hi'), 4000);   // lets the big screen know someone is holding the remote
+  addEventListener('visibilitychange', () => { if(!document.hidden) send('hi'); });
+
+  const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const live = () => st && Date.now() - stAt < 6000;
+  function chip(el, L){ const s = L.who === 'ai' ? 'ai' : L.who === 'you' ? 'on' : ''; el.dataset.s = s; setT(el, L.who === 'ai' ? L.st : L.who === 'demo' ? 'demo data' : L.st || ''); }
+  function tg(el, L){ el.hidden = L.tg == null; if(L.tg == null) return; el.dataset.p = L.p; setT(el.children[0], L.tg); setT(el.children[1], L.p === 'low' ? 'Push' : L.p === 'high' ? 'Ease off' : 'On pace'); }
+  let plSig = '', rvSig = '';
+  function paint(){
+    const on = live(), any = clients.some(c => c.connected);
+    $('st').dataset.s = on ? 'on' : any ? 'wait' : 'off';
+    setT($('st-t'), !room ? 'Not paired' : on ? 'Big screen linked' : any ? 'Looking for the big screen…' : 'Connecting…');
+    $('ui').classList.toggle('off', !on);
+    if(!room) return;
+    if(!on){ if(!wait) wait = setTimeout(() => { if(!live()){ $('pair').hidden = false; setT($('pair-p'), 'No big screen answering on code ' + room + '. Open Cardio-Test.html on the projector phone, tap Remote, and check the code matches.'); $('pair-in').value = room; } }, 9000); return; }
+    clearTimeout(wait); wait = null; $('pair').hidden = true;
+    const s = st;
+    // now
+    if(s.seg){ setT($('seg'), s.seg.n + ' · ' + clock(s.seg.l)); setT($('nx'), s.seg.nx); }
+    else if(s.res){ setT($('seg'), 'Finish'); setT($('nx'), s.res); }
+    else { setT($('seg'), 'Ready'); setT($('nx'), 'Press start when you’re on the machine'); }
+    setT($('gap'), s.gap || ''); $('threat').hidden = !s.threat; setT($('threat'), s.threat || ''); $('threat').dataset.hot = s.hot ? '1' : '0';
+    $('evt').hidden = !s.evt; if(s.evt){ setT($('evt').children[0], s.evt[0]); setT($('evt').children[1], s.evt[1]); }
+    setT($('go'), s.ride ? 'Stop ride' : 'Start ride'); $('go').dataset.on = s.ride ? '1' : '0';
+    // lanes
+    for(const [k, L, u] of [['b', s.b, 'rpm'], ['r', s.r, 'spm']]){
+      chip($(k + '-who'), L); setT($(k + '-c'), L.who ? L.c : 0); tg($(k + '-tg'), L);
+      setT($(k + '-sub'), L.who ? L.k + ' km/h · ' + L.w + ' W' + (k === 'r' && L.pace ? ' · ' + L.pace + ' /500 m' : '') : L.on ? 'connected, idle' : 'not connected');
+    }
+    // race
+    $('p1').setAttribute('aria-pressed', String(s.players === 1)); $('p2').setAttribute('aria-pressed', String(s.players === 2));
+    const rv = JSON.stringify(s.rivals); if(rv !== rvSig){ rvSig = rv; const box = $('rivals'); box.replaceChildren(); (s.rivals || []).forEach(v => { const b = document.createElement('button'); b.dataset.rival = v; b.textContent = 'AI ' + v; b.addEventListener('click', () => send('rival', {v})); box.appendChild(b); }); }
+    $('rivals').hidden = s.players !== 1; $('rivals').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rival === s.rival)));
+    // levels and cameras
+    for(const m of ['bike', 'row']){ setT($('lv-' + m), s.level[m] + ' W'); const i = s.lv.indexOf(s.level[m]);
+      document.querySelector('[data-lvl="' + m + '"][data-d="-1"]').disabled = i <= 0; document.querySelector('[data-lvl="' + m + '"][data-d="1"]').disabled = i >= s.lv.length - 1;
+      document.querySelectorAll('[data-view="' + m + '"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === s.view[m]))); }
+    // music and sound
+    const mu = s.mu || {};
+    setT($('mu-line'), mu.e || (mu.t ? (mu.p ? 'Playing: ' : 'Paused: ') + mu.t : 'Nothing playing')); $('mu-line').dataset.bad = mu.e ? '1' : '0';
+    setT($('mu-play'), mu.p ? 'Pause' : 'Play'); setT($('mu-vol'), (mu.v == null ? '–' : mu.v) + '%'); $('mu-shuf').setAttribute('aria-pressed', String(!!mu.sh));
+    const ps = JSON.stringify([mu.pls, mu.pl]); if(ps !== plSig){ plSig = ps; const box = $('mu-pls'); box.replaceChildren();
+      (mu.pls || []).forEach(([id, name, count]) => { const b = document.createElement('button'); b.textContent = '▶ ' + name + ' · ' + count; if(id === mu.pl) b.dataset.cur = '1'; b.addEventListener('click', () => send('mu', {a: 'pl', id})); box.appendChild(b); }); }
+    $('fx-on').setAttribute('aria-pressed', String(!s.fx.on)); setT($('fx-on'), s.fx.on ? 'On' : 'Off'); setT($('fx-vol'), s.fx.v + '%');
+    $('demo').setAttribute('aria-pressed', String(!!s.demo));
+    setT($('foot'), s.bt ? 'Connect the bike and the rower on the big screen phone: Bluetooth needs a tap there.' : 'The big screen’s browser has no Bluetooth. Use Chrome on the Android phone for the machines.');
+  }
+  setInterval(paint, 1000);
+
+  // controls
+  $('go').addEventListener('click', () => send('ride', {on: !(st && st.ride)}));
+  $('p1').addEventListener('click', () => send('players', {n: 1})); $('p2').addEventListener('click', () => send('players', {n: 2}));
+  document.querySelectorAll('[data-lvl]').forEach(b => b.addEventListener('click', () => send('lvl', {m: b.dataset.lvl, d: Number(b.dataset.d)})));
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => send('view', {m: b.dataset.view, v: b.dataset.v})));
+  document.querySelectorAll('[data-mu]').forEach(b => b.addEventListener('click', () => send('mu', b.dataset.d ? {a: b.dataset.mu, d: Number(b.dataset.d)} : {a: b.dataset.mu})));
+  $('fx-on').addEventListener('click', () => send('fx', {a: 'on'}));
+  document.querySelectorAll('[data-fx="vol"]').forEach(b => b.addEventListener('click', () => send('fx', {a: 'vol', d: Number(b.dataset.d)})));
+  $('demo').addEventListener('click', () => send('demo'));
+  $('repair').addEventListener('click', () => { $('pair').hidden = false; setT($('pair-p'), 'Type the code shown on the big screen under Remote.'); $('pair-in').value = room; $('pair-in').focus(); });
+  $('pair-f').addEventListener('submit', e => { e.preventDefault(); const v = roomOf($('pair-in').value); if(v.length < 4){ setT($('pair-p'), 'That code looks too short. It is two groups of five letters and numbers.'); return; }
+    room = v; LS.set('cardio.room', room); clearTimeout(wait); wait = null; $('pair-in').blur(); connect(); });
+  window.REMOTE = {get st(){ return st; }, get room(){ return room; }, send};
+  connect();
+})();
+</script>
+</body>
+</html>
