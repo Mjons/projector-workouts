@@ -20,7 +20,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #world{position:fixed;inset:0;width:100%;height:100%;display:block;background:linear-gradient(#141d30,#3a4a70 46%)}
 .hud{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto auto;gap:1.4vh;pointer-events:none;
   padding:max(1.6vh,env(safe-area-inset-top)) max(2vw,env(safe-area-inset-right)) max(1.6vh,env(safe-area-inset-bottom)) max(2vw,env(safe-area-inset-left))}
-.hud>*{pointer-events:auto}
+.hud{grid-template-columns:minmax(0,1fr)}
+.hud>*{pointer-events:auto;min-width:0}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:2vw}
 .top h1{margin:0;font:700 clamp(.8rem,2.6vh,1.3rem)/1 var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
 .seg{justify-self:center;text-align:center;padding:1vh 2.4vw;border-radius:2vh;background:color-mix(in srgb,var(--ink) 72%,transparent);border:1px solid var(--line);backdrop-filter:blur(6px)}
@@ -39,7 +40,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tgt{font:600 clamp(.85rem,2.9vh,1.5rem)/1.1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .tgt b{color:var(--text)} .tgt[data-p="on"] u{color:var(--ok)} .tgt[data-p="low"] u,.tgt[data-p="high"] u{color:var(--amber)} .tgt u{text-decoration:none;margin-left:.6em}
 .sub{font:500 clamp(.75rem,2.3vh,1.1rem)/1.2 var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
-.bar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.bar{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.bar::-webkit-scrollbar{display:none}
+.bar::before,.bar::after{content:'';margin:auto}
+.bar button{flex:0 0 auto;white-space:nowrap}
 .bar button{min-height:42px;padding:0 14px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:700 1.05rem var(--display);letter-spacing:.08em;text-transform:uppercase}
 .bar button.pri{background:var(--amber);color:var(--ink);border-color:transparent}
 .bar button[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
@@ -58,6 +62,26 @@ button{font:inherit;color:inherit;cursor:pointer}
 @keyframes hot{to{background:#a3171dee;color:#fff}}
 #flash{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 35%,#d0101aee 100%);z-index:2}
 .note{margin:0;text-align:center;font:500 .86rem/1.3 var(--body);color:var(--muted);text-shadow:0 1px 6px #000}
+#snd{position:fixed;top:0;right:0;bottom:0;width:min(94vw,440px);display:grid;grid-template-rows:auto 1fr;gap:8px;padding:14px;background:color-mix(in srgb,var(--ink) 94%,transparent);border-left:1px solid var(--line);z-index:5}
+#snd header{display:flex;align-items:center;justify-content:space-between}
+#snd header b,#snd h3{margin:0;font:700 1rem var(--display);letter-spacing:.14em;text-transform:uppercase}
+#snd h3{margin:14px 0 6px;color:var(--muted);font-size:.86rem}
+#snd button{min-height:40px;padding:0 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line);font:700 .92rem var(--display);letter-spacing:.06em;text-transform:uppercase}
+#snd button.pri{background:var(--amber);color:var(--ink);border-color:transparent}
+#snd button[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
+#snd button:disabled{opacity:.4}
+.sn-body{overflow:auto}
+.sn-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.sn-row span{min-width:3.2em;text-align:center;font:700 1rem var(--display);font-variant-numeric:tabular-nums}
+#mu-line{margin:0 0 6px;font:500 .95rem/1.3 var(--body)} #mu-line[data-bad="1"]{color:var(--amber)}
+#mu-pls{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}
+#mu-list{display:grid;gap:6px}
+#mu-list button{text-align:left;text-transform:none;letter-spacing:0;font:500 .9rem/1.25 var(--body);padding:8px 12px;height:auto}
+#mu-list button.pri{text-align:center;font:700 .92rem var(--display);letter-spacing:.06em;text-transform:uppercase}
+#mu-list button[data-cur="1"]{border-color:var(--amber);color:var(--amber)}
+.sn-hint{margin:10px 0 0;font:500 .8rem/1.35 var(--body);color:var(--muted)}
+#mu-yt{position:fixed;z-index:3;right:max(2vw,env(safe-area-inset-right));top:max(1.6vh,env(safe-area-inset-top));height:clamp(54px,15vh,150px);aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#000;box-shadow:0 0 0 1px var(--line)}
+#mu-yt iframe{display:block;width:100%;height:100%;border:0}
 #log{position:fixed;top:0;right:0;bottom:0;width:min(94vw,520px);display:grid;grid-template-rows:auto 1fr;gap:8px;padding:14px;background:color-mix(in srgb,var(--ink) 94%,transparent);border-left:1px solid var(--line);z-index:5}
 #log header{display:flex;gap:8px;align-items:center;justify-content:space-between}
 #log header b{font:700 1rem var(--display);letter-spacing:.14em;text-transform:uppercase}
@@ -97,6 +121,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       <button id="b-bike">Connect bike sensor</button>
       <button id="b-row">Connect rower</button>
       <button id="b-ride" class="pri">Start test ride</button>
+      <button id="b-snd" aria-pressed="false">Sound</button>
       <button id="b-players"></button>
       <button id="b-rival"></button>
       <button id="b-vbike"></button>
@@ -107,6 +132,21 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p class="note" id="note"></p>
   </div>
 </div>
+<div id="mu-yt" hidden><div id="mu-yt-el"></div></div>
+<aside id="snd" hidden>
+  <header><b>Sound</b><button id="sn-x">Close</button></header>
+  <div class="sn-body">
+    <h3>Music</h3>
+    <p id="mu-line">Nothing playing</p>
+    <div class="sn-row"><button id="mu-prev">Prev</button><button id="mu-play" class="pri">Play</button><button id="mu-next">Next</button><button id="mu-shuf" aria-pressed="false">Shuffle</button></div>
+    <div class="sn-row"><button id="mu-vd">Vol −</button><span id="mu-vol">60%</span><button id="mu-vu">Vol +</button></div>
+    <div id="mu-pls"></div>
+    <div id="mu-list"></div>
+    <p class="sn-hint" id="mu-hint"></p>
+    <h3>Sound effects</h3>
+    <div class="sn-row"><button id="fx-on" aria-pressed="true">On</button><button id="fx-vd">Vol −</button><span id="fx-vol">70%</span><button id="fx-vu">Vol +</button><button id="fx-test">Test</button></div>
+  </div>
+</aside>
 <aside id="log" hidden>
   <header><b>Connection log</b><span><button id="lg-copy">Copy</button> <button id="lg-x">Close</button></span></header>
   <pre id="lg-pre"></pre>
@@ -166,6 +206,235 @@ const BLE = (() => {
 if(typeof module !== 'undefined') module.exports = BLE;
 </script>
 <script>
+/* Sound effects: every sound is made on the spot from tones and filtered noise, so there is nothing to download. */
+const SFX = (() => {
+  'use strict';
+  let ac = null, out = null, noiseB = null, on = true, vol = 0.7, windG = null, windF = null, rainG = null, beat = 0, errs = 0, lastErr = '';
+  try{ const v = JSON.parse(localStorage.getItem('cardio-sfx') || 'null'); if(v){ on = v.on !== false; if(typeof v.vol === 'number') vol = Math.max(0, Math.min(1, v.vol)); } }catch(e){}
+  const save = () => { try{ localStorage.setItem('cardio-sfx', JSON.stringify({on, vol})); }catch(e){} };
+  // Browsers only allow sound after a tap, so this runs on the first one.
+  function unlock(){
+    try{
+      if(!ac){
+        const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return;
+        ac = new AC(); out = ac.createGain(); out.gain.value = on ? vol : 0;
+        const comp = ac.createDynamicsCompressor(); out.connect(comp); comp.connect(ac.destination);
+        noiseB = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseB.getChannelData(0); for(let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        // wind and rain run all the time, silent until they are wanted
+        const bed = (type, f) => { const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseB; s.loop = true; fl.type = type; fl.frequency.value = f; g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(out); s.start(); return {g, fl}; };
+        const w = bed('lowpass', 400); windG = w.g; windF = w.fl; rainG = bed('highpass', 2500).g;
+      }
+      if(ac.state !== 'running') ac.resume();
+    }catch(e){}
+  }
+  const ready = () => !!ac && ac.state === 'running' && on;
+  function dest(pan){ if(!pan || !ac.createStereoPanner) return out; const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(out); return p; }
+  function shape(g, t, o, d){ g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, o.vol || 0.2), t + (o.a || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + d); }
+  // one note: a pitch that can glide or wobble, with a soft start and a fading tail
+  function tone(o){
+    const t = ac.currentTime + (o.at || 0), d = o.dur || 0.2, osc = ac.createOscillator(), g = ac.createGain(); let node = osc;
+    osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(o.f, t); if(o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, t + d);
+    if(o.vib){ const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = o.vib; lg.gain.value = o.f * (o.vibAmt || 0.03); l.connect(lg); lg.connect(osc.frequency); l.start(t); l.stop(t + d + 0.1); }
+    if(o.lp){ const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; node.connect(f); node = f; }
+    shape(g, t, o, d); node.connect(g); g.connect(dest(o.pan)); osc.start(t); osc.stop(t + d + 0.05);
+  }
+  // a burst of filtered noise: splashes, breath, roars, footfalls
+  function hiss(o){
+    const t = ac.currentTime + (o.at || 0), d = o.dur || 0.2, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noiseB; s.loop = true; f.type = o.type || 'bandpass'; f.Q.value = o.q || 1; f.frequency.setValueAtTime(o.f, t); if(o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t + d);
+    shape(g, t, o, d); s.connect(f); f.connect(g); g.connect(dest(o.pan)); s.start(t, Math.random()); s.stop(t + d + 0.05);
+  }
+  const notes = (list, o) => list.forEach((f, i) => tone(Object.assign({f, dur: 0.24, vol: 0.16, at: i * (o.gap || 0.1), type: 'triangle'}, o, i === list.length - 1 && o.last ? {dur: o.last} : {})));
+  const S = {
+    click(){ tone({f: 660, dur: 0.05, vol: 0.07}); },
+    count(){ tone({f: 880, dur: 0.12, vol: 0.16}); },
+    up(){ notes([523, 659, 784], {gap: 0.09}); },
+    down(){ notes([784, 587], {gap: 0.12, dur: 0.3, vol: 0.14}); },
+    start(){ notes([392, 523, 659, 784], {}); },
+    fanfare(){ notes([523, 659, 784, 1047, 784, 1047], {gap: 0.14, vol: 0.18, last: 0.8}); },
+    escape(){ notes([392, 523, 659, 784], {gap: 0.11, dur: 0.3}); },
+    lead(){ tone({f: 988, dur: 0.1, vol: 0.07}); tone({f: 1319, dur: 0.14, vol: 0.07, at: 0.09}); },
+    ding(p){ const f = 1175 * Math.pow(1.0595, (p.n || 0) * 2); tone({f, dur: 0.5, vol: 0.2, pan: p.pan}); tone({f: f * 1.5, dur: 0.35, vol: 0.1, pan: p.pan, at: 0.03}); },
+    miss(p){ tone({f: 180, f2: 90, dur: 0.25, vol: 0.14, pan: p.pan}); },
+    sparkle(p){ [1568, 2093, 2637].forEach((f, i) => tone({f, dur: 0.25, vol: 0.06, at: i * 0.07, pan: p.pan})); },
+    clop(p){ hiss({f: 1500, q: 6, dur: 0.045, vol: 0.22 * p.vol, pan: p.pan}); tone({f: 170, f2: 110, dur: 0.05, vol: 0.13 * p.vol, pan: p.pan}); },
+    hop(p){ tone({f: 300, f2: 520, dur: 0.07, vol: 0.05 * p.vol, pan: p.pan}); },
+    quack(p){ for(let i = 0; i < (p.n || 2); i++) tone({f: 430, f2: 350, type: 'sawtooth', lp: 1500, dur: 0.11, vol: 0.13 * p.vol, at: i * 0.17, pan: p.pan}); },
+    peep(p){ tone({f: 2600, f2: 3300, dur: 0.06, vol: 0.04 * p.vol, pan: p.pan}); },
+    yip(p){ tone({f: 950, f2: 1500, type: 'triangle', dur: 0.09, vol: 0.12 * p.vol, pan: p.pan}); tone({f: 1300, f2: 800, type: 'triangle', dur: 0.12, vol: 0.1 * p.vol, at: 0.1, pan: p.pan}); },
+    honk(p){ tone({f: 330, f2: 270, type: 'square', lp: 1100, dur: 0.2, vol: 0.07 * p.vol, pan: p.pan}); tone({f: 300, f2: 250, type: 'square', lp: 1100, dur: 0.22, vol: 0.06 * p.vol, at: 0.28, pan: p.pan}); },
+    plop(p){ tone({f: 520, f2: 170, dur: 0.12, vol: 0.14 * p.vol, pan: p.pan}); hiss({f: 1800, f2: 700, dur: 0.18, vol: 0.08 * p.vol, pan: p.pan}); },
+    splash(p){ hiss({f: 1400, f2: 450, q: 0.7, dur: 0.45, vol: 0.2 * p.vol, pan: p.pan, a: 0.02}); },
+    stroke(p){ hiss({f: 600, f2: 1100, q: 0.8, dur: 0.3, vol: 0.07 * p.vol, pan: p.pan, a: 0.06}); },
+    howl(p){ [0, 0.35].forEach((at, i) => tone({f: i ? 330 : 290, f2: i ? 500 : 460, type: 'sawtooth', lp: 900, dur: 1.5, vol: 0.09 * p.vol, at, a: 0.3, vib: 5, pan: p.pan + (i ? 0.2 : -0.2)})); },
+    growl(p){ tone({f: 82, f2: 62, type: 'sawtooth', lp: 500, dur: 0.5, vol: 0.2 * p.vol, vib: 28, vibAmt: 0.12, pan: p.pan, a: 0.05}); hiss({f: 420, q: 1.5, dur: 0.45, vol: 0.08 * p.vol, pan: p.pan, a: 0.05}); },
+    roar(p){ tone({f: 95, f2: 55, type: 'sawtooth', lp: 700, dur: 1.3, vol: 0.28 * p.vol, vib: 22, vibAmt: 0.12, pan: p.pan, a: 0.12}); hiss({f: 520, f2: 260, q: 1.2, dur: 1.3, vol: 0.2 * p.vol, pan: p.pan, a: 0.12}); },
+    dragon(p){ tone({f: 70, f2: 38, type: 'sawtooth', lp: 500, dur: 2.2, vol: 0.3 * p.vol, vib: 16, vibAmt: 0.12, a: 0.3, pan: p.pan}); hiss({f: 300, f2: 140, q: 0.9, dur: 2.2, vol: 0.2 * p.vol, a: 0.3, pan: p.pan}); },
+    fire(p){ hiss({type: 'lowpass', f: 2400, f2: 500, dur: 1.9, vol: 0.3 * p.vol, a: 0.15, pan: p.pan}); },
+    moan(p){ tone({f: 110, f2: 150, dur: 1.6, vol: 0.2 * p.vol, a: 0.4, vib: 3, pan: p.pan}); tone({f: 165, f2: 120, dur: 1.8, vol: 0.12 * p.vol, a: 0.5, at: 0.5, pan: p.pan}); },
+    bite(){ hiss({type: 'highpass', f: 1800, dur: 0.09, vol: 0.4}); tone({f: 120, f2: 50, dur: 0.35, vol: 0.4}); },
+    heart(){ tone({f: 62, f2: 45, dur: 0.14, vol: 0.4}); tone({f: 58, f2: 42, dur: 0.16, vol: 0.3, at: 0.2}); },
+    tweet(p){ const f = 2400 + Math.random() * 1600; for(let i = 0; i < 2 + (Math.random() * 3 | 0); i++) tone({f, f2: f * (0.8 + Math.random() * 0.5), dur: 0.07, vol: 0.022, at: i * 0.11, pan: p.pan}); },
+    cricket(p){ for(let i = 0; i < 3; i++) tone({f: 4300, dur: 0.03, vol: 0.016, at: i * 0.05, pan: p.pan}); }
+  };
+  function play(name, p){ if(!ready() || !S[name]) return; try{ S[name](Object.assign({pan: 0, vol: 1}, p || {})); }catch(e){ errs++; lastErr = name + ': ' + e.message; } }
+  function wind(speed){ if(!ac) return; const k = ready() ? Math.max(0, Math.min(1, speed / 12)) : 0; windG.gain.setTargetAtTime(k * k * 0.08, ac.currentTime, 0.4); windF.frequency.setTargetAtTime(300 + k * 900, ac.currentTime, 0.4); }
+  function rain(v){ if(!ac) return; rainG.gain.setTargetAtTime(ready() ? v * 0.07 : 0, ac.currentTime, 1); }
+  // a heartbeat that quickens as whatever is chasing you closes in: level runs from 0 (off) to 1 (on your heels)
+  function heartbeat(level, now){ if(level <= 0 || !ready()) return; if(now - beat > 1000 - 520 * Math.min(1, level)){ beat = now; play('heart'); } }
+  function apply(){ if(out) out.gain.setTargetAtTime(on ? vol : 0, ac.currentTime, 0.05); save(); }
+  return {unlock, play, wind, rain, heartbeat,
+    get on(){ return on; }, get vol(){ return vol; }, get names(){ return Object.keys(S); }, get trouble(){ return errs ? errs + ' (' + lastErr + ')' : ''; },
+    setOn(v){ on = !!v; apply(); }, setVol(v){ vol = Math.max(0, Math.min(1, Math.round(v * 10) / 10)); apply(); }};
+})();
+
+/* Music: plays the library the workout app keeps in this browser (YouTube links, playlists and audio files).
+   Tracks are added and sorted in the workout app's Music panel; this page only plays them. */
+const MUSIC = (() => {
+  'use strict';
+  const $ = id => document.getElementById(id), HTTP = /^https?:$/.test(location.protocol);
+  const get = (k, d) => { try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } };
+  const MIX = [['d8OL6m0ZblA', 'Pop workout songs · 1 hour (Epidemic Pop)'], ['MEkaqZecpUQ', 'EDM mix · 1 hour (NCS)'], ['JkNBJjWa1rY', 'Motivational hip-hop · 1 hour (Epidemic Hip-Hop)'], ['Ri5F0HRdl6s', '80s synth pop workout · 1 hour (Epidemic Arcade)'], ['Ncu0A9dtieU', 'EDM workout motivation · 1.5 hours (Epidemic Electronic)'], ['nYlGzty0UFc', 'Hard rock gym mix · 36 min (ft. ONLAP)'],
+    ['ld8nm6rcOm0', 'Workout music mix · 72 min (Revive Music)'], ['BLO6LRPMUp8', 'Best of house · 46 min (NCS)'], ['YfXIAnyGJKw', 'Pop that gets faster, 110-128 BPM · 1 hour (Epidemic Pop)'], ['ruTxmi65snM', 'Hard electronic workout · 1 hour (Epidemic Electronic)'], ['2JZY3ZtCUs4', 'Best workout music · 64 min (Browney)'], ['3fGxzB83vxg', 'NCS gym workout mix · 56 min (Iron Workout Music)']];
+  let lib = [], pls = [], own = true, vol = 60, shuf = false, curId = '', curPl = '', viewPl = '';
+  let mode = '', playing = false, title = '', err = '', fails = 0, fresh = false;
+  let yt = null, ytReady = false, ytAsked = false, ytThen = null, audio = null, url = '', db = null; const files = new Map();
+  const item = id => lib.find(x => x.id === id) || null, list = id => pls.find(p => p.id === id) || null;
+  const label = x => x.t || (x.k === 'l' ? 'YouTube playlist' : x.k === 'v' ? 'YouTube video' : 'Audio file');
+  const playable = x => !!x && (x.k === 'f' ? files.has(x.id) : HTTP);
+  function load(){
+    const L = get('pw.music', []), P = get('pw.pls', []), sv = get('pw.mu', {}) || {};
+    lib = (Array.isArray(L) ? L : []).filter(o => o && typeof o.id === 'string' && (o.k === 'v' && /^[\w-]{11}$/.test(o.r) || o.k === 'l' && /^[\w-]{12,64}$/.test(o.r) || o.k === 'f')).slice(0, 100).map(o => ({id: o.id, k: o.k, r: o.k === 'f' ? '' : o.r, t: typeof o.t === 'string' ? o.t.slice(0, 70) : ''}));
+    own = lib.length > 0;
+    if(!own) lib = MIX.map(([r, t]) => ({id: 'v' + r, k: 'v', r, t}));   // nothing saved in this browser yet: the app's starter mixes, so there is something to play
+    const have = new Set(lib.map(x => x.id));
+    pls = (Array.isArray(P) && own ? P : []).filter(o => o && typeof o.id === 'string' && Array.isArray(o.it)).map(o => ({id: o.id, n: String(o.n || 'Playlist').slice(0, 24), it: o.it.filter(id => have.has(id))})).filter(p => p.it.length);
+    if(!pls.length) pls = [{id: own ? 'all' : 'pmix', n: own ? 'My music' : 'Workout mixes', it: lib.map(x => x.id)}];
+    vol = typeof sv.vol === 'number' ? Math.max(0, Math.min(100, Math.round(sv.vol))) : 60; shuf = !!sv.sh;
+    curId = typeof sv.id === 'string' && have.has(sv.id) ? sv.id : ''; curPl = list(sv.pl) ? sv.pl : (pls.find(p => p.it.includes(curId)) || pls[0]).id; viewPl = curPl;
+  }
+  const keep = () => { try{ localStorage.setItem('pw.mu', JSON.stringify({id: curId, pl: curPl, vol, sh: shuf ? 1 : 0})); }catch(e){} };
+  function fail(msg){ mode = ''; playing = false; err = msg; paint(); }
+  function setPlaying(p){ if(p){ err = ''; fails = 0; } playing = p; paint(); }
+  function applyVol(){ try{ if(audio) audio.volume = vol / 100; }catch(e){} try{ if(ytReady) yt.setVolume(vol); }catch(e){} }
+
+  /* YouTube: the player sits in a small tile in the corner of the screen */
+  const tile = on => { $('mu-yt').hidden = !on; };
+  function ytLoad(then){
+    if(ytReady){ ytThen = null; then(); return; }
+    ytThen = then; if(ytAsked) return; ytAsked = true;
+    const make = () => { try{
+      yt = new YT.Player('mu-yt-el', {width: '100%', height: '100%', playerVars: {playsinline: 1, rel: 0, fs: 0, iv_load_policy: 3, origin: location.origin},
+        events: {onReady: () => { ytReady = true; applyVol(); const f = ytThen; ytThen = null; if(f) f(); }, onStateChange: e => ytState(e.data), onError: e => ytError(e.data)}});
+    }catch(e){ ytAsked = false; fail('YouTube didn’t load.'); } };
+    if(window.YT && window.YT.Player){ make(); return; }
+    window.onYouTubeIframeAPIReady = make;
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytAsked = false; s.remove(); fail('YouTube didn’t load. Check that this phone is online.'); };
+    document.head.appendChild(s);
+  }
+  function ytState(s){
+    if(mode !== 'y') return; const it = item(curId);
+    if(s === 1){
+      if(fresh){ fresh = false; if(it && it.k === 'l'){ try{ yt.setLoop(true); if(shuf) yt.setShuffle(true); }catch(e){} } }
+      try{ const t = String((yt.getVideoData() || {}).title || '').slice(0, 70); if(t) title = t; }catch(e){}
+      applyVol(); setPlaying(true);
+    } else if(s === 2) setPlaying(false);
+    else if(s === 0 && it && it.k === 'v') advance(1);   // a YouTube playlist loops by itself
+  }
+  function ytError(c){
+    if(mode !== 'y') return; const it = item(curId); fails++;
+    if(it && it.k === 'l' && fails < 4 && c !== 153){ try{ yt.nextVideo(); return; }catch(e){} }
+    const pool = (list(curPl) || pls[0]).it.map(item).filter(playable);
+    if(fails < 3 && pool.length > 1){ advance(1); return; }   // one bad video should not stop the music
+    fail(c === 101 || c === 150 ? 'That video’s owner doesn’t allow it to play outside YouTube.' : c === 100 ? 'That video is private or has been removed.' : 'YouTube couldn’t play that.');
+  }
+  function playYt(it){
+    if(!HTTP){ fail('YouTube only plays when this page is opened from a web address.'); return; }
+    if(audio){ try{ audio.pause(); }catch(e){} }
+    mode = 'y'; fresh = true; title = label(it); tile(true);
+    ytLoad(() => { try{ if(it.k === 'l') yt.loadPlaylist({list: it.r, listType: 'playlist', index: 0}); else yt.loadVideoById(it.r); }catch(e){ fail('YouTube didn’t load.'); } });
+  }
+  /* audio files the workout app saved on this phone */
+  function player(){
+    if(audio) return audio;
+    audio = new Audio(); audio.preload = 'auto';
+    audio.addEventListener('playing', () => { if(mode === 'f') setPlaying(true); });
+    audio.addEventListener('pause', () => { if(mode === 'f' && !audio.ended) setPlaying(false); });
+    audio.addEventListener('ended', () => { if(mode === 'f') advance(1); });
+    audio.addEventListener('error', () => { if(mode === 'f' && url && audio.src === url) fail('That file wouldn’t play on this phone.'); });
+    return audio;
+  }
+  function playFile(it){
+    const f = files.get(it.id); if(!f){ fail('That file isn’t on this phone.'); return; }
+    if(ytReady){ try{ yt.stopVideo(); }catch(e){} }
+    tile(false); mode = 'f'; title = label(it);
+    const a = player(); if(url) URL.revokeObjectURL(url);
+    const my = url = URL.createObjectURL(f); a.src = my; applyVol();
+    const p = a.play(); if(p && p.catch) p.catch(() => { if(mode === 'f' && url === my && a.paused) fail('The phone blocked the sound. Press play again.'); });
+  }
+  function restore(){   // the same store the workout app uses, made the same way if this page gets there first
+    try{ const q = indexedDB.open('pw-music', 1); q.onupgradeneeded = () => { q.result.createObjectStore('files'); };
+      q.onsuccess = () => { db = q.result; try{ const c = db.transaction('files').objectStore('files').openCursor(); c.onsuccess = () => { const r = c.result; if(!r){ paint(); return; } if(r.value instanceof Blob) files.set(String(r.key), r.value); r.continue(); }; }catch(e){} };
+    }catch(e){}
+  }
+  /* transport */
+  function play(id, pl){
+    const it = item(id) || item(curId) || item((list(curPl) || pls[0]).it[0]) || lib[0];
+    if(!it){ fail('No music yet.'); return; }
+    curId = it.id; curPl = list(pl) && list(pl).it.includes(it.id) ? pl : list(curPl) && list(curPl).it.includes(it.id) ? curPl : (pls.find(p => p.it.includes(it.id)) || pls[0]).id; keep();
+    err = ''; playing = false; fails = fails || 0;
+    if(it.k === 'f') playFile(it); else playYt(it);
+    paint();
+  }
+  function advance(dir){
+    const pool = (list(curPl) || pls[0]).it.map(item).filter(playable); if(!pool.length){ setPlaying(false); return; }
+    const j = pool.findIndex(x => x.id === curId); let nx;
+    if(shuf && pool.length > 2){ do { nx = pool[Math.floor(Math.random() * pool.length)]; } while(nx.id === curId); }
+    else nx = pool[((j < 0 ? (dir > 0 ? -1 : 0) : j) + dir + pool.length) % pool.length];
+    play(nx.id, curPl);
+  }
+  function step(dir){
+    const it = item(curId); fails = 0;
+    if(mode === 'y' && ytReady && it && it.k === 'l'){ try{ if(dir > 0) yt.nextVideo(); else yt.previousVideo(); return; }catch(e){} }
+    if(dir < 0 && mode === 'f' && audio && audio.currentTime > 4){ audio.currentTime = 0; return; }
+    advance(dir);
+  }
+  function toggle(){
+    fails = 0;
+    if(mode === 'f' && audio && url){ if(audio.paused){ const p = audio.play(); if(p && p.catch) p.catch(() => {}); } else audio.pause(); return; }
+    if(mode === 'y' && ytReady){ try{ const s = yt.getPlayerState(); if(s === 1 || s === 3) yt.pauseVideo(); else yt.playVideo(); return; }catch(e){} }
+    play(curId);
+  }
+  function plPlay(pid){ const L = list(pid); if(!L) return; const pool = L.it.map(item).filter(playable); if(!pool.length){ err = 'Nothing in ' + L.n + ' can play here.'; paint(); return; } fails = 0; play(pool[shuf ? Math.floor(Math.random() * pool.length) : 0].id, L.id); }
+  function setVol(d){ vol = Math.max(0, Math.min(100, Math.round((vol + d) / 10) * 10)); applyVol(); keep(); paint(); }
+  function setShuf(v){ shuf = !!v; keep(); if(mode === 'y' && ytReady && (item(curId) || {}).k === 'l'){ try{ yt.setShuffle(shuf); }catch(e){} } paint(); }
+  /* the panel */
+  const setT = (el, t) => { if(el.textContent !== t) el.textContent = t; };
+  let sig = '';
+  function paint(){
+    setT($('mu-line'), err || (title ? (playing ? 'Playing: ' : 'Paused: ') + title : 'Nothing playing'));
+    $('mu-line').dataset.bad = err ? '1' : '0';
+    setT($('mu-play'), playing ? 'Pause' : 'Play'); $('mu-shuf').setAttribute('aria-pressed', String(shuf)); setT($('mu-vol'), vol + '%');
+    setT($('mu-hint'), own ? 'This is the music library from your workout app. Add or sort tracks in its Music panel.' : 'No saved music on this phone yet, so these are the workout app’s starter mixes. Add your own in the workout app’s Music panel.');
+    const V = list(viewPl) || pls[0], s = JSON.stringify([pls.map(p => [p.id, p.n, p.it.length]), V && V.id, V && V.it, curId, curPl, files.size]);
+    if(s === sig) return; sig = s;
+    const chips = $('mu-pls'); chips.replaceChildren();
+    pls.forEach(p => { const b = document.createElement('button'); b.textContent = p.n + ' · ' + p.it.length; b.setAttribute('aria-pressed', String(V && p.id === V.id)); b.addEventListener('click', () => { viewPl = p.id; sig = ''; paint(); }); chips.appendChild(b); });
+    const box = $('mu-list'); box.replaceChildren();
+    if(V){ const all = document.createElement('button'); all.className = 'pri'; all.textContent = 'Play ' + V.n; all.addEventListener('click', () => plPlay(V.id)); box.appendChild(all);
+      V.it.map(item).filter(Boolean).forEach(x => { const b = document.createElement('button'); b.textContent = label(x); b.disabled = !playable(x); if(x.id === curId && curPl === V.id) b.dataset.cur = '1'; b.addEventListener('click', () => { fails = 0; play(x.id, V.id); }); box.appendChild(b); }); }
+  }
+  function init(){
+    load(); restore();
+    $('mu-play').addEventListener('click', toggle); $('mu-prev').addEventListener('click', () => step(-1)); $('mu-next').addEventListener('click', () => step(1));
+    $('mu-shuf').addEventListener('click', () => setShuf(!shuf)); $('mu-vd').addEventListener('click', () => setVol(-10)); $('mu-vu').addEventListener('click', () => setVol(10));
+    paint();
+  }
+  return {init, play, toggle, step, plPlay, setVol, setShuf, get playing(){ return playing; }, get title(){ return title; }};
+})();
+</script>
+<script>
 /* Connections, the short test ride, and the numbers on screen. The 3D world reads CARDIO.state. */
 const CARDIO = (() => {
   'use strict';
@@ -174,7 +443,7 @@ const CARDIO = (() => {
     // who: 'you' (a connected machine), 'ai' (the rival), 'demo' (simulated) or '' (empty lane).
     // w: effort in watts. v: world speed in m/s. d: metres covered in the world since the ride began.
     bike: {on: false, rpm: 0, watts: null, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Bike'},
-    row: {on: false, rowing: false, spm: 0, speed: 0, pace: 0, watts: 0, dist: 0, strokeState: 0, catchAt: 0, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Rower'},
+    row: {on: false, live: {rowing: false, spm: 0, speed: 0, pace: 0, at: -1e9}, spm: 0, speed: 0, pace: 0, watts: 0, dist: 0, strokeState: 0, catchAt: 0, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Rower'},
     demo: false, ride: null, seg: null, result: null,
     players: 1, rival: 'even', level: {bike: 150, row: 150}, view: {bike: 'chase', row: 'chase'}
   };
@@ -227,11 +496,11 @@ const CARDIO = (() => {
     const server = await rowDev.gatt.connect(), svc = await server.getPrimaryService(BLE.PM.row);
     // Ask for updates four times a second. Not every firmware allows it, and the default of twice a second is fine.
     try{ const r = await svc.getCharacteristic(BLE.PM.rate), v = new Uint8Array([2]); await (r.writeValueWithResponse ? r.writeValueWithResponse(v) : r.writeValue(v)); }catch(e){ log('Rower: sample rate left at default (' + e.message + ')'); }
-    const R = state.row;
+    const R = state.row, M = R.live;
     const sub = async (id, kind, fn) => { try{ const ch = await svc.getCharacteristic(id); ch.addEventListener('characteristicvaluechanged', e => { const p = fn(e.target.value); raw(kind, e.target.value, p); }); await ch.startNotifications(); return true; }catch(e){ log('Rower: ' + kind + ' not available (' + e.message + ')'); return false; } };
-    const a = await sub(BLE.PM.general, 'rower status', d => { const p = BLE.pmGeneral(d); if(p){ if(p.strokeState === 2 && R.strokeState !== 2) R.catchAt = performance.now(); R.strokeState = p.strokeState; R.dist = p.dist; R.rowing = p.rowingState === 1; } return p; });
-    const b = await sub(BLE.PM.extra1, 'rower rate', d => { const p = BLE.pmExtra1(d); if(p){ R.spm = !R.rowing ? 0 : p.spm <= 60 ? p.spm : R.spm; R.speed = p.speed; R.pace = p.pace; R.at = performance.now(); }   /* the PM5 sometimes reports a junk rate on the first stroke after a pause */ return p; });
-    await sub(BLE.PM.stroke2, 'rower stroke', d => { const p = BLE.pmStroke2(d); if(p) R.watts = p.watts; return p; });
+    const a = await sub(BLE.PM.general, 'rower status', d => { const p = BLE.pmGeneral(d); if(p){ if(p.strokeState === 2 && R.strokeState !== 2) R.catchAt = performance.now(); R.strokeState = p.strokeState; M.rowing = p.rowingState === 1; } return p; });
+    const b = await sub(BLE.PM.extra1, 'rower rate', d => { const p = BLE.pmExtra1(d); if(p){ M.spm = !M.rowing ? 0 : p.spm <= 60 ? p.spm : M.spm; M.speed = p.speed; M.pace = p.pace; M.at = performance.now(); }   /* the PM5 sometimes reports a junk rate on the first stroke after a pause */ return p; });
+    await sub(BLE.PM.stroke2, 'rower stroke', d => BLE.pmStroke2(d));
     if(!a && !b) throw new Error('The monitor did not offer its rowing data.');
     R.on = true; rowTries = 0; log('Rower connected: ' + R.name);
   }
@@ -273,8 +542,10 @@ const CARDIO = (() => {
     {n: 'Easy', d: 40, mult: 0.6, spm: 20, mood: 0}
   ];
   const bikeTarget = seg => Math.round(rpmFor(state.level.bike * seg.mult));
-  function startRide(at){ state.ride = {t0: performance.now() - (at || 0) * 1000}; state.bike.d = state.row.d = 0; state.result = null; keepAwake(); log('Test ride started'); }
+  function startRide(at){ state.ride = {t0: performance.now() - (at || 0) * 1000}; state.bike.d = state.row.d = 0; state.result = null; segSeen = -1; keepAwake(); SFX.play('start'); log('Test ride started'); }
+  let segSeen = -1, segMult = 1, beeped = 9;
   function stopRide(why){
+    if(why === 'finished') SFX.play('fanfare');
     state.ride = null; state.seg = null; log('Test ride ' + (why || 'stopped'));
     const B = state.bike, R = state.row;
     if(why === 'finished' && B.who && R.who){
@@ -291,16 +562,25 @@ const CARDIO = (() => {
   }
 
   /* ---- who is in each lane ---- */
-  function seat(){
-    const B = state.bike, R = state.row;
-    B.who = B.on ? 'you' : ''; R.who = R.on ? 'you' : '';
-    if(state.players === 2){ if(state.demo){ if(!B.who) B.who = 'demo'; if(!R.who) R.who = 'demo'; } }
+  // One player with both machines connected: you are on whichever one you used last, and the AI rides the other.
+  let soloLane = '', usedB = -1e9, usedR = -1e9;
+  function seat(now){
+    const B = state.bike, R = state.row, M = R.live; let b = B.on ? 'you' : '', r = R.on ? 'you' : '';
+    if(state.players === 2){ if(state.demo){ if(!b) b = 'demo'; if(!r) r = 'demo'; } }
     else {
-      if(!B.who && !R.who && state.demo) B.who = 'demo';     // demo stands in for you on the bike
-      if(B.who && !R.who) R.who = 'ai'; else if(R.who && !B.who) B.who = 'ai';
+      if(!b && !r && state.demo) b = 'demo';     // demo stands in for you on the bike
+      if(b && r){
+        if(meter.value(now) > 8) usedB = now; if(M.rowing && M.speed > 0.3 && now - M.at < 4000) usedR = now;
+        const onB = now - usedB < 5000, onR = now - usedR < 5000;
+        if(onB !== onR) soloLane = onB ? 'bike' : 'row'; else if(onB) soloLane = 'both';          // both in use at once: two people, so no AI
+        else if(soloLane !== 'bike' && soloLane !== 'row') soloLane = usedR > usedB ? 'row' : 'bike';
+        if(soloLane === 'bike') r = 'ai'; else if(soloLane === 'row') b = 'ai';
+      }
+      else if(b) r = 'ai'; else if(r) b = 'ai';
     }
-    const solo = state.players === 1 && (B.who === 'ai' || R.who === 'ai');
-    B.label = B.who === 'ai' ? 'AI' : solo ? 'You' : 'Bike'; R.label = R.who === 'ai' ? 'AI' : solo ? 'You' : 'Rower';
+    B.who = b; R.who = r;
+    const solo = state.players === 1 && (b === 'ai' || r === 'ai');
+    B.label = b === 'ai' ? 'AI' : solo ? 'You' : 'Bike'; R.label = r === 'ai' ? 'AI' : solo ? 'You' : 'Rower';
   }
 
   /* ---- simulated effort: the AI rival, and demo data standing in for a person ---- */
@@ -329,10 +609,10 @@ const CARDIO = (() => {
   }
   function tick(){
     const now = performance.now(), B = state.bike, R = state.row, dt = 0.1;
-    rideTick(now); seat();
+    rideTick(now); seat(now);
     // real machines
     if(B.who === 'you'){ B.rpm = meter.value(now); B.w = B.watts != null && B.watts > 0 ? B.watts : AIR * Math.pow(B.rpm, 3); }
-    if(R.who === 'you'){ if(!R.rowing || now - (R.at || 0) > 4000){ R.spm = 0; R.speed = 0; } R.w = 2.8 * Math.pow(R.speed, 3); }   // stopped rowing means stopped
+    if(R.who === 'you'){ const M = R.live, live = M.rowing && now - M.at < 4000; R.spm = live ? M.spm : 0; R.speed = live ? M.speed : 0; R.pace = M.pace; R.w = 2.8 * Math.pow(R.speed, 3); }   // stopped rowing means stopped
     // simulated ones
     if(B.who === 'ai') simEffort(B, now, true, RIVAL[state.rival], 0.06); else if(B.who === 'demo') simEffort(B, now, true, 0.97, 0.12);
     if(R.who === 'ai') simEffort(R, now, false, RIVAL[state.rival], 0.06); else if(R.who === 'demo') simEffort(R, now, false, 0.97, 0.12);
@@ -342,11 +622,13 @@ const CARDIO = (() => {
       L.d += L.v * dt; L.kmh = L.v * 3.6;
     }
     const s = state.seg;
+    if(s){ if(s.i !== segSeen){ if(segSeen >= 0) SFX.play(s.mult >= segMult ? 'up' : 'down'); segSeen = s.i; segMult = s.mult; beeped = 9; }
+      const c = Math.ceil(s.left); if(c <= 3 && c >= 1 && c !== beeped){ beeped = c; SFX.play('count'); } }
     setT($('bk-rpm'), String(Math.round(B.rpm))); setT($('rw-spm'), String(Math.round(R.spm)));
     chip('bk-st', B, bikeDev, bikeTries); chip('rw-st', R, rowDev, rowTries);
     pace($('bk-tgt'), B.rpm, s && B.who ? bikeTarget(s) : null, 4); pace($('rw-tgt'), R.spm, s && R.who ? s.spm : null, 2);
-    if(B.who) setT($('bk-sub'), Math.round(B.kmh) + ' km/h · ' + Math.round(B.w) + ' W' + (B.who === 'you' ? (B.watts != null ? '' : ' (est)') + ' · ' + B.name : ''));
-    if(R.who) setT($('rw-sub'), Math.round(R.kmh) + ' km/h · ' + Math.round(R.w) + ' W · ' + (R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '–:––') + ' /500 m');
+    if(B.who) setT($('bk-sub'), Math.round(B.kmh) + ' km/h · ' + Math.round(B.w) + ' W' + (B.who === 'you' ? (B.watts != null ? '' : ' (est)') + ' · ' + B.name : B.who === 'ai' && B.on ? ' · pedal to take over' : ''));
+    if(R.who) setT($('rw-sub'), Math.round(R.kmh) + ' km/h · ' + Math.round(R.w) + ' W · ' + (R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '–:––') + ' /500 m' + (R.who === 'ai' && R.on ? ' · row to take over' : ''));
     setT($('bk-lvl'), 'Level ' + state.level.bike + ' W'); setT($('rw-lvl'), 'Level ' + state.level.row + ' W');
     setT($('b-players'), state.players === 1 ? '1 player + AI' : '2 players');
     $('b-rival').hidden = state.players !== 1; setT($('b-rival'), 'AI: ' + state.rival);
@@ -375,6 +657,15 @@ const CARDIO = (() => {
   $('bk-lvl').addEventListener('click', () => { state.level.bike = cycle(LEVELS, state.level.bike); save(); log('Bike level: ' + state.level.bike + ' W'); });
   $('rw-lvl').addEventListener('click', () => { state.level.row = cycle(LEVELS, state.level.row); save(); log('Rower level: ' + state.level.row + ' W'); });
   $('b-demo').addEventListener('click', () => { state.demo = !state.demo; $('b-demo').setAttribute('aria-pressed', String(state.demo)); if(!state.demo){ state.row.dist = 0; state.row.watts = 0; state.row.pace = 0; state.row.speed = 0; } log('Demo data ' + (state.demo ? 'on' : 'off')); });
+  const showSnd = on => { $('snd').hidden = !on; $('b-snd').setAttribute('aria-pressed', String(on)); };
+  $('b-snd').addEventListener('click', () => showSnd($('snd').hidden)); $('sn-x').addEventListener('click', () => showSnd(false));
+  const fxPaint = () => { $('fx-on').setAttribute('aria-pressed', String(SFX.on)); setT($('fx-on'), SFX.on ? 'On' : 'Off'); setT($('fx-vol'), Math.round(SFX.vol * 100) + '%'); };
+  $('fx-on').addEventListener('click', () => { SFX.setOn(!SFX.on); fxPaint(); }); $('fx-vd').addEventListener('click', () => { SFX.setVol(SFX.vol - 0.1); fxPaint(); }); $('fx-vu').addEventListener('click', () => { SFX.setVol(SFX.vol + 0.1); fxPaint(); });
+  $('fx-test').addEventListener('click', () => { SFX.unlock(); setTimeout(() => { SFX.play('howl'); setTimeout(() => SFX.play('ding', {n: 2}), 900); }, 60); });
+  fxPaint(); MUSIC.init();
+  // the first tap anywhere turns sound on; buttons click
+  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, SFX.unlock, {passive: true}));
+  document.querySelector('.bar').addEventListener('click', e => { if(e.target.closest('button')) SFX.play('click'); });
   const showLog = on => { $('log').hidden = !on; $('b-log').setAttribute('aria-pressed', String(on)); if(on){ $('lg-pre').textContent = lines.join('\n'); $('lg-pre').scrollTop = 1e9; } };
   $('b-log').addEventListener('click', () => showLog($('log').hidden));
   $('lg-x').addEventListener('click', () => showLog(false));
@@ -388,7 +679,7 @@ const CARDIO = (() => {
   if(q.get('players') === '1' || q.get('players') === '2') state.players = Number(q.get('players'));
   if(q.get('view')){ const v = q.get('view'); state.view.bike = /b/.test(v) ? 'fp' : 'chase'; state.view.row = /r/.test(v) ? 'fp' : 'chase'; }
   if(q.get('demo')){ state.demo = true; $('b-demo').setAttribute('aria-pressed', 'true'); startRide(Number(q.get('at')) || 0); }
-  return {state, log, RIDE, effortSpeed, rpmFor};
+  return {state, log, RIDE, effortSpeed, rpmFor, sfx: SFX, music: MUSIC};
 })();
 </script>
 <script type="module">
@@ -1187,6 +1478,10 @@ function world(T){
   const alive = k => actors.some(a => a.alive && a.r.kind.startsWith(k));
   const burst = (x, y, s, n) => { for(let k = 0; k < n; k++) sparkle.add(x, y, s, rr(-3, 3), rr(-1, 4), rr(-3, 3), 1.2); };
   const plop = (x, s, n, up) => { for(let k = 0; k < n; k++) splash.add(x + rr(-0.15, 0.15), 0.1, s + rr(-0.15, 0.15), rr(-1, 1), rr(1.2, up), rr(-1, 1), 0.8); };
+  // Sound: how far off a noise is sets how loud it is, and its side of the valley sets which speaker it leans to.
+  const sfx = CARDIO.sfx;
+  const ears = () => { const hu = humanLanes(), ls = hu.length ? hu : active(); return ls.length === 1 ? {x: lanes[ls[0]].x, p: lanes[ls[0]].p} : {x: (ROADX + RIVX) / 2, p: mid()}; };
+  function heard(name, a, o){ const e = ears(), dx = a.x - e.x, d = Math.hypot(dx, a.s - e.p, a.y || 0); sfx.play(name, Object.assign({pan: clamp(dx / 12, -1, 1), vol: clamp(1.5 / (1 + d / 8), 0, 1)}, o || {})); }
   // Animals keep to their own ground: a clear strip of meadow beyond the fence (or the far bank when nobody is cycling), the road's edge, or the water outside the oars' reach.
   const meadow = () => { const hu = humanLanes(); return (hu.length ? hu.includes('bike') : !!S.bike.who) ? -1 : 1; };
   const EV = {
@@ -1200,7 +1495,8 @@ function world(T){
             if(a.peek > 0){ r.pose({neck: -0.1, ears: -0.2}); r.look = eye(l); } else { r.pose({neck: 1.5, head: -0.95, pitch: -0.08}); r.look = null; }
             if(d < 40) a.st = 1; }
           else if(a.st === 1){ r.pose({neck: -0.25, head: 0.08, ears: -0.25, tail: 0.5}); r.look = eye(l); if(d < 17 + i * 1.5){ a.st = 2; a.age = 0; } }
-          else if(a.st === 2){ a.age += dt; r.look = null; r.pose({neck: 0.05, ears: 0.8, tail: 1}); turn(a, 0, 3.5, dt); want = clamp(S[l].v + (5 + i * 3 - d) * 0.7, 0, 12.5); if(a.age > 8) a.st = 3; }
+          else if(a.st === 2){ a.age += dt; r.look = null; r.pose({neck: 0.05, ears: 0.8, tail: 1}); turn(a, 0, 3.5, dt); want = clamp(S[l].v + (5 + i * 3 - d) * 0.7, 0, 12.5); if(a.age > 8) a.st = 3;
+            a.cl = (a.cl || 0) - dt; if(a.cl <= 0 && a.v > 2.5){ a.cl = 0.17 + i * 0.03; heard('clop', a); } }
           else { r.pose({neck: -0.15, tail: 0.2}); r.look = eye(l); }
           a.v = toward(a.v, want, want > a.v ? 7 : 4.5, dt); go(a, dt); r.update(dt, t, a.v, a);
           return a.s > mid() - 60;
@@ -1213,7 +1509,7 @@ function world(T){
         const r = rent('bunny' + i, () => A.bunny(col)), a = actor(r, sd < 0 ? -8 - (i % 2) * 0.55 : 14.9 + (i % 2) * 0.55, s0 + i * 1.5, {ground: true, yaw: sd * 1.2, grow: 0, st: 0, age: 0});
         a.upd = (dt, t) => { const l = nearest(a), d = a.s - lanes[l].p; r.look = eye(l);
           if(a.st === 0 && d < 22 + i * 1.9) a.st = 1;
-          if(a.st === 1){ turn(a, 0, 6, dt); a.age += dt; if(a.age > 7 + i * 0.3) a.st = 2; }
+          if(a.st === 1){ turn(a, 0, 6, dt); a.age += dt; if(a.age > 7 + i * 0.3) a.st = 2; a.hp = (a.hp || 0) - dt; if(a.hp <= 0){ a.hp = 0.4; heard('hop', a); } }
           const moved = r.update(dt, t, a.st === 1, a); a.s += moved * Math.cos(a.yaw); a.x -= moved * Math.sin(a.yaw);
           return a.s > mid() - 60; };
       });
@@ -1222,40 +1518,40 @@ function world(T){
       const s0 = front() + 105, path = s => RIVX - 4.9 + Math.sin(s * 0.35) * 0.3, trail = []; banner('Duck family ahead', 'Mind the little ones', 'cute');
       for(let k = 80; k >= 0; k--) trail.push({t: clock - k * 0.1, x: path(s0 - k * 0.075), s: s0 - k * 0.075});
       const hen = actor(rent('hen', () => A.duck(false)), path(s0), s0, {y: 0.02, grow: 0, dab: 0, tw: rr(3, 6)});
-      hen.upd = (dt, t) => { const d = hen.s - mid(); hen.tw -= dt; if(hen.tw < 0 && d > 30){ hen.tw = rr(6, 10); hen.dab = 1.8; } hen.dab = Math.max(0, hen.dab - dt);
+      hen.upd = (dt, t) => { const d = hen.s - mid(); hen.tw -= dt; if(!hen.q1 && d < 22){ hen.q1 = 1; heard('quack', hen, {n: 3}); } if(!hen.q2 && d < 5){ hen.q2 = 1; heard('quack', hen, {n: 2}); } if(hen.tw < 0 && d > 30){ hen.tw = rr(6, 10); hen.dab = 1.8; } hen.dab = Math.max(0, hen.dab - dt);
         hen.v = toward(hen.v, hen.dab > 0 ? 0.12 : d < 14 ? 1.3 : 0.75, 1.5, dt); const ns = hen.s + hen.v * dt, nx = path(ns);
         hen.yaw += (Math.atan2(-(nx - hen.x), Math.max(1e-4, ns - hen.s)) - hen.yaw) * Math.min(1, dt * 4); hen.x = nx; hen.s = ns;
         trail.push({t, x: nx, s: ns}); if(trail.length > 500) trail.shift();
         hen.r.update(dt, t, hen.v, hen.dab > 0.2); return hen.s > mid() - 60; };
       for(let i = 0; i < 5; i++){ const a = actor(rent('duckling', () => A.duck(true)), path(s0), s0 - (i + 1) * 0.42, {y: 0.035, grow: 0, lag: 0.56 * (i + 1) + rr(-0.06, 0.06), wob: rr(0, 6)});
         a.upd = (dt, t) => { const want = t - a.lag; let k = trail.length - 1; while(k > 0 && trail[k].t > want) k--; const p = trail[k], nx = p.x + Math.sin(t * 1.7 + a.wob) * 0.05, ds = p.s - a.s;
-          a.yaw += (Math.atan2(-(nx - a.x), Math.max(1e-4, ds)) - a.yaw) * Math.min(1, dt * 5); a.v = Math.max(0, ds) / Math.max(dt, 1e-3); a.x = nx; a.s = p.s; a.r.update(dt, t, Math.min(1.5, a.v), false); return a.s > mid() - 60; }; }
+          a.yaw += (Math.atan2(-(nx - a.x), Math.max(1e-4, ds)) - a.yaw) * Math.min(1, dt * 5); a.v = Math.max(0, ds) / Math.max(dt, 1e-3); a.x = nx; a.s = p.s; a.r.update(dt, t, Math.min(1.5, a.v), false); if(rnd() < dt * 0.5 && Math.abs(a.s - mid()) < 18) heard('peep', a); return a.s > mid() - 60; }; }
     },
     fox(){   // comes up from behind, runs with you along the road's edge, then sits to watch you go
       const hu = humanLanes(), l = hu.includes('bike') ? 'bike' : hu.includes('row') ? 'row' : S.bike.who ? 'bike' : 'row', r = rent('fox', A.fox), a = actor(r, l === 'bike' ? -5.75 : -0.95, lanes[l].p - 26, {st: 0, age: 0}); banner('A fox wants to race!', 'Keep up with it', 'cute');
       a.upd = (dt, t) => { const d = a.s - lanes[l].p, rv = S[l].v; a.age += dt; let want = 0;
-        if(a.st === 0){ want = Math.min(14, rv + 5.5); r.pose({neck: 0.15, ears: 0.5}); if(d > 3){ a.st = 1; a.age = 0; } }
+        if(a.st === 0){ want = Math.min(14, rv + 5.5); r.pose({neck: 0.15, ears: 0.5}); if(d > 3){ a.st = 1; a.age = 0; heard('yip', a); } }
         else if(a.st === 1){ want = clamp(rv + (5 + Math.sin(a.age * 0.8) * 1.5 - d) * 0.9, 0, 14);   /* a few metres ahead, where a first-person rider can see it */ r.look = a.age % 3.5 < 1.3 ? eye(l) : null; r.pose({neck: 0.1, ears: 0.3}); if(a.age > 12) a.st = 2; }
         else { r.look = eye(l); r.pose(a.v < 0.3 ? {sit: 1, neck: -0.35} : {}); }
         a.v = toward(a.v, want, want > a.v ? 8 : 5, dt); go(a, dt); r.update(dt, t, a.v, a);
         return a.s > lanes[l].p - 60; };
     },
-    birds(){ const r = rent('geese', A.geese), a = actor(r, RIVX - 1, mid() + 320, {y: 17, yaw: Math.PI}); a.upd = (dt, t) => { a.s -= 11 * dt; a.y = 17 + Math.sin(t * 0.5) * 0.6; r.update(dt, t); return a.s > mid() - 90; }; },
+    birds(){ const r = rent('geese', A.geese), a = actor(r, RIVX - 1, mid() + 320, {y: 17, yaw: Math.PI}); a.upd = (dt, t) => { a.s -= 11 * dt; a.y = 17 + Math.sin(t * 0.5) * 0.6; r.update(dt, t); a.hk = (a.hk || 0) - dt; if(a.hk <= 0 && Math.abs(a.s - mid()) < 80){ a.hk = rr(0.9, 1.8); heard('honk', a); } return a.s > mid() - 90; }; },
     fish(){
       banner('Jumping fish!', '', 'cute');
       for(let i = 0; i < 5; i++) later(i * 1.6 + rr(0, 0.8), () => { const r = rent('fish', A.fish), a = actor(r, RIVX + rr(-3.3, 3.3), (S.row.who ? lanes.row.p : mid()) + rr(16, 36), {y: -0.45, vy: rr(5.6, 6.6), yaw: rnd() < 0.5 ? 0.6 : -0.6, out: false, back: false});
         a.upd = (dt, t) => { a.vy -= 12 * dt; a.y += a.vy * dt; a.s += 2.2 * dt * Math.cos(a.yaw); a.x -= 2.2 * dt * Math.sin(a.yaw); r.update(t, Math.atan2(a.vy, 2.2));
-          if(!a.out && a.y > 0){ a.out = true; plop(a.x, a.s, 10, 3); ripple(a.x, a.s, 1.2); }
-          if(a.out && !a.back && a.y < 0.05 && a.vy < 0){ a.back = true; plop(a.x, a.s, 14, 3.4); ripple(a.x, a.s, 1.8); }
+          if(!a.out && a.y > 0){ a.out = true; plop(a.x, a.s, 10, 3); ripple(a.x, a.s, 1.2); heard('plop', a); }
+          if(a.out && !a.back && a.y < 0.05 && a.vy < 0){ a.back = true; plop(a.x, a.s, 14, 3.4); ripple(a.x, a.s, 1.8); heard('splash', a); }
           return !(a.back && a.y < -0.35); }; });
     },
     rings(){
-      const ls = active(); if(!ls.length) return; banner('Golden rings', 'Be on pace as you pass to grab them', 'gold'); const s0 = front() + 110;
+      const ls = active(); if(!ls.length) return; banner('Golden rings', 'Be on pace as you pass to grab them', 'gold'); sfx.play('sparkle'); const s0 = front() + 110;
       for(const l of ls){ const st = {got: 0}, big = l === 'row';
         for(let i = 0; i < 6; i++){ const r = rent(big ? 'ringB' : 'ring', () => A.ring(big)), a = actor(r, lanes[l].x, s0 + i * 32, {y: big ? 0.5 : 1.5, grow: 0, done: false});
           a.upd = (dt, t) => { r.update(t);
             if(!a.done && lanes[l].p >= a.s){ a.done = true;
-              if(S[l].v >= targetSpeed(l) * 0.93){ st.got++; burst(a.x, 1.4, a.s, 30); a.shrink = true; } else r.dull();
+              if(S[l].v >= targetSpeed(l) * 0.93){ st.got++; burst(a.x, 1.4, a.s, 30); a.shrink = true; sfx.play('ding', {n: st.got, pan: big ? 0.3 : -0.3}); } else { r.dull(); sfx.play('miss', {pan: big ? 0.3 : -0.3}); }
               if(i === 5) banner(S[l].label + ': ' + st.got + ' of 6 rings', st.got >= 5 ? 'Golden!' : st.got >= 3 ? 'Nice' : 'Push harder next time', 'gold'); }
             return a.s > lanes[l].p - 40; }; } }
     },
@@ -1265,15 +1561,16 @@ function world(T){
       const pack = wolves ? [[0.35, 0], [-1.7, -2.3], [1.9, -3.2]].map(([dx, ds], i) => actor(rent('wolf', A.wolf), ROADX + dx, p0 + ds, {dx, ds, ph: i * 2.1}))
                           : [actor(rent('croc', A.croc), RIVX, p0, {dx: 0, ds: 0, y: -0.05})];
       const ch = {chase: true, lane: l, name: wolves ? 'Wolves' : 'Croc', age: 0, lead: p0, v: S[l].v, gap: 27, over: false, won: false, oage: 0};
-      banner(wolves ? 'Wolves!' : 'Crocodile!', wolves ? 'Pedal hard or they catch you' : 'Row hard, it is right behind you', 'scary');
+      banner(wolves ? 'Wolves!' : 'Crocodile!', wolves ? 'Pedal hard or they catch you' : 'Row hard, it is right behind you', 'scary'); sfx.play(wolves ? 'howl' : 'growl', {pan: wolves ? -0.4 : 0.4}); if(!wolves) sfx.play('splash', {pan: 0.4, vol: 0.6});
       ch.step = (dt, t) => {
         ch.age += dt;
         if(!ch.over){
           const rv = S[l].v, need = targetSpeed(l) * (S.seg && S.seg.mult > 1.4 ? 0.86 : 1.1);   // the speed you have to hold: most of a sprint's target, or a clear push above cruising
-          ch.v = toward(ch.v, clamp(rv + (ch.gap - hit - 8) * 0.3, need + Math.max(0, need - rv) * 1.5, rv + 4), 8, dt);   /* hold the pace and they hang back; fall short and they close in, faster the more you slack */ ch.lead += ch.v * dt; ch.gap = lanes[l].p - ch.lead; ch.hot = ch.gap < hit + 4.5;
-          if(ch.gap < hit){ ch.over = true; flashT = 1; banner(wolves ? 'The wolves got you!' : 'Chomp!', 'They got a nibble. Shake it off', 'scary'); }
-          else if(ch.age > 17){ ch.over = ch.won = true; banner(wolves ? 'You escaped the wolves!' : 'You out-rowed the croc!', 'Strong work', 'gold'); burst(lanes[l].x, 1.5, lanes[l].p, 40); }
-        } else ch.oage += dt;
+          ch.v = toward(ch.v, clamp(rv + (ch.gap - hit - 8) * 0.3, need + Math.max(0, need - rv) * 1.5, rv + 4), 8, dt);   /* hold the pace and they hang back; fall short and they close in, faster the more you slack */ ch.lead += ch.v * dt; ch.gap = lanes[l].p - ch.lead; ch.hot = ch.gap < hit + 4.5; ch.near = smooth(hit + 7, hit + 1.5, ch.gap);
+          ch.gr = (ch.gr || 0) - dt; if(ch.gr <= 0){ ch.gr = rr(1.2, 2.2); heard('growl', pack[0], {vol: 0.35 + 0.65 * ch.near}); }
+          if(ch.gap < hit){ ch.over = true; flashT = 1; sfx.play('bite'); banner(wolves ? 'The wolves got you!' : 'Chomp!', 'They got a nibble. Shake it off', 'scary'); }
+          else if(ch.age > 17){ ch.over = ch.won = true; sfx.play('escape'); banner(wolves ? 'You escaped the wolves!' : 'You out-rowed the croc!', 'Strong work', 'gold'); burst(lanes[l].x, 1.5, lanes[l].p, 40); }
+        } else { ch.oage += dt; if(wolves && ch.won && !ch.hw && ch.oage > 1.5){ ch.hw = 1; heard('howl', pack[0]); } }
         if(wolves){
           pack.forEach((a, i) => { const r = a.r;
             if(!ch.over){ a.s = ch.lead + a.ds + Math.sin(t * 0.9 + a.ph) * 0.4; a.x = ROADX + a.dx + Math.sin(t * 0.7 + a.ph) * 0.3; a.v = ch.v; r.look = null; r.pose({neck: 0.25, ears: 1, jaw: i ? 0.15 : 0.3 + 0.25 * Math.max(0, Math.sin(t * 7)) * smooth(9, 4, ch.gap)}); }
@@ -1298,7 +1595,7 @@ function world(T){
       a.upd = (dt, t) => { const l = nearest(a), d = a.s - lanes[l].p; let want = 0;
         if(a.st === 0){ want = 1.1; r.look = null; r.pose({neck: 0.15 + 0.12 * Math.sin(t * 0.8)}); if(d < 30) a.st = 1; }
         else if(a.st === 1){ turn(a, face, 1.6, dt); want = 0.4; r.look = eye(l); r.pose({}); if(Math.abs(angd(face, a.yaw)) < 0.08) a.st = 2; }
-        else if(a.st === 2){ r.look = eye(l); r.pose({rear: 1, jaw: 0.5 + 0.2 * Math.sin(t * 9), head: 0.15}); if(d < -10) a.st = 3; }
+        else if(a.st === 2){ r.look = eye(l); r.pose({rear: 1, jaw: 0.5 + 0.2 * Math.sin(t * 9), head: 0.15}); a.rt = (a.rt || 0) - dt; if(a.rt <= 0){ a.rt = 3.4; heard('roar', a); } if(d < -10) a.st = 3; }
         else { r.look = null; r.pose({neck: 0.1}); if(r.P.rear < 0.08){ turn(a, Math.PI, 1.2, dt); want = 1; } }
         a.v = toward(a.v, want, 1.5, dt); go(a, dt); r.update(dt, t, a.v, a);
         return a.s > mid() - 60; };
@@ -1306,16 +1603,16 @@ function world(T){
     serpent(){   // rises on the far side of the river, watches you pass, and slides under again
       const r = rent('serpent', A.serpent), a = actor(r, RIVX + 4.6, front() + 150, {y: -3.2, yaw: Math.PI, st: 0, rip: false}); banner('Something is in the river…', '', 'scary');
       a.upd = (dt, t) => { const l = nearest(a), d = a.s - lanes[l].p; a.s -= 2.2 * dt;
-        if(a.st === 0){ a.y = toward(a.y, 0, 1.1, dt); if(!a.rip && a.y > -1.3){ a.rip = true; ripple(a.x, a.s, 4, 2.4); } if(d < -22) a.st = 1; }
+        if(a.st === 0){ a.y = toward(a.y, 0, 1.1, dt); if(!a.rip && a.y > -1.3){ a.rip = true; ripple(a.x, a.s, 4, 2.4); heard('splash', a); heard('moan', a, {vol: 0.7}); } if(!a.mo && d < 10){ a.mo = 1; heard('moan', a); } if(d < -22) a.st = 1; }
         else { a.y -= dt * 0.9; if(a.y < -3.4) return false; }
         r.update(dt, t, a, eye(l), smooth(-2.2, -0.2, a.y)); return true; };
     },
     dragon(){   // swoops low across the valley ahead of you, breathing fire as it crosses, and climbs away
-      const r = rent('dragon', A.dragon), a = actor(r, -160, mid() + 105, {y: 49, u: 0}); banner('Dragon overhead!', 'Do not stop now', 'scary');
+      const r = rent('dragon', A.dragon), a = actor(r, -160, mid() + 105, {y: 49, u: 0}); banner('Dragon overhead!', 'Do not stop now', 'scary'); sfx.play('dragon', {vol: 0.5, pan: -0.6});
       a.upd = (dt, t) => { a.u += dt / 15; const x = lerp(-160, 180, a.u), s = mid() + 105 - 45 * Math.sin(Math.PI * a.u), y = 19 + 30 * smooth(10, 50, Math.abs(x - 4)) + Math.sin(t * 0.9) * 0.8, k = Math.max(dt, 1e-3);
         const vx = (x - a.x) / k, vs = (s - a.s) / k, vy = (y - a.y) / k, hv = Math.hypot(vx, vs) || 1; a.x = x; a.s = s; a.y = y;
         if(a.t > 0.2) a.yaw += angd(Math.atan2(-vx, vs), a.yaw) * Math.min(1, dt * 4); else a.yaw = -Math.PI / 2;
-        const breath = Math.abs(x - 3) < 17;
+        const breath = Math.abs(x - 3) < 17; if(breath && !a.fr){ a.fr = 1; sfx.play('fire', {vol: 0.9}); sfx.play('dragon', {vol: 0.8}); }
         r.update(dt, t, breath, clamp(Math.atan2(vy, hv), -0.5, 0.5) * 0.8, Math.sin(t * 0.6) * 0.12);
         if(breath){ const fx = -Math.sin(a.yaw), fs = Math.cos(a.yaw); for(let i = 0; i < 4; i++) fire.add(a.x + fx * 6.6 + rr(-0.3, 0.3), a.y - 0.3, a.s + fs * 6.6, fx * 15 + vx * 0.6 + rr(-2, 2), rr(-9, -5), fs * 15 + vs * 0.6 + rr(-2, 2), rr(0.6, 1.1)); if(rnd() < 0.5) sparkle.add(a.x + fx * 8, a.y - 1, a.s + fs * 8, fx * 8 + rr(-3, 3), rr(-6, 0), fs * 8 + rr(-3, 3), 1.4); }
         return a.u < 1; };
@@ -1357,7 +1654,7 @@ function world(T){
     return act.map(l => fp(l) ? {kind: 'fp', lane: l} : {kind: 'chase', lanes: [l]});
   }
   const gapEl = $('gap'), api = {EV, A, lanes, actors, running, freeEvent, rent, actor, spy: null, get quality(){ return quality; }};
-  let ang = 0, phase = 0.9, lastCatch = 0, last = performance.now(), slow = 0, quality = 2, tAll = 0;
+  let leadSide = 0, ang = 0, phase = 0.9, lastCatch = 0, last = performance.now(), slow = 0, quality = 2, tAll = 0;
 
   function frame(now){
     requestAnimationFrame(frame);
@@ -1385,6 +1682,7 @@ function world(T){
     props.forEach(p => { if(p.g.userData.piv) p.g.userData.piv.rotation.y += dt * 0.9; }); beam.material.opacity = night() * 0.16;
 
     // splashes at the catch, dust off the back wheel
+    if(W.who && W.v > 0.5 && phase < prevPhase) sfx.play('stroke', {pan: 0.35, vol: W.who === 'ai' ? 0.35 : 1});
     if(W.who && W.v > 0.5 && phase < prevPhase) for(const o of oars) for(let k = 0; k < 7; k++) splash.add(RIVX + o.bl.position.x, 0.1, lanes.row.p - o.bl.position.z, rr(-0.8, 0.8), rr(1.2, 2.8), rr(-0.6, 0.6), 0.7);
     if(B.who && B.v > 5 && rnd() < (B.v - 5) * 0.12) dust.add(ROADX + rr(-0.15, 0.15), 0.08, lanes.bike.p - 0.6, rr(-0.4, 0.4), rr(0.4, 1.2), rr(-0.5, 0.3), 0.9);
     // weather and night life
@@ -1415,6 +1713,10 @@ function world(T){
       if(a.t > 120) a.shrink = true;   // nothing waits around for ever
       if(a.shrink){ a.grow -= dt * 2; if(a.grow <= 0.03){ kill(a); actors.splice(i, 1); continue; } } else if(a.grow < 1) a.grow = Math.min(1, a.grow + dt * 2.5);
       if(a.upd && a.upd(dt, clock, a) === false){ kill(a); actors.splice(i, 1); } }
+    { const hu = humanLanes(); sfx.wind(hu.length ? Math.max(...hu.map(l => S[l].v)) : 0); sfx.rain(weather.rain ? 1 : 0);
+      const hb = Math.max(0, ...running.filter(r => r.chase && !r.over).map(r => r.near || 0)); sfx.heartbeat(hb > 0.15 ? hb : 0, now);
+      const side = lead > 1.5 ? 1 : lead < -1.5 ? -1 : 0; if(side && side !== leadSide){ if(leadSide) sfx.play('lead'); leadSide = side; }
+      if(active().length && rnd() < dt * (night() > 0.5 ? 1.6 : 0.3)) sfx.play(night() > 0.5 ? 'cricket' : 'tweet', {pan: rr(-1, 1)}); }
     flashT = Math.max(0, flashT - dt * 0.8); flash.style.opacity = (flashT * 0.8).toFixed(3);
 
     // draw each view
