@@ -92,13 +92,14 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
       <button id="go">Start ride</button>
 
       <div class="lanes">
-        <div class="lane bk"><h3>Bike</h3><div class="who" id="b-who"></div><div class="big"><span id="b-c">0</span><small>rpm</small></div><div class="tg" id="b-tg" hidden>Target <b></b><u></u></div><div class="sub" id="b-sub"></div></div>
-        <div class="lane rw"><h3>Rower</h3><div class="who" id="r-who"></div><div class="big"><span id="r-c">0</span><small>spm</small></div><div class="tg" id="r-tg" hidden>Target <b></b><u></u></div><div class="sub" id="r-sub"></div></div>
+        <div class="lane bk"><h3 id="b-h">Bike</h3><div class="who" id="b-who"></div><div class="big"><span id="b-c">0</span><small>rpm</small></div><div class="tg" id="b-tg" hidden>Target <b></b><u></u></div><div class="sub" id="b-sub"></div></div>
+        <div class="lane rw"><h3 id="r-h">Rower</h3><div class="who" id="r-who"></div><div class="big"><span id="r-c">0</span><small>spm</small></div><div class="tg" id="r-tg" hidden>Target <b></b><u></u></div><div class="sub" id="r-sub"></div></div>
       </div>
 
       <section>
         <h2>Race</h2>
         <div class="row" style="margin-bottom:8px"><button id="p1">1 player + AI</button><button id="p2">2 players</button></div>
+        <div class="row" style="margin-bottom:8px"><button id="cast">Riders</button></div>
         <div class="row" id="rivals"></div>
       </section>
 
@@ -213,6 +214,7 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
       setT($(k + '-sub'), L.who ? L.k + ' km/h · ' + L.w + ' W' + (k === 'r' && L.pace ? ' · ' + L.pace + ' /500 m' : '') : L.on ? 'connected, idle' : 'not connected');
     }
     // race
+    setT($('cast'), (s.cast || 'Riders') + ' ⇄'); setT($('b-h'), s.names && s.names[0] ? s.names[0] + ' · bike' : 'Bike'); setT($('r-h'), s.names && s.names[1] ? s.names[1] + ' · rower' : 'Rower');
     $('p1').setAttribute('aria-pressed', String(s.players === 1)); $('p2').setAttribute('aria-pressed', String(s.players === 2));
     const rv = JSON.stringify(s.rivals); if(rv !== rvSig){ rvSig = rv; const box = $('rivals'); box.replaceChildren(); (s.rivals || []).forEach(v => { const b = document.createElement('button'); b.dataset.rival = v; b.textContent = 'AI ' + v; b.addEventListener('click', () => send('rival', {v})); box.appendChild(b); }); }
     $('rivals').hidden = s.players !== 1; $('rivals').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rival === s.rival)));
@@ -234,6 +236,7 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
 
   // controls
   $('go').addEventListener('click', () => send('ride', {on: !(st && st.ride)}));
+  $('cast').addEventListener('click', () => send('cast'));
   $('p1').addEventListener('click', () => send('players', {n: 1})); $('p2').addEventListener('click', () => send('players', {n: 2}));
   document.querySelectorAll('[data-lvl]').forEach(b => b.addEventListener('click', () => send('lvl', {m: b.dataset.lvl, d: Number(b.dataset.d)})));
   document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => send('view', {m: b.dataset.view, v: b.dataset.v})));
