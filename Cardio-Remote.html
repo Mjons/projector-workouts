@@ -71,7 +71,7 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
 </head>
 <body>
 <main>
-  <header><h1>Cardio remote</h1><div id="st" data-s="wait"><i></i><span id="st-t">Starting…</span></div></header>
+  <header><button id="home" style="flex:0 0 auto;min-height:40px;padding:0 12px">‹ Workouts</button><h1>Cardio</h1><div id="st" data-s="wait"><i></i><span id="st-t">Starting…</span></div></header>
 
   <section id="pair" hidden>
     <h2>Pair with the big screen</h2>
@@ -164,14 +164,20 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
       const base = 'pwk1/' + room + '/cardio/', mine = room;
       clients = urls.map(u => { try{
         const c = mqtt.connect(u, {clientId: 'pwr' + ME + Math.random().toString(36).slice(2, 6), keepalive: 25, reconnectPeriod: 3000, connectTimeout: 9000, clean: true});
-        c.on('connect', () => { c.subscribe(base + 'state', {qos: 0}); send('hi'); });
-        c.on('message', (t, p) => { if(mine !== room) return; let m; try{ m = JSON.parse(String(p)); }catch(e){ return; } if(!m || typeof m !== 'object' || typeof m.sid !== 'string') return;
+        c.on('connect', () => { c.subscribe([base + 'state', 'pwk1/' + room + '/state'], {qos: 0}); send('hi'); });
+        c.on('message', (t, p, pk) => { if(mine !== room) return; let m; try{ m = JSON.parse(String(p)); }catch(e){ return; } if(!m || typeof m !== 'object' || typeof m.sid !== 'string') return;
+          if(t !== base + 'state'){   // the workout app's own screen: if it is up and cardio is not, go back to the workout remote
+            if(!(pk && pk.retain) && !m.cardio && !m.gone && typeof m.v === 'number' && !(st && Date.now() - stAt < 5000) && Date.now() - opened > 2500) toWorkouts();
+            return; }
+          if(m.home){ toWorkouts(); return; }
           if(m.sid === lastSid && m.q <= lastQ) return;   // the second relay delivers the same message again
           lastSid = m.sid; lastQ = m.q; st = m; stAt = Date.now(); paint(); });
         c.on('error', () => {}); return c; }catch(e){ return null; } }).filter(Boolean);
     };
     go(); paint();
   }
+  const opened = Date.now(); let away = false;
+  function toWorkouts(){ if(away) return; away = true; location.href = 'Workout-Remote.html' + (room ? '#room=' + room : ''); }
   function send(k, extra){
     if(!room) return; const m = Object.assign({id: ME + '-' + (++n), k}, extra || {}), s = JSON.stringify(m);
     clients.forEach(c => { if(c.connected){ try{ c.publish('pwk1/' + room + '/cardio/cmd', s, {qos: 0}); }catch(e){} } });
@@ -235,6 +241,7 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
   $('fx-on').addEventListener('click', () => send('fx', {a: 'on'}));
   document.querySelectorAll('[data-fx="vol"]').forEach(b => b.addEventListener('click', () => send('fx', {a: 'vol', d: Number(b.dataset.d)})));
   $('demo').addEventListener('click', () => send('demo'));
+  $('home').addEventListener('click', () => { if(live()){ send('home'); setTimeout(toWorkouts, 1500); } else toWorkouts(); });   // the big screen goes back too, and says so
   $('repair').addEventListener('click', () => { $('pair').hidden = false; setT($('pair-p'), 'Type the code shown on the big screen under Remote.'); $('pair-in').value = room; $('pair-in').focus(); });
   $('pair-f').addEventListener('submit', e => { e.preventDefault(); const v = roomOf($('pair-in').value); if(v.length < 4){ setT($('pair-p'), 'That code looks too short. It is two groups of five letters and numbers.'); return; }
     room = v; LS.set('cardio.room', room); clearTimeout(wait); wait = null; $('pair-in').blur(); connect(); });

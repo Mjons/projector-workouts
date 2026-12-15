@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
 <meta name="robots" content="noindex">
-<title>Cardio link test</title>
+<title>Cardio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.18.0/dist/mqtt.min.js" async></script>
@@ -151,6 +151,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   </div>
   <div class="ctl">
     <div class="bar">
+      <button id="b-home">‹ Workouts</button>
       <button id="b-bike">Connect bike sensor</button>
       <button id="b-row">Connect rower</button>
       <button id="b-ride" class="pri">Start test ride</button>
@@ -740,7 +741,7 @@ const CARDIO = (() => {
       const go = () => { if(typeof mqtt === 'undefined' || !mqtt.connect){ if(++tries < 60) setTimeout(go, 500); else log('Remote link: the relay library did not load'); return; }
         clients = urls.map(u => { try{
           const c = mqtt.connect(u, {clientId: 'pwc' + SID + Math.random().toString(36).slice(2, 6), keepalive: 25, reconnectPeriod: 3000, connectTimeout: 9000, clean: true});
-          c.on('connect', () => { c.subscribe(base + 'cmd', {qos: 0}); log('Remote link: relay up (' + u.split('/')[2] + ')'); pub(); });
+          c.on('connect', () => { c.subscribe(base + 'cmd', {qos: 0}); log('Remote link: relay up (' + u.split('/')[2] + ')'); pub(); here(); });
           c.on('message', (t, p) => { let m; try{ m = JSON.parse(String(p)); }catch(e){ return; } if(!m || typeof m !== 'object' || typeof m.id !== 'string' || ids.includes(m.id)) return;
             ids.push(m.id); if(ids.length > 80) ids.shift(); const fresh = Date.now() - seenAt > 12000; seenAt = Date.now(); if(fresh){ log('Remote joined'); flashPip(); } try{ onCmd(m); }catch(e){ log('Remote command failed: ' + e.message); } pub(); });
           c.on('error', () => {}); return c; }catch(e){ return null; } }).filter(Boolean); };
@@ -748,10 +749,16 @@ const CARDIO = (() => {
     }
     let snap = () => ({});
     function pub(){ const s = JSON.stringify(Object.assign({sid: SID, q: ++seq}, snap())); clients.forEach(c => { if(c.connected){ try{ c.publish(base + 'state', s, {qos: 0}); }catch(e){} } }); }
+    /* on the workout app's own state topic, never kept on the relay: a workout remote that hears it opens the cardio remote */
+    let hv = 0; const here = () => { if(leaving) return; const s = JSON.stringify({cardio: 1, sid: SID, v: ++hv}); clients.forEach(c => { if(c.connected){ try{ c.publish('pwk1/' + room + '/state', s, {qos: 0}); }catch(e){} } }); };
+    setInterval(here, 3000);
+    let leaving = false;
+    function leave(to){ leaving = true; try{ sessionStorage.setItem('pw.fromCardio', String(Date.now())); sessionStorage.setItem('pw.fs', document.fullscreenElement ? '1' : '0'); }catch(e){} const s = JSON.stringify(Object.assign({sid: SID, q: ++seq, home: 1}, snap())); clients.forEach(c => { if(c.connected){ try{ c.publish(base + 'state', s, {qos: 0}); }catch(e){} } });
+      setTimeout(() => { location.href = to; }, 350); }
     let pip = 0; const flashPip = () => { pip = Date.now(); };
     setInterval(() => { if(Date.now() - seenAt < 15000) pub(); }, 600);   /* a remote is watching: keep it fresh */
     setInterval(() => { if(Date.now() - seenAt >= 15000) pub(); }, 4000);
-    return {room, start, pub, setSnap: f => { snap = f; }, get online(){ return clients.some(c => c.connected); }, get seen(){ return Date.now() - seenAt < 12000; }, get pip(){ return Date.now() - pip < 4000; }};
+    return {room, start, pub, leave, setSnap: f => { snap = f; }, get online(){ return clients.some(c => c.connected); }, get seen(){ return Date.now() - seenAt < 12000; }, get pip(){ return Date.now() - pip < 4000; }};
   })();
   function qrPath(text){
     const data = Array.from(new TextEncoder().encode(text));
@@ -847,6 +854,8 @@ const CARDIO = (() => {
       const NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path'); sv.setAttribute('viewBox', '-4 -4 ' + (q.n + 8) + ' ' + (q.n + 8)); sv.setAttribute('shape-rendering', 'crispEdges'); pa.setAttribute('d', q.d); sv.appendChild(pa); $('rm-qr').appendChild(sv); $('rm-qr').hidden = false; }catch(e){ log('QR: ' + e.message); } }
   }
   const showRmt = on => { $('rmt').hidden = !on; $('b-rmt').setAttribute('aria-pressed', String(on)); if(on){ showSnd(false); showLog(false); } };
+  const goHome = () => { if(state.ride) stopRide(); LINK.leave('Workout-Screen.html#room=' + LINK.room); };
+  $('b-home').addEventListener('click', goHome);
   $('b-rmt').addEventListener('click', () => showRmt($('rmt').hidden)); $('rm-x').addEventListener('click', () => showRmt(false));
   setInterval(() => { const t = LINK.seen ? 'Remote connected' : LINK.online ? 'Relay connected. Waiting for the remote…' : 'Connecting to the relay…'; const el = $('rm-st'); el.dataset.s = LINK.seen ? 'on' : 'off'; setT(el, t);
     setT($('b-rmt'), LINK.seen ? 'Remote ✓' : 'Remote'); }, 500);
@@ -867,6 +876,7 @@ const CARDIO = (() => {
     SFX.unlock();
     const lvl = (k, d) => { const i = LEVELS.indexOf(state.level[k]); state.level[k] = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, (i < 0 ? 0 : i) + d))]; save(); };
     switch(m.k){
+      case 'home': goHome(); break;
       case 'ride': if(state.ride && m.on !== true){ stopRide(); log('Remote: ride stopped'); } else if(!state.ride && m.on !== false){ startRide(); log('Remote: ride started'); } break;
       case 'players': if(m.n === 1 || m.n === 2){ state.players = m.n; save(); } break;
       case 'rival': if(RIVAL[m.v]){ state.rival = m.v; save(); } break;
@@ -879,6 +889,9 @@ const CARDIO = (() => {
     }
   });
 
+  /* the projector stays awake from the start; if the workout screen was full screen, the first touch here makes this one full screen too */
+  keepAwake();
+  try{ if(sessionStorage.getItem('pw.fs') === '1') document.addEventListener('pointerdown', () => { if(document.fullscreenElement) return; const el = document.documentElement; try{ const p = el.requestFullscreen && el.requestFullscreen({navigationUI: 'hide'}); if(p && p.then) p.then(() => { try{ const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(o && o.catch) o.catch(() => {}); }catch(e){} }).catch(() => {}); }catch(e){} }, {once: true, capture: true}); }catch(e){}
   log('Page loaded. Bluetooth ' + (navigator.bluetooth ? 'available' : 'NOT available') + ' · secure page ' + window.isSecureContext + ' · ' + navigator.userAgent);
   if(!navigator.bluetooth){ note(noBt()); $('b-bike').disabled = true; $('b-row').disabled = true; }
   else note('Connect one or both machines. Close any other app that is linked to them first: a sensor talks to one device at a time.');

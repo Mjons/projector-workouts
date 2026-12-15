@@ -4632,12 +4632,14 @@ function pushState(){
       rem:Math.round(run.paused ? run.remain : Math.max(0, run.endAt - Date.now())), d:run.dur, p:run.paused ? 1 : 0,
       el:Math.round(elapsed()), tot:run.total * 1000};
   } else st = {on:0, sid:SID, v:++ver, ack, armed:armed ? 1 : 0};
+  if(toCardio) st.cardio = 1;
   if(run){ const d = duelLine(duelOf(runForms())); if(d) st.fd = d; }
   st.mu = Music.state();
   Link.pub('state', st, true);
 }
 function onState(m, retained){
   // One relay can lose the Screen while the other still carries it, so "gone" only shortens the wait for the next heartbeat.
+  if(m.cardio){ followCardio(m, retained); return; }
   if(m.gone){ if(scr.st && m.sid === scr.st.sid && !retained){ const t = Date.now(); scr.exp = Math.min(scr.exp, t + 3500); scr.hold = Math.min(scr.hold, t + 20000); } return; }
   if(typeof m.v !== 'number' || typeof m.sid !== 'string') return;
   if(scr.st && m.sid === scr.st.sid && m.v <= scr.st.v) return;
@@ -4708,12 +4710,17 @@ function renderHome(){
   const key = curKey(), S = SESS[key], nw = nextKey('w'), ns = nextKey('s'), tp = todayPlan();
   setT(E['hm-role'], ROLE === 'remote' ? 'Remote' : 'Big screen');
   const host = E['hm-tiles'];
-  host.style.setProperty('--n', MENU.length);
   if(!host.firstChild) MENU.forEach(k => {
     const b = document.createElement('button'); b.className = 'tile'; b.id = 'tile-' + k; b.dataset.phase = SESS[k].type === 's' ? 'hold' : 'work';
     b.append(document.createElement('i'), document.createElement('b'), document.createElement('span'));
     b.addEventListener('click', () => pickSession(k)); host.appendChild(b);
   });
+  if(!E['hm-tiles'].querySelector('#tile-cardio')){   // cardio lives on its own page; the tile takes both phones there
+    const b = document.createElement('button'), i = document.createElement('i'), t = document.createElement('b'), sp = document.createElement('span');
+    b.className = 'tile'; b.id = 'tile-cardio'; b.dataset.phase = 'ready'; i.textContent = 'Cardio'; t.textContent = 'Bike + row'; { const u = document.createElement('u'); u.style.textDecoration = 'none'; u.textContent = 'Race the AI or each other · '; sp.append(u, 'your pace'); }
+    b.append(i, t, sp); b.addEventListener('click', goCardio); host.appendChild(b);
+  }
+  host.style.setProperty('--n', MENU.length + 1);
   MENU.forEach(k => {
     const b = document.getElementById('tile-' + k), T = SESS[k];
     b.setAttribute('aria-pressed', String(k === key));
@@ -5287,6 +5294,33 @@ function finish(natural){
   doneTimer = setTimeout(goHome, 120000);
 }
 function goHome(){ if(done) Voice.stop(); clearTimeout(doneTimer); done = null; uncrown(); showView(); pushState(); }
+let toCardio = 0;
+function goCardio(){
+  if(ROLE === 'remote'){
+    if(COACH) return;
+    if(!screenLinked()){ toast('Open the big screen first. The remote follows it into cardio.'); return; }
+    if(scr.st && scr.st.on){ toast('End the session on the big screen first.'); return; }
+    send('cardio'); return;
+  }
+  if(run || toCardio) return;
+  toCardio = Date.now(); pushState();
+  try{ sessionStorage.setItem('pw.fs', document.fullscreenElement ? '1' : '0'); }catch(e){}
+  setTimeout(() => { location.href = 'Cardio-Test.html#room=' + ROOM; }, 350);
+}
+// The big screen went into cardio (or the cardio page says it is up): this remote follows it. Only live messages count, never one left on the relay.
+function followCardio(m, retained){
+  if(ROLE !== 'remote' || COACH || retained || toCardio) return;
+  if(screenLinked() && scr.st && scr.st.on && m.sid !== scr.st.sid) return;   // a session is running on another screen: stay with it
+  toCardio = Date.now(); location.href = 'Cardio-Remote.html#room=' + ROOM;
+}
+// Back from cardio: arm again without a tap when the phone allows it (this site was tapped moments ago). Otherwise the usual Tap to arm shows.
+function autoArm(){
+  let t = 0, fs = false; try{ t = Number(sessionStorage.getItem('pw.fromCardio')) || 0; fs = sessionStorage.getItem('pw.fs') === '1'; sessionStorage.removeItem('pw.fromCardio'); }catch(e){}
+  if(ROLE !== 'screen' || armed || Date.now() - t > 600000) return;
+  unlockAudio(); keepAwake(true);
+  setTimeout(() => { if(!armed && ac && ac.state === 'running') arm(); }, 500);
+  if(fs) document.addEventListener('pointerdown', () => { if(document.fullscreenElement) return; const el = document.documentElement; try{ const p = el.requestFullscreen && el.requestFullscreen({navigationUI: 'hide'}); if(p && p.catch) p.catch(() => {}); }catch(e){} }, {once: true, capture: true});   // full screen needs a touch: the first one does it
+}
 function handleCmd(c){
   if(typeof c.id !== 'string' || c.id.length > 40 || seen.includes(c.id)) return;
   seen.push(c.id); if(seen.length > 60) seen.shift();
@@ -5302,6 +5336,7 @@ function handleCmd(c){
     case 'cfg': if(applyCfg(c.cfg)) saveData(true); break;
     case 'mu': Music.cmd(c); break;
     case 'form': takeForm(c.f); break;
+    case 'cardio': if(!run){ ack = c.id; goCardio(); return; } break;
     case 'peek': if(typeof c.key === 'string' && own(SESS, c.key) && !run){ sel = c.key; if(done) goHome(); else if(curView === 'home') renderHome(); try{ window.scrollTo(0, 0); }catch(e){} } break;
   }
   pushState();
@@ -5980,7 +6015,7 @@ if(ROLE === 'remote'){
   requestAnimationFrame(figFrame);
 }
 requestAnimationFrame(thumbFrame);
-setupPair(); dressKit(); showView(); renderHome();
+setupPair(); dressKit(); showView(); renderHome(); autoArm();
 window.__pw = {build, SESS, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
 })();
 </script>
