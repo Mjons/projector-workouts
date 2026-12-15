@@ -89,6 +89,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sn-hint{margin:10px 0 0;font:500 .8rem/1.35 var(--body);color:var(--muted)}
 #mu-yt{pointer-events:auto;height:clamp(54px,calc(var(--u)*15),150px);aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#000;box-shadow:0 0 0 1px var(--line)}
 #mu-yt iframe{display:block;width:100%;height:100%;border:0}
+.say{position:fixed;left:-999px;top:-999px;z-index:1;margin:0;max-width:min(44vw,300px);padding:.45em .85em;border-radius:1.1em;background:#fffdf7;color:#1b2233;font:700 clamp(.8rem,2.6vh,1.15rem)/1.2 var(--display);letter-spacing:.02em;text-align:center;pointer-events:none;
+  box-shadow:0 4px 14px #0006;transform:translate(-50%,-100%) translateY(6px) scale(.85);transform-origin:50% 100%;opacity:0;transition:opacity .25s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+.say::after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fffdf7}
+.say.on{opacity:1;transform:translate(-50%,-100%) scale(1)}
+.say[data-ai="1"]{background:#ece6ff;color:#2a1d5c} .say[data-ai="1"]::after{border-top-color:#ece6ff}
 #wd{display:none;position:fixed;inset:0;pointer-events:none;z-index:4}
 body.ward #wd{display:block} body.ward .hud{display:none}
 .wd-top{position:absolute;top:max(2vh,env(safe-area-inset-top));left:0;right:0;text-align:center;text-shadow:0 2px 12px #000}
@@ -197,6 +202,7 @@ body.ward #wd{display:block} body.ward .hud{display:none}
     <div class="sn-row"><button id="fx-on" aria-pressed="true">On</button><button id="fx-vd">Vol −</button><span id="fx-vol">70%</span><button id="fx-vu">Vol +</button><button id="fx-test">Test</button></div>
   </div>
 </aside>
+<p class="say" id="say-bike"></p><p class="say" id="say-row"></p>
 <div id="wd">
   <div class="wd-top"><b>Wardrobe</b><span>Change outfits on the remote · or tap Surprise me</span></div>
   <p class="wq" id="wq-0"></p><p class="wq r" id="wq-1"></p>
@@ -1777,6 +1783,127 @@ function world(T){
     return {open, frame};
   })();
 
+
+  /* ---------- chatter: little speech bubbles over the riders, with something silly to say ----------
+     Lines react to what is going on (an animal, a chase, a new segment, who is ahead, the pace), and the two of you
+     now and then have a word with each other. The AI rival has its own lines. {p} is the other rider's name. */
+  const CHAT = (() => {
+    const L = {
+      start: ['Let’s gooo!', 'Legs, don’t fail me now.', 'I was told there’d be snacks.', 'Engines on!', 'Here we go again…', 'Today, we ride!'],
+      easy: ['This is my warm-up face.', 'Easy pace, big dreams.', 'I could do this all day. Probably.', 'Ooh, scenery!', 'Nice and breezy.'],
+      steady: ['Steady like a sloth on a mission.', 'Find the rhythm. Be the rhythm.', 'Cruise control: on.', 'In the zone. Do not disturb.'],
+      push: ['Push mode: activated!', 'Who turned up the hills?', 'My sweat is sweating.', 'Okay, now it’s a workout.', 'Feel the burn. Ow. Burn.'],
+      sprint: ['SPRINT! Legs, assemble!', 'My legs have left the chat.', 'Faster than my Wi-Fi!', 'I can see sounds.', 'Go go go go go!', 'Is this what speed feels like?'],
+      cool: ['Cool down? I’m melting.', 'Nap later. Pedal now.', 'That was… a lot.', 'I am one big noodle.', 'Hydrate or die-drate.'],
+      seg: ['New level unlocked!', 'Here comes the next bit.', 'Okay, change of plans.'],
+      lead: ['See you at the finish!', 'Catch me if you can!', 'Is that {p} in my mirror?', 'Look ma, I’m winning!', 'Bye-bye, {p}!'],
+      trail: ['I’m letting you win. Strategically.', 'Drafting! It’s a tactic.', 'Wait for meeee!', 'Save some road for me!', 'Just enjoying the view back here.'],
+      low: ['Come on, legs!', 'Pedal faster, snack sooner.', 'Legs: hello? Anyone home?', 'A little more oomph!'],
+      onpace: ['Smooth operator.', 'Nailed it.', 'Right on target!', 'Look at that form!', 'Chef’s kiss.'],
+      bike: ['Two wheels, zero chill.', 'Spin to win!', 'The fan is my biggest fan.', 'Ring ring! Coming through!'],
+      row: ['Row, row, row your boat. Faster.', 'I’m on a boat!', 'Stroke! Stroke! Stroke!', 'Paddle power!'],
+      idle: ['Are we there yet?', 'Nice day for it.', 'I smell pancakes.', 'Is it snack o’clock?', 'I should’ve stretched.', 'Breathe in, breathe out.'],
+      still: ['Are we stopping? I love stopping.', 'Five more minutes…', 'Hello? Anyone pedalling?'],
+      deer: ['Oh deer!', 'Nice antlers!', 'Deer friends!', 'Race you, Bambi!'],
+      bunny: ['Bunnies! So many bunnies!', 'Hop to it!', 'Some bunny loves me.'],
+      duck: ['Quack-tastic.', 'Ducklings! I’m not crying.', 'Mind the little ones!'],
+      fox: ['That fox is judging my form.', 'What does the fox say? “Faster.”', 'Fox race! You’re on!'],
+      fish: ['Fish are flying now?', 'Splash zone!', 'Nice jump, fishy!'],
+      rings: ['Shiny! Mine!', 'Bling bling!', 'Gold is my colour.'],
+      wolves: ['WOLVES! Why is it always wolves?', 'Not today, wolves!', 'Pedal! PEDAL!', 'Good doggies… please?'],
+      croc: ['See you later, alligator!', 'Row for your LIFE!', 'Nope nope nope nope!', 'That’s a lot of teeth.'],
+      escaped: ['Ha! Too slow!', 'Can’t catch this!', 'Legs of steel, baby!', 'Phew. Totally planned that.'],
+      caught: ['Ow! My dignity!', 'Rude!', 'It nibbled my sock!', 'I meant to do that.'],
+      bear: ['Nice bear. Good bear.', 'Do NOT make eye contact.', 'Bear-ly escaped!', 'Hug? No? Okay.'],
+      serpent: ['Was that a log? That was not a log.', 'Nessie?! Is that you?', 'I did not sign up for this.'],
+      dragon: ['Is that… a DRAGON?!', 'Cool dragon. Very cool. Go away.', 'Don’t look up, don’t look up.'],
+      rain: ['Free shower!', 'I’m not sweating, it’s rain.', 'Singing in the rain!'],
+      snow: ['Snow way!', 'Brrr-illiant.', 'Winter cardio! My favourite.'],
+      win: ['Victory dance time!', 'Champion of the world!', 'Too easy. Kidding. Ow.'],
+      lose: ['I let you win. Obviously.', 'Rematch!', 'My legs are filing a complaint.'],
+      ai: ['Beep boop. Try harder.', 'I don’t sweat. I compute.', 'My battery is at 100%.', 'Calculating your defeat…', 'Is that your top speed?', 'Error: human too slow.'],
+      aiLead: ['Beep beep! Passing on the left.', 'Robots never skip leg day.', 'Catch up, human!'],
+      aiTrail: ['Recalculating…', 'My sensors must be dirty.', 'Rebooting my legs…', 'This is fine. Beep.']
+    };
+    const DUO = [['Race you to the bridge!', 'You’re on!'], ['Is it snack o’clock yet?', 'After the sprint.'], ['My legs are jelly.', 'Strawberry or grape?'], ['Do I look fast?', 'Like a rocket.'],
+      ['Same time tomorrow?', 'Ask my legs tomorrow.'], ['Are you even sweating?', 'Pure glitter.'], ['Who picked this workout?', 'You did.'], ['Nice outfit, {p}!', 'I know.'],
+      ['How far is the finish?', 'Don’t ask.'], ['Last one there does dishes!', 'Deal!'], ['You okay over there?', 'Never better. Ow.'], ['I think I saw a bear.', 'Pedal faster then!']];
+    const EVT = [['Deer!', 'deer', 'any'], ['Bunny parade', 'bunny', 'any'], ['Duck family', 'duck', 'row'], ['A fox', 'fox', 'any'], ['Jumping fish', 'fish', 'row'], ['Golden rings', 'rings', 'any'],
+      ['Wolves!', 'wolves', 'bike'], ['Crocodile!', 'croc', 'row'], ['You escaped', 'escaped', 'bike'], ['You out-rowed', 'escaped', 'row'], ['The wolves got', 'caught', 'bike'], ['Chomp!', 'caught', 'row'],
+      ['Bear!', 'bear', 'any'], ['Something is in the river', 'serpent', 'row'], ['Dragon', 'dragon', 'any'], ['Rain shower', 'rain', 'any'], ['First snow', 'snow', 'any']];
+    const el = {bike: document.getElementById('say-bike'), row: document.getElementById('say-row')};
+    const st = {bike: {text: '', until: 0, next: 0, last: {}, anchor: null}, row: {text: '', until: 0, next: 0, last: {}, anchor: null}};
+    let quietUntil = 0, lastSeg = -2, lastRide = null, lastLead = 0, lastResult = null;
+    const pick = (lane, cat) => { const list = L[cat]; if(!list) return ''; const used = st[lane].last; let i, n = 0; do{ i = Math.floor(Math.random() * list.length); }while(used[cat] === i && list.length > 1 && ++n < 6); used[cat] = i; return list[i]; };
+    const other = l => l === 'bike' ? 'row' : 'bike';
+    const nameOf = l => { const x = S[l].label; return x && x !== 'You' && x !== 'Bike' && x !== 'Rower' ? x : x === 'AI' ? 'robot' : 'buddy'; };
+    const live = () => !S.ward && !(S.ride && S.ride.pAt);
+    function say(lane, text, hold){
+      if(!el[lane] || !text || !S[lane].who || !live()) return false;
+      const s = st[lane], now = clock; s.text = text.replace('{p}', nameOf(other(lane))); s.until = now + (hold || Math.min(5, 2.4 + s.text.length * 0.045)); s.next = now + 9 + Math.random() * 7;
+      const b = el[lane]; b.textContent = s.text; b.dataset.ai = S[lane].who === 'ai' ? '1' : '0'; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+      quietUntil = now + 2.2; return true;
+    }
+    // somebody reacts: a human if one is there, the lane the thing happened in if it says so
+    function react(cat, where){
+      const hu = active().filter(l => S[l].who && S[l].who !== 'ai'), ai = active().filter(l => S[l].who === 'ai');
+      let lane = where !== 'any' && hu.includes(where) ? where : hu.length ? hu[Math.floor(Math.random() * hu.length)] : null;
+      if(!lane) return; later(0.7, () => say(lane, pick(lane, cat)));
+      if(ai.length && Math.random() < 0.3 && /wolves|croc|bear|dragon|serpent/.test(cat)) later(2.6, () => say(ai[0], pick(ai[0], 'ai')));
+    }
+    function onBanner(title){ if(/ of 6 rings/.test(title)) return; for(const [k, cat, where] of EVT) if(title.startsWith(k)){ react(cat, where); return; } }
+    function tick(dt){
+      if(!live()) return;
+      const now = clock, B = S.bike, W = S.row, act = active();
+      // a new ride, a new segment, a finish
+      if(S.ride !== lastRide){ if(S.ride && !lastRide) { const h = act.filter(l => S[l].who !== 'ai'); if(h.length) later(1.2, () => say(h[0], pick(h[0], 'start'))); } lastRide = S.ride; }
+      const si = S.seg ? S.seg.i : -1;
+      if(si !== lastSeg){ if(si > 0 && lastSeg >= 0){ const nm = String(S.seg.n || '').toLowerCase(), cat = nm === 'easy' && si > 1 ? 'cool' : L[nm] ? nm : 'seg', h = act.filter(l => S[l].who !== 'ai'); if(h.length){ const l = h[Math.floor(Math.random() * h.length)]; later(0.9, () => say(l, pick(l, cat))); } } lastSeg = si; }
+      if(S.result && S.result !== lastResult){ lastResult = S.result; const both = B.who && W.who, lead = B.d - W.d;
+        if(both && Math.abs(lead) > 1){ const wl = lead > 0 ? 'bike' : 'row', ll = other(wl); later(0.8, () => say(wl, pick(wl, S[wl].who === 'ai' ? 'aiLead' : 'win'))); later(2.8, () => say(ll, pick(ll, S[ll].who === 'ai' ? 'aiTrail' : 'lose'))); } }
+      if(now < quietUntil) return;
+      // who is ahead, and by how much: said when it changes hands
+      if(B.who && W.who){ const lead = B.d - W.d, side = lead > 8 ? 1 : lead < -8 ? -1 : 0;
+        if(side && side !== lastLead && S.ride){ lastLead = side; const ahead = side > 0 ? 'bike' : 'row', behind = other(ahead);
+          if(Math.random() < 0.7){ say(ahead, pick(ahead, S[ahead].who === 'ai' ? 'aiLead' : 'lead')); later(2.6, () => say(behind, pick(behind, S[behind].who === 'ai' ? 'aiTrail' : 'trail'))); return; } }
+        if(!side) lastLead = 0; }
+      // otherwise, now and then, something about the moment
+      for(const l of act){
+        const s = st[l], L0 = S[l]; if(!L0.who || now < s.next || now < quietUntil) continue;
+        if(!s.next){ s.next = now + 6 + Math.random() * 8 + (l === 'row' ? 4 : 0); continue; }
+        if(L0.who === 'ai'){ say(l, pick(l, 'ai')); continue; }
+        const o = other(l), duet = S[o].who && S[o].who !== 'ai' && Math.random() < 0.3;
+        if(duet){ const d = DUO[Math.floor(Math.random() * DUO.length)]; say(l, d[0]); later(2.4, () => { const s2 = st[o]; say(o, d[1]); s2.next = clock + 10 + Math.random() * 6; }); continue; }
+        const tgt = S.seg ? (l === 'bike' ? Math.round(CARDIO.rpmFor(S.level.bike * S.seg.mult)) : S.seg.spm) : null, have = l === 'bike' ? L0.rpm : L0.spm;
+        let cat = L0.v < 0.5 ? 'still' : Math.random() < 0.35 ? l : 'idle';
+        if(S.ride && tgt){ if(have < tgt - (l === 'bike' ? 6 : 3)) cat = 'low'; else if(Math.abs(have - tgt) < 3 && Math.random() < 0.5) cat = 'onpace'; }
+        if(S.ride && S.seg && Math.random() < 0.3){ const nm = String(S.seg.n || '').toLowerCase(); if(L[nm]) cat = nm; }
+        say(l, pick(l, cat));
+      }
+    }
+    // after each view is drawn: where each rider's head is on the screen (first view that shows them; never your own first-person view)
+    const pv = new T.Vector3();
+    function mark(view, cam, vx, vy, vw, vh, H){
+      for(const l of ['bike', 'row']){
+        const s = st[l]; if(s.anchor || !S[l].who) continue; if(view.kind === 'fp' && view.lane === l) continue;
+        const rig = l === 'bike' ? RB : RW; if(!rig.g.visible) continue;
+        rig.hd.getWorldPosition(pv); pv.y += 0.85; pv.project(cam);
+        if(pv.z > 1 || pv.x < -1.1 || pv.x > 1.1 || pv.y < -1.1 || pv.y > 1.2) continue;
+        s.anchor = [vx + (pv.x + 1) / 2 * vw, H - (vy + (pv.y + 1) / 2 * vh)];
+      }
+    }
+    function place(){
+      for(const l of ['bike', 'row']){
+        const s = st[l], b = el[l]; if(!b) continue;
+        const show = !!s.anchor && clock < s.until && live() && !!S[l].who;
+        if(show){ const [x, y] = s.anchor, w = innerWidth; b.style.left = Math.max(70, Math.min(w - 70, x)) + 'px'; b.style.top = Math.max(60, y) + 'px'; }
+        if(show !== (b.dataset.vis === '1')){ b.dataset.vis = show ? '1' : '0'; if(!show) b.classList.remove('on'); else b.classList.add('on'); }
+        s.anchor = null;
+      }
+    }
+    return {tick, mark, place, onBanner, say};
+  })();
+
   /* ---------- animals: every moving part is one mesh, sculpted from rounded pieces and painted by vertex ---------- */
   const fur = new T.MeshStandardMaterial({vertexColors: true, roughness: 0.9});
   const hide = new T.MeshStandardMaterial({vertexColors: true, roughness: 0.5});
@@ -2168,7 +2295,7 @@ function world(T){
   const targetSpeed = l => { const lv = S.level[l === 'bike' ? 'bike' : 'row']; return CARDIO.effortSpeed(lv * (S.seg ? S.seg.mult : 1), lv); };
   const humanLanes = () => active().filter(l => S[l].who === 'you' || S[l].who === 'demo');
   const evt = $('evt'), threat = $('threat'), flash = $('flash');
-  function banner(title, sub, tone){ evt.dataset.tone = tone || 'cute'; evt.children[0].textContent = title; evt.children[1].textContent = sub || ''; evt.classList.remove('show'); void evt.offsetWidth; evt.classList.add('show'); clearTimeout(banner.tm); banner.tm = setTimeout(() => evt.classList.remove('show'), 4200); CARDIO.log('Event: ' + title); }
+  function banner(title, sub, tone){ try{ CHAT.onBanner(title); }catch(e){} evt.dataset.tone = tone || 'cute'; evt.children[0].textContent = title; evt.children[1].textContent = sub || ''; evt.classList.remove('show'); void evt.offsetWidth; evt.classList.add('show'); clearTimeout(banner.tm); banner.tm = setTimeout(() => evt.classList.remove('show'), 4200); CARDIO.log('Event: ' + title); }
   let flashT = 0, clock = 0;
   const running = [], timers = [], weather = {rain: 0, snow: 0, rainbow: 0};
   const later = (sec, fn) => timers.push({at: clock + sec, fn});
@@ -2370,7 +2497,7 @@ function world(T){
     slow = slow * 0.97 + (dt > 0.036 ? 1 : 0) * 0.03;
     if(slow > 0.6 && quality > 0 && tAll > 6){ quality--; slow = 0; if(quality === 1){ pixelRatio = 1; R.setPixelRatio(1); } else { R.shadowMap.enabled = false; scene.traverse(o => { if(o.material) o.material.needsUpdate = true; }); } CARDIO.log('Graphics: quality lowered to ' + quality + ' for smoother frames'); }
     // the wardrobe takes over the screen while it is open; the ride waits behind it
-    if(S.ward){ if(!wardOn){ wardOn = true; ROOM.open(); sfx.wind(0); sfx.rain(0); } const w = cv.clientWidth, h = cv.clientHeight; if(cv.width !== Math.round(w * R.getPixelRatio()) || cv.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false); ROOM.frame(dt, w, h); return; }
+    if(S.ward){ CHAT.place(); if(!wardOn){ wardOn = true; ROOM.open(); sfx.wind(0); sfx.rain(0); } const w = cv.clientWidth, h = cv.clientHeight; if(cv.width !== Math.round(w * R.getPixelRatio()) || cv.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false); ROOM.frame(dt, w, h); return; }
     wardOn = false;
 
     // where each lane is along the route
@@ -2416,6 +2543,7 @@ function world(T){
     if(!S.ride && active().length && active().some(l => S[l].v > 1)){ nextFree -= dt;   // nothing new turns up while everyone is standing still
       if(nextFree <= 0){ nextFree = rr(26, 44); try{ freeEvent(); }catch(e){ CARDIO.log('Event error: ' + e.message); } } }
     for(let i = running.length - 1; i >= 0; i--) if(!running[i].step(dt, clock)) running.splice(i, 1);
+    try{ CHAT.tick(dt); }catch(e){ CARDIO.log('Chatter error: ' + e.message); }
     { const live = running.filter(r => r.chase && !r.over); threat.hidden = !live.length;
       if(live.length){ const tx = live.map(r => r.name + ' ' + Math.max(0, Math.round(r.gap)) + ' m behind').join(' · '); if(threat.textContent !== tx) threat.textContent = tx; threat.dataset.hot = live.some(r => r.hot) ? '1' : '0'; } }
     for(let i = actors.length - 1; i >= 0; i--){ const a = actors[i]; if(!a.alive){ actors.splice(i, 1); continue; } a.t += dt;
@@ -2479,7 +2607,9 @@ function world(T){
       sunL.target.position.set(cam.position.x, 0, cam.position.z - 16); sunL.position.copy(sunL.target.position).addScaledVector(cur.dir, 80);
       rainbow.position.set(cam.position.x, -20, cam.position.z - 420);
       R.render(scene, cam);
+      CHAT.mark(v, cam, vx, vy, vw, vh, h);
     });
+    CHAT.place();
 
     const ahead = lead > 0 ? B.label : W.label, t = both && Math.abs(lead) > 1.5 ? ahead + (ahead === 'You' ? ' lead' : ' leads') + ' by ' + Math.round(Math.abs(lead)) + ' m' : '';
     if(gapEl.textContent !== t) gapEl.textContent = t;
