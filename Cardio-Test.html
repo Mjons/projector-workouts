@@ -1339,27 +1339,41 @@ function world(T){
   const stick = (par, c, a, b, r) => { const m = new T.Mesh(G.cy, dmat(c)); m.castShadow = true; par.add(m); return between(m, a, b, r); };
 
   // the shirt, painted around the torso: u = 0.5 is the chest, v = 1 the shoulders
-  function shirtTex(cv, t, c, tc, n){
-    const x = cv.getContext('2d'), W = cv.width, H = cv.height, dk = cmix(c, '#0b1220', 0.3);
-    const fill = (col, a, b, cc, d) => { x.fillStyle = col; x.fillRect(a, b, cc, d); };
-    fill(t === 9 ? '#f3d7bd' : t === 10 ? '#262d40' : c, 0, 0, W, H);
-    if(t === 3) fill(SKINC, 0, H * 0.58, W, H);   // crop top
-    if(t === 5) for(let i = 0; i < 7; i++) fill(i % 2 ? '#f4f0e6' : c, 0, i * H / 7, W, H / 14 + 1);   // stripes
-    if(t === 6){ fill(tc, W * 0.2, 0, W * 0.05, H); fill(tc, W * 0.75, 0, W * 0.05, H); x.fillStyle = '#f4f0e6'; x.font = 'bold 54px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), W * 0.5, H * 0.5); x.fillText(String(n), W * 0.0 + 4, H * 0.5); x.fillText(String(n), W - 4, H * 0.5); }
-    if(t === 7) for(let i = 0; i < 26; i++){ const px = (i * 97) % W, py = (i * 53) % H, col = ['#fff4c2', '#ff9ad5', '#ffffff', tc][i % 4]; x.fillStyle = col; for(let k = 0; k < 5; k++){ x.beginPath(); x.arc(px + Math.cos(k * 1.26) * 6, py + Math.sin(k * 1.26) * 6, 5, 0, TW); x.fill(); } x.fillStyle = '#ffd24a'; x.beginPath(); x.arc(px, py, 3.5, 0, TW); x.fill(); }
-    if(t === 8){ x.fillStyle = tc; x.beginPath(); x.moveTo(W / 2, H * 0.18); x.lineTo(W / 2 + 26, H * 0.4); x.lineTo(W / 2, H * 0.66); x.lineTo(W / 2 - 26, H * 0.4); x.fill(); fill(GOLD, 0, H * 0.86, W, H * 0.1); }
-    if(t === 9){ x.strokeStyle = '#c99b7a'; x.lineWidth = 3; for(const yy of [0.3, 0.5, 0.7]) { x.beginPath(); x.moveTo(W / 2 - 22, H * (1 - yy)); x.lineTo(W / 2 + 22, H * (1 - yy)); x.stroke(); } x.beginPath(); x.moveTo(W / 2, H * 0.15); x.lineTo(W / 2, H * 0.85); x.stroke(); }
-    if(t === 10){ x.fillStyle = '#f4f0e6'; x.beginPath(); x.moveTo(W / 2 - 22, 0); x.lineTo(W / 2, H * 0.7); x.lineTo(W / 2 + 22, 0); x.fill(); x.fillStyle = '#111'; x.fillRect(W / 2 - 9, H * 0.08, 18, 8); for(const yy of [0.3, 0.45, 0.6]) { x.beginPath(); x.arc(W / 2, H * yy, 2.5, 0, TW); x.fill(); } }
-    if(t === 11){ for(const yy of [0.18, 0.7]){ fill('#f4f0e6', 0, H * yy, W, 6); fill('#d8343a', 0, H * yy + 8, W, 8); fill('#f4f0e6', 0, H * yy + 18, W, 6); } x.fillStyle = '#f4f0e6'; for(let i = 0; i < 10; i++){ const px = i * W / 10 + 12; x.beginPath(); x.moveTo(px, H * 0.38); x.lineTo(px + 8, H * 0.56); x.lineTo(px - 8, H * 0.56); x.fill(); } }
-    if(t === 4){ fill(dk, W * 0.4, H * 0.6, W * 0.2, H * 0.24); x.strokeStyle = '#f4f0e6'; x.lineWidth = 2; x.beginPath(); x.moveTo(W / 2 - 8, 0); x.lineTo(W / 2 - 8, H * 0.3); x.moveTo(W / 2 + 8, 0); x.lineTo(W / 2 + 8, H * 0.3); x.stroke(); }
-    if(t === 0 || t === 2 || t === 3 || t === 5 || t === 7) fill(tc, 0, 0, W, 7);   // collar
-    if(t === 1){ fill(tc, 0, 0, W, 5); fill(c === tc ? dk : tc, W * 0.15, 0, 6, H * 0.6); fill(c === tc ? dk : tc, W * 0.85, 0, 6, H * 0.6); }
+  function shirtTex(cv, t, c, tc, who){
+    // as the home screen draws them: the shirt in its colour, the prints in the trim colour (front of the shirt at u = 0.5)
+    const x = cv.getContext('2d'), W = cv.width, H = cv.height, dk = cmix(c, '#0b1220', 0.3), F = W / 2, B = 0;
+    const fill = (col, a, b, cc, dd) => { x.fillStyle = col; x.fillRect(a, b, cc, dd); }, dot = (px, py, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(px, py, r, 0, TW); x.fill(); };
+    const both = fn => { fn(F); fn(B); fn(W); };   // front, and the back (which wraps round the seam)
+    fill(t === 9 ? '#f3d7bd' : c, 0, 0, W, H);
+    if(t === 1) { x.fillStyle = SKINC; x.beginPath(); x.ellipse(F, 0, 20, 16, 0, 0, TW); x.fill(); }   // tank top: the scoop neck
+    else if(t === 3){ fill(SKINC, 0, H * 0.56, W, H); dot(F, H * 0.82, 2.5, 'rgba(11,18,32,.45)'); }   // crop top
+    else if(t === 4){ fill(dk, F - 26, H * 0.55, 52, H * 0.3); x.strokeStyle = tc; x.lineWidth = 3; x.beginPath(); for(const s of [-7, 7]){ x.moveTo(F + s, 0); x.lineTo(F + s * 1.2, H * 0.38); } x.stroke(); dot(F - 8.4, H * 0.4, 3, '#0b1220'); dot(F + 8.4, H * 0.4, 3, '#0b1220'); }
+    else if(t === 5) for(let y = 6; y < H; y += 17) fill(tc, 0, y, W, 7);
+    else if(t === 6){ x.fillStyle = tc; x.beginPath(); x.moveTo(F - 12, 0); x.lineTo(F, 14); x.lineTo(F + 12, 0); x.fill(); x.font = '800 50px "Barlow Condensed", "Arial Narrow", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 6; x.strokeStyle = '#0b1220';
+      for(const px of [F, 0, W]){ const n = who ? '7' : '23'; x.strokeText(n, px, H * 0.55); x.fillStyle = tc; x.fillText(n, px, H * 0.55); } }
+    else if(t === 7){ for(const [a, f] of [[-40, .1], [35, .26], [-10, .44], [45, .62], [-45, .72], [10, .9], [-100, .2], [90, .5], [-80, .8], [120, .35]]){ const px = (F + a + W) % W, py = H * f; for(let i = 0; i < 5; i++){ const g = i / 5 * TW + a; dot(px + Math.cos(g) * 6, py + Math.sin(g) * 6, 5, tc); } dot(px, py, 3, '#fff1a8'); }
+      x.fillStyle = cmix(c, '#ffffff', 0.45); for(const s of [-1, 1]){ x.beginPath(); x.moveTo(F + s * 3, 0); x.lineTo(F + s * 22, 0); x.lineTo(F + s * 11, 14); x.fill(); } }
+    else if(t === 8){ x.fillStyle = tc; x.beginPath(); x.moveTo(F, H * 0.1); x.lineTo(F + 28, H * 0.34); x.lineTo(F, H * 0.58); x.lineTo(F - 28, H * 0.34); x.fill(); x.fillStyle = '#fff3a0'; x.beginPath(); x.moveTo(F + 5, H * 0.16); x.lineTo(F - 9, H * 0.37); x.lineTo(F + 1, H * 0.37); x.lineTo(F - 5, H * 0.52); x.lineTo(F + 9, H * 0.31); x.lineTo(F, H * 0.31); x.fill(); fill('#ffd24a', 0, H * 0.88, W, H * 0.1); }
+    else if(t === 9){ x.strokeStyle = '#c49572'; x.lineWidth = 3; const cv2 = (a, b, cc, d2, e, f2) => { x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(cc, d2, e, f2); x.stroke(); };
+      for(const s of [-1, 1]) cv2(F + s * 30, H * 0.26, F + s * 16, H * 0.44, F + s * 2, H * 0.3); x.beginPath(); x.moveTo(F, H * 0.4); x.lineTo(F, H * 0.96); x.stroke();
+      for(const f of [.52, .67, .82]) for(const s of [-1, 1]) cv2(F + s * 4, H * f, F + s * 12, H * f + 5, F + s * 20, H * f); dot(F, H * 0.92, 2.5, '#c49572'); }
+    else if(t === 10){ x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(F - 18, 0); x.lineTo(F + 18, 0); x.lineTo(F, H * 0.78); x.fill(); for(const f of [.32, .48, .62]) dot(F, H * f, 2.4, '#0b1220');
+      x.fillStyle = tc; for(const s of [-1, 1]){ x.beginPath(); x.moveTo(F, 8); x.lineTo(F + s * 14, 1); x.lineTo(F + s * 14, 15); x.fill(); } dot(F, 8, 4, '#0b1220'); fill(tc, F + 18, H * 0.3, 10, 8); }
+    else if(t === 11){ x.strokeStyle = tc; x.lineWidth = 5; for(const f of [.14, .66]){ x.beginPath(); for(let px = 0, i = 0; px <= W; px += 8, i++) x.lineTo(px, H * f + (i % 2 ? 6 : -2)); x.stroke(); } for(let px = 6, i = 0; px < W; px += 16, i++) dot(px, H * 0.4 + (i % 2 ? 4 : -4), 4, '#ffffff'); }
   }
-  function legTex(cv, c, kind){
-    const x = cv.getContext('2d'), W = cv.width, H = cv.height; x.fillStyle = c; x.fillRect(0, 0, W, H);
-    if(kind === 'leopard'){ for(let i = 0; i < 40; i++){ const px = (i * 37) % W, py = (i * 23) % H; x.fillStyle = '#5a3415'; x.beginPath(); x.ellipse(px, py, 5, 3.5, i, 0, TW); x.fill(); x.fillStyle = '#c47a26'; x.beginPath(); x.ellipse(px, py, 2.5, 1.5, i, 0, TW); x.fill(); } }
-    if(kind === 'pj') for(let i = 0; i < 8; i++){ x.fillStyle = '#e8f0ff'; x.fillRect(i * W / 8, 0, 4, H); }
-    if(kind === 'tartan'){ x.fillStyle = '#1f3a6b88'; for(let i = 0; i < 6; i++){ x.fillRect(i * W / 6, 0, 8, H); x.fillRect(0, i * H / 6, W, 8); } }
+  // the pants, painted on each leg: v = 1 (the top of the canvas) is the knee on a thigh and the ankle on a shin
+  function legTex(cv, base, o){
+    const x = cv.getContext('2d'), W = cv.width, H = cv.height, dot = (px, py, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(px, py, r, 0, TW); x.fill(); };
+    x.fillStyle = base; x.fillRect(0, 0, W, H);
+    if(o.dots) for(let py = 8, i = 0; py < H; py += o.gap || 16, i++) for(let px = (i % 2) * (o.gap || 16) / 2; px < W + 8; px += o.gap || 16) dot(px, py, o.r || 4, o.dots);
+    if(o.leopard) for(let i = 0; i < 26; i++){ const px = (i * 37) % W, py = (i * 23) % H; x.strokeStyle = '#5a3517'; x.lineWidth = 2; x.beginPath(); x.ellipse(px, py, 5, 3.4, i, 0, TW); x.stroke(); dot(px, py, 1.8, '#7a4a1f'); }
+    if(o.tartan){ x.fillStyle = 'rgba(25,70,45,.55)'; for(let i = 0; i < 6; i++){ x.fillRect(i * W / 6, 0, 7, H); x.fillRect(0, i * H / 6, W, 7); } x.fillStyle = '#ffd24a'; for(let i = 0; i < 6; i++) x.fillRect(i * W / 6 + 9, 0, 1.5, H); }
+    if(o.stripes) for(const [px, col] of o.stripes){ x.fillStyle = col; x.fillRect(px, 0, 4, H); }
+    if(o.seam){ x.fillStyle = o.seam; x.fillRect(W / 2 - 1, 0, 2, H); }
+    if(o.flower){ for(let i = 0; i < 5; i++){ const g = i / 5 * TW; dot(W / 2 + Math.cos(g) * 6, H * 0.55 + Math.sin(g) * 6, 5, '#ffffff'); } dot(W / 2, H * 0.55, 3, '#ffd24a'); }
+    if(o.skinFrom != null){ x.fillStyle = SKINC; x.fillRect(0, 0, W, H * (1 - o.skinFrom)); }   // bare from here down (towards the ankle or knee)
+    if(o.band){ x.fillStyle = o.band[0]; x.fillRect(0, H * (1 - o.band[1]), W, H * o.band[2]); }
+    if(o.flash){ x.fillStyle = '#e63b3b'; x.fillRect(W * 0.7, H * 0.16, 7, 10); }
   }
 
   function makeRig(g, o){
@@ -1369,8 +1383,11 @@ function world(T){
     r.jersey = own('#ffffff'); r.torso.material = r.jersey;   // its own material: the cached one is shared with the boat's trim
     r.armM = own(SKINC); r.arms.forEach(m => { m.material = r.armM; });
     r.thighM = own('#232b3d'); r.shinM = own(SKINC); r.legs.forEach(l => { l[0].material = r.thighM; l[1].material = r.shinM; });
-    r.lcv = document.createElement('canvas'); r.lcv.width = 64; r.lcv.height = 64; r.ltex = new T.CanvasTexture(r.lcv); r.ltex.colorSpace = T.SRGBColorSpace;
-    if(r.hips) r.hips.material = r.thighM;
+    const ctex = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.wrapS = T.RepeatWrapping; return [cv, tx]; };
+    [r.tcv, r.ttex] = ctex(64, 64); [r.scv, r.stex] = ctex(64, 64); r.thighM.map = r.ttex; r.shinM.map = r.stex;
+    r.legs.forEach(l => { l[0].userData.th0 = l[0].userData.th; l[1].userData.th0 = l[1].userData.th; });
+    if(r.hips) r.hips.material = own('#232b3d');
+    r.thighM.color.set('#ffffff'); r.shinM.color.set('#ffffff');   // the colour lives in the painted texture
     r.handM = own('#222222'); r.hands.forEach(m => { m.material = r.handM; });
     // a name above the head
     const nc = document.createElement('canvas'); nc.width = 256; nc.height = 64; r.nameCv = nc; r.nameTex = new T.CanvasTexture(nc); r.nameTex.colorSpace = T.SRGBColorSpace;
@@ -1395,58 +1412,58 @@ function world(T){
     if(h === 1){ part(H, 'tor', c, 0, 0.32, 0.05, 1.02, 1.02, 0.9, Math.PI / 2 + 0.15); }
     else if(h === 2){ part(H, 'hemi', c, 0, 0.12, 0.05, 1.08, 1.0, 1.08, 0.12); part(H, 'cy', dk, 0, 0.3, -0.95, 0.75, 0.05, 0.55, -0.1); part(H, 's', dk, 0, 1.12, 0.05, 0.12); }
     else if(h === 3){ part(H, 'cap', c, 0, 0.12, 0.05, 1.1, 1.3, 1.1, 0.1); part(H, 'tor', dk, 0, 0.38, 0.05, 1.08, 1.08, 1.2, Math.PI / 2 + 0.1); part(H, 's', '#f4f0e6', 0, 1.55, 0.1, 0.32); }
-    else if(h === 4){ part(H, 'cyo', GOLD, 0, 0.98, 0.05, 0.82, 0.5, 0.82, 0, 0, 0, {side: T.DoubleSide, metalness: 0.6, roughness: 0.3}); for(let i = 0; i < 6; i++){ const a = i / 6 * TW; part(H, 'co', GOLD, Math.sin(a) * 0.78, 1.42, Math.cos(a) * 0.78 + 0.05, 0.16, 0.4, 0.16, 0, 0, 0, {metalness: 0.6, roughness: 0.3}); part(H, 's', ['#e23b4a', '#4a8cff'][i % 2], Math.sin(a) * 0.84, 0.98, Math.cos(a) * 0.84 + 0.05, 0.1); } }
-    else if(h === 5){ const p = part(H, 'co', c, 0.2, 1.55, 0.05, 0.55, 1.45, 0.55, 0, 0, -0.22); part(H, 's', dk, 0.53, 2.26, 0.05, 0.2); part(H, 'tor', '#f4f0e6', 0.05, 0.92, 0.05, 0.48, 0.48, 0.6, Math.PI / 2, 0, -0.22); A.push(t => { p.rotation.z = -0.22 + Math.sin(t * 3) * 0.04; }); }
+    else if(h === 4){ part(H, 'cyo', GOLD, 0, 0.98, 0.05, 0.82, 0.5, 0.82, 0, 0, 0, {side: T.DoubleSide, metalness: 0.6, roughness: 0.3}); for(let i = 0; i < 6; i++){ const a = i / 6 * TW; part(H, 'co', GOLD, Math.sin(a) * 0.78, 1.42, Math.cos(a) * 0.78 + 0.05, 0.16, 0.4, 0.16, 0, 0, 0, {metalness: 0.6, roughness: 0.3}); part(H, 's', i === 3 ? c : '#ffffff', Math.sin(a) * 0.84, 0.98, Math.cos(a) * 0.84 + 0.05, 0.1); } }
+    else if(h === 5){ const p = part(H, 'co', c, 0.2, 1.55, 0.05, 0.55, 1.45, 0.55, 0, 0, -0.22); part(H, 's', '#ffffff', 0.53, 2.26, 0.05, 0.2); for(const [y, rr] of [[1.25, 0.36], [1.65, 0.22]]) part(H, 'tor', '#ffffff', 0.2 + (y - 1.55) * 0.22 * -1, y, 0.05, rr, rr, 0.35, Math.PI / 2, 0, -0.22); A.push(t => { p.rotation.z = -0.22 + Math.sin(t * 3) * 0.04; }); }
     else if(h === 6){ const B = new T.Group(); B.position.set(0.55, 0.9, 0.05); B.rotation.z = -0.5; H.add(B); part(B, 'co', c, -0.32, 0, 0, 0.3, 0.55, 0.16, 0, 0, Math.PI / 2); part(B, 'co', c, 0.32, 0, 0, 0.3, 0.55, 0.16, 0, 0, -Math.PI / 2); part(B, 's', dk, 0, 0, 0, 0.16); }
-    else if(h === 7){ for(const s of [-1, 1]){ part(H, 'co', hair, s * 0.6, 0.98, 0.1, 0.3, 0.55, 0.16, 0, 0, -s * 0.35); part(H, 'co', '#ff9ab4', s * 0.6, 0.95, 0.02, 0.17, 0.36, 0.08, 0, 0, -s * 0.35); } }
-    else if(h === 8){ part(H, 'hemi', c, 0, 0.18, 0.05, 1.04, 0.9, 1.04); part(H, 'cy', '#9aa3b5', 0, 1.18, 0.05, 0.05, 0.3, 0.05); const P = new T.Group(); P.position.set(0, 1.35, 0.05); H.add(P); part(P, 'box', '#e23b4a', 0.55, 0, 0, 1.0, 0.05, 0.24, 0.25); part(P, 'box', '#ffc44d', -0.55, 0, 0, 1.0, 0.05, 0.24, -0.25); part(P, 's', '#9aa3b5', 0, 0, 0, 0.1); A.push((t, v) => { P.rotation.y = t * (8 + v * 2.5); }); }
+    else if(h === 7){ for(const s of [-1, 1]){ part(H, 'co', c, s * 0.6, 0.98, 0.1, 0.3, 0.55, 0.16, 0, 0, -s * 0.35); part(H, 'co', '#ffd9e0', s * 0.6, 0.95, 0.02, 0.17, 0.36, 0.08, 0, 0, -s * 0.35); } }
+    else if(h === 8){ part(H, 'hemi', c, 0, 0.18, 0.05, 1.04, 0.9, 1.04); part(H, 'box', dk, 0, 0.6, -0.72, 0.35, 0.6, 0.3, -0.6); part(H, 'cy', GOLD, 0, 1.18, 0.05, 0.05, 0.3, 0.05); const P = new T.Group(); P.position.set(0, 1.35, 0.05); H.add(P); part(P, 'box', '#ff5a5a', 0.55, 0, 0, 1.0, 0.05, 0.24, 0.25); part(P, 'box', '#ff5a5a', -0.55, 0, 0, 1.0, 0.05, 0.24, -0.25); part(P, 's', GOLD, 0, 0, 0, 0.12); A.push((t, v) => { P.rotation.y = t * (8 + v * 2.5); }); }
     else if(h === 9){ part(H, 'cy', '#ffffff', 0, 0.95, 0.05, 0.8, 0.6, 0.8); part(H, 's', '#ffffff', 0, 1.4, 0.05, 1.05, 0.6, 1.05); for(let i = 0; i < 4; i++) part(H, 's', '#ffffff', Math.sin(i * 1.6) * 0.6, 1.5, Math.cos(i * 1.6) * 0.6, 0.45); }
-    else if(h === 10){ part(H, 'hemi', '#9aa3b5', 0, 0.12, 0.05, 1.1, 1.05, 1.1, 0.05, 0, 0, {metalness: 0.6, roughness: 0.35}); part(H, 'tor', GOLD, 0, 0.18, 0.05, 1.08, 1.08, 1.1, Math.PI / 2); for(const s of [-1, 1]){ part(H, 'co', '#efe3c4', s * 1.25, 0.85, 0.05, 0.22, 0.9, 0.22, 0, 0, -s * 1.05); part(H, 'co', '#efe3c4', s * 1.42, 1.32, 0.05, 0.14, 0.5, 0.14, 0, 0, -s * 0.2); } }
-    else if(h === 11){ const W = '#3d4fb0'; part(H, 'cy', W, 0, 0.55, 0.05, 1.5, 0.06, 1.5); const p = part(H, 'co', W, 0, 1.65, 0.2, 0.85, 2.2, 0.85, 0.25); part(H, 'star', GOLD, 0, 1.2, -0.62, 0.28, 0.28, 0.28, -0.25); A.push(t => { p.rotation.z = Math.sin(t * 2.2) * 0.06; }); }
-    else if(h === 12){ const Bn = '#8a5a33'; part(H, 'cy', Bn, 0, 0.55, 0.05, 1.7, 0.06, 1.5); for(const s of [-1, 1]) part(H, 'cy', Bn, s * 1.45, 0.72, 0.05, 0.42, 0.05, 1.25, 0, 0, -s * 0.7); part(H, 'cy', Bn, 0, 0.98, 0.05, 0.78, 0.8, 0.85); part(H, 'cy', '#3b2617', 0, 0.68, 0.05, 0.8, 0.14, 0.87); }
-    else if(h === 13){ part(H, 'cy', '#15171c', 0, 0.6, 0.05, 1.3, 0.07, 1.3); part(H, 'cy', '#15171c', 0, 1.35, 0.05, 0.78, 1.45, 0.78); part(H, 'cy', c, 0, 0.82, 0.05, 0.8, 0.22, 0.8); }
-    else if(h === 14){ part(H, 'co', '#ff7a1a', 0, 1.45, 0.05, 0.95, 2.1, 0.95); part(H, 'cyo', '#f4f0e6', 0, 1.35, 0.05, 0.55, 0.3, 0.55, 0, 0, 0, {side: T.DoubleSide}); part(H, 'box', '#ff7a1a', 0, 0.45, 0.05, 2.0, 0.12, 2.0); }
+    else if(h === 10){ part(H, 'hemi', '#b9c2d6', 0, 0.12, 0.05, 1.1, 1.05, 1.1, 0.05, 0, 0, {metalness: 0.6, roughness: 0.35}); part(H, 'tor', GOLD, 0, 0.18, 0.05, 1.08, 1.08, 1.1, Math.PI / 2); for(const s of [-1, 1]){ part(H, 'co', '#efe3c4', s * 1.25, 0.85, 0.05, 0.22, 0.9, 0.22, 0, 0, -s * 1.05); part(H, 'co', '#efe3c4', s * 1.42, 1.32, 0.05, 0.14, 0.5, 0.14, 0, 0, -s * 0.2); } }
+    else if(h === 11){ part(H, 'cy', dk, 0, 0.55, 0.05, 1.5, 0.06, 1.5); const p = part(H, 'co', c, 0, 1.65, 0.2, 0.85, 2.2, 0.85, 0.25); part(H, 'star', '#fffdf5', -0.1, 1.2, -0.62, 0.3, 0.3, 0.3, -0.25); part(H, 'star', '#fffdf5', 0.2, 1.95, -0.38, 0.18, 0.18, 0.18, -0.25); A.push(t => { p.rotation.z = Math.sin(t * 2.2) * 0.06; }); }
+    else if(h === 12){ const Bn = '#c98a4b'; part(H, 'cy', Bn, 0, 0.55, 0.05, 1.7, 0.06, 1.5); for(const s of [-1, 1]) part(H, 'cy', Bn, s * 1.45, 0.72, 0.05, 0.42, 0.05, 1.25, 0, 0, -s * 0.7); part(H, 'cy', Bn, 0, 0.98, 0.05, 0.78, 0.8, 0.85); part(H, 'cy', c, 0, 0.68, 0.05, 0.8, 0.14, 0.87); }
+    else if(h === 13){ part(H, 'cy', '#3b4a6e', 0, 0.6, 0.05, 1.3, 0.07, 1.3); part(H, 'cy', '#3b4a6e', 0, 1.35, 0.05, 0.78, 1.45, 0.78); part(H, 'cy', c, 0, 0.82, 0.05, 0.8, 0.22, 0.8); }
+    else if(h === 14){ part(H, 'co', '#ff7a2e', 0, 1.45, 0.05, 0.95, 2.1, 0.95); for(const [y, rr] of [[1.05, 0.7], [1.75, 0.37]]) part(H, 'cyo', '#ffffff', 0, y, 0.05, rr, 0.22, rr, 0, 0, 0, {side: T.DoubleSide}); part(H, 'box', cmix('#ff7a2e', '#0b1220', 0.2), 0, 0.45, 0.05, 2.0, 0.12, 2.0); }
     else if(h === 15){ const D = new T.Group(); D.position.set(0, 1.25, 0.1); H.add(D); part(D, 's', '#ffd23f', 0, 0, 0.1, 0.75, 0.55, 0.95); part(D, 's', '#ffd23f', 0, 0.55, -0.5, 0.45); part(D, 'co', '#ff8a1a', 0, 0.48, -0.98, 0.16, 0.35, 0.12, -Math.PI / 2); part(D, 'co', '#ffd23f', 0, 0.25, 0.95, 0.22, 0.4, 0.22, 1.2); for(const s of [-1, 1]) part(D, 's', '#111', s * 0.22, 0.68, -0.85, 0.07); A.push(t => { D.rotation.z = Math.sin(t * 2.6) * 0.08; }); }
-    else if(h === 16){ part(H, 'co', '#ffe7a8', 0, 1.35, -0.5, 0.2, 1.1, 0.2, -0.45, 0, 0, {metalness: 0.4, roughness: 0.3}); for(const s of [-1, 1]) part(H, 'co', '#ffffff', s * 0.55, 0.95, 0.1, 0.2, 0.45, 0.12, 0, 0, -s * 0.3); for(let i = 0; i < 5; i++) part(H, 's', ['#ff9ad5', '#b9a6ff', '#5aa9ff', '#9be564', '#ffc44d'][i], 0, 0.95 - i * 0.28, 0.85 + i * 0.05, 0.24); }
+    else if(h === 16){ const U = new T.Group(); U.position.set(0, 1.0, -0.3); U.rotation.x = -0.45; H.add(U); part(U, 'co', '#fff1c9', 0, 0.55, 0, 0.2, 1.1, 0.2); for(let i = 0; i < 4; i++){ const y = 0.15 + i * 0.22, rr = 0.2 * (1 - (y + 0.55 - 0.55) / 1.1) + 0.02; part(U, 'tor', '#ff8fc7', 0, y, 0, rr, rr, 0.3, Math.PI / 2 - 0.3); } for(const s of [-1, 1]){ part(H, 'co', '#ffffff', s * 0.55, 0.95, 0.1, 0.2, 0.45, 0.12, 0, 0, -s * 0.3); part(H, 'co', '#ffc4dc', s * 0.55, 0.93, 0.03, 0.11, 0.3, 0.06, 0, 0, -s * 0.3); } }
     else if(h === 17){ const p = part(H, 'tor', GOLD, 0, 1.6, 0.05, 0.75, 0.75, 0.6, Math.PI / 2, 0, 0, {emissive: '#ffcc33', emissiveIntensity: 0.8}); A.push(t => { p.position.y = 1.6 + Math.sin(t * 2) * 0.08; }); }
     else if(h === 18){ for(let i = 0; i < 7; i++){ const a = -0.9 + i * 0.36; part(H, 'co', c, 0, Math.cos(a) * 1.05, -Math.sin(a) * 1.05 + 0.05, 0.16, 0.6, 0.3, -a); } }
-    else if(h === 19){ for(const s of [-1, 1]){ const g = new T.Group(); g.position.set(s * 0.35, 0.85, 0.05); H.add(g); stick(g, '#2b3854', [0, 0, 0], [s * 0.3, 1.0, 0.1], 0.07); part(g, 's', c, s * 0.3, 1.05, 0.1, 0.2, 0.2, 0.2, 0, 0, 0, {emissive: c, emissiveIntensity: 0.5}); A.push(t => { g.rotation.z = Math.sin(t * 5 + s) * 0.12; }); } }
+    else if(h === 19){ part(H, 'tor', dk, 0, 0.3, 0.05, 1.03, 1.03, 0.5, Math.PI / 2 - 1.2); for(const s of [-1, 1]){ const g = new T.Group(); g.position.set(s * 0.35, 0.85, 0.05); H.add(g); stick(g, '#b9c2d6', [0, 0, 0], [s * 0.3, 1.0, 0.1], 0.07); part(g, 's', c, s * 0.3, 1.05, 0.1, 0.2, 0.2, 0.2); part(g, 's', '#ffffff', s * 0.3 - 0.06, 1.12, 0.0, 0.05); A.push(t => { g.rotation.z = Math.sin(t * 5 + s) * 0.12; }); } }
     else if(h === 20){ for(const s of [-1, 1]){ const g = new T.Group(); g.position.set(s * 0.35, 0.85, 0.1); g.rotation.z = -s * 0.15; H.add(g); part(g, 's', '#f8f4ee', 0, 0.75, 0, 0.22, 0.78, 0.12); part(g, 's', '#ff9ab4', 0, 0.75, -0.06, 0.12, 0.6, 0.08); A.push(t => { g.rotation.x = Math.sin(t * 3 + s) * 0.12 + 0.15; }); } }
-    else if(h === 21){ part(H, 's', '#15171c', 0, 1.05, 0.05, 1.6, 0.5, 0.7); part(H, 's', '#15171c', 0, 1.32, 0.05, 0.95, 0.5, 0.62); part(H, 's', '#f4f0e6', 0, 1.2, -0.6, 0.17); part(H, 'box', GOLD, 0, 0.9, -0.66, 1.95, 0.08, 0.05); }
-    else if(h === 22){ part(H, 's', '#ffffff', 0.05, 1.0, 0.05, 1.15, 0.12, 1.0, 0, 0.4); part(H, 's', '#ffb01f', 0.15, 1.12, -0.05, 0.38, 0.22, 0.38); }
-    else if(h === 23){ part(H, 'hemi', '#c8202e', 0, 0.62, 0.05, 0.75, 0.55, 0.75, Math.PI); part(H, 'cy', '#b07a45', 0, 1.6, 0.05, 0.09, 1.9, 0.09); part(H, 's', '#8a5a33', 0, 2.6, 0.05, 0.14); }
-    else if(h === 24){ const p = new T.Group(); p.position.set(0, 0.6, 0.1); H.add(p); part(p, 'co', '#d8202e', 0, 0.62, 0.15, 0.95, 1.4, 0.95, 0.7); part(p, 's', '#ffffff', 0, 0.9, 1.0, 0.25); part(H, 'tor', '#ffffff', 0, 0.55, 0.05, 1.05, 1.05, 1.6, Math.PI / 2); A.push(t => { p.rotation.x = Math.sin(t * 2.5) * 0.05; }); }
+    else if(h === 21){ part(H, 's', '#15171c', 0, 1.05, 0.05, 1.6, 0.5, 0.7); part(H, 's', '#15171c', 0, 1.32, 0.05, 0.95, 0.5, 0.62); part(H, 's', '#ffffff', 0, 1.25, -0.62, 0.17); for(const s of [-1, 1]) part(H, 'box', '#ffffff', 0, 1.1, -0.64, 0.42, 0.06, 0.03, 0, 0, s * 0.6); part(H, 'box', GOLD, 0, 0.9, -0.66, 1.95, 0.08, 0.05); }
+    else if(h === 22){ part(H, 's', '#ffffff', 0.05, 1.0, 0.05, 1.15, 0.12, 1.0, 0, 0.4); part(H, 's', '#ffbe2e', 0.15, 1.12, -0.05, 0.38, 0.22, 0.38); }
+    else if(h === 23){ part(H, 'hemi', '#d9453a', 0, 0.5, 0.05, 0.86, 0.75, 0.86); part(H, 'tor', '#b53329', 0, 0.5, 0.05, 0.88, 0.88, 0.5, Math.PI / 2); part(H, 'cy', '#d8a25e', 0, 2.1, 0.05, 0.09, 1.8, 0.09); }
+    else if(h === 24){ const p = new T.Group(); p.position.set(0, 0.6, 0.1); H.add(p); part(p, 'co', '#e63b3b', 0, 0.62, 0.15, 0.95, 1.4, 0.95, 0.7); part(p, 's', '#ffffff', 0, 0.9, 1.0, 0.25); part(H, 'tor', '#ffffff', 0, 0.55, 0.05, 1.05, 1.05, 1.6, Math.PI / 2); A.push(t => { p.rotation.x = Math.sin(t * 2.5) * 0.05; }); }
   }
   function eyewear(H, e, A){
     if(!e) return;
     const L = [[-0.38, 0.12, -0.96], [0.38, 0.12, -0.96]], blk = '#15171c';
     if(e === 1 || e === 3){ (e === 1 ? L : [L[1]]).forEach(p => part(H, 'tor', e === 3 ? GOLD : blk, p[0], p[1], p[2], 0.28, 0.28, 0.25)); if(e === 1) part(H, 'box', blk, 0, 0.15, -1.0, 0.24, 0.06, 0.06); else stick(H, GOLD, [0.6, 0.0, -0.9], [0.75, -0.8, -0.6], 0.025); }
-    else if(e === 2){ part(H, 'box', blk, 0, 0.12, -0.98, 1.35, 0.32, 0.12, 0, 0, 0, {metalness: 0.6, roughness: 0.2}); part(H, 'box', blk, 0, 0.18, -0.3, 2.06, 0.07, 1.3); }
-    else if(e === 4){ part(H, 'box', '#f4f0e6', 0, 0.12, -0.98, 1.4, 0.4, 0.08); part(H, 'box', '#e23b4a', -0.38, 0.12, -1.03, 0.5, 0.28, 0.04, 0, 0, 0, {transparent: true, opacity: 0.85}); part(H, 'box', '#2fb7ff', 0.38, 0.12, -1.03, 0.5, 0.28, 0.04, 0, 0, 0, {transparent: true, opacity: 0.85}); }
-    else if(e === 5 || e === 6){ L.forEach(p => part(H, e === 5 ? 'star' : 'heart', e === 5 ? GOLD : '#ff3d6e', p[0] * 1.08, p[1], p[2] - 0.06, 0.38, 0.38, 0.6)); part(H, 'box', blk, 0, 0.15, -1.02, 0.25, 0.06, 0.06); }
+    else if(e === 2){ part(H, 'box', '#10182a', 0, 0.12, -0.98, 1.35, 0.32, 0.12, 0, 0, 0, {metalness: 0.6, roughness: 0.2}); part(H, 'box', blk, 0, 0.18, -0.3, 2.06, 0.07, 1.3); }
+    else if(e === 4){ part(H, 'box', '#f4f0e6', 0, 0.12, -0.98, 1.4, 0.4, 0.08); part(H, 'box', '#ff4b4b', -0.38, 0.12, -1.03, 0.5, 0.28, 0.04, 0, 0, 0, {transparent: true, opacity: 0.85}); part(H, 'box', '#35c8ff', 0.38, 0.12, -1.03, 0.5, 0.28, 0.04, 0, 0, 0, {transparent: true, opacity: 0.85}); }
+    else if(e === 5 || e === 6){ L.forEach(p => { part(H, e === 5 ? 'star' : 'heart', e === 5 ? GOLD : '#ff5379', p[0] * 1.08, p[1], p[2] - 0.06, 0.38, 0.38, 0.6); if(e === 5) part(H, 'star', '#10182a', p[0] * 1.08, p[1], p[2] - 0.11, 0.22, 0.22, 0.3); }); part(H, 'box', blk, 0, 0.15, -1.02, 0.25, 0.06, 0.06); }
     else if(e === 7){ part(H, 'cy', blk, -0.38, 0.14, -0.95, 0.3, 0.05, 0.3, Math.PI / 2); part(H, 'tor', blk, 0, 0.25, 0, 1.02, 1.02, 0.25, Math.PI / 2 - 0.25, 0, 0.3); }
     else if(e === 8){ L.forEach((p, i) => { part(H, 's', '#ffffff', p[0], p[1] + 0.05, p[2] - 0.05, 0.3); const pu = part(H, 's', '#111', p[0], p[1], p[2] - 0.32, 0.13); A.push(t => { pu.position.x = p[0] + Math.sin(t * 9 + i * 2) * 0.1; pu.position.y = p[1] + 0.05 + Math.cos(t * 7 + i) * 0.1; }); }); }
     else if(e === 9){ L.forEach(p => { for(const [dx, dy, w, h] of [[0, 0.17, 0.5, 0.06], [0, -0.17, 0.5, 0.06], [-0.22, 0, 0.06, 0.4], [0.22, 0, 0.06, 0.4]]) part(H, 'box', blk, p[0] + dx, p[1] + dy, p[2] - 0.03, w, h, 0.06); }); part(H, 'box', blk, 0, 0.15, -1.0, 0.26, 0.06, 0.06); }
   }
-  function facewear(H, f, c, hair, beard, A){
+  function facewear(H, f, c, hair, beard, A, sc){
     // a face: eyes and a smile, for the line-up at the start
     for(const s of [-1, 1]) part(H, 's', '#1b1410', s * 0.36, 0.14, -0.92, 0.09, 0.11, 0.06);
     if(beard && f !== 5){ part(H, 'beard', dmat(hair, {side: T.DoubleSide}), 0, 0, 0, 1.06); part(H, 's', hair, 0, -0.17, -0.97, 0.36, 0.09, 0.09); }
     part(H, 'tor', '#7a3b2e', 0, -0.36, beard && f !== 5 ? -1.02 : -0.9, 0.24, 0.24, 0.2, 0.35, 0, Math.PI);
-    if(f === 1){ for(const s of [-1, 1]) part(H, 's', '#3a2a22', s * 0.2, -0.18, -0.95, 0.26, 0.09, 0.1, 0, 0, s * 0.3); }
-    else if(f === 2) part(H, 's', '#e8202a', 0, -0.02, -1.05, 0.24);
-    else if(f === 3){ for(const s of [-1, 1]) for(const dy of [0, -0.16]) part(H, 'box', c, s * 0.55, -0.05 + dy, -0.8, 0.32, 0.07, 0.05, 0, s * 0.6); }
-    else if(f === 4){ const g = part(H, 's', '#ff86c8', 0, -0.35, -1.0, 0.2); A.push(t => { const k = 0.15 + 0.4 * (0.5 + 0.5 * Math.sin(t * 1.3)); g.scale.setScalar(k); g.position.z = -0.95 - k * 0.9; }); }
+    if(f === 1){ for(const s of [-1, 1]) part(H, 's', '#2b1d17', s * 0.2, -0.18, -0.95, 0.26, 0.09, 0.1, 0, 0, s * 0.3); }
+    else if(f === 2){ part(H, 's', '#ff3b3b', 0, -0.02, -1.05, 0.24); part(H, 's', '#ffc2c2', -0.07, 0.05, -1.25, 0.06); }
+    else if(f === 3){ for(const s of [-1, 1]) for(const [dy, col] of [[0, c], [-0.16, sc]]) part(H, 'box', col, s * 0.55, -0.05 + dy, -0.8, 0.32, 0.07, 0.05, 0, s * 0.6); }
+    else if(f === 4){ const g = part(H, 's', '#ff8ac4', 0, -0.35, -1.0, 0.2); A.push(t => { const k = 0.15 + 0.4 * (0.5 + 0.5 * Math.sin(t * 1.3)); g.scale.setScalar(k); g.position.z = -0.95 - k * 0.9; }); }
     else if(f === 5){ part(H, 's', '#ffffff', 0, -0.55, -0.45, 1.0, 0.85, 0.75); part(H, 's', '#ffffff', 0, -0.2, -0.88, 0.5, 0.14, 0.15); }
   }
   function hairdo(H, hs, hair, tie, A){
     const capOn = ![1, 5, 9, 10].includes(hs);
     if(capOn) part(H, 'cap', hs === 3 ? cmix(hair, SKINC, 0.45) : hair, 0, 0.02, 0.04, 1.07, 1.07, 1.07, 0.62);
-    const tail = (x, y, z, sx, sy, sz, sw) => { const g = new T.Group(); g.position.set(x, y, z); H.add(g); part(g, 's', hair, 0, -sy * 0.9, 0.05, sx, sy, sz); part(g, 's', tie, 0, 0, 0, 0.17); A.push((t, v) => { g.rotation.x = 0.5 + Math.min(0.6, v * 0.04) + Math.sin(t * 6) * 0.1; g.rotation.z = Math.sin(t * 3.1 + sw) * 0.12; }); return g; };
+    const tail = (x, y, z, sx, sy, sz, sw) => { const g = new T.Group(); g.position.set(x, y, z); H.add(g); part(g, 's', hair, 0, -sy * 0.9, 0.05, sx, sy, sz); part(g, 's', tie, 0, 0, 0, 0.17); A.push((t, v) => { g.rotation.x = -(0.35 + Math.min(0.6, v * 0.04) + Math.sin(t * 6) * 0.1); g.rotation.z = (g.userData.tilt || 0) + Math.sin(t * 3.1 + sw) * 0.12; }); return g; };   // swings back, more as you go faster
     if(hs === 2) tail(0, 0.35, 1.02, 0.28, 0.75, 0.28, 0);
     else if(hs === 4) for(let i = 0; i < 9; i++){ const a = i * 2.4, el = 0.35 + (i % 3) * 0.3; const d = new T.Vector3(Math.sin(a) * Math.sin(el), Math.cos(el), Math.cos(a) * Math.sin(el) * 0.9 + 0.25).normalize(); const m = part(H, 'co', hair, d.x * 0.95, d.y * 0.95, d.z * 0.95, 0.22, 0.65, 0.22); m.quaternion.setFromUnitVectors(UP, d); }
     else if(hs === 5) part(H, 's', hair, 0, 0.5, 0.48, 1.45, 1.35, 1.22);
-    else if(hs === 6) for(const s of [-1, 1]){ const g = tail(s * 0.95, 0.25, 0.3, 0.24, 0.6, 0.24, s); g.rotation.z = s * 0.4; }
+    else if(hs === 6) for(const s of [-1, 1]){ const g = tail(s * 0.95, 0.25, 0.3, 0.24, 0.6, 0.24, s); g.userData.tilt = s * 0.4; }
     else if(hs === 7) part(H, 's', hair, 0, 0.95, 0.6, 0.45);
     else if(hs === 8) part(H, 's', hair, 0, -0.5, 0.55, 0.98, 1.3, 0.5);
     else if(hs === 9) part(H, 'cap2', hair, 0, 0.0, 0.06, 1.13, 1.08, 1.13, 0.85);
@@ -1459,21 +1476,21 @@ function world(T){
   }
   function neckwear(N, n, c, dk, A){
     if(!n) return;
-    if(n === 1){ for(const s of [-1, 1]) stick(N, '#2d63d6', [s * 0.09, 0.03, -0.06], [0, -0.2, -0.17], 0.018); const m = part(N, 'cy', GOLD, 0, -0.24, -0.18, 0.065, 0.015, 0.065, Math.PI / 2 - 0.2, 0, 0, {metalness: 0.7, roughness: 0.25}); A.push(t => { m.rotation.z = Math.sin(t * 4) * 0.2; }); }
-    else if(n === 2){ part(N, 'tor', '#ffffff', 0, 0.02, 0.01, 0.15, 0.15, 0.55, Math.PI / 2); for(const s of [-1, 1]) part(N, 'box', '#ffffff', s * 0.08, -0.13, -0.15, 0.07, 0.26, 0.025); }
-    else if(n === 3) part(N, 'tor', GOLD, 0, -0.04, -0.05, 0.14, 0.14, 0.12, Math.PI / 2 + 0.55, 0, 0, {metalness: 0.8, roughness: 0.2});
-    else if(n === 4){ for(const s of [-1, 1]) part(N, 'co', '#15171c', s * 0.035, 0.0, -0.16, 0.03, 0.06, 0.02, 0, 0, s * Math.PI / 2); part(N, 's', '#15171c', 0, 0, -0.16, 0.018); }
+    if(n === 1){ for(const s of [-1, 1]) stick(N, c, [s * 0.09, 0.03, -0.06], [0, -0.2, -0.17], 0.018); const m = part(N, 'cy', GOLD, 0, -0.24, -0.18, 0.065, 0.015, 0.065, Math.PI / 2 - 0.2, 0, 0, {metalness: 0.7, roughness: 0.25}); part(m, 'cy', '#fff1a8', 0, 0.6, 0, 0.5, 0.4, 0.5); A.push(t => { m.rotation.z = Math.sin(t * 4) * 0.2; }); }
+    else if(n === 2){ part(N, 'tor', '#ffffff', 0, 0.02, 0.01, 0.15, 0.15, 0.55, Math.PI / 2); for(const s of [-1, 1]){ part(N, 'box', '#f4f0e6', s * 0.08, -0.13, -0.15, 0.07, 0.26, 0.025); part(N, 'box', c, s * 0.08, -0.22, -0.152, 0.072, 0.04, 0.026); } }
+    else if(n === 3){ part(N, 'tor', GOLD, 0, -0.04, -0.05, 0.14, 0.14, 0.12, Math.PI / 2 + 0.55, 0, 0, {metalness: 0.8, roughness: 0.2}); part(N, 'cy', GOLD, 0, -0.12, -0.165, 0.028, 0.01, 0.028, Math.PI / 2, 0, 0, {metalness: 0.8, roughness: 0.2}); }
+    else if(n === 4){ for(const s of [-1, 1]) part(N, 'co', c, s * 0.035, 0.0, -0.16, 0.03, 0.06, 0.02, 0, 0, s * Math.PI / 2); part(N, 's', dk, 0, 0, -0.16, 0.018); }
     else if(n === 5){ part(N, 'tor', c, 0, 0.03, 0, 0.14, 0.14, 0.42, Math.PI / 2); const t2 = new T.Group(); t2.position.set(0.06, 0.02, 0.13); N.add(t2); part(t2, 'box', c, 0, -0.06, 0.12, 0.06, 0.02, 0.26); part(t2, 'box', dk, 0, -0.06, 0.2, 0.065, 0.025, 0.03); A.push((t, v) => { t2.rotation.x = -0.4 + Math.min(0.8, v * 0.05) + Math.sin(t * 9) * 0.15; }); }
-    else if(n === 6){ for(let i = 0; i < 14; i++){ const a = i / 14 * TW; part(N, 's', ['#ff86c8', '#ffd23f', '#ffffff', '#ff7a3d'][i % 4], Math.sin(a) * 0.16, -0.03 - Math.max(0, -Math.cos(a)) * 0.09, Math.cos(a) * 0.16, 0.036); } }
-    else if(n === 7){ part(N, 's', '#c8202e', 0, -0.01, -0.155, 0.025); part(N, 'box', '#c8202e', 0, -0.17, -0.165, 0.05, 0.28, 0.015); part(N, 'co', '#c8202e', 0, -0.32, -0.165, 0.035, 0.05, 0.01, Math.PI); }
-    else if(n === 8){ part(N, 'tor', '#6b4532', 0, 0.02, 0, 0.14, 0.14, 0.4, Math.PI / 2); const b = new T.Group(); b.position.set(0, -0.06, -0.17); N.add(b); part(b, 'cy', '#b9a274', 0, -0.06, 0, 0.045, 0.1, 0.035, 0, 0, 0, {metalness: 0.5, roughness: 0.35}); part(b, 's', '#5a4a2a', 0, -0.12, 0, 0.018); A.push((t, v) => { b.rotation.x = Math.sin(t * (4 + v * 0.3)) * 0.35; }); }
+    else if(n === 6){ for(let i = 0; i < 14; i++){ const a = i / 14 * TW; part(N, 's', ['#ff7851', '#ffcf38', '#39f9c2', '#88dbff', '#ff5caa', '#b99aff'][i % 6], Math.sin(a) * 0.16, -0.03 - Math.max(0, -Math.cos(a)) * 0.09, Math.cos(a) * 0.16, 0.036); } }
+    else if(n === 7){ for(const s of [-1, 1]) part(N, 'box', '#ffffff', s * 0.04, -0.005, -0.148, 0.06, 0.04, 0.012, 0, 0, s * 0.5); part(N, 's', dk, 0, -0.02, -0.158, 0.024); part(N, 'box', c, 0, -0.17, -0.165, 0.05, 0.28, 0.015); for(const y of [-0.1, -0.2]) part(N, 'box', dk, 0, y, -0.173, 0.05, 0.012, 0.004, 0, 0, 0.4); part(N, 'co', c, 0, -0.32, -0.165, 0.035, 0.05, 0.01, Math.PI); }
+    else if(n === 8){ part(N, 'tor', '#a8693a', 0, 0.02, 0, 0.14, 0.14, 0.4, Math.PI / 2); const b = new T.Group(); b.position.set(0, -0.06, -0.17); N.add(b); part(b, 'cy', GOLD, 0, -0.06, 0, 0.045, 0.1, 0.035, 0, 0, 0, {metalness: 0.5, roughness: 0.35}); part(b, 's', '#5a4a2a', 0, -0.12, 0, 0.018); A.push((t, v) => { b.rotation.x = Math.sin(t * (4 + v * 0.3)) * 0.35; }); }
     else if(n === 9) part(N, 'tor', '#ffffff', 0, 0.03, 0, 0.15, 0.15, 0.5, Math.PI / 2);
   }
-  function handwear(Hn, w, c, i, A){
-    if(w === 2){ part(Hn, 's', '#d8202e', 0, 0, 0, 0.085, 0.08, 0.1); part(Hn, 'cy', '#ffffff', 0, 0.06, 0.05, 0.06, 0.05, 0.06, 0.6); }
-    else if(w === 3){ const g = new T.Group(); Hn.add(g); for(let k = 0; k < 16; k++){ const d = new T.Vector3(Math.sin(k * 2.4) * Math.sin(k * 0.4), Math.cos(k * 0.4), Math.cos(k * 2.4) * Math.sin(k * 0.4)).normalize(); const m = part(g, 'co', k % 3 ? c : '#ffffff', d.x * 0.06, d.y * 0.06, d.z * 0.06, 0.035, 0.1, 0.035); m.quaternion.setFromUnitVectors(UP, d); } A.push(t => { g.rotation.y = Math.sin(t * 12 + i) * 0.4; }); }
-    else if(w === 4){ part(Hn, 's', '#f4f0e6', 0, 0, 0, 0.07, 0.065, 0.1); part(Hn, 's', '#d8202e', i ? -0.06 : 0.06, 0.02, -0.02, 0.03, 0.035, 0.05); part(Hn, 'cy', '#d8202e', 0, 0.04, 0.07, 0.06, 0.04, 0.06, 0.6); }
-    else if(w === 5){ const top = new T.Group(); Hn.add(top); part(Hn, 's', '#d8202e', 0, -0.015, -0.03, 0.06, 0.04, 0.12); part(top, 's', '#e8402e', 0, 0.03, -0.04, 0.055, 0.035, 0.12); A.push(t => { top.rotation.x = -0.15 - 0.25 * (0.5 + 0.5 * Math.sin(t * 5 + i)); }); }
+  function handwear(Hn, w, c, i, A, sc){
+    if(w === 2){ part(Hn, 's', '#e63b3b', 0, 0, 0, 0.085, 0.08, 0.1); part(Hn, 'cy', '#ffffff', 0, 0.06, 0.05, 0.06, 0.05, 0.06, 0.6); }
+    else if(w === 3){ const g = new T.Group(); Hn.add(g); for(let k = 0; k < 16; k++){ const d = new T.Vector3(Math.sin(k * 2.4) * Math.sin(k * 0.4), Math.cos(k * 0.4), Math.cos(k * 2.4) * Math.sin(k * 0.4)).normalize(); const m = part(g, 'co', [c, sc, '#ffffff'][k % 3], d.x * 0.06, d.y * 0.06, d.z * 0.06, 0.035, 0.1, 0.035); m.quaternion.setFromUnitVectors(UP, d); } A.push(t => { g.rotation.y = Math.sin(t * 12 + i) * 0.4; }); }
+    else if(w === 4){ part(Hn, 's', c, 0, 0, 0, 0.07, 0.065, 0.1); part(Hn, 's', c, i ? -0.06 : 0.06, 0.02, -0.02, 0.03, 0.035, 0.05); part(Hn, 'cy', '#ffffff', 0, 0.04, 0.07, 0.06, 0.04, 0.06, 0.6); }
+    else if(w === 5){ const top = new T.Group(); Hn.add(top); part(Hn, 's', '#ee4b33', 0, -0.015, -0.03, 0.06, 0.04, 0.12); part(top, 's', '#ee4b33', 0, 0.03, -0.04, 0.055, 0.035, 0.12); A.push(t => { top.rotation.x = -0.15 - 0.25 * (0.5 + 0.5 * Math.sin(t * 5 + i)); }); }
     else { part(Hn, 's', SKINC, 0, 0, 0, 0.045); if(w === 1) part(Hn, 'tor', c, 0, 0.035, 0.03, 0.045, 0.045, 0.12, 0.6); }
   }
   function backwear(r, b, c, A){
@@ -1481,50 +1498,82 @@ function world(T){
     const N = r.nk;
     if(b === 1){   // the cape is drawn in the rider's own frame: it trails back in the wind
       const geo = new T.PlaneGeometry(0.42, 0.95, 6, 10); geo.translate(0, -0.475, 0); const base = Float32Array.from(geo.attributes.position.array);
-      const m = new T.Mesh(geo, new T.MeshStandardMaterial({color: c, roughness: 0.6, side: T.DoubleSide})); m.castShadow = true; r.free.add(m);
+      const m = new T.Mesh(geo, new T.MeshStandardMaterial({color: c, roughness: 0.6, side: T.DoubleSide})); m.castShadow = true; r.free.add(m); part(m, 'star', '#ffd24a', 0, -0.4, 0.02, 0.09, 0.09, 0.05); part(N, 's', cmix(c, '#0b1220', 0.22), 0, 0.0, -0.15, 0.03);
       A.push((t, v) => { m.position.copy(r.shoulder); m.rotation.x = -1.1 + Math.min(0.85, 0.15 + v * 0.06); const p = geo.attributes.position; for(let k = 0; k < p.count; k++){ const y = base[k * 3 + 1], x = base[k * 3]; p.setZ(k, Math.sin(t * (6 + v * 0.4) + y * 7) * 0.05 * -y + Math.abs(x) * 0.08); } p.needsUpdate = true; geo.computeVertexNormals(); });
     }
     else if(b === 2){ for(const s of [-1, 1]){ const g = new T.Group(); g.position.set(s * 0.07, -0.08, 0.15); N.add(g); for(let k = 0; k < 3; k++) part(g, 's', '#ffffff', s * (0.18 + k * 0.08), 0.06 - k * 0.07, 0.04, 0.22 - k * 0.04, 0.06, 0.02, 0, 0, s * (0.35 - k * 0.25)); A.push(t => { g.rotation.z = s * (0.15 + Math.sin(t * 7) * 0.3); g.rotation.y = s * 0.35; }); } }
-    else if(b === 3){ for(const s of [-1, 1]){ part(N, 'cy', '#c9d1dc', s * 0.07, -0.2, 0.2, 0.045, 0.32, 0.045, 0, 0, 0, {metalness: 0.8, roughness: 0.25}); part(N, 'co', '#d8202e', s * 0.07, -0.02, 0.2, 0.045, 0.07, 0.045); const f = part(N, 'co', '#ffb01f', s * 0.07, -0.43, 0.2, 0.035, 0.14, 0.035, Math.PI, 0, 0, {emissive: '#ff7a1a', emissiveIntensity: 1.4}); A.push((t, v) => { f.scale.y = 0.1 + Math.random() * 0.08 + v * 0.008; }); } }
-    else if(b === 4){ const tu = new T.CylinderGeometry(1, 0.55, 1, 22, 1, true); part(r.hp, tu, dmat('#ff9ad5', {side: T.DoubleSide}), 0, 0.02, 0, 0.32, 0.06, 0.32); part(r.hp, tu, dmat('#ffc2e6', {side: T.DoubleSide}), 0, 0.06, 0, 0.27, 0.05, 0.27); }
-    else if(b === 5){ const p = new T.Group(); p.position.set(0.17, 0.04, 0.02); N.add(p); part(p, 's', '#3fbf5a', 0, 0.06, 0, 0.04, 0.065, 0.045); part(p, 's', '#e8402e', 0, 0.13, -0.01, 0.033); part(p, 'co', '#ffc44d', 0, 0.125, -0.045, 0.012, 0.03, 0.012, -Math.PI / 2); part(p, 'box', '#2f6bd6', 0, 0.0, 0.05, 0.03, 0.09, 0.01, 0.7); part(p, 's', '#111', 0.02, 0.145, -0.025, 0.006); A.push(t => { p.rotation.y = Math.sin(t * 1.7) * 0.5; p.position.y = 0.04 + Math.abs(Math.sin(t * 3)) * 0.01; }); }
-    else if(b === 6){ if(c === '#eef2f8') c = '#e8402e'; const bl = part(r.free, 's', c, 0, 0, 0, 0.24, 0.29, 0.24, 0, 0, 0, {roughness: 0.25}); const kn = part(r.free, 'co', c, 0, 0, 0, 0.035, 0.05, 0.035, Math.PI); const st = new T.Mesh(G.cy, dmat('#e8e8e8')); r.free.add(st);
-      A.push((t, v) => { const s = r.shoulder, bx = s.x + 0.3 + Math.sin(t * 1.3) * 0.08, by = s.y + 1.05, bz = s.z + 0.55 + Math.min(0.5, v * 0.04); bl.position.set(bx, by, bz); kn.position.set(bx, by - 0.3, bz); between(st, [s.x + 0.12, s.y, s.z + 0.05], [bx, by - 0.32, bz], 0.006); }); }
+    else if(b === 3){ part(N, 'box', '#8f9bb5', 0, -0.2, 0.17, 0.16, 0.24, 0.05); part(N, 's', '#ff5a5a', 0, -0.12, 0.2, 0.022); for(const s of [-1, 1]){ part(N, 'box', '#6c7994', s * 0.08, -0.15, -0.155, 0.03, 0.3, 0.012); part(N, 'cy', '#6c7994', s * 0.15, -0.2, 0.2, 0.05, 0.3, 0.05, 0, 0, 0, {metalness: 0.6, roughness: 0.3}); part(N, 'cy', '#ff5a5a', s * 0.15, -0.04, 0.2, 0.052, 0.04, 0.052); const f = part(N, 'co', '#ff8a3d', s * 0.15, -0.43, 0.2, 0.04, 0.14, 0.04, Math.PI, 0, 0, {emissive: '#ff8a3d', emissiveIntensity: 1.2}), f2 = part(N, 'co', '#ffe36e', s * 0.15, -0.4, 0.2, 0.022, 0.08, 0.022, Math.PI, 0, 0, {emissive: '#ffe36e', emissiveIntensity: 1.4}); A.push((t, v) => { const k = 0.1 + Math.random() * 0.08 + v * 0.008; f.scale.y = k; f2.scale.y = k * 0.55; }); } part(N, 's', '#ff5a5a', 0, -0.2, -0.16, 0.018); }
+    else if(b === 4){ const tu = new T.CylinderGeometry(1, 0.55, 1, 22, 1, true); part(r.hp, tu, dmat(cmix(c, '#ffffff', 0.5), {side: T.DoubleSide}), 0, 0.0, 0, 0.25, 0.05, 0.25); part(r.hp, tu, dmat(c, {side: T.DoubleSide}), 0, 0.035, 0, 0.21, 0.045, 0.21); }
+    else if(b === 5){ const p = new T.Group(); p.position.set(0.17, 0.04, 0.02); N.add(p); part(p, 's', '#3ecf5e', 0, 0.06, 0, 0.04, 0.065, 0.045); part(p, 's', '#1f9e57', 0.02, 0.06, 0.01, 0.025, 0.045, 0.03); part(p, 's', '#3ecf5e', 0, 0.13, -0.01, 0.033); part(p, 's', '#ffd43a', 0.025, 0.12, -0.02, 0.012); part(p, 'co', '#ffb92e', 0, 0.125, -0.045, 0.012, 0.03, 0.012, -Math.PI / 2); part(p, 'box', '#e63b3b', 0, 0.0, 0.05, 0.03, 0.09, 0.01, 0.7); part(p, 's', '#ffffff', 0.025, 0.145, -0.022, 0.008); part(p, 's', '#111', 0.03, 0.146, -0.026, 0.004); A.push(t => { p.rotation.y = Math.sin(t * 1.7) * 0.5; p.position.y = 0.04 + Math.abs(Math.sin(t * 3)) * 0.01; }); }
+    else if(b === 6){ const bl = part(r.free, 's', c, 0, 0, 0, 0.24, 0.29, 0.24, 0, 0, 0, {roughness: 0.25}); const kn = part(r.free, 'co', c, 0, 0, 0, 0.035, 0.05, 0.035, Math.PI); const st = new T.Mesh(G.cy, dmat('#e8e8e8')); r.free.add(st);
+      A.push((t, v) => { const s = r.hipPt || r.shoulder, bx = s.x + 0.45 + Math.sin(t * 1.3) * 0.08, by = s.y + 1.45 + Math.sin(t * 2.1) * 0.05, bz = s.z + 0.55 + Math.min(0.5, v * 0.04); bl.position.set(bx, by, bz); kn.position.set(bx, by - 0.3, bz); between(st, [s.x + 0.15, s.y, s.z], [bx, by - 0.32, bz], 0.006); }); }   // tied to the shorts, as at home
   }
 
   function dressRig(r, who, kit, name, ai){
     r.who = who; r.anim = [];
     for(const a of [r.hd, r.nk, r.hp, ...r.hn, r.free]) while(a.children.length) a.remove(a.children[0]);
     r.plain.forEach(m => { m.visible = who < 0; m.userData.off = who >= 0; });
+    r.legs.forEach(l => { l[0].userData.th = l[0].userData.th0; l[1].userData.th = l[1].userData.th0; });
     if(who < 0){   // the AI rival, or nobody: the plain kit, in violet for the AI
-      r.jersey.color.set(ai ? '#a48cff' : '#ff6b3d'); r.jersey.map = null; r.jersey.needsUpdate = true; r.armM.color.set(SKINC); r.thighM.color.set('#232b3d'); r.thighM.map = null; r.shinM.color.set(SKINC); r.shinM.map = null; r.thighM.needsUpdate = r.shinM.needsUpdate = true;
+      r.jersey.color.set(ai ? '#a48cff' : '#ff6b3d'); r.jersey.map = null; r.jersey.needsUpdate = true; r.armM.color.set(SKINC);
+      legTex(r.tcv, '#232b3d', {}); legTex(r.scv, SKINC, {}); r.ttex.needsUpdate = r.stex.needsUpdate = true; if(r.hips) r.hips.material.color.set('#232b3d');
       r.handM.color.set('#222222'); r.hands.forEach(m => { m.visible = true; }); nameTag(r, ai ? 'AI' : '', '#b9a6ff'); return;
     }
     const [s, cI, h, e, n, w, f, b, t, p, hs, hc] = kit, c = PALW[s], tc = PALW[cI], dk = cmix(tc, '#0b1220', 0.38), hair = HPAL[hc] || HAIRW[who], style = hs || (who ? 2 : 1);
     // shirt
-    r.jersey.color.set('#ffffff'); r.jersey.map = r.tex; shirtTex(r.cv, t, t === 10 ? '#262d40' : c, tc, who + 1); r.tex.needsUpdate = true; r.jersey.needsUpdate = true;
-    r.armM.color.set([2, 4, 11].includes(t) ? (t === 10 ? '#262d40' : c) : SKINC);
-    if(![1, 3].includes(t) && ![2, 4, 11].includes(t)) for(const sx of [-1, 1]) part(r.nk, 's', t === 10 ? '#262d40' : c, sx * 0.155, -0.05, 0, 0.06, 0.075, 0.065);   // short sleeves
-    if(t === 4) part(r.nk, 's', c, 0, 0.06, 0.13, 0.15, 0.1, 0.09);   // the hood
-    // pants
-    const pp = PANTS[p] || PANTS[0], pc = pp[0] === 'c' ? tc : pp[0], kind = p === 9 ? 'leopard' : p === 8 ? 'pj' : p === 6 ? 'tartan' : '';
-    legTex(r.lcv, pc, kind); r.ltex.needsUpdate = true;
-    r.thighM.color.set('#ffffff'); r.thighM.map = r.ltex; r.thighM.needsUpdate = true;
-    if(pp[1] === 2){ r.shinM.color.set('#ffffff'); r.shinM.map = r.ltex; } else { r.shinM.map = null; r.shinM.color.set(p === 6 ? '#2f6b45' : p === 7 ? '#e4dcc6' : SKINC); } r.shinM.needsUpdate = true;
-    if(p === 6 || p === 11){ part(r.hp, new T.CylinderGeometry(1, 1.35, 1, 20, 1, true), dmat(p === 6 ? '#c8423a' : '#58b84a', {side: T.DoubleSide}), 0, -0.03, 0, 0.155, 0.13, 0.16); }
-    if(p === 7) for(const sx of [-1, 1]) part(r.nk, 'box', '#8a5a33', sx * 0.08, -0.22, 0, 0.03, 0.44, 0.31);
+    const sc = t === 10 ? '#262d40' : c;   // the tuxedo tee is always black
+    r.jersey.color.set('#ffffff'); r.jersey.map = r.tex; shirtTex(r.cv, t, sc, tc, who); r.tex.needsUpdate = true; r.jersey.needsUpdate = true;
+    r.armM.color.set([2, 4, 11].includes(t) ? sc : SKINC);
+    if(![1, 2, 4, 11].includes(t)) for(const sx of [-1, 1]) part(r.nk, 's', sc, sx * 0.155, -0.05, 0, 0.06, 0.075, 0.065);   // short sleeves
+    if(t === 4) part(r.nk, 's', cmix(c, '#0b1220', 0.3), 0, 0.03, 0.13, 0.16, 0.09, 0.1);   // the hood, bunched behind the neck
+    // pants, as the home screen draws them
+    const pp = PANTS[p] || PANTS[0], pc = pp[0] === 'c' ? tc : pp[0], dkp = cmix(pc, '#0b1220', 0.35), ltp = cmix(pc, '#ffffff', 0.4), sock = [c, 0.9, 0.1];
+    const T0 = {}, S0 = {};   // thigh and shin
+    if(p === 0){ Object.assign(T0, {skinFrom: 0.55, band: [c, 0.55, 0.05]}); Object.assign(S0, {band: sock}); }
+    else if(p === 5){ Object.assign(T0, {flower: 1}); Object.assign(S0, {band: sock}); }
+    else if(p === 6){ Object.assign(T0, {skinFrom: 0.35}); S0.flash = 1; }
+    else if(p === 7){ T0.skinFrom = 0.45; S0.band = ['#2f6b45', 0.84, 0.05]; }
+    else if(p === 10){ T0.dots = S0.dots = '#e63b3b'; T0.r = S0.r = 5; T0.gap = S0.gap = 20; }
+    else if(p === 11){ T0.skinFrom = 0.3; }
+    else if(p === 2){ S0.band = [dkp, 1, 0.14]; }
+    else if(p === 3){ T0.stripes = S0.stripes = [[44, '#ffffff'], [50, tc]]; }
+    else if(p === 4){ T0.seam = S0.seam = ltp; S0.band = [ltp, 1, 0.1]; }
+    else if(p === 8){ T0.dots = S0.dots = '#ffffff'; T0.r = S0.r = 2.6; T0.gap = S0.gap = 13; }
+    else if(p === 9){ T0.leopard = S0.leopard = 1; }
+    const shinBase = pp[1] === 2 ? pc : p === 6 ? '#2f6b45' : p === 7 ? '#e4dcc6' : SKINC;
+    legTex(r.tcv, p === 6 || p === 11 ? SKINC : pc, T0); legTex(r.scv, shinBase, pp[1] === 2 || p === 6 || p === 7 ? S0 : {band: p === 11 ? null : S0.band}); r.ttex.needsUpdate = r.stex.needsUpdate = true;
+    if(r.hips) r.hips.material.color.set(p === 6 || p === 11 ? '#7a5a2f' : pc);
+    const band = (col, rr) => part(r.hp, 'tor', col, 0, 0.02, 0, rr || 0.17, rr || 0.17, 0.3, Math.PI / 2);
+    const braces = col => { for(const sx of [-1, 1]){ part(r.nk, 'box', col, sx * 0.075, -0.24, -0.15, 0.03, 0.5, 0.012); part(r.nk, 'box', col, sx * 0.075, -0.24, 0.15, 0.03, 0.5, 0.012); } };
+    if(p === 10){   // clown pants: huge, spotty, held up by braces
+      r.legs.forEach(l => { l[0].userData.th = l[0].userData.th0 * 1.9; l[1].userData.th = l[1].userData.th0 * 2.0; });
+      band('#e63b3b', 0.22); braces('#e63b3b'); if(r.hips) r.hips.material.color.set(pc);
+      part(r.hp, 's', pc, 0, -0.02, 0, 0.24, 0.16, 0.22);
+    }
+    else if(p === 6){   // kilt, and a sporran
+      const kc = document.createElement('canvas'); kc.width = 128; kc.height = 32; legTex(kc, pc, {tartan: 1}); const kt = new T.CanvasTexture(kc); kt.colorSpace = T.SRGBColorSpace; kt.wrapS = T.RepeatWrapping; kt.repeat.set(3, 1);
+      part(r.hp, new T.CylinderGeometry(1, 1.3, 1, 22, 1, true), new T.MeshStandardMaterial({map: kt, roughness: 0.7, side: T.DoubleSide}), 0, -0.04, 0, 0.16, 0.16, 0.17);
+      band('#3a2a22', 0.165); part(r.hp, 'box', '#efe7d4', 0, -0.06, -0.19, 0.07, 0.08, 0.02);
+    }
+    else if(p === 7){ braces(pc); part(r.nk, 'box', pc, 0, -0.18, -0.155, 0.16, 0.03, 0.012); part(r.nk, 's', '#ffffff', 0, -0.18, -0.16, 0.018); }   // lederhosen
+    else if(p === 11){ band('#7a5a2f'); for(let i = 0; i < 18; i++){ const a = i / 18 * TW, g = new T.Group(); g.position.set(Math.sin(a) * 0.16, 0.0, Math.cos(a) * 0.16); g.rotation.y = a; r.hp.add(g); part(g, 'box', i % 2 ? '#58b84a' : '#8fd86b', 0, -0.13, 0.02, 0.03, 0.26, 0.008, 0.2); r.anim.push(tt => { g.rotation.x = Math.sin(tt * 3.4 + i * 0.5) * 0.12; }); }
+      for(const sx of [-0.09, 0, 0.09]) part(r.hp, 's', '#ff6989', sx, 0.02, -0.17, 0.03); }   // hula skirt, swaying
+    else if(p === 4){ band('#8a5a33'); part(r.hp, 'box', '#ffd24a', 0, 0.02, -0.175, 0.04, 0.035, 0.01); }   // jeans: a belt
+    else if(p === 8) band('#ffffff');
+    else if(p === 2){ band(dkp); for(const sx of [-0.02, 0.02]) part(r.hp, 'box', '#ffffff', sx, -0.03, -0.17, 0.006, 0.07, 0.006); }
+    else if(p === 1) band(dkp);
     // head, face, neck, hands, back
     r.hd.scale.setScalar(0.12);
-    hairdo(r.hd, style, hair, c, r.anim); headwear(r.hd, h, tc, dk, r.anim, hair); eyewear(r.hd, e, r.anim); facewear(r.hd, f, tc, hair, who === 0, r.anim);
+    hairdo(r.hd, style, hair, c, r.anim); headwear(r.hd, h, tc, dk, r.anim, hair); eyewear(r.hd, e, r.anim); facewear(r.hd, f, tc, hair, who === 0, r.anim, c);
     neckwear(r.nk, n, tc, dk, r.anim);
-    r.hands.forEach(m => { m.visible = false; }); r.hn.forEach((Hn, i) => handwear(Hn, w, tc, i, r.anim));
+    r.hands.forEach(m => { m.visible = false; }); r.hn.forEach((Hn, i) => handwear(Hn, w, tc, i, r.anim, c));
     backwear(r, b, tc, r.anim);
     nameTag(r, name, PALW[s]);
   }
   // after each pose: the anchors follow the body
   function anchorRig(r, head, spineTop, hip, q, hands){
     r.hd.position.copy(head.position); r.nk.position.set(...spineTop); r.nk.quaternion.copy(q); r.hp.position.set(...hip); r.hp.quaternion.copy(q);
-    r.hn.forEach((Hn, i) => Hn.position.copy(hands[i])); r.shoulder = r.shoulder || new T.Vector3(); r.shoulder.set(spineTop[0], spineTop[1] - 0.02, spineTop[2] + 0.12);
+    r.hn.forEach((Hn, i) => Hn.position.copy(hands[i])); r.hipPt = r.hipPt || new T.Vector3(); r.hipPt.set(...hip); r.shoulder = r.shoulder || new T.Vector3(); r.shoulder.set(spineTop[0], spineTop[1] - 0.02, spineTop[2] + 0.12);
     r.tag.position.set(head.position.x, head.position.y + (r.who >= 0 ? 0.62 : 0.5), head.position.z);
   }
   const hv = [new T.Vector3(), new T.Vector3()];
