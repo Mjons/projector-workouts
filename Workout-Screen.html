@@ -1093,10 +1093,10 @@ function build(key, c){
     // fl: the partners start this circuit the other way round, so shared kit comes out even over the session
     const circuit = (name, list, rounds, W, Rs, lead, rb, fl) => {
       const ms = list.map(pick), rx = r => fl ? {rnd:r, fl:1} : {rnd:r};
-      // 30 seconds to lay out every station, ahead of the circuit's own countdown. kit = the stations, in order.
-      add('setup', 30, 'Set up', {n:name, cue:'Get every station ready.', fig:ms[0].n}, ms.length + ' stations', name, [PH.setup],
+      // A rest, then 30 seconds to lay out every station, and the set-up goes straight into the first move. kit = the stations, in order.
+      add('break', lead, 'Rest', {n:name, cue:'Catch your breath. Set-up is next.', fig:ms[0].n}, 'Get set', name, [PH.rest, PH.water]);
+      add('setup', 30, 'Set up', {n:name, cue:'Get every station ready.', fig:ms[0].n}, ms.length + ' stations', name, [intro(name, rounds), PH.setup, nextUp(ms[0].n), {c:ms[0].cue}],
         Object.assign({kit:ms.map(m => m.alt ? {n:m.n, alt:m.alt} : {n:m.n}), note:rounds + ' rounds · ' + W + ' seconds on, ' + Rs + ' off'}, fl ? {fl:1} : null));
-      add('break', lead, 'Rest', {n:name, cue:rounds + ' rounds. ' + W + ' seconds on, ' + Rs + ' off.', fig:ms[0].n}, 'Get set', name, [intro(name, rounds), nextUp(ms[0].n), {c:ms[0].cue}]);
       for(let r = 1; r <= rounds; r++){
         ms.forEach((m, i) => {
           const rc = 'Round ' + r + ' of ' + rounds;
