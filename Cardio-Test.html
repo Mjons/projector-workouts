@@ -706,6 +706,30 @@ const CARDIO = (() => {
   function castOf(l){ const L = state[l], O = state[l === 'bike' ? 'row' : 'bike']; if(!L.who || L.who === 'ai') return -1;
     if(O.who === 'ai' || !O.who) return state.cast.solo; return l === 'bike' ? state.cast.bike : 1 - state.cast.bike; }
   const castLine = () => state.players === 1 ? 'Rider: ' + CAST[state.cast.solo].n : CAST[state.cast.bike].n + ' bike · ' + CAST[1 - state.cast.bike].n + ' row';
+  /* who sits on which machine: a person (0 or 1) or 'ai'. Two people means a race of two; a person and the AI means riding solo */
+  function seatsNow(){
+    const both = (b, r) => ({b, r});
+    if(state.players === 2 || soloLane === 'both') return both(state.cast.bike, 1 - state.cast.bike);
+    const h = state.cast.solo, lane = state.bike.who === 'ai' ? 'row' : state.row.who === 'ai' ? 'bike' : soloLane === 'row' ? 'row' : 'bike';
+    return lane === 'bike' ? both(h, 'ai') : both('ai', h);
+  }
+  const TAG_IN = ['My turn!', 'Tag, I’m in!', 'Fresh legs coming through!', 'Move over!', 'Watch and learn.'];
+  function setSeats(b, r){
+    const ok = v => v === 0 || v === 1 || v === 'ai'; if(!ok(b) || !ok(r) || (b === 'ai' && r === 'ai')) return;
+    const was = seatsNow();
+    if(b !== 'ai' && r !== 'ai'){ if(b === r) r = 1 - b; state.players = 2; state.cast.bike = b; }
+    else { const lane = b === 'ai' ? 'row' : 'bike', now = performance.now(); state.players = 1; state.cast.solo = lane === 'bike' ? b : r; soloLane = lane;
+      if(lane === 'bike'){ usedB = now; usedR = -1e9; } else { usedR = now; usedB = -1e9; } }
+    save(); seat(performance.now());
+    const n = seatsNow(), nm = v => v === 'ai' ? 'AI' : CAST[v].n;
+    if(n.b === was.b && n.r === was.r) return;
+    log('Riders: ' + nm(n.b) + ' on the bike, ' + nm(n.r) + ' on the rower'); SFX.play('sparkle');
+    const W = CARDIO.world; if(W && W.banner) W.banner('Swap!', nm(n.b) + ' on the bike · ' + nm(n.r) + ' on the rower', 'gold');
+    if(W && W.say) for(const [l, v, o] of [['bike', n.b, was.b], ['row', n.r, was.r]]) if(v !== 'ai' && v !== o){ setTimeout(() => W.say(l, TAG_IN[Math.floor(Math.random() * TAG_IN.length)]), 900 + (l === 'row' ? 1400 : 0)); }
+    const need = [['bike', n.b], ['row', n.r]].filter(([l, v]) => v !== 'ai' && !state[l].on && !state.demo).map(([l]) => l === 'bike' ? 'bike sensor' : 'rower');
+    if(need.length) note('Connect the ' + need.join(' and the ') + ' for that.');
+  }
+  function swapSeats(){ const n = seatsNow(); setSeats(n.r, n.b); }
   function swapCast(){ if(state.players === 1) state.cast.solo = 1 - state.cast.solo; else state.cast.bike = 1 - state.cast.bike; save(); log('Riders: ' + castLine()); }
 
   /* ---- the wardrobe: change outfits from the remote while the ride waits; saved back to the workout app ---- */
@@ -989,7 +1013,7 @@ const CARDIO = (() => {
     const ev = $('evt'), showEv = ev.classList.contains('show');
     const bt = s && B.who ? bikeTarget(s) : null, rt = s && R.who ? s.spm : null;
     return {ward: !!state.ward, paused: !!(state.ride && state.ride.pAt), kits: CAST.map(c => c.k.slice()), who: CAST.map(c => c.n), ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
-      players: state.players, rival: state.rival, cast: castLine(), names: [castOf('bike') >= 0 ? CAST[castOf('bike')].n : '', castOf('row') >= 0 ? CAST[castOf('row')].n : ''], rivals: Object.keys(RIVAL), lv: LEVELS, level: state.level, view: state.view, demo: !!state.demo,
+      players: state.players, rival: state.rival, cast: castLine(), seats: seatsNow(), names: [castOf('bike') >= 0 ? CAST[castOf('bike')].n : '', castOf('row') >= 0 ? CAST[castOf('row')].n : ''], rivals: Object.keys(RIVAL), lv: LEVELS, level: state.level, view: state.view, demo: !!state.demo,
       gap: $('gap').textContent, threat: txt('threat'), hot: $('threat').dataset.hot === '1', evt: showEv ? [ev.children[0].textContent, ev.children[1].textContent] : null,
       b: {who: B.who, on: !!B.on, st: $('bk-st').textContent, c: Math.round(B.rpm), k: Math.round(B.kmh), w: Math.round(B.w), tg: bt, p: verdict(B.rpm, bt, 4)},
       r: {who: R.who, on: !!R.on, st: $('rw-st').textContent, c: Math.round(R.spm), k: Math.round(R.kmh), w: Math.round(R.w), pace: R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '', tg: rt, p: verdict(R.spm, rt, 2)},
@@ -1007,6 +1031,8 @@ const CARDIO = (() => {
       case 'view': if((m.m === 'bike' || m.m === 'row') && (m.v === 'fp' || m.v === 'chase')){ state.view[m.m] = m.v; save(); } break;
       case 'demo': $('b-demo').click(); break;
       case 'cast': swapCast(); break;
+      case 'swap': swapSeats(); break;
+      case 'seats': setSeats(m.b, m.r); break;
       case 'pause': pauseRide(m.on !== false && !(state.ride && state.ride.pAt && m.on == null)); break;
       case 'ward': wardrobe(m.on !== false); break;
       case 'kit': if((m.w === 0 || m.w === 1) && Number.isInteger(m.s) && m.s >= 0 && m.s < 12 && (m.d === 1 || m.d === -1)){ if(!state.ward) wardrobe(true); kitStep(m.w, m.s, m.d); } break;
@@ -2520,7 +2546,7 @@ function world(T){
     if(act.length === 1) return [{kind: 'fp', lane: act[0]}];
     return act.map(l => fp(l) ? {kind: 'fp', lane: l} : {kind: 'chase', lanes: [l]});
   }
-  const gapEl = $('gap'), api = {EV, A, lanes, actors, running, freeEvent, rent, actor, spy: null, get quality(){ return quality; }};
+  const gapEl = $('gap'), api = {EV, A, lanes, actors, running, freeEvent, rent, actor, spy: null, get quality(){ return quality; }, banner, say: (l, t) => CHAT.say(l, t)};
   let leadSide = 0, ang = 0, phase = 0.9, lastCatch = 0, last = performance.now(), slow = 0, quality = 2, tAll = 0;
 
   function frame(now){

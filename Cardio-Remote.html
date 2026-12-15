@@ -49,6 +49,19 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
 #evt span{font:600 .9rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 #go{width:100%;min-height:64px;font-size:1.4rem;background:var(--amber);color:var(--ink);border-color:transparent}
 #go[data-on="1"]{background:var(--raise);color:var(--text);border-color:var(--bad)}
+/* who's riding */
+.seats{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:stretch}
+.seat{--c:var(--ember);display:grid;gap:2px;align-content:center;min-height:76px;border-top:4px solid var(--c);text-transform:none;letter-spacing:0}
+.seat.rw{--c:var(--ice)}
+.seat i{font:700 .78rem var(--display);font-style:normal;letter-spacing:.16em;text-transform:uppercase;color:var(--c)}
+.seat b{font:800 1.45rem/1.05 var(--display);letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat[data-ai="1"] b{color:var(--ai)}
+.seat[aria-pressed="true"]{border-color:var(--amber)}
+.swapb{min-width:64px;font-size:1.9rem;background:var(--amber);color:var(--ink);border-color:transparent}
+.swapb.spin{animation:spin .45s ease} @keyframes spin{to{transform:rotate(180deg)}}
+.pick{margin-top:10px;display:grid;gap:8px}
+.pick span{font:700 .8rem var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.pick button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
 /* lanes */
 .lanes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .lane{--c:var(--ember);background:var(--card);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:16px;padding:10px 12px;display:grid;gap:2px;min-width:0}
@@ -104,6 +117,16 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
       <button id="go">Start ride</button>
       <div class="row"><button id="pz" hidden>Pause</button><button id="wardb">Wardrobe</button></div>
 
+      <section id="seats">
+        <h2>Who’s riding</h2>
+        <div class="seats">
+          <button class="seat bk" id="seat-b"><i>Bike</i><b>–</b></button>
+          <button class="swapb" id="swap" aria-label="Swap riders">⇄</button>
+          <button class="seat rw" id="seat-r"><i>Rower</i><b>–</b></button>
+        </div>
+        <div class="pick" id="pick" hidden><span id="pick-l"></span><div class="row" id="pick-o"></div></div>
+      </section>
+
       <div class="lanes">
         <div class="lane bk"><h3 id="b-h">Bike</h3><div class="who" id="b-who"></div><div class="big"><span id="b-c">0</span><small>rpm</small></div><div class="tg" id="b-tg" hidden>Target <b></b><u></u></div><div class="sub" id="b-sub"></div></div>
         <div class="lane rw"><h3 id="r-h">Rower</h3><div class="who" id="r-who"></div><div class="big"><span id="r-c">0</span><small>spm</small></div><div class="tg" id="r-tg" hidden>Target <b></b><u></u></div><div class="sub" id="r-sub"></div></div>
@@ -112,7 +135,6 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
       <section>
         <h2>Race</h2>
         <div class="row" style="margin-bottom:8px"><button id="p1">1 player + AI</button><button id="p2">2 players</button></div>
-        <div class="row" style="margin-bottom:8px"><button id="cast">Riders</button></div>
         <div class="row" id="rivals"></div>
       </section>
 
@@ -227,8 +249,12 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
       chip($(k + '-who'), L); setT($(k + '-c'), L.who ? L.c : 0); tg($(k + '-tg'), L);
       setT($(k + '-sub'), L.who ? L.k + ' km/h · ' + L.w + ' W' + (k === 'r' && L.pace ? ' · ' + L.pace + ' /500 m' : '') : L.on ? 'connected, idle' : 'not connected');
     }
+    // who's riding
+    if(s.seats){ const nm = v => v === 'ai' ? 'AI' : (s.who || [])[v] || '–';
+      for(const [id, v] of [['seat-b', s.seats.b], ['seat-r', s.seats.r]]){ const el = $(id); setT(el.children[1], nm(v)); el.dataset.ai = v === 'ai' ? '1' : '0'; el.setAttribute('aria-pressed', String(pickFor === id)); }
+      paintPick(s); }
     // race
-    setT($('cast'), (s.cast || 'Riders') + ' ⇄'); setT($('b-h'), s.names && s.names[0] ? s.names[0] + ' · bike' : 'Bike'); setT($('r-h'), s.names && s.names[1] ? s.names[1] + ' · rower' : 'Rower');
+    setT($('b-h'), s.names && s.names[0] ? s.names[0] + ' · bike' : 'Bike'); setT($('r-h'), s.names && s.names[1] ? s.names[1] + ' · rower' : 'Rower');
     $('p1').setAttribute('aria-pressed', String(s.players === 1)); $('p2').setAttribute('aria-pressed', String(s.players === 2));
     const rv = JSON.stringify(s.rivals); if(rv !== rvSig){ rvSig = rv; const box = $('rivals'); box.replaceChildren(); (s.rivals || []).forEach(v => { const b = document.createElement('button'); b.dataset.rival = v; b.textContent = 'AI ' + v; b.addEventListener('click', () => send('rival', {v})); box.appendChild(b); }); }
     $('rivals').hidden = s.players !== 1; $('rivals').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rival === s.rival)));
@@ -250,7 +276,24 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
 
   // controls
   $('go').addEventListener('click', () => send('ride', {on: !(st && st.ride)}));
-  $('cast').addEventListener('click', () => send('cast'));
+  /* who's riding: swap in one tap, or tap a machine to pick who sits on it */
+  let pickFor = '';
+  function paintPick(s){
+    const box = $('pick'); box.hidden = !pickFor || !s.seats; if(box.hidden) return;
+    const lane = pickFor === 'seat-b' ? 'b' : 'r', cur = s.seats[lane], o = $('pick-o');
+    setT($('pick-l'), 'Who’s on the ' + (lane === 'b' ? 'bike' : 'rower') + '?');
+    const opts = [[0, (s.who || [])[0] || 'Player 1'], [1, (s.who || [])[1] || 'Player 2'], ['ai', 'AI rival']], sig = JSON.stringify([opts, cur, lane]);
+    if(o.dataset.sig === sig) return; o.dataset.sig = sig; o.replaceChildren();
+    for(const [v, label] of opts){ const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-pressed', String(v === cur));
+      b.addEventListener('click', () => { const other = s.seats[lane === 'b' ? 'r' : 'b'];
+        let nb = lane === 'b' ? v : other, nr = lane === 'r' ? v : other;
+        if(nb === nr) { if(nb === 'ai') return; if(lane === 'b') nr = s.seats.b; else nb = s.seats.r; }   // picking whoever is on the other machine swaps the two of you
+        if(nb === 'ai' && nr === 'ai') return;
+        send('seats', {b: nb, r: nr}); pickFor = ''; $('pick').hidden = true; });
+      o.appendChild(b); }
+  }
+  for(const id of ['seat-b', 'seat-r']) $(id).addEventListener('click', () => { pickFor = pickFor === id ? '' : id; if(st) paint(); });
+  $('swap').addEventListener('click', () => { const b = $('swap'); b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin'); send('swap'); });
   $('p1').addEventListener('click', () => send('players', {n: 1})); $('p2').addEventListener('click', () => send('players', {n: 2}));
   document.querySelectorAll('[data-lvl]').forEach(b => b.addEventListener('click', () => send('lvl', {m: b.dataset.lvl, d: Number(b.dataset.d)})));
   document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => send('view', {m: b.dataset.view, v: b.dataset.v})));
