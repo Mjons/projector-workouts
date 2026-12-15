@@ -1,0 +1,18 @@
+Voice commands: third-party files in this folder
+
+vosk.js
+  vosk-browser 0.0.8, a WebAssembly build of Vosk for the browser.
+  https://github.com/ccoreilly/vosk-browser
+  Licence: Apache-2.0. Unmodified copy of dist/vosk.js from the npm package.
+
+model.tar.gz
+  vosk-model-small-en-us-0.15, the small US English model for Vosk.
+  https://alphacephei.com/vosk/models
+  Copyright 2020 Alpha Cephei Inc. Licence: Apache-2.0.
+  Modified: graph/Gr.fst (the 24 MB language-model graph, used only for free
+  dictation) is replaced by a one-state graph that keeps the original word
+  table. The app always gives the recogniser a fixed word list, so that graph
+  is never walked; the swap cuts the download from 41 MB to 28 MB. The README
+  file is left out. Everything else is as published.
+
+Apache-2.0 licence text: https://www.apache.org/licenses/LICENSE-2.0

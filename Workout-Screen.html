@@ -103,9 +103,9 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .sets h3{margin:0;font:700 1rem var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
 .set{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
 .set>span,.set>label{font-weight:500}
-.seg{display:inline-flex;padding:4px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
-.seg button{min-height:40px;padding:0 14px;border-radius:10px;font:600 .95rem var(--body);color:var(--muted)}
-.seg button[aria-pressed="true"]{background:var(--text);color:var(--ink)}
+.seg,.hseg{display:inline-flex;padding:4px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.seg button,.hseg button{min-height:40px;padding:0 14px;border-radius:10px;font:600 .95rem var(--body);color:var(--muted)}
+.seg button[aria-pressed="true"],.hseg button[aria-pressed="true"]{background:var(--text);color:var(--ink)}
 .pair{display:flex;gap:8px}
 .pair input{width:11.5em;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font:600 1rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em}
 .pair.names input{width:7.4em;font-family:var(--body);letter-spacing:0} body[data-pl="1"] #nm-2{display:none}
@@ -410,6 +410,12 @@ body.cal-drag,body.cal-drag *{cursor:grabbing!important;-webkit-user-select:none
 .pd-cam svg,.fc-open svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .pd-cam:active,.fc-open:active{transform:scale(.985);filter:brightness(1.12)}
 @media (max-height:740px){.pd-cam{height:44px}}
+/* voice commands: the mic button shares a row with Film form and lights up while this phone is listening */
+.pd-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pd-two .pd-cam{min-width:0;padding:0 8px;font-size:1rem;letter-spacing:.08em}
+.pd-cam svg{stroke-linecap:round}
+.pd-cam[aria-pressed="true"]{border-color:var(--ok);color:var(--ok)}
+.pd-cam[data-s="load"],.pd-cam[data-s="ready"],.pd-cam[data-s="tap"]{border-color:var(--line);color:var(--muted)}
 body[data-role="screen"] .fc-home,body[data-role="screen"] #fc{display:none!important}
 .fc-picks{display:flex;flex-wrap:wrap;gap:6px}
 .fc-picks button{min-height:40px;padding:0 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font:600 .92rem var(--body);color:var(--muted)}
@@ -559,6 +565,8 @@ body.fc-on{overflow:hidden}
     <div class="set"><span>Voice</span><div class="seg" role="group" aria-label="Voice" data-k="voice"><button id="set-voice-2" data-v="2">Coach</button><button id="set-voice-1" data-v="1">Names only</button><button id="set-voice-0" data-v="0">Off</button></div></div>
     <div class="set"><span>Big screen preview</span><div class="seg" role="group" aria-label="Big screen preview" data-k="view"><button id="set-view-list" data-v="list">List</button><button id="set-view-cards" data-v="cards">Cards</button></div></div>
     <div class="set"><span>Players</span><div class="seg" role="group" aria-label="Players" data-k="pl"><button id="set-pl-2" data-v="2">Two</button><button id="set-pl-1" data-v="1">One</button></div></div>
+    <div class="set"><span>Voice commands</span><div class="hseg" id="hear-seg" role="group" aria-label="Voice commands"><button data-h="0">Off</button><button data-h="1">On</button></div></div>
+    <p class="note" id="hear-note" role="status"></p>
     <div class="set"><label for="nm-1">Your names</label><div class="pair names"><input id="nm-1" autocomplete="off" maxlength="14" aria-label="First name"><input id="nm-2" autocomplete="off" maxlength="14" aria-label="Second name"><button id="nm-save">Save</button></div></div>
     <div class="set"><label for="pair-code">Pairing code</label><div class="pair"><input id="pair-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24"><button id="pair-save">Save</button></div></div>
     <div class="set" id="set-qr" hidden><span>Scan to add a remote</span><div class="pr-qr sm" id="set-qr-el"></div></div>
@@ -612,7 +620,7 @@ body.fc-on{overflow:hidden}
   <button class="pd-big" id="pd-pause">Pause</button>
   <div class="pd-row"><button id="pd-back">Back</button><button id="pd-skip">Skip</button></div>
   <div class="pd-row sm"><button id="pd-plus">+15 sec</button><button id="pd-end">End session</button></div>
-  <button class="pd-cam" id="pd-cam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.2l1.6-2.2h7.4L17.3 7h2.2A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.8" r="3.6"/></svg>Film form</button>
+  <div class="pd-two"><button class="pd-cam" id="pd-cam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.2l1.6-2.2h7.4L17.3 7h2.2A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.8" r="3.6"/></svg>Film form</button><button class="pd-cam" id="pd-hear" aria-pressed="false" data-s="off" aria-label="Voice commands: say pause, resume, skip, back or plus"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span id="pd-hear-t">Voice</span></button></div>
   <div class="pd-mu" id="pd-mu" data-on="0">
     <button class="pd-mu-t" id="pd-mu-open"><span id="pd-mu-ttl">Music</span><u>Open</u></button>
     <div class="mu-keys" role="group" aria-label="Music controls"><button data-mu="vd" aria-label="Music quieter">Vol −</button><button data-mu="pv" aria-label="Previous track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.6v14H6zM19.5 5v14L9.6 12z"/></svg></button><button class="mu-pp" data-mu="pp" aria-label="Play or pause music"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5v15L19.5 12z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg></button><button data-mu="nx" aria-label="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5H18v14h-2.6zM4.5 5v14l9.9-7z"/></svg></button><button data-mu="vu" aria-label="Music louder">Vol +</button></div>
@@ -3396,7 +3404,7 @@ const E = {};
  'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','mu-pls','mu-new','mu-name','mu-mk','mu-plgo','mu-pldel','kit','kit-min','kit-min-t','kit-pv','kit-cv','kit-cols','pd-mu','pd-mu-open','pd-mu-ttl','pr','pr-qr','pr-h','pr-a','pr-b','pr-x','set-qr','set-qr-el'].forEach(id => { E[id] = document.getElementById(id); });
 const RING = 289.03;
 
-let curView = '', armed = false, awake = 'off';
+let curView = '', armed = false, awake = 'off', hearOn = false;   // hearOn: this device is listening for voice commands right now
 let run = null, done = null, doneTimer = 0, phaseFlash = 0;
 let ack = '', ver = 0, remoteAt = 0; const seen = [], SID = Math.random().toString(36).slice(2, 10);
 const scr = {st: null, at: 0, live: false, exp: 0, hold: 0};   // exp: the link counts as live until then; hold: the pad stays up until then without one
@@ -4483,7 +4491,7 @@ function paintLink(){
   let s = 'off', t;
   if(ROLE === 'screen'){
     if(remoteLinked()){ s = 'on'; t = 'Remote linked'; } else if(!Link.online()){ s = 'warn'; t = 'Offline. Works by tap or keys'; } else t = 'Waiting for the remote';
-    setT(E['st-link'], Music.line() || (remoteLinked() ? 'Remote linked' : 'Tap screen to pause'));
+    setT(E['st-link'], Music.line() || (hearOn ? 'Voice commands on' : remoteLinked() ? 'Remote linked' : 'Tap screen to pause'));
   } else {
     if(screenLinked()){ s = 'on'; t = 'Big screen linked'; } else if(!Link.online()){ s = 'warn'; t = 'No connection'; } else t = 'Looking for the big screen';
     E['pd-link'].dataset.s = s; setT(E['pd-link'], s === 'off' ? 'Reconnecting to the big screen' : t);
@@ -5286,9 +5294,9 @@ function handleCmd(c){
   switch(c.t){
     case 'start': if(typeof c.key === 'string' && own(SESS, c.key)){ if(applyCfg(c.cfg)) saveData(true); startRun(c.key); } break;
     case 'pause': setPaused(!!c.p); break;
-    case 'next': if(run && c.from === run.idx) gotoStep(run.idx + 1); break;
-    case 'back': if(run && c.from === run.idx) back(); break;
-    case 'ext': if(run && c.from === run.idx) extend(15000); break;
+    case 'next': if(run && c.from === run.idx && !(c.v && Hear.dup('skip'))) gotoStep(run.idx + 1); break;   // v: said, not tapped
+    case 'back': if(run && c.from === run.idx && !(c.v && Hear.dup('back'))) back(); break;
+    case 'ext': if(run && c.from === run.idx && !(c.v && Hear.dup('plus'))) extend(15000); break;
     case 'end': if(run) finish(false); break;
     case 'cfg': if(applyCfg(c.cfg)) saveData(true); break;
     case 'mu': Music.cmd(c); break;
@@ -5722,6 +5730,133 @@ function showForm(f, calls){
 }
 document.getElementById('fm').addEventListener('click', () => { clearTimeout(fmTimer); document.getElementById('fm').hidden = true; });
 
+/* ---------- voice commands: say "pause", "resume", "skip", "back" or "plus" (15 more seconds) during a session ----------
+   Each device has its own switch, and nothing about it crosses the link. The words are picked out on the device itself by a small speech
+   model (Vosk, run as WebAssembly in a worker; its files are in voice/), so the microphone's sound never leaves it. The model is given only
+   the three words and "anything else", and a command counts only when it is the whole of what was said: one word, sure of itself, with a
+   beat of quiet before and after it. "Pause" inside a sentence, a coach line from the speakers or a song lyric is thrown away. The mic is open only
+   while a session is on. On the Screen a command acts at once; on a remote it is sent like a tap. */
+const Hear = (() => {
+  const LIB = window.__HEAR_LIB || 'voice/vosk.js', MODEL = window.__HEAR_MODEL || 'voice/model.tar.gz';
+  const WORDS = ['pause', 'resume', 'skip', 'back', 'plus'], $i = id => document.getElementById(id);
+  let want = !COACH && LS.get('pw.hear', false) === true;
+  let model = null, loading = null, rec = null, stream = null, ctx = null, node = null, busy = false;
+  let idx = -1, stepAt = 0, actAt = 0, holdAt = 0, heardN = 0, last = '', endAt = -9;   // endAt: where the last word heard ended, in seconds of sound
+  const live = () => ROLE === 'screen' ? !!run : padOn();
+  function load(){
+    if(model) return Promise.resolve(model);
+    if(!loading) loading = new Promise((res, rej) => {
+      if(!/^https?:$/.test(location.protocol)) return rej(Object.assign(new Error('file'), {name: 'Insecure'}));
+      const go = () => {
+        try{
+          const m = new window.Vosk.Model(new URL(MODEL, location.href).href, -2);
+          m.on('load', x => { if(x && x.result) res(m); else { try{ m.terminate(); }catch(e){} rej(new Error('model')); } });
+          m.on('error', () => { try{ m.terminate(); }catch(e){} rej(new Error('model')); });
+        }catch(e){ rej(new Error('model')); }
+      };
+      if(window.Vosk) return go();
+      const s = document.createElement('script'); s.src = LIB; s.onload = go; s.onerror = () => { s.remove(); rej(new Error('lib')); }; document.head.appendChild(s);
+    }).then(m => { loading = null; model = m; return m; }, e => { loading = null; throw e; });
+    return loading;
+  }
+  const why = e => (e && e.name === 'Insecure') ? 'Voice commands need the app’s https address.'
+    : e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'Allow the microphone to use voice commands.'
+    : e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError') ? 'No microphone found for voice commands.'
+    : e && (e.message === 'lib' || e.message === 'model') ? 'Couldn’t load voice commands. Check the connection, then turn them on again.'
+    : 'Couldn’t start voice commands.';
+  function shut(){
+    if(node){ node.onaudioprocess = null; try{ node.disconnect(); }catch(e){} node = null; }
+    if(stream){ stream.getTracks().forEach(t => { try{ t.stop(); }catch(e){} }); stream = null; }
+    if(rec){ try{ rec.remove(); }catch(e){} rec = null; }
+    if(ctx){ try{ ctx.close(); }catch(e){} ctx = null; }
+  }
+  // Switched off: the model gives its memory back. It is kept on the device, so the next switch-on is quick.
+  function drop(){ if(model && !want && !rec){ try{ model.terminate(); }catch(e){} model = null; } }
+  // Asks for the mic and gets the model ready. Outside a session that is all: the mic is let go again until one starts.
+  async function open(){
+    if(busy || rec) return;
+    busy = true; paint();
+    let s = null;
+    try{
+      if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('insecure'), {name: 'Insecure'});
+      s = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
+      const m = await load();
+      if(!want || !live() || document.visibilityState !== 'visible'){ s.getTracks().forEach(t => t.stop()); drop(); return; }
+      const c = new (window.AudioContext || window.webkitAudioContext)(), rate = c.sampleRate;
+      const r = new m.KaldiRecognizer(rate, JSON.stringify(WORDS.concat('[unk]')));
+      r.setWords(true); r.on('result', x => { if(rec === r) heard(x); });
+      const n = c.createScriptProcessor(4096, 1, 1);
+      n.onaudioprocess = e => { if(rec === r){ try{ r.acceptWaveformFloat(e.inputBuffer.getChannelData(0), rate); }catch(x){} } };
+      s.getAudioTracks().forEach(t => t.addEventListener('ended', () => { if(stream === s){ shut(); holdAt = Date.now() + 3000; paint(); } }));   // another app took the mic: try again in a moment
+      stream = s; ctx = c; rec = r; node = n; endAt = -9;
+      c.createMediaStreamSource(s).connect(n); n.connect(c.destination);   // the node writes nothing out, so this plays silence
+      c.onstatechange = () => { if(ctx === c) paint(); };
+      if(c.state === 'suspended') c.resume().catch(() => {});   // a page that was reloaded mid-session stays suspended until the next tap
+    }catch(e){
+      if(s && s !== stream) s.getTracks().forEach(t => t.stop());
+      shut(); want = false; LS.set('pw.hear', false); toast(why(e));
+    }finally{ busy = false; paint(); }
+  }
+  function heard(m){
+    const w = m && m.result && m.result.result; if(!w || !w.length) return;
+    const quiet = w[0].start - endAt; endAt = w[w.length - 1].end;
+    if(w.length !== 1 || !(w[0].conf >= 0.9) || !WORDS.includes(w[0].word) || quiet < 0.5) return;
+    heardN++; last = w[0].word; act(last);
+  }
+  // The Screen and a remote can both hear the same word. Whichever gets it to the Screen second is dropped, so "plus" adds 15 seconds, not 30.
+  let dupK = '', dupAt = 0;
+  function dup(k){ const t = Date.now(); if(k === dupK && t - dupAt < 1500) return true; dupK = k; dupAt = t; return false; }
+  function act(c){
+    const t = Date.now();
+    if(t - actAt < 1500 || !live()) return;
+    if(ROLE === 'remote' && Coach.state().sending) return;   // that was said to the coach
+    if((c === 'skip' || c === 'back') && t - stepAt < 1500) return;   // the step has only just changed: the other device acted on this word first
+    if(ROLE === 'screen'){
+      if(c === 'pause' || c === 'resume'){ const p = c === 'pause'; if(run.paused === p) return; setPaused(p); }
+      else { if(dup(c)) return; if(c === 'skip') gotoStep(run.idx + 1); else if(c === 'back') back(); else extend(15000); }
+    } else {
+      const st = screenSt(); if(!st || !st.on) return;
+      if(c === 'pause' || c === 'resume'){ const p = c === 'pause' ? 1 : 0; if(!!st.p === !!p) return; send('pause', {p}); }
+      else send(c === 'skip' ? 'next' : c === 'back' ? 'back' : 'ext', {from: st.i, v: 1});
+    }
+    actAt = t; toast(c === 'plus' ? 'Heard “plus”: 15 more seconds' : 'Heard “' + c + '”');
+  }
+  function paint(){
+    const s = !want ? 'off' : rec ? (ctx.state === 'running' ? 'on' : 'tap') : (busy || loading) ? 'load' : 'ready', me = ROLE === 'remote' ? 'This phone' : 'The big screen';
+    hearOn = s === 'on';
+    $i('hear-seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.h === '1') === want)));
+    const pb = $i('pd-hear'); pb.setAttribute('aria-pressed', String(want)); pb.dataset.s = s;
+    setT($i('pd-hear-t'), s === 'on' ? 'Listening' : s === 'tap' ? 'Tap to hear' : s === 'load' ? 'Loading' : s === 'ready' ? 'Voice on' : 'Voice');
+    setT($i('hear-note'), s === 'load' ? 'Getting voice commands ready. The first time downloads a speech model of about 28 MB.'
+      : s === 'off' ? 'Say pause, resume, skip, back or plus (15 more seconds) during a session and it happens, hands free. ' + me + ' listens with its own microphone, only while a session is on, and the sound never leaves it. Turning this on downloads a speech model of about 28 MB, once.'
+      : 'Voice commands are on. During a session, say pause, resume, skip, back or plus (15 more seconds), each word on its own and clearly. ' + me + ' listens only while a session is on, and the sound never leaves it.');
+    if(ROLE === 'screen') paintLink();
+  }
+  function set(v){
+    if(COACH) return;
+    want = !!v; LS.set('pw.hear', want); buzz(); holdAt = 0;
+    if(want) open(); else { shut(); drop(); }
+    paint();
+  }
+  function tick(){
+    const i = ROLE === 'screen' ? (run ? run.idx : -1) : (scr.st && scr.st.on ? scr.st.i : -1);
+    if(i !== idx){ idx = i; stepAt = Date.now(); }
+    const need = want && live() && document.visibilityState === 'visible';
+    if(need){ if(!rec && !busy && Date.now() >= holdAt) open(); }
+    else if(rec){ shut(); paint(); }
+  }
+  $i('hear-seg').addEventListener('click', e => { const b = e.target.closest('button'); if(b) set(b.dataset.h === '1'); });
+  $i('pd-hear').addEventListener('click', () => { if(rec && ctx.state !== 'running'){ ctx.resume().catch(() => {}); return; } set(!want); });   // asleep after a reload: this tap wakes it instead of switching it off
+  document.addEventListener('visibilitychange', tick);
+  document.addEventListener('pointerdown', () => { if(ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }, true);
+  if(!COACH){
+    setInterval(tick, 250);
+    if(want) setTimeout(() => { if(want && !model && !loading){ load().then(() => { drop(); paint(); }, () => {}); paint(); } }, 1500);   // have the model in memory before the session starts
+  }
+  paint();
+  return {dup, state: () => ({want, on: !!rec, busy, model: !!model, heard: heardN, last, ctx: ctx ? ctx.state : ''})};
+})();
+
 /* ---------- wiring ---------- */
 $('#arm-go').addEventListener('click', arm);
 E['pv-go'].addEventListener('click', () => {
@@ -5830,7 +5965,7 @@ if(ROLE === 'remote'){
 }
 requestAnimationFrame(thumbFrame);
 setupPair(); dressKit(); showView(); renderHome();
-window.__pw = {build, SESS, voice: Voice.stats, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
+window.__pw = {build, SESS, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
 })();
 </script>
 </body>
