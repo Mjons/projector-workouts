@@ -5734,7 +5734,8 @@ document.getElementById('fm').addEventListener('click', () => { clearTimeout(fmT
    Each device has its own switch, and nothing about it crosses the link. The words are picked out on the device itself by a small speech
    model (Vosk, run as WebAssembly in a worker; its files are in voice/), so the microphone's sound never leaves it. The model is given only
    the three words and "anything else", and a command counts only when it is the whole of what was said: one word, sure of itself, with a
-   beat of quiet before and after it. "Pause" inside a sentence, a coach line from the speakers or a song lyric is thrown away. The mic is open only
+   beat of quiet before and after it, and louder than the sound around it. "Pause" inside a sentence, a coach line from the speakers or a
+   song lyric is thrown away. The mic is open only
    while a session is on. On the Screen a command acts at once; on a remote it is sent like a tap. */
 const Hear = (() => {
   const LIB = window.__HEAR_LIB || 'voice/vosk.js', MODEL = window.__HEAR_MODEL || 'voice/model.tar.gz';
@@ -5742,6 +5743,7 @@ const Hear = (() => {
   let want = !COACH && LS.get('pw.hear', false) === true;
   let model = null, loading = null, rec = null, stream = null, ctx = null, node = null, busy = false;
   let idx = -1, stepAt = 0, actAt = 0, holdAt = 0, heardN = 0, last = '', endAt = -9;   // endAt: where the last word heard ended, in seconds of sound
+  let fed = 0; const lvl = [];   // seconds of sound given to the recogniser, and the level of each block: [end, mean square, length]
   const live = () => ROLE === 'screen' ? !!run : padOn();
   function load(){
     if(model) return Promise.resolve(model);
@@ -5786,9 +5788,15 @@ const Hear = (() => {
       const r = new m.KaldiRecognizer(rate, JSON.stringify(WORDS.concat('[unk]')));
       r.setWords(true); r.on('result', x => { if(rec === r) heard(x); });
       const n = c.createScriptProcessor(4096, 1, 1);
-      n.onaudioprocess = e => { if(rec === r){ try{ r.acceptWaveformFloat(e.inputBuffer.getChannelData(0), rate); }catch(x){} } };
+      n.onaudioprocess = e => {
+        if(rec !== r) return;
+        const d = e.inputBuffer.getChannelData(0), len = d.length / rate; let q = 0;
+        for(let i = 0; i < d.length; i++) q += d[i] * d[i];
+        fed += len; lvl.push([fed, q / d.length, len]); if(lvl.length > 160) lvl.shift();
+        try{ r.acceptWaveformFloat(d, rate); }catch(x){}
+      };
       s.getAudioTracks().forEach(t => t.addEventListener('ended', () => { if(stream === s){ shut(); holdAt = Date.now() + 3000; paint(); } }));   // another app took the mic: try again in a moment
-      stream = s; ctx = c; rec = r; node = n; endAt = -9;
+      stream = s; ctx = c; rec = r; node = n; endAt = -9; fed = 0; lvl.length = 0;
       c.createMediaStreamSource(s).connect(n); n.connect(c.destination);   // the node writes nothing out, so this plays silence
       c.onstatechange = () => { if(ctx === c) paint(); };
       if(c.state === 'suspended') c.resume().catch(() => {});   // a page that was reloaded mid-session stays suspended until the next tap
@@ -5797,10 +5805,17 @@ const Hear = (() => {
       shut(); want = false; LS.set('pw.hear', false); toast(why(e));
     }finally{ busy = false; paint(); }
   }
+  // A word sung in a song is no louder than the song around it; a word said over the music is. Measured over music with singing at voice level:
+  // 1.3 times the level drops most false commands and almost no real ones until the music is as loud as the voice.
+  function louder(st, en){
+    const w = lvl.filter(b => b[0] > st && b[0] - b[2] < en), bg = lvl.filter(b => b[0] - b[2] >= st - 3 && b[0] <= st - 0.3).map(b => b[1]).sort((x, y) => x - y);
+    if(!w.length || bg.length < 5) return true;   // just started listening: nothing to compare with
+    return w.reduce((s, b) => s + b[1], 0) / w.length >= bg[bg.length >> 1] * 1.69;   // mean squares, so 1.3 squared
+  }
   function heard(m){
     const w = m && m.result && m.result.result; if(!w || !w.length) return;
     const quiet = w[0].start - endAt; endAt = w[w.length - 1].end;
-    if(w.length !== 1 || !(w[0].conf >= 0.9) || !WORDS.includes(w[0].word) || quiet < 0.5) return;
+    if(w.length !== 1 || !(w[0].conf >= 0.9) || !WORDS.includes(w[0].word) || quiet < 0.5 || !louder(w[0].start, w[0].end)) return;
     heardN++; last = w[0].word; act(last);
   }
   // The Screen and a remote can both hear the same word. Whichever gets it to the Screen second is dropped, so "plus" adds 15 seconds, not 30.
