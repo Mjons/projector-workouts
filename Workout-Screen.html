@@ -42,6 +42,7 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .chip[data-s="warn"]::before{background:var(--amber)}
 .week{margin:0;flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 22px;color:var(--muted);font:500 1rem var(--body)}
 .week b{color:var(--text);font-weight:600;letter-spacing:.18em}
+.week b.stk{letter-spacing:.02em;color:var(--amber,#ffc44d)}
 .hm-cols{display:grid;gap:16px;align-items:start}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .tile{position:relative;display:grid;gap:3px;align-content:start;text-align:left;padding:12px 14px;border-radius:16px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--ph)}
@@ -3440,7 +3441,8 @@ function cleanCfg(o){
   ['l1','l2'].forEach(k => { if(typeof o[k] === 'string' && /^(\d{1,2}(\.\d{1,2})*)?$/.test(o[k])) c[k] = [...new Set(o[k].split('.').filter(Boolean).map(Number))].filter(n => n < FIGURE.wear.length).sort((a, b) => a - b).join('.'); });
   return c;
 }
-const cleanLogs = a => (Array.isArray(a) ? a : []).filter(l => l && typeof l.at === 'number' && typeof l.key === 'string' && own(SESS, l.key) && (l.type === 'w' || l.type === 's')).slice(0, 60);
+// A session from the list ('w' workout, 's' stretch), or a cardio ride ('c', saved by the cardio page with its own title and kind).
+const cleanLogs = a => (Array.isArray(a) ? a : []).filter(l => l && typeof l.at === 'number' && typeof l.key === 'string' && (own(SESS, l.key) && (l.type === 'w' || l.type === 's') || l.type === 'c' && /^c:[a-z0-9-]{1,30}$/.test(l.key))).slice(0, 60);
 let cfg = Object.assign({}, DEF, cleanCfg(LS.get('pw.cfg', {})));
 if(Number(LS.get('pw.cfgv', 0)) < 2){ cfg.equip = 'db'; LS.set('pw.cfgv', 2); LS.set('pw.cfg', cfg); }  // dumbbells are the default now
 let logs = cleanLogs(LS.get('pw.logs', [])), dataT = Number(LS.get('pw.dataT', 0)) || 0;
@@ -3496,6 +3498,49 @@ function cleanPlan(o){
   return p;
 }
 let plan = cleanPlan(LS.get('pw.plan', {}));
+/* The show-up streak (the same code is in the workout app and on the coach board: keep them alike).
+   Days: a day with any session (workout, stretch or a cardio ride) adds one; a planned day with none resets it; a day with neither changes nothing.
+   Weeks, for clients who plan nothing: a week with three sessions or more adds one, a week with fewer resets it. Today and this week only ever add.
+   The big screen keeps the count, done up to the end of yesterday, and sends it with the history; whoever shows it brings it up to now. */
+const Streak = (() => {
+  const key = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const at = k => { const p = k.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+  const add = (k, n) => { const d = at(k); d.setDate(d.getDate() + n); return key(d); };
+  const mon = k => { const d = at(k); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return key(d); };
+  const WEEK_MIN = 3, GONE = 35, DK = /^\d{4}-\d{2}-\d{2}$/;
+  function clean(s){ s = s && typeof s === 'object' ? s : {}; const n = x => Math.max(0, Math.floor(Number(x) || 0)), k = x => typeof x === 'string' && DK.test(x) ? x : '';
+    return {d: n(s.d), db: n(s.db), w: n(s.w), wb: n(s.wb), day: k(s.day), wk: k(s.wk)}; }
+  const planned = (plan, k) => !!plan && Array.isArray(plan[k]) && plan[k].some(Boolean);
+  function perDay(logs){ const per = {}; (Array.isArray(logs) ? logs : []).forEach(l => { if(l && typeof l.at === 'number'){ const k = key(l.at); per[k] = (per[k] || 0) + 1; } }); return per; }
+  // the count up to the end of yesterday (days) and of last week (weeks)
+  function advance(s0, logs, plan, now){
+    const s = clean(s0), today = key(now || Date.now()), y = add(today, -1), lastMon = add(mon(today), -7), per = perDay(logs);
+    const first = Object.keys(per).sort()[0] || y;
+    let d0 = s.day ? add(s.day, 1) : first < y ? first : y;
+    if(s.day && (at(y) - at(s.day)) / 864e5 > GONE){ s.d = 0; d0 = add(y, 1 - GONE); }   // away longer than the plan is kept: start again
+    for(let k = d0; k <= y; k = add(k, 1)){ if(per[k]) s.d++; else if(planned(plan, k)) s.d = 0; s.db = Math.max(s.db, s.d); }
+    if(!s.day || s.day < y) s.day = y;
+    let w0 = s.wk ? add(s.wk, 7) : mon(first);
+    if(s.wk && (at(lastMon) - at(s.wk)) / 864e5 > GONE){ s.w = 0; w0 = lastMon; }
+    for(let m = w0; m <= lastMon; m = add(m, 7)){ let c = 0; for(let i = 0; i < 7; i++) c += per[add(m, i)] || 0; s.w = c >= WEEK_MIN ? s.w + 1 : 0; s.wb = Math.max(s.wb, s.w); }
+    if(!s.wk || s.wk < lastMon) s.wk = lastMon;
+    return s;
+  }
+  // what to show now: in days for a client who plans, in weeks for one who doesn't
+  function now(s0, logs, plan, t){
+    const s = advance(s0, logs, plan, t), today = key(t || Date.now()), m0 = mon(today), per = perDay(logs);
+    let wk = 0; for(let i = 0; i < 7; i++) wk += per[add(m0, i)] || 0;
+    const d = s.d + (per[today] ? 1 : 0), w = s.w + (wk >= WEEK_MIN ? 1 : 0);
+    let plans = false; for(let i = -14; i <= 7 && !plans; i++) plans = planned(plan, add(today, i));
+    return plans ? {unit: 'days', n: d, best: Math.max(s.db, d), s} : {unit: 'weeks', n: w, best: Math.max(s.wb, w), s};
+  }
+  const say = r => r.unit === 'days' ? r.n + ' in a row' : r.n + (r.n === 1 ? ' week' : ' weeks') + ' in a row';
+  return {clean, advance, now, say, key};
+})();
+let stk = Streak.clean(LS.get('pw.stk', null));
+// The big screen keeps the count; a remote shows what the big screen sent, brought up to now.
+function stkSave(){ if(ROLE !== 'screen') return stk; stk = Streak.advance(stk, logs, plan); LS.set('pw.stk', stk); return stk; }
+function streakTag(){ const r = Streak.now(stk, logs, plan); return r.n || r.best ? [['Streak', (r.n ? '🔥 ' : '') + Streak.say(r) + (r.best > r.n ? ' · best ' + r.best : '')]] : []; }
 let planDirty = ROLE === 'remote' && LS.get('pw.planDirty', '') === ROOM, planAt = Number(LS.get('pw.planAt', 0)) || 0, planSentAt = 0, planCmdAt = 0;
 let calW = 0, calSig = '', calArm = '', calDrag = null, calQuiet = 0, calMin = !!LS.get('pw.calmin', false);
 // Today's planned routines that haven't been done yet today, in slot order.
@@ -4186,14 +4231,16 @@ function nextKey(t){
 function weekTally(){
   const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   const t0 = d.getTime(); let w = 0, s = 0;
-  logs.forEach(l => { if(l.at >= t0){ if(l.type === 'w') w++; else s++; } });
+  logs.forEach(l => { if(l.at >= t0){ if(l.type === 'w') w++; else if(l.type === 's') s++; } });
   return {w, s};
 }
 function saveData(publish){
   LS.set('pw.cfg', cfg); LS.set('pw.logs', logs); LS.set('pw.music', Music.lib()); LS.set('pw.pls', Music.pls()); LS.set('pw.plan', plan); LS.set('pw.formlog', forms); LS.set('pw.fst', fst);
   if(publish && ROLE === 'screen'){ dataT = Date.now(); LS.set('pw.dataT', dataT); pubData(); }
 }
-const pubData = () => Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), music: Music.lib(), pls: Music.pls(), plan, forms: forms.slice(0, 60), fst}, true);
+// For the coach board: the last ten sessions by name and category, so the board needs no copy of the session list.
+const histOut = () => logs.slice(0, 10).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null; return {at: l.at, ti: S ? S.title : str(l.ti), tg: S ? S.tag : str(l.tg), min: l.min || 0, full: l.full ? 1 : 0}; });
+const pubData = () => Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), hist: histOut(), stk: stkSave(), music: Music.lib(), pls: Music.pls(), plan, forms: forms.slice(0, 60), fst}, true);
 // The big screen sends its saved settings and history every time it connects. One that has none of its own waits first, so whatever the room
 // already holds reaches it before it speaks, and then speaks with the lowest stamp there is, so real data always wins over its blank slate.
 let helloT = 0;
@@ -4214,7 +4261,7 @@ function onData(m){
   dataT = m.t; LS.set('pw.dataT', dataT);
   const c = cleanCfg(m.cfg); if(m.cv !== 2) delete c.equip;
   if(Date.now() < kitHold){ kitEcho = {k1: c.k1, k2: c.k2, l1: c.l1, l2: c.l2}; delete c.k1; delete c.k2; delete c.l1; delete c.l2; }   // an older echo must not undo a fresh tap
-  applyCfg(c); logs = cleanLogs(m.logs); Music.setLib(m.music, m.pls); if(m.plan && typeof m.plan === 'object') gotPlan(m.plan); if(Array.isArray(m.forms)) forms = cleanForms(m.forms); if(m.fst) fst = cleanFst(m.fst); saveData(false);
+  applyCfg(c); logs = cleanLogs(m.logs); Music.setLib(m.music, m.pls); if(m.plan && typeof m.plan === 'object') gotPlan(m.plan); if(Array.isArray(m.forms)) forms = cleanForms(m.forms); if(m.fst) fst = cleanFst(m.fst); if(m.stk){ const s = Streak.clean(m.stk); if(s.day >= stk.day){ stk = s; LS.set('pw.stk', stk); } } saveData(false);
   if(curView === 'home') renderHome();
   FormCam.paintHome();
 }
@@ -4984,8 +5031,8 @@ function renderHome(){
     if(lab && !em){ em = document.createElement('em'); b.appendChild(em); } else if(!lab && em){ em.remove(); em = null; }
     if(em) setT(em, lab);
   });
-  const wt = weekTally(), wk = 'Workouts this week ' + dots(wt.w, 4) + ' · Stretch days ' + dots(wt.s, 2) + crownTag().map(a => ' · ' + a.join(' ')).join('');
-  if(E['hm-week'].dataset.t !== wk){ E['hm-week'].dataset.t = wk; E['hm-week'].replaceChildren(); [['Workouts this week', dots(wt.w, 4)], ['Stretch days', dots(wt.s, 2)]].concat(crownTag()).forEach(a => { const sp = document.createElement('span'), b = document.createElement('b'); sp.textContent = a[0] + ' '; b.textContent = a[1]; sp.appendChild(b); E['hm-week'].appendChild(sp); }); }
+  const wt = weekTally(), stt = streakTag(), wk = 'Workouts this week ' + dots(wt.w, 4) + ' · Stretch days ' + dots(wt.s, 2) + stt.concat(crownTag()).map(a => ' · ' + a.join(' ')).join('');
+  if(E['hm-week'].dataset.t !== wk){ E['hm-week'].dataset.t = wk; E['hm-week'].replaceChildren(); [['Workouts this week', dots(wt.w, 4)], ['Stretch days', dots(wt.s, 2)]].concat(stt, crownTag()).forEach(a => { const sp = document.createElement('span'), b = document.createElement('b'); sp.textContent = a[0] + ' '; b.textContent = a[1]; if(a[0] === 'Streak') b.className = 'stk'; sp.appendChild(b); E['hm-week'].appendChild(sp); }); }
   E['hm-prev'].dataset.phase = S.type === 's' ? 'hold' : 'work'; E['hm-prev'].dataset.view = cfg.view;
   setT(E['pv-tag'], S.tag + (tp.includes(key) ? ' · planned for today' : key === nw || key === ns ? ' · next in rotation' : ''));
   setT(E['pv-title'], S.title); setT(E['pv-sub'], S.sub + ' · about ' + mins(key) + ' min');

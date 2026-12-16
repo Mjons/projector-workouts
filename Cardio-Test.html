@@ -800,7 +800,20 @@ const CARDIO = (() => {
   let segSeen = -1, segMult = 1, beeped = 9;
   function pauseRide(on){ const R0 = state.ride; if(!R0 || !!R0.pAt === !!on) return; const now = performance.now();
     if(on){ R0.pAt = now; SFX.play('down'); log('Ride paused'); } else { R0.pz = (R0.pz || 0) + now - R0.pAt; R0.pAt = 0; if(state.ward) wardrobe(false); SFX.play('up'); log('Ride resumed'); } }
+  /* ---- the history: a ride with ten minutes or more of real riding goes into the workout app's history, so the coach board and the streak see it ---- */
+  const LOG_MIN = 600;
+  function logRide(why){
+    const R0 = state.ride; if(!R0 || R0.logged || (R0.real || 0) < LOG_MIN) return; R0.logged = 1;
+    const circ = state.mode !== 'duo', ti = circ ? String(state.circ && state.circ.name || (state.mode === 'bike' ? 'Prism Run' : 'Ember River')) : 'Cardio ride';
+    const tg = R0.bk && R0.rw ? 'Bike and rower' : R0.bk ? 'Bike' : 'Rower';
+    const key = 'c:' + (circ ? ti : 'duo').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
+    const ent = {at: Date.now(), key, type: 'c', min: Math.max(1, Math.round(R0.real / 60)), full: why === 'finished' || circ, ti: ti.slice(0, 40), tg};
+    try{ let a = JSON.parse(localStorage.getItem('pw.logs') || '[]'); if(!Array.isArray(a)) a = [];
+      localStorage.setItem('pw.logs', JSON.stringify([ent].concat(a).slice(0, 60))); localStorage.setItem('pw.dataT', JSON.stringify(Date.now())); log('Saved to history: ' + ti + ' · ' + tg + ' · ' + ent.min + ' min'); }catch(e){}   // newest wins: the workout app passes it on to its remote and the coach
+  }
+  addEventListener('pagehide', () => logRide('closed'));
   function stopRide(why){
+    logRide(why);
     if(why === 'finished') SFX.play('fanfare');
     const c = state.mode !== 'duo' && state.circ && state.circ.stats;
     if(c && c.time > 5){   // a circuit ride ends whenever you like: what you did, and your best lap
@@ -960,6 +973,9 @@ const CARDIO = (() => {
     // real machines
     if(B.who === 'you'){ B.rpm = meter.value(now); B.w = B.watts != null && B.watts > 0 ? B.watts : AIR * Math.pow(B.rpm, 3); }
     if(R.who === 'you'){ const M = R.live, live = M.rowing && now - M.at < 4000; R.spm = live ? M.spm : 0; R.speed = live ? M.speed : 0; R.pace = M.pace; R.w = 2.8 * Math.pow(R.speed, 3); }   // stopped rowing means stopped
+    { const R0 = state.ride; if(R0){ const gap = Math.min(1000, Math.max(0, now - (R0.lt || now))); R0.lt = now;   // real riding, for the history: a connected machine moving, not paused
+      const bk = B.who === 'you' && B.rpm > 5, rw = R.who === 'you' && R.spm > 5;
+      if(!R0.pAt && (bk || rw)){ R0.real = (R0.real || 0) + gap / 1000; if(bk) R0.bk = 1; if(rw) R0.rw = 1; } } }
     // simulated ones
     if(B.who === 'ai') simEffort(B, now, true, RIVAL[state.rival], 0.06); else if(B.who === 'demo') simEffort(B, now, true, 0.97, 0.12);
     if(R.who === 'ai') simEffort(R, now, false, RIVAL[state.rival], 0.06); else if(R.who === 'demo') simEffort(R, now, false, 0.97, 0.12);
