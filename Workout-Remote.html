@@ -250,7 +250,7 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .cw-tag b{font:800 clamp(.9rem,3.2vh,1.9rem)/1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cw-pip[data-talk="1"] .cw-tag{padding:3vh 1.2vw 1.4vh;font-size:clamp(.8rem,2.5vh,1.5rem)} #cw-pip[data-talk="1"] .cw-tag b{font-size:clamp(1.1rem,4.4vh,2.6rem)}
 #cw-pip[data-talk="1"] .cw-tag span{color:var(--ok)}
-#cw-snd{position:absolute;top:1.4vh;left:50%;transform:translateX(-50%);padding:1vh 1.4vw;border-radius:99px;background:var(--amber);color:var(--ink);font:700 clamp(.8rem,2.4vh,1.3rem)/1 var(--body);white-space:nowrap}
+#cw-snd{position:absolute;top:7vh;left:50%;transform:translateX(-50%);padding:1vh 1.4vw;border-radius:99px;background:var(--amber);color:var(--ink);font:700 clamp(.8rem,2.4vh,1.3rem)/1 var(--body);white-space:nowrap}
 /* the remote: answer the coach */
 #cw-bar{position:fixed;z-index:12;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:620px;margin:0 auto;
   display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 40px #000b}
@@ -260,6 +260,10 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 #cw-bar[data-talk="1"] .cw-st span{color:var(--ok);font-weight:600}
 #cw-end{height:64px;padding:0 12px;border-radius:14px;background:var(--raise);border:1px solid var(--line);font:600 .92rem var(--body);color:var(--muted)}
 #cw-talk{height:64px;padding:0 8px;border-radius:16px;background:var(--text);color:var(--ink);font:800 1.55rem/1 var(--display);white-space:nowrap;letter-spacing:.08em;text-transform:uppercase}
+#cw-talk[data-on="1"]{background:var(--ok);color:var(--ink)} #cw-talk[data-on="0"]{background:var(--raise);color:var(--text);box-shadow:inset 0 0 0 2px var(--ember)}
+@media (orientation:portrait){#cw-pip{height:min(30vh,calc(42vw / var(--ar)))} #cw-pip[data-talk="1"]{height:min(50vh,calc(70vw / var(--ar)))}}   /* a phone held upright as its own big screen */
+#cw-mic{white-space:nowrap;position:absolute;top:1vh;right:1vh;padding:1vh 1.4vh;border-radius:99px;font:800 clamp(.8rem,2.3vh,1.3rem)/1 var(--display);letter-spacing:.06em;text-transform:uppercase;touch-action:manipulation}
+#cw-mic[data-on="1"]{background:var(--ok);color:var(--ink)} #cw-mic[data-on="0"]{background:#000b;color:var(--text);box-shadow:inset 0 0 0 2px var(--ember)}
 body.cw-on #v-pad{padding-bottom:calc(max(18px,env(safe-area-inset-bottom)) + 124px)}
 body.cw-on #v-pad .pd-mu .mu-keys{display:none}
 body.cw-on #v-home{padding-bottom:120px}
@@ -735,8 +739,8 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
   <p class="cc-dbg" id="cc-dbg"></p>
   <a class="cc-board" id="cc-board" href="Coach.html">Add to my coach board ›</a>
 </section>
-<div id="cw-pip" hidden data-talk="0"><video id="cw-v" playsinline autoplay></video><p class="cw-tag"><b id="cw-who">Coach</b><span id="cw-say"></span></p><button id="cw-snd" hidden>Tap to hear your coach</button></div>
-<div id="cw-bar" hidden data-talk="0" role="region" aria-label="Talk to your coach"><p class="cw-st"><b id="cw-who2">Coach</b><span id="cw-say2" role="status"></span></p><button id="cw-talk" data-on="0">Hold to talk</button><button id="cw-end">End</button><p class="cw-dbg" id="cw-dbg"></p></div>
+<div id="cw-pip" hidden data-talk="0"><video id="cw-v" playsinline autoplay></video><p class="cw-tag"><b id="cw-who">Coach</b><span id="cw-say"></span></p><button id="cw-snd" hidden>Tap to hear your coach</button><button id="cw-mic" data-on="0" aria-pressed="false" aria-label="Your microphone">Muted</button></div>
+<div id="cw-bar" hidden data-talk="0" role="region" aria-label="Talk to your coach"><p class="cw-st"><b id="cw-who2">Coach</b><span id="cw-say2" role="status"></span></p><button id="cw-talk" data-on="0" aria-pressed="false" aria-label="Your microphone">Muted</button><button id="cw-end">End</button><p class="cw-dbg" id="cw-dbg"></p></div>
 <div class="cj" id="lk" hidden role="dialog" aria-modal="true" aria-labelledby="lk-h">
   <div class="cj-box"><h3 id="lk-h"></h3><p id="lk-p"></p>
     <div class="pair"><button id="lk-yes" class="cj-go" type="button">Yes</button><button id="lk-no" type="button">Not now</button></div></div>
@@ -4613,14 +4617,15 @@ const Coach = (() => {
   let ask = null, lookS = null, lookAt = 0, formS = null;   // ask: {f, nm, at}; lookS: the camera Yes turned on; formS: Film form's
   const okC = f => (allow.get(f) || 0) > Date.now();   // the Film form camera's track, and what it is doing, for the coach
   const trOf = (pc, k) => pc && pc.getTransceivers().find(t => t.receiver && t.receiver.track && t.receiver.track.kind === k);
-  let cc = null, mic = null, sending = false, sentAt = 0, hearYou = 0;   // cc: the coach on the line {id, nm, at, talk, pc, mk, joinAt}
+  let cc = null, mic = null, sending = false, sentAt = 0, hearYou = 0, hearScr = 0, micR = 0;   // sending: this device's mic is on; hearYou, hearScr: the phone's, the screen's mic is on (until); micR: a phone here has a mic in the call (until)
+    // cc: the coach on the line {id, nm, at, talk, pc, mk, joinAt}
   const names = () => [cfg.p1, cfg.p2].map(nm).filter(Boolean).join(' & ') || nm(String(LS.get('pw.myName', '') || ''));
   function onLive(m){
     const t = Date.now();
     if(cc && cc.id !== m.f && t - cc.at < 8000) return;   // one coach at a time
     if(!cc || cc.id !== m.f){ end(); cc = {id: m.f, made: t, ok: 0, nm: '', v: 0, at: t, talk: false, pc: null, mk: 0, joinAt: 0}; }
     cc.at = t; cc.nm = nm(m.nm) || 'Coach'; cc.v = Number(m.v) || 0;
-    const was = cc.talk; cc.talk = !!m.t;
+    const was = cc.talk; cc.talk = !!m.t; applyMic();
     if(cc.talk && !was && ROLE === 'screen') Music.duck(2);
     const pc = cc.pc;
     // A remote calls only once it holds the mic: until a page may use the mic or camera, phones hide their local address from calls
@@ -4665,29 +4670,48 @@ const Coach = (() => {
   }
   function end(){
     if(!cc) return;
-    shut(cc.pc); cc = null; say(false);
+    shut(cc.pc); cc = null; if(sending){ sending = false; pub('talk', {t: 0, m: 1}); }
     if(mic){ mic.getTracks().forEach(t => t.stop()); mic = null; }
     lookOff();
     const v = $i('cw-v'); if(v.srcObject){ v.srcObject = null; }
     paint();
   }
-  // The remote's talk button. The first press asks for the mic; if the prompt ate the press, hold again.
-  async function say(x){
-    if(!x){ if(sending){ sending = false; if(mic) mic.getAudioTracks().forEach(t => { t.enabled = false; }); pub('talk', {t: 0}); } paint(); return; }
-    if(!cc || sending) return;
-    if(!mic){
-      if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ toast('The microphone needs the app’s https address.'); return; }
-      let s;
-      try{ s = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}}); }
-      catch(e){ toast(e && e.name === 'NotAllowedError' ? 'Allow the microphone to talk to your coach.' : 'Couldn’t start the microphone.'); return; }
-      if(!cc || mic){ s.getTracks().forEach(t => t.stop()); return; }
-      mic = s; mic.getAudioTracks().forEach(t => { t.enabled = false; });
-      if(live(cc.pc)){ const tr = trOf(cc.pc, 'audio'); if(tr) tr.sender.replaceTrack(mic.getAudioTracks()[0]).catch(e => { dbg.err = errTxt(e); }); }
-      else { shut(cc.pc); cc.pc = null; cc.joinAt = Date.now(); dbg.j++; join({to: cc.id, nm: names(), fresh: 1}); }
-      if(!held){ toast('Microphone on. Hold Talk while you speak.'); paint(); return; }
+  /* The client's mic: one button, Mic on or Muted, on the phone and on the big screen alike, and either one switches it. The device
+     that has the mic sends its state every 1.5 s; a tap on the other one asks it to switch. Saying Yes to a look-in turns it on.
+     A phone's mic waits while the coach talks, since the big screen's speakers would carry the coach's voice straight back. */
+  const MIC = {echoCancellation: true, noiseSuppression: true, autoGainControl: true};
+  function applyMic(){
+    if(!mic) return;
+    const out = sending && !(ROLE === 'remote' && cc && cc.talk);
+    mic.getAudioTracks().forEach(t => { if(t.enabled !== out) t.enabled = out; });
+  }
+  function setMic(x){
+    x = !!x && !!mic;
+    if(x !== sending){ sending = x; buzz(); sentAt = Date.now(); pub('talk', {t: x ? 1 : 0, m: 1}); }
+    applyMic(); paint();
+  }
+  async function getMic(){
+    if(mic) return true;
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ toast('The microphone needs the app’s https address.'); return false; }
+    let s;
+    try{ s = await navigator.mediaDevices.getUserMedia({audio: MIC}); }
+    catch(e){ toast(e && e.name === 'NotAllowedError' ? 'Allow the microphone to talk to your coach.' : 'Couldn’t start the microphone.'); return false; }
+    if(!cc || mic){ s.getTracks().forEach(t => t.stop()); return !!mic; }
+    mic = s; mic.getAudioTracks().forEach(t => { t.enabled = false; });
+    if(ROLE === 'remote' && live(cc.pc)){ const tr = trOf(cc.pc, 'audio'); if(tr) tr.sender.replaceTrack(mic.getAudioTracks()[0]).catch(e => { dbg.err = errTxt(e); }); }
+    else {   // a big screen sends only what it had when it answered, and a phone not in the call yet joins it: ask the coach for a new connection
+      if(ROLE === 'screen') (lookS || (lookS = new MediaStream())).addTrack(mic.getAudioTracks()[0]);
+      shut(cc.pc); cc.pc = null; cc.joinAt = Date.now(); dbg.j++; join({to: cc.id, nm: ROLE === 'screen' ? '' : names(), fresh: 1});
     }
-    sending = true; mic.getAudioTracks().forEach(t => { t.enabled = true; }); buzz();
-    sentAt = Date.now(); pub('talk', {t: 1}); paint();
+    return true;
+  }
+  async function micTap(){
+    if(!cc) return;
+    const t = Date.now(), other = (ROLE === 'screen' ? hearYou : hearScr) > t;
+    if(sending || other){ setMic(false); pub('mic', {on: 0}); if(ROLE === 'screen') hearYou = 0; else hearScr = 0; paint(); return; }
+    if(mic){ setMic(true); return; }
+    if(ROLE === 'screen' && micR > t){ buzz(); pub('mic', {on: 1}); return; }   // the phone in their hand has the mic: switch that one on
+    if(await getMic()) setMic(true);
   }
 
   // Film form: its camera joins the call (no new offer needed: the coach already asked for video), and its state and score go to the coach.
@@ -4722,24 +4746,29 @@ const Coach = (() => {
     v.hidden = !ask; if(!ask) return;
     setT($i('lk-h'), ask.nm + ' would like to look in');
     setT($i('lk-p'), 'Yes puts ' + ask.nm + ' on ' + (ROLE === 'screen' && !SOLO ? 'this screen' : 'your screen') + ' with camera and voice, and turns on this ' + (ROLE === 'screen' && !SOLO ? 'device' : 'phone') + '’s camera so they can see you'
-      + (ROLE === 'remote' ? '. Stand it where it sees you, and hold Talk to answer.' : SOLO ? ' and hear you.' : '.') + ' You can end it any time.');
+      + (ROLE === 'remote' ? ' and hear you. Stand it where it sees you.' : ' and hear you.') + ' Mute is one tap away.' + ' You can end it any time.');
   }
   async function answerAsk(yes){
     const a = ask; ask = null; paintAsk(); if(!a) return;
     if(!yes){ nope.set(a.f, Date.now() + 600000); pub('allow', {c: a.f, ok: 0}); return; }
     allow.set(a.f, Date.now() + 4 * 3600000);
     if(!lookS && navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
-      const solo = ROLE === 'screen' && SOLO;
-      try{ lookS = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 24, max: 30}},
-        audio: solo ? {echoCancellation: true, noiseSuppression: true, autoGainControl: true} : false}); lookAt = Date.now(); }
-      catch(e){ toast('The camera didn’t start, so your coach can talk to you but not see you.'); }
+      const gum = c => navigator.mediaDevices.getUserMedia(c), vid = {facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 24, max: 30}};
+      try{ lookS = await gum({video: vid, audio: mic ? false : MIC}); lookAt = Date.now(); }
+      catch(e){
+        try{ lookS = await gum({video: vid, audio: false}); lookAt = Date.now(); }
+        catch(x){ toast('The camera didn’t start, so your coach can talk to you but not see you.'); if(!mic) try{ lookS = await gum({audio: MIC}); lookAt = Date.now(); }catch(y){} }
+      }
     }
+    if(!mic && lookS && lookS.getAudioTracks().length) mic = new MediaStream(lookS.getAudioTracks());
+    if(mic){ sending = true; applyMic(); sentAt = 0; }   // Yes turns the mic on; Mute is one tap away
     if(ROLE === 'remote'){ setCam(); if(lookS) fc({st: 'look', who: names(), nm: ''}); }
     pub('allow', {c: a.f, ok: 1}); paint();
   }
   function lookOff(){
     if(!lookS) return;
     lookS.getTracks().forEach(t => { try{ t.stop(); }catch(e){} }); lookS = null;
+    if(mic && mic.getAudioTracks().some(t => t.readyState === 'ended')){ mic = null; if(sending){ sending = false; pub('talk', {t: 0, m: 1}); } }
     if(ROLE === 'remote'){ camT = formS ? formS.getVideoTracks()[0] || null : null; if(fcNow && fcNow.st === 'look') fc({st: 'off', who: '', nm: ''}); }
   }
 
@@ -4768,7 +4797,11 @@ const Coach = (() => {
     } else if((m.r === 'r' || m.r === 's') && m.y === 'allow' && typeof m.c === 'string'){   // someone else here answered
       if(m.ok) allow.set(m.c, Date.now() + 4 * 3600000); else nope.set(m.c, Date.now() + 600000);
       if(ask && ask.f === m.c){ ask = null; paintAsk(); }
-    } else if(m.r === 'r' && m.y === 'talk' && ROLE === 'screen'){ hearYou = m.t ? Date.now() + 4000 : 0; paint(); }
+    } else if((m.r === 'r' || m.r === 's') && m.y === 'talk'){   // the other device's mic: on or off, and that it has one
+      const t = Date.now();
+      if(m.r === 'r'){ hearYou = m.t ? t + 4000 : 0; if(m.m) micR = t + 5000; } else hearScr = m.t ? t + 4000 : 0;
+      paint();
+    } else if((m.r === 'r' || m.r === 's') && m.y === 'mic' && cc){ if(!m.on) setMic(false); else if(mic) setMic(true); }
   }
 
   // The coach's view of their form check: what the camera is doing, and the last score with its tips.
@@ -4810,14 +4843,14 @@ const Coach = (() => {
     }
     const box = $i('cc-me'); box.dataset.on = on ? '1' : '0';
     let sc = null, hn = '';
-    peers.forEach(p => { if(p.r === 's'){ if(!sc || live(p.pc)) sc = p; } else if(p.hear > now) hn = p.nm || 'They'; });
+    peers.forEach(p => { if(p.r === 's'){ if(!sc || live(p.pc)) sc = p; } if(p.hear > now) hn = p.nm || 'They'; });   // a phone, or a big screen that is its own phone
     if(sc && live(sc.pc)) okAt = Date.now();
     setT($i('cc-st'), sc && live(sc.pc) ? 'On their big screen' : sc && Date.now() - Math.max(onAt, okAt) > 15000 ? (relayGot ? 'Still connecting… the relay is on. Try going off and on screen.' : 'Can’t get through from here. Add a video relay on your board, under Video calls.') : sc ? 'Connecting to their big screen…' : 'Waiting for their big screen…');
     const pl = Array.from(peers.values());
     setT($i('cc-dbg'), !on ? 'v' + CALLV : 'v' + CALLV + ' · remote asked ' + jr + (lastErr ? ' · error ' + lastErr : '') + (pl.some(p => p.r === 'r') ? '' : ' · no call from their remote')
       + pl.map(p => ' | ' + (p.r === 's' ? 'screen' : 'remote') + ' v' + (p.v || '?') + (p.v !== CALLV ? ' RELOAD IT' : '') + ': offer ' + (p.sent ? 'sent' : 'not sent') + ', answer ' + (p.ans ? 'got' : 'waiting')
         + ', ice ' + p.pc.iceConnectionState + ', me ' + cands(p.pc.localDescription) + ', them ' + cands(p.pc.remoteDescription) + (p.err ? ', error ' + p.err : '')).join(''));
-    box.dataset.hear = hn ? '1' : '0'; $i('cc-hear').hidden = !hn; setT($i('cc-hear'), hn ? hn + ' · talking' : '');
+    box.dataset.hear = hn ? '1' : '0'; $i('cc-hear').hidden = !hn; setT($i('cc-hear'), hn ? hn + ' · mic on' : '');
     // their Film form camera, while it's on
     const fcOn = !!(fcSeen && fcSeen.st !== 'off' && now - fcSeen.at < 15000), src = fcOn && peers.get(fcSeen.f), tv = $i('cc-them');
     let vs = (src && src.vs) || null, scv = false;
@@ -4849,8 +4882,9 @@ const Coach = (() => {
     setT($i('cw-who'), cc.nm);
     if(live(cc.pc)) cc.ok = Date.now();
     const stuck = ROLE === 'screen' && !live(cc.pc) && Date.now() - (cc.ok || cc.made || Date.now()) > 15000;   // a black picture: the video can't get through
-    setT($i('cw-say'), stuck ? (cfg.relay || cc.rl ? 'Connecting through the relay…' : 'Video can’t get through this network. Ask your coach to add a video relay on their board.') : !live(cc.pc) ? 'Connecting…' : cc.talk ? 'Talking' : hearYou > Date.now() ? 'Listening to you' : 'Hold Talk to answer');
+    setT($i('cw-say'), stuck ? (cfg.relay || cc.rl ? 'Connecting through the relay…' : 'Video can’t get through this network. Ask your coach to add a video relay on their board.') : !live(cc.pc) ? 'Connecting…' : cc.talk ? 'Talking' : sending || hearYou > Date.now() ? 'Hears you' : 'You’re muted');
     pip.dataset.talk = cc.talk ? '1' : '0'; $i('cw-snd').hidden = !v.muted;
+    { const on = sending || hearYou > Date.now(), mb = $i('cw-mic'); mb.dataset.on = on ? '1' : '0'; mb.setAttribute('aria-pressed', String(on)); setT(mb, on ? 'Mic on' : 'Muted'); }
   }
   function paintBar(){
     const bar = $i('cw-bar'), show = !!cc;
@@ -4861,8 +4895,9 @@ const Coach = (() => {
     setT($i('cw-dbg'), ['v' + CALLV + (cc.v !== CALLV ? ' (coach v' + (cc.v || '?') + ')' : ''), 'mic ' + (mic ? 'on' : 'off'), 'cam ' + (camT ? 'on' : 'off'), 'asked ' + dbg.j, 'offers ' + dbg.o, 'answered ' + dbg.a,
       pc ? 'ice ' + pc.iceConnectionState + ', ' + cst(pc) : 'no call', pc ? 'me ' + cands(pc.localDescription) + ', coach ' + cands(pc.remoteDescription) : '', dbg.err ? 'error ' + dbg.err : ''].filter(Boolean).join(' · '));
     if(cc.v !== CALLV){ setT($i('cw-say2'), cc.v < CALLV ? 'Ask your coach to reload their page' : 'Reload this page'); return; }
-    setT($i('cw-say2'), cc.talk ? 'Talking to you' : !mic || live(cc.pc) ? (sending ? 'Hearing you' : 'Hold Talk to answer') : gone(cc.pc) ? 'Can’t connect. Trying again…' : 'Connecting…');
-    const b = $i('cw-talk'); b.dataset.on = sending ? '1' : '0'; setT(b, sending ? 'Talking…' : 'Hold to talk');
+    const scrOn = hearScr > Date.now(), micOn = sending || scrOn;
+    setT($i('cw-say2'), mic && !live(cc.pc) ? (cc.pc && gone(cc.pc) ? 'Can’t connect. Trying again…' : 'Connecting…') : cc.talk ? 'Talking to you' : sending ? 'Hears you · tap to mute' : scrOn ? 'Hears you through the big screen' : 'Muted · tap to talk');
+    const b = $i('cw-talk'); b.dataset.on = micOn ? '1' : '0'; b.setAttribute('aria-pressed', String(micOn)); setT(b, micOn ? 'Mic on' : 'Muted');
   }
 
   /* ---- wiring ---- */
@@ -4891,12 +4926,12 @@ const Coach = (() => {
     const v = $i('cw-v'), pip = $i('cw-pip');
     const fit = () => { if(v.videoWidth && v.videoHeight) pip.style.setProperty('--ar', Math.max(.5, Math.min(1.8, v.videoWidth / v.videoHeight)).toFixed(3)); };
     v.addEventListener('loadedmetadata', fit); v.addEventListener('resize', fit);
+    $i('cw-mic').addEventListener('click', e => { e.stopPropagation(); micTap(); });
     const unmute = () => { if(v.srcObject && v.muted){ v.muted = false; v.play().catch(() => { v.muted = true; }); paint(); } };
     window.addEventListener('pointerdown', unmute, true); window.addEventListener('keydown', unmute, true);
   } else {
-    hold($i('cw-talk'), say);
+    $i('cw-talk').addEventListener('click', () => { micTap(); });
     $i('cw-end').addEventListener('click', () => { if(!cc) return; buzz(); pub('stop', {to: cc.id}); end(); });
-    window.addEventListener('blur', () => say(false));
   }
   window.addEventListener('pagehide', () => { if(COACH){ if(on) pub('bye'); } else if(cc) pub('gone', {to: cc.id}); });
   setInterval(() => {
@@ -4906,8 +4941,9 @@ const Coach = (() => {
       if(askSt === 'ask'){ if(t - askAt > 60000){ askSt = 'none'; paint(); } else if(t - askLast >= 4000) askNow(); } }
     else if(cc && t - cc.at > 8000) end();   // the coach's page went quiet
     if(!COACH){ paintAsk(); if(lookS && !cc && t - lookAt > 45000) lookOff(); }   // said Yes, but the coach never came
-    if(cc && cc.talk && ROLE === 'screen') Music.duck(2);
-    if(sending && t - sentAt >= 1500){ sentAt = t; pub('talk', {t: 1}); }
+    if(cc && ROLE === 'screen' && (cc.talk || sending || hearYou > t)) Music.duck(2);   // music down while anyone talks
+    if(mic && cc && t - sentAt >= 1500){ sentAt = t; pub('talk', {t: sending ? 1 : 0, m: 1}); }
+    applyMic();
     if(fcNow && fcNow.st !== 'off' && t - fcAt >= 4000){ fcAt = t; pub('fc', {st: fcNow.st, who: fcNow.who, nm: fcNow.nm}); }
     paint();
   }, 1000);
