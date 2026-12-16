@@ -650,7 +650,7 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
     <p class="note" id="hear-note" role="status"></p>
     <div class="set"><label for="nm-1">Your names</label><div class="pair names"><input id="nm-1" autocomplete="off" maxlength="14" aria-label="First name" placeholder="Player 1"><input id="nm-2" autocomplete="off" maxlength="14" aria-label="Second name" placeholder="Player 2"><button id="nm-save">Save</button></div></div>
     <div class="set"><label for="relay-in">Coach video relay</label><div class="pair"><input id="relay-in" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="Paste the Metered TURN address" aria-label="Coach video relay address"><button id="relay-save">Save</button></div></div>
-    <p class="note" id="relay-note">Lets a coach’s video get through any network (phone data, guest Wi-Fi). Free at metered.ca: sign up, open TURN Server, copy the credentials address and paste it here.</p>
+    <p class="note" id="relay-note">Usually not needed: when your coach has a video relay on their board, it comes with each call. Otherwise this lets a coach’s video get through any network (phone data, guest Wi-Fi). Free at metered.ca: sign up, open TURN Server, copy the credentials address and paste it here.</p>
     <div class="set"><label for="pair-code">Pairing code</label><div class="pair"><input id="pair-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24"><button id="pair-save">Save</button></div></div>
     <div class="set" id="set-qr" hidden><span>Scan to add a remote</span><div class="pr-qr sm" id="set-qr-el"></div></div>
     <div class="set"><span>Invite a coach</span><div class="pair"><button id="coach-share">Share coach link</button></div></div>
@@ -4481,8 +4481,13 @@ const Coach = (() => {
       && [].concat(x.urls).every(u => typeof u === 'string' && /^(stun|turns?):[^\s]{3,120}$/.test(u))
       && (x.username == null || (typeof x.username === 'string' && x.username.length < 300)) && (x.credential == null || (typeof x.credential === 'string' && x.credential.length < 300)))
     .slice(0, 8).map(x => { const o = {urls: x.urls}; if(x.username != null) o.username = x.username; if(x.credential != null) o.credential = x.credential; return o; });
+  // saved on the coach board, under Video calls: read straight from storage, since a coach's page keeps nothing of its own
+  // It is either the Metered credentials address (fetched here) or the relay's servers themselves ({ice: [...]}).
+  const coachRelay = () => { try{ const v = JSON.parse(localStorage.getItem('pw.coachRelay') || '""'); return v && typeof v === 'object' ? {ice: okIce(v.ice)} : relayUrl(v) || ''; }catch(e){ return ''; } };
   function relayList(){
-    const url = COACH ? '' : cfg.relay || '';
+    const cr = COACH ? coachRelay() : '';
+    if(cr && cr.ice){ relay = {at: cr.ice.length ? Date.now() : 0, url: '', list: cr.ice, job: null}; return Promise.resolve(cr.ice); }
+    const url = COACH ? cr : cfg.relay || '';
     if(!url || typeof fetch !== 'function') return Promise.resolve([]);
     if(relay.url === url && relay.list.length && Date.now() - relay.at < 1200000) return Promise.resolve(relay.list);
     if(relay.job && relay.url === url) return relay.job;
@@ -4493,6 +4498,7 @@ const Coach = (() => {
   }
   const relayReset = () => { relay = {at: 0, url: '', list: [], job: null}; };
   const relayCheck = () => { relayReset(); return relayList().then(l => l.length); };
+  if(COACH) relayList();   // fetched ahead, so the first call already has it
   const join = x => relayList().then(ice => { pub('join', Object.assign({to: cc && cc.id, v: CALLV}, x, ice.length ? {ice} : {})); });
   const $i = id => document.getElementById(id);
   const nm = x => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
@@ -4572,8 +4578,9 @@ const Coach = (() => {
     const old = peers.get(m.f);
     if(old && !m.fresh && !gone(old.pc) && (live(old.pc) || Date.now() - old.mk < 12000)) return;   // already on its way
     if(old) drop(old);
-    const given = okIce(m.ice); if(given.length) relayGot = Date.now();
-    const pc = new RTCPeerConnection({iceServers: ICE.concat(given)}), p = {pc, r: m.r === 's' ? 's' : 'r', v: Number(m.v) || 0, sent: false, ans: false, err: '', nm: nm(m.nm), mk: Date.now(), k: Math.random().toString(36).slice(2, 8), hear: 0, el: null};
+    const mine = COACH && relay.at ? relay.list : [], given = okIce(m.ice).filter(x => !mine.some(y => JSON.stringify(y) === JSON.stringify(x)));
+    if(COACH) relayList(); if(given.length || mine.length) relayGot = Date.now();
+    const pc = new RTCPeerConnection({iceServers: ICE.concat(mine, given)}), p = {pc, r: m.r === 's' ? 's' : 'r', v: Number(m.v) || 0, sent: false, ans: false, err: '', nm: nm(m.nm), mk: Date.now(), k: Math.random().toString(36).slice(2, 8), hear: 0, el: null};
     peers.set(m.f, p);
     pc.onconnectionstatechange = () => { if(pc.connectionState === 'failed' && peers.get(m.f) === p){ drop(p); peers.delete(m.f); } paint(); };
     if(p.r === 's'){ media.getTracks().forEach(t => pc.addTrack(t, media));
@@ -4593,7 +4600,7 @@ const Coach = (() => {
     try{
       await pc.setLocalDescription(await pc.createOffer());
       await iceDone(pc);
-      if(peers.get(m.f) === p){ pub('sdp', {to: m.f, k: p.k, d: desc(pc)}); p.sent = true; }
+      if(peers.get(m.f) === p){ pub('sdp', Object.assign({to: m.f, k: p.k, d: desc(pc)}, mine.length ? {ice: mine} : {})); p.sent = true; }
     }catch(e){ lastErr = errTxt(e); if(peers.get(m.f) === p){ drop(p); peers.delete(m.f); } }
     paint();
   }
@@ -4626,7 +4633,8 @@ const Coach = (() => {
   async function onOffer(m){
     if(!cc || m.f !== cc.id) return;
     dbg.o++; const me = cc; shut(me.pc); me.pc = null;
-    const extra = await relayList(); if(cc !== me || me.pc) return;   // a newer offer got here while the relay answered
+    const theirs = okIce(m.ice); me.rl = theirs.length > 0;   // the coach's relay, sent with the offer
+    const extra = (await relayList()).concat(theirs); if(cc !== me || me.pc) return;   // a newer offer got here while the relay answered
     const pc = new RTCPeerConnection({iceServers: ICE.concat(extra)}); me.pc = pc; me.mk = Date.now();
     pc.onconnectionstatechange = () => paint();
     if(ROLE === 'screen') pc.ontrack = e => attach(e.streams[0] || new MediaStream([e.track]));
@@ -4804,7 +4812,7 @@ const Coach = (() => {
     let sc = null, hn = '';
     peers.forEach(p => { if(p.r === 's'){ if(!sc || live(p.pc)) sc = p; } else if(p.hear > now) hn = p.nm || 'They'; });
     if(sc && live(sc.pc)) okAt = Date.now();
-    setT($i('cc-st'), sc && live(sc.pc) ? 'On their big screen' : sc && Date.now() - Math.max(onAt, okAt) > 15000 ? (relayGot ? 'Still connecting… the relay is on. Try going off and on screen.' : 'Can’t get through from here. Join their Wi-Fi, or ask them to add the video relay in Settings.') : sc ? 'Connecting to their big screen…' : 'Waiting for their big screen…');
+    setT($i('cc-st'), sc && live(sc.pc) ? 'On their big screen' : sc && Date.now() - Math.max(onAt, okAt) > 15000 ? (relayGot ? 'Still connecting… the relay is on. Try going off and on screen.' : 'Can’t get through from here. Add a video relay on your board, under Video calls.') : sc ? 'Connecting to their big screen…' : 'Waiting for their big screen…');
     const pl = Array.from(peers.values());
     setT($i('cc-dbg'), !on ? 'v' + CALLV : 'v' + CALLV + ' · remote asked ' + jr + (lastErr ? ' · error ' + lastErr : '') + (pl.some(p => p.r === 'r') ? '' : ' · no call from their remote')
       + pl.map(p => ' | ' + (p.r === 's' ? 'screen' : 'remote') + ' v' + (p.v || '?') + (p.v !== CALLV ? ' RELOAD IT' : '') + ': offer ' + (p.sent ? 'sent' : 'not sent') + ', answer ' + (p.ans ? 'got' : 'waiting')
@@ -4841,7 +4849,7 @@ const Coach = (() => {
     setT($i('cw-who'), cc.nm);
     if(live(cc.pc)) cc.ok = Date.now();
     const stuck = ROLE === 'screen' && !live(cc.pc) && Date.now() - (cc.ok || cc.made || Date.now()) > 15000;   // a black picture: the video can't get through
-    setT($i('cw-say'), stuck ? (cfg.relay ? 'Connecting through the relay…' : 'Video can’t get through this network. Add the video relay in Settings.') : !live(cc.pc) ? 'Connecting…' : cc.talk ? 'Talking' : hearYou > Date.now() ? 'Listening to you' : 'Hold Talk to answer');
+    setT($i('cw-say'), stuck ? (cfg.relay || cc.rl ? 'Connecting through the relay…' : 'Video can’t get through this network. Ask your coach to add a video relay on their board.') : !live(cc.pc) ? 'Connecting…' : cc.talk ? 'Talking' : hearYou > Date.now() ? 'Listening to you' : 'Hold Talk to answer');
     pip.dataset.talk = cc.talk ? '1' : '0'; $i('cw-snd').hidden = !v.muted;
   }
   function paintBar(){

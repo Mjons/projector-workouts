@@ -98,9 +98,10 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 #mv-img{width:100%;max-height:62dvh;object-fit:contain;border-radius:12px;background:#000}
 #mv-meta{margin:0;font:700 1rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--amber)} #mv-note{margin:0;font-size:1.02rem}
 .mv-box small{color:var(--muted);text-align:center}
-#keep,#take{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
+#keep,#take,#vr{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
 #take{border:1px solid var(--amber)}
-#keep p,#take p{margin:0;color:var(--muted);font-size:.9rem} #keep .row,#take .row{display:flex;gap:8px;flex-wrap:wrap}
+#keep p,#take p,#vr p{margin:0;color:var(--muted);font-size:.9rem} #keep .row,#take .row,#vr .row{display:flex;gap:8px;flex-wrap:wrap}
+#vr textarea{flex:1;min-width:12em;min-height:44px;padding:10px 12px;border-radius:12px;background:var(--ink);border:1px solid var(--line);color:inherit;font:inherit;resize:vertical} #vr-st[data-ok="1"]{color:var(--ok)} #vr-st[data-ok="0"]{color:var(--amber)}
 #keep-ios{color:var(--amber)!important}
 #hand-box{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;background:var(--raise);border-radius:14px;padding:10px}
 #hand-qr{width:min(44vw,200px);aspect-ratio:1;background:#fff;border-radius:10px;overflow:hidden} #hand-qr svg{display:block;width:100%;height:100%}
@@ -167,6 +168,13 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     <b>Add a client</b>
     <div class="row"><input id="add-link" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Their coach link or pairing code"><input id="add-name" maxlength="30" placeholder="Name (optional)"><button id="add-go" class="pri">Add</button></div>
     <p>Their names show up by themselves once their app is open.</p>
+  </section>
+  <section id="vr" aria-label="Video calls">
+    <b>Video calls</b>
+    <p>Your clients train somewhere else, so look-in video often can’t come straight to you (phone data, many home routers). A relay carries it. Set it up once here; your clients set nothing.</p>
+    <p>Free to start at metered.ca: make an account, open TURN Server, and paste what it shows here: the whole iceServers snippet, or the username and password with a space between, or the credentials address.</p>
+    <div class="row"><textarea id="vr-in" rows="2" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="4000" placeholder="Paste from Metered: the iceServers snippet, or username and password" aria-label="Video relay details"></textarea><button id="vr-save">Save</button></div>
+    <p id="vr-st"></p>
   </section>
   <section id="keep" aria-label="Keep this board safe">
     <b>Keep this board safe</b>
@@ -678,7 +686,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 
   /* ---- keeping the board: move it to another phone, or save it to a file. Both are locked: a move with a key that is only in the QR code plus a
      6-digit code typed on the new phone, a backup with a password. The relay only ever sees the locked copy. ---- */
-  const KEEP = ['pw.coachProf', 'pw.clients', 'pw.coachWk', 'pw.coachHist', 'pw.coachName'];
+  const KEEP = ['pw.coachProf', 'pw.clients', 'pw.coachWk', 'pw.coachHist', 'pw.coachName', 'pw.coachRelay'];
   function bundle(){
     const k = {}; KEEP.forEach(n => { try{ const v = localStorage.getItem(n); if(v != null) k[n] = v; }catch(e){} });
     return {v: 1, t: 'board', at: Date.now(), keys: k};
@@ -907,6 +915,49 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   /* ---- wiring ---- */
   $('me').value = (() => { try{ return localStorage.getItem('pw.coachName') || ''; }catch(e){ return ''; } })();
   $('me').addEventListener('change', e => { try{ localStorage.setItem('pw.coachName', e.target.value.replace(/\s+/g, ' ').trim().slice(0, 40)); }catch(x){} toast('Saved. Their screens show you by this name.'); });
+  // Video relay (TURN): the board's call page uses it, and hands it to the client's phones with each call. Kept either as Metered's
+  // credentials address (fetched at call time) or as the servers themselves, read from Metered's snippet or a username and password.
+  const relayUrl = v => { v = String(v || '').trim(); if(!v) return '';
+    const m = /^https:\/\/([a-z0-9-]{2,40})\.metered\.live\/api\/v1\/turn\/credentials\?apiKey=([A-Za-z0-9_-]{8,80})$/.exec(v) || /^([a-z0-9-]{2,40})(?:\.metered\.live)?[\s,:]+([A-Za-z0-9_-]{8,80})$/.exec(v);
+    return m ? 'https://' + m[1] + '.metered.live/api/v1/turn/credentials?apiKey=' + m[2] : null; };
+  const META = 'global.relay.metered.ca';
+  function relayParse(raw){
+    const v = String(raw || '').trim(); if(!v) return '';
+    const u = /^[0-9a-f]{20,}[\s,]/i.test(v) ? null : relayUrl(v); if(u) return u;   // a Metered username is 24 hex characters; an app name isn't
+    let user = (/username["']?\s*[:=]\s*["']([^"'\s]{4,200})["']/.exec(v) || [])[1], pass = (/credential["']?\s*[:=]\s*["']([^"'\s]{4,200})["']/.exec(v) || [])[1];
+    let urls = Array.from(new Set(v.match(/\b(?:stun|turns?):[A-Za-z0-9.-]+(?::\d{1,5})?(?:\?transport=(?:udp|tcp))?/g) || []));
+    if(!user || !pass){ const m = /^([A-Za-z0-9_.@+-]{4,200})[\s,]+([^\s,]{4,200})$/.exec(v); if(m){ user = m[1]; pass = m[2]; } }
+    if(!user || !pass) return null;
+    if(!urls.some(x => /^turns?:/.test(x))) urls = ['stun:stun.relay.metered.ca:80', 'turn:' + META + ':80', 'turn:' + META + ':80?transport=tcp', 'turn:' + META + ':443', 'turns:' + META + ':443?transport=tcp'];
+    return {ice: urls.slice(0, 8).map(x => /^stun:/.test(x) ? {urls: x} : {urls: x, username: user, credential: pass})};
+  }
+  const vrNow = () => { const v = LS.get('pw.coachRelay', ''); return v && typeof v === 'object' && Array.isArray(v.ice) ? v : relayUrl(v) || ''; };
+  const vrMask = r => !r ? '' : typeof r === 'string' ? r.replace(/apiKey=(.{4}).*/, 'apiKey=$1…') : 'Relay ' + String((r.ice.find(x => x.username) || {}).username || '').slice(0, 4) + '… (saved)';
+  const vrSay = (t, ok) => { const s = $('vr-st'); setT(s, t); if(ok == null) delete s.dataset.ok; else s.dataset.ok = ok ? '1' : '0'; };
+  async function vrRoutes(r){   // ways through the relay this phone can open right now
+    let ice = r && r.ice;
+    if(typeof r === 'string'){ const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000), x = await fetch(r, {cache: 'no-store', signal: ctl.signal}); clearTimeout(t); ice = x.ok ? await x.json() : []; }
+    ice = (Array.isArray(ice) ? ice : []).filter(x => x && [].concat(x.urls || []).some(u => /^turns?:/.test(String(u))));
+    if(!ice.length || typeof RTCPeerConnection !== 'function') return 0;
+    const pc = new RTCPeerConnection({iceServers: ice, iceTransportPolicy: 'relay'}); let n = 0;
+    try{ pc.createDataChannel('t');
+      const done = new Promise(res => { const t = setTimeout(res, 8000); pc.onicecandidate = e => { if(!e.candidate){ clearTimeout(t); res(); } else if(/ typ relay /.test(e.candidate.candidate)) n++; }; });
+      await pc.setLocalDescription(await pc.createOffer()); await done;
+    } finally { pc.close(); }
+    return n;
+  }
+  async function vrTest(r){
+    if(!r){ vrSay('No relay yet: look-in video works only where it can get through directly.', null); return; }
+    vrSay('Checking the relay…', null); let n = 0; try{ n = await vrRoutes(r); }catch(e){}
+    vrSay(n ? 'Relay works: ' + n + (n === 1 ? ' route' : ' routes') + ' through it. Look-in video goes through it when it can’t get through directly.' : 'Saved, but the relay didn’t answer. Check what you pasted, and that this phone is online.', !!n);
+  }
+  $('vr-in').value = vrMask(vrNow()); vrSay(vrNow() ? 'Relay on. Tap Save to check it.' : 'No relay yet: look-in video works only where it can get through directly.', vrNow() ? true : null);
+  $('vr-save').addEventListener('click', () => {
+    const raw = $('vr-in').value.trim();
+    if(raw.includes('…') && vrNow()){ vrTest(vrNow()); return; }   // the saved one, shown shortened: just check it again
+    const r = relayParse(raw); if(r === null){ toast('That isn’t a relay. Paste Metered’s snippet, the username and password, or the credentials address.'); return; }
+    LS.set('pw.coachRelay', r); $('vr-in').value = vrMask(r); toast(r ? 'Relay saved.' : 'Relay removed.'); vrTest(r);
+  });
   $('busy').setAttribute('aria-pressed', String(busyOn));
   $('busy').addEventListener('click', () => { busyOn = !busyOn; LS.set('pw.coachBusy', busyOn); $('busy').setAttribute('aria-pressed', String(busyOn)); paint();
     toast(busyOn ? 'Busy: the Ask to look in buttons are hidden. You still see who’s working out.' : 'Ask to look in is back on the cards.'); });
