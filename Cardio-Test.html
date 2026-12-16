@@ -559,7 +559,7 @@ const CARDIO = (() => {
     };
     k.again = () => {
       if(k.timer || k.busy || k.gone || !k.dev) return;
-      if(k.tries >= WAIT.length){ k.tries = 0; k.status = ''; log(name + ': gave up reconnecting. Tap its Connect button to try again.'); note(name + ' did not come back. Wake it up, then tap its Connect button.'); return; }
+      if(k.tries >= WAIT.length){ k.tries = 0; k.status = ''; log(name + ': gave up reconnecting. Tap its Connect button to try again.'); if(!AUTO) note(name + ' did not come back. Wake it up, then tap its Connect button.'); return; }
       const sec = WAIT[k.tries++]; k.status = 'reconnecting'; log(name + ': trying again in ' + sec + ' s (' + k.tries + ' of ' + WAIT.length + ')');
       k.timer = setTimeout(() => { k.timer = 0; if(k.dev.gatt.connected && isOn()){ k.tries = 0; k.status = ''; return; }   /* a slow attempt got there in the meantime */
         k.open().then(ok => { if(ok) keepAwake(); }).catch(e => { log(name + ' reconnect failed: ' + e.message); k.again(); }); }, sec * 1000);
@@ -580,7 +580,7 @@ const CARDIO = (() => {
       const dev = await navigator.bluetooth.requestDevice(opts);
       if(k.busy) return;
       if(k.dev && dev.id === k.dev.id && dev.gatt.connected && healthy()){ log(label + ': already connected'); brief(label + ' is already connected.'); return; }
-      named(dev); k.take(dev);
+      named(dev); k.take(dev); remember(k === rowK ? 'row' : 'bike', dev);
       await k.open(); keepAwake(); note('');
     }catch(e){
       log(label + ' connect failed: ' + e.message);
@@ -624,6 +624,37 @@ const CARDIO = (() => {
   const rowK = keeper('Rower', rowLink, () => { state.row.on = false; }, () => state.row.on);
   const connectRower = () => connect(rowK, 'Rower', {filters: [{services: [BLE.PM.disc]}, {namePrefix: 'PM5'}], optionalServices: [BLE.PM.info, BLE.PM.ctl, BLE.PM.row]}, () => state.row.on && performance.now() - state.row.live.at < 6000, dev => { state.row.name = dev.name || 'PM5'; });
   /* leaving the page (back to workouts, a reload, closing the tab): hang up first, so nothing is left half-connected */
+  /* ---- connecting by themselves ----
+     Chrome can hand back the machines this page was allowed to use before, and say when one wakes up and starts broadcasting
+     (pedalling wakes the bike sensor; the PM5 broadcasts while it's awake). Today that needs two settings in chrome://flags on the
+     projector phone. With them on, the machines connect without a tap, on every visit; without them, the buttons work as before. */
+  const AUTO = !!(navigator.bluetooth && typeof navigator.bluetooth.getDevices === 'function');
+  const REM = (() => { try{ return JSON.parse(localStorage.getItem('cardio.bt') || '{}') || {}; }catch(e){ return {}; } })();
+  function remember(lane, dev){ REM[lane] = dev.id; try{ localStorage.setItem('cardio.bt', JSON.stringify(REM)); }catch(e){} }
+  const lastTry = {bike: 0, row: 0};
+  function autoOpen(lane, why){
+    const k = lane === 'row' ? rowK : bikeK, now = Date.now();
+    if(!k.dev || k.gone || k.busy || k.timer || (k.dev.gatt.connected && state[lane].on) || now - lastTry[lane] < 8000) return;
+    lastTry[lane] = now; k.tries = 0; log((lane === 'row' ? 'Rower' : 'Bike') + ': ' + why + ', connecting by itself');
+    k.open().then(ok => { if(ok){ keepAwake(); note(''); } }).catch(e => { lastTry[lane] = Date.now() - 6000; log((lane === 'row' ? 'Rower' : 'Bike') + ' auto-connect: ' + e.message); });   /* asleep: the next broadcast may try again in 2 s */
+  }
+  async function autoConnect(){
+    if(!AUTO) return;
+    let devs = []; try{ devs = await navigator.bluetooth.getDevices(); }catch(e){ log('Auto-connect unavailable: ' + e.message); return; }
+    log('Auto-connect: ' + devs.length + ' machine' + (devs.length === 1 ? '' : 's') + ' remembered' + (devs.length ? ' (' + devs.map(d => d.name || '?').join(', ') + ')' : ''));
+    for(const dev of devs){
+      const lane = dev.id === REM.row ? 'row' : dev.id === REM.bike ? 'bike' : /^PM5/i.test(dev.name || '') ? 'row' : 'bike', k = lane === 'row' ? rowK : bikeK;
+      if(k.dev && k.dev !== dev && k.dev.id !== REM[lane] && dev.id !== REM[lane]) continue;   /* two sensors remembered: the one last picked wins */
+      if(!k.dev || k.dev.id !== dev.id){ (lane === 'row' ? state.row : state.bike).name = dev.name || (lane === 'row' ? 'PM5' : 'sensor'); k.take(dev); }
+      if(typeof dev.watchAdvertisements === 'function' && !dev.__watch){
+        dev.__watch = true;
+        dev.addEventListener('advertisementreceived', () => autoOpen(lane, 'woke up'));
+        dev.watchAdvertisements().catch(e => { dev.__watch = false; log('Watching ' + (dev.name || lane) + ': ' + e.message); });
+      }
+      autoOpen(lane, 'remembered');   /* it may already be awake */
+    }
+  }
+  /* after a drop and the retries giving up, a machine that wakes again still comes back by itself */
   const dropLinks = () => { for(const k of [bikeK, rowK]){ k.gone = true; k.stop(); k.hangUp(); } };
   addEventListener('pagehide', dropLinks);
   addEventListener('pageshow', e => { if(e.persisted) bikeK.gone = rowK.gone = false; });
@@ -794,7 +825,7 @@ const CARDIO = (() => {
     if(L.who === 'ai') return setChip(id, 'ai', 'AI rival · ' + state.rival);
     if(L.who === 'demo') return setChip(id, 'wait', 'demo data');
     if(L.on) return setChip(id, 'on', 'connected');
-    setChip(id, k.status ? 'wait' : 'off', k.status || 'not connected');
+    setChip(id, k.status ? 'wait' : 'off', k.status || (AUTO && k.dev ? 'waiting for it to wake' : 'not connected'));
   }
   function tick(){
     const now = performance.now(), B = state.bike, R = state.row, dt = 0.1;
@@ -1046,6 +1077,8 @@ const CARDIO = (() => {
   /* the projector stays awake from the start; if the workout screen was full screen, the first touch here makes this one full screen too */
   keepAwake();
   try{ if(sessionStorage.getItem('pw.fs') === '1') document.addEventListener('pointerdown', () => { if(document.fullscreenElement) return; const el = document.documentElement; try{ const p = el.requestFullscreen && el.requestFullscreen({navigationUI: 'hide'}); if(p && p.then) p.then(() => { try{ const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(o && o.catch) o.catch(() => {}); }catch(e){} }).catch(() => {}); }catch(e){} }, {once: true, capture: true}); }catch(e){}
+  autoConnect(); addEventListener('pageshow', e => { if(e.persisted) autoConnect(); });
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) autoConnect(); });
   log('Page loaded. Bluetooth ' + (navigator.bluetooth ? 'available' : 'NOT available') + ' · secure page ' + window.isSecureContext + ' · ' + navigator.userAgent);
   if(!navigator.bluetooth){ note(noBt()); $('b-bike').disabled = true; $('b-row').disabled = true; }
   else note('Connect one or both machines. Close any other app that is linked to them first: a sensor talks to one device at a time.');
