@@ -97,6 +97,18 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 #mv-img{width:100%;max-height:62dvh;object-fit:contain;border-radius:12px;background:#000}
 #mv-meta{margin:0;font:700 1rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--amber)} #mv-note{margin:0;font-size:1.02rem}
 .mv-box small{color:var(--muted);text-align:center}
+#keep,#take{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
+#take{border:1px solid var(--amber)}
+#keep p,#take p{margin:0;color:var(--muted);font-size:.9rem} #keep .row,#take .row{display:flex;gap:8px;flex-wrap:wrap}
+#keep-ios{color:var(--amber)!important}
+#hand-box{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;background:var(--raise);border-radius:14px;padding:10px}
+#hand-qr{width:min(44vw,200px);aspect-ratio:1;background:#fff;border-radius:10px;overflow:hidden} #hand-qr svg{display:block;width:100%;height:100%}
+#hand-box > div{display:grid;gap:8px;min-width:0}
+#hand-code,#take-code{font:800 2.2rem/1 var(--display);letter-spacing:.22em;color:var(--amber);font-variant-numeric:tabular-nums}
+#take-code{width:7.5em;text-align:center;font-size:1.8rem;min-height:56px}
+#hand-url{font:500 .75rem/1.3 ui-monospace,Consolas,monospace;word-break:break-all;color:var(--muted)}
+@media (max-width:520px){#hand-box{grid-template-columns:1fr} #hand-qr{justify-self:center}}
+#bk-box{display:grid;gap:8px;background:var(--raise);border-radius:14px;padding:10px}
 .toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:#fffaf0;color:#1b2233;font:600 .95rem var(--body);box-shadow:0 6px 20px #0008;z-index:9;max-width:92vw;text-align:center}
 </style>
 </head>
@@ -107,6 +119,12 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     <div class="me"><input id="me" maxlength="20" placeholder="Your name" aria-label="Your name, as their screens show it"><button id="inv" class="pri">Invite clients</button><button id="wk-open">Workouts</button><button id="edit">Edit</button></div>
   </header>
   <p id="net" data-s="wait">Connecting…</p>
+  <section id="take" hidden aria-label="Move a board here">
+    <b>Move a coach board to this phone</b>
+    <p>Type the 6-digit code the other phone shows.</p>
+    <div class="row"><input id="take-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="The code"><button class="pri" id="take-go">Move here</button><button id="take-x">Cancel</button></div>
+    <p id="take-st"></p>
+  </section>
   <section id="inv-box" hidden aria-label="Invite clients">
     <b>Your invite link</b>
     <p class="lnk" id="inv-url"></p>
@@ -149,6 +167,19 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     <div class="row"><input id="add-link" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Their coach link or pairing code"><input id="add-name" maxlength="30" placeholder="Name (optional)"><button id="add-go" class="pri">Add</button></div>
     <p>Their names show up by themselves once their app is open.</p>
   </section>
+  <section id="keep" aria-label="Keep this board safe">
+    <b>Keep this board safe</b>
+    <p>Your clients, workouts, plans and history live on this phone only. Move them to a new phone, or keep a backup file.</p>
+    <p id="keep-ios" hidden>On iPhone and iPad: tap Share, then Add to Home Screen, and open the board from there. Otherwise Safari may clear it after a week without a visit.</p>
+    <div class="row"><button id="hand-go">Move to another phone</button><button id="bk-go">Save a backup</button><button id="bk-in">Restore a backup</button></div>
+    <input type="file" id="bk-file" accept=".json,application/json" hidden>
+    <div id="hand-box" hidden>
+      <div id="hand-qr" role="img" aria-label="QR code that opens this board on the new phone"></div>
+      <div><p>On the new phone, scan this code or open the link below. Then type this code there:</p><b id="hand-code"></b><p id="hand-url"></p>
+        <div class="row"><button id="hand-copy">Copy link</button><button id="hand-x">Stop</button><button id="hand-clr" hidden>Clear this phone</button></div><p id="hand-st"></p></div>
+    </div>
+    <div id="bk-box" hidden><p id="bk-h"></p><input type="password" id="bk-pw" autocomplete="new-password" placeholder="Backup password"><div class="row"><button class="pri" id="bk-ok">Save</button><button id="bk-x">Cancel</button></div></div>
+  </section>
 </main>
 <script>
 (() => {
@@ -183,7 +214,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   /* ---- live: every client's room on the relays, read-only. Nothing is sent to a room from here; going on screen happens in the call panel ---- */
   const urls = window.__BROKERS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
   const live = {};   // room -> {st, stAt, gone, data, cd, cdAt, here}
-  let conns = [];
+  let conns = []; const subs = new Set();   // moving the board: topics wanted on top of the clients'
   const L = room => live[room] || (live[room] = {st: null, stAt: 0, cd: null, cdAt: 0, here: 0, data: null});
   const topics = room => ['pwk1/' + room + '/state', 'pwk1/' + room + '/data', 'pwk1/' + room + '/cardio/state', 'pwk1/' + room + '/meal/#'];
   function watch(room){ conns.forEach(c => { if(c.connected) c.subscribe(topics(room), {qos: 0}); }); }
@@ -299,6 +330,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     HS[room] = m; saveHS();
   }
   function onMsg(topic, payload, pkt){
+    if(topic.startsWith('pwc1/mv/')){ onMove(topic, String(payload || '')); return; }
     if(topic.startsWith('pwc1/')){ onJoin(topic, String(payload || '')); return; }
     const mm = MT.exec(topic); if(mm){ if(clients.some(c => c.room === mm[1])) onMeal(mm[1], mm[2], mm[3] === 'm' || mm[3] === 'ok' ? mm[3] : 'c', Number(mm[4]), String(payload || '')); return; }
     const m0 = /^pwk1\/([a-z0-9-]+)\/(state|data|cardio\/state)$/.exec(topic); if(!m0 || !clients.some(c => c.room === m0[1])) return;
@@ -316,12 +348,12 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     if(typeof mqtt === 'undefined' || !mqtt.connect){ setTimeout(connect, 400); return; }
     conns = urls.map(u => { try{
       const c = mqtt.connect(u, {clientId: 'pwb' + Math.random().toString(36).slice(2, 10), keepalive: 25, reconnectPeriod: 3000, connectTimeout: 9000, clean: true});
-      c.on('connect', () => { const t = clients.flatMap(cl => topics(cl.room)); if(t.length) c.subscribe(t, {qos: 0}); if(prof) c.subscribe(inTopic(), {qos: 1}); });
+      c.on('connect', () => { const t = clients.flatMap(cl => topics(cl.room)); if(t.length) c.subscribe(t, {qos: 0}); if(prof) c.subscribe(inTopic(), {qos: 1}); if(subs.size) c.subscribe(Array.from(subs), {qos: 1}); });
       c.on('message', onMsg); c.on('error', () => {}); return c; }catch(e){ return null; } }).filter(Boolean);
   }
 
   /* ---- the coach's profile: a board id and a key pair, made on this phone. The invite link carries the id, the public key and the name;
-     a client's join note is locked with that key, so only this board opens it. The private key never leaves this phone. ---- */
+     a client's join note is locked with that key, so only this board opens it. The private key never leaves this phone, except locked inside a move or a backup. ---- */
   const b64u = u8 => { let s = ''; for(let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
   const cat = (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
@@ -640,6 +672,234 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   $('wk-open').addEventListener('click', openWk);
   $('wk-send-go').addEventListener('click', () => { sendWk().catch(e => toast('Couldn’t send: ' + e.message)); });
   $('wk-send-x').addEventListener('click', () => { $('wk-send').hidden = true; });
+
+  /* ---- keeping the board: move it to another phone, or save it to a file. Both are locked: a move with a key that is only in the QR code plus a
+     6-digit code typed on the new phone, a backup with a password. The relay only ever sees the locked copy. ---- */
+  const KEEP = ['pw.coachProf', 'pw.clients', 'pw.coachWk', 'pw.coachHist', 'pw.coachName'];
+  function bundle(){
+    const k = {}; KEEP.forEach(n => { try{ const v = localStorage.getItem(n); if(v != null) k[n] = v; }catch(e){} });
+    return {v: 1, t: 'board', at: Date.now(), keys: k};
+  }
+  function applyBundle(b){
+    if(!b || b.v !== 1 || b.t !== 'board' || !b.keys || typeof b.keys !== 'object') throw new Error('not a board');
+    KEEP.forEach(n => { try{ if(typeof b.keys[n] === 'string') localStorage.setItem(n, b.keys[n]); else localStorage.removeItem(n); }catch(e){} });
+  }
+  const hasBoard = () => !!prof || clients.length > 0;
+  const rndId = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+  const streamed = (u8, s) => new Response(new Blob([u8]).stream().pipeThrough(s)).arrayBuffer().then(b => new Uint8Array(b));
+  async function kdf(secret, salt, it){
+    const b = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: it, hash: 'SHA-256'}, b, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+  }
+  async function seal(obj, key){
+    let u = new TextEncoder().encode(JSON.stringify(obj)), z = 0;
+    if(typeof CompressionStream !== 'undefined'){ try{ u = await streamed(u, new CompressionStream('gzip')); z = 1; }catch(e){} }
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    return {v: 1, z, iv: b64u(iv), ct: b64u(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, u)))};
+  }
+  async function unseal(env, key){
+    let u = new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64u(env.iv)}, key, unb64u(env.ct)));
+    if(env.z) u = await streamed(u, new DecompressionStream('gzip'));
+    return JSON.parse(new TextDecoder().decode(u));
+  }
+  const moveKey = (code, key, id) => kdf(code + '.' + key, new TextEncoder().encode('pwc-move.' + id), 120000);
+  const listen = t => { subs.add(t); conns.forEach(c => { if(c.connected){ try{ c.subscribe(t, {qos: 1}); }catch(e){} } }); };
+  const unlisten = t => { subs.delete(t); conns.forEach(c => { try{ c.unsubscribe(t); }catch(e){} }); };
+  const unretainMv = t => pubAll(t, '', true);
+
+  // the old phone: a locked copy waits on the relay until the new phone says it has it, or for ten minutes
+  let hand = null;
+  async function handStart(){
+    if(!hasBoard()){ toast('Nothing to move yet: this board has no clients or invite link.'); return; }
+    handStop(true);
+    const id = rndId(12), key = b64u(crypto.getRandomValues(new Uint8Array(16))), n = crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000, code = String(n);
+    let b = bundle(); const env0 = await seal(b, await moveKey(code, key, id)); let pay = JSON.stringify(env0);
+    if(pay.length > 240000){ try{ const h = JSON.parse(b.keys['pw.coachHist'] || '{}'); Object.keys(h).forEach(r => { h[r] = (h[r] || []).slice(0, 40); }); b.keys['pw.coachHist'] = JSON.stringify(h); }catch(e){ delete b.keys['pw.coachHist']; }
+      pay = JSON.stringify(await seal(b, await moveKey(code, key, id))); }
+    const t = 'pwc1/mv/' + id, url = new URL('Coach.html', location.href); url.search = ''; url.hash = 'take=' + id + '.' + key;
+    hand = {id, t, pay, url: url.href, done: false, until: Date.now() + 10 * 60000};
+    hand.tick = setInterval(() => { if(!hand) return; if(Date.now() > hand.until){ handStop(); setT($('hand-st'), 'Stopped after ten minutes. Tap Move to another phone to try again.'); $('hand-box').hidden = false; return; } if(!hand.done) pubAll(t, pay, true); }, 4000);
+    listen(t + '/ok'); pubAll(t, pay, true);
+    const q = qrPath(hand.url), box = $('hand-qr');
+    if(q){ const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+      s.setAttribute('viewBox', '-4 -4 ' + (q.n + 8) + ' ' + (q.n + 8)); s.setAttribute('shape-rendering', 'crispEdges'); p.setAttribute('d', q.d); s.appendChild(p); box.replaceChildren(s); box.hidden = false; }
+    else box.hidden = true;
+    setT($('hand-code'), code.slice(0, 3) + ' ' + code.slice(3)); setT($('hand-url'), hand.url); setT($('hand-st'), 'Waiting for the new phone…');
+    $('hand-clr').hidden = true; $('hand-x').hidden = false; $('hand-box').hidden = false; $('hand-box').scrollIntoView({behavior: 'smooth', block: 'center'});
+  }
+  function handStop(quiet){
+    if(!hand) { if(!quiet) $('hand-box').hidden = true; return; }
+    clearInterval(hand.tick); unretainMv(hand.t); unlisten(hand.t + '/ok'); hand = null;
+    if(!quiet) $('hand-box').hidden = true;
+  }
+  // the new phone: the link brings the key, the person brings the code
+  let take = null;
+  function onMove(t, p){
+    if(hand && t === hand.t + '/ok' && p){
+      hand.done = true; clearInterval(hand.tick); unretainMv(hand.t); unretainMv(t); unlisten(t); hand = null;
+      setT($('hand-st'), 'Moved. The board is on the new phone now. This phone still has it too; tap Clear this phone if you’re done with it.');
+      $('hand-x').hidden = true; $('hand-clr').hidden = false; $('hand-qr').hidden = true; setT($('hand-code'), '✓'); toast('Your board is on the new phone.');
+      return;
+    }
+    if(take && t === take.t && p){ try{ take.env = JSON.parse(p); }catch(e){ return; } if(take.want) takeGo(); }
+  }
+  let takeArm = 0;
+  async function takeGo(){
+    if(!take) return;
+    const code = $('take-code').value.replace(/\D/g, '');
+    if(code.length !== 6){ setT($('take-st'), 'Type all six digits.'); return; }
+    if(!take.env){ take.want = true; setT($('take-st'), 'Looking for the other phone… keep its Move screen open.'); return; }
+    take.want = false;
+    let b = null; try{ b = await unseal(take.env, await moveKey(code, take.key, take.id)); }catch(e){ setT($('take-st'), 'That code doesn’t match. Check the code on the other phone.'); return; }
+    if(hasBoard() && Date.now() - takeArm > 5000){ takeArm = Date.now(); setT($('take-st'), 'This phone already has a board (' + clients.length + (clients.length === 1 ? ' client' : ' clients') + '). Moving replaces it. Tap Move here again to go ahead.'); return; }
+    try{ applyBundle(b); }catch(e){ setT($('take-st'), 'That wasn’t a coach board.'); return; }
+    pubAll(take.t + '/ok', '1', true); unretainMv(take.t); setT($('take-st'), 'Moved. Opening your board…');
+    setTimeout(() => { location.replace(location.pathname); }, 900);
+  }
+  {
+    const m = /[#&]take=([a-z0-9]{12})\.([A-Za-z0-9_-]{22})/.exec(location.hash || '');
+    if(m){ take = {id: m[1], key: m[2], t: 'pwc1/mv/' + m[1], env: null, want: false}; listen(take.t); $('take').hidden = false; try{ history.replaceState(null, '', location.pathname); }catch(e){} setTimeout(() => $('take-code').focus(), 300); }
+  }
+  $('take-go').addEventListener('click', () => { takeGo().catch(e => setT($('take-st'), 'Couldn’t move it: ' + e.message)); });
+  $('take-code').addEventListener('keydown', e => { if(e.key === 'Enter') $('take-go').click(); });
+  $('take-x').addEventListener('click', () => { if(take) unlisten(take.t); take = null; $('take').hidden = true; });
+  $('hand-go').addEventListener('click', () => { handStart().catch(e => toast('Couldn’t start the move: ' + e.message)); });
+  $('hand-x').addEventListener('click', () => handStop());
+  $('hand-copy').addEventListener('click', async () => { const u = $('hand-url').textContent; try{ await navigator.clipboard.writeText(u); toast('Link copied. Send it to yourself, not to anyone else.'); }catch(e){ toast('Couldn’t copy. Press and hold the link to copy it.'); } });
+  let clrArm = 0;
+  $('hand-clr').addEventListener('click', () => {
+    if(Date.now() - clrArm > 4000){ clrArm = Date.now(); toast('Tap Clear this phone again to delete the board here. The new phone keeps it.'); return; }
+    KEEP.forEach(n => { try{ localStorage.removeItem(n); }catch(e){} }); location.replace(location.pathname);
+  });
+
+  // backups: a file locked with a password
+  let bk = null;
+  function bkShow(mode, file){
+    bk = {mode, file}; $('bk-pw').value = ''; $('bk-box').hidden = false;
+    setT($('bk-h'), mode === 'save' ? 'Pick a password for the backup. You need it to restore, and nobody can open the file without it.' : 'Type the password of this backup. It replaces the board on this phone.');
+    setT($('bk-ok'), mode === 'save' ? 'Save' : 'Restore'); $('bk-pw').setAttribute('autocomplete', mode === 'save' ? 'new-password' : 'current-password'); $('bk-pw').focus();
+  }
+  let bkArm = 0;
+  async function bkGo(){
+    if(!bk) return; const pw = $('bk-pw').value;
+    if(bk.mode === 'save'){
+      if(pw.length < 6){ toast('Use at least 6 characters.'); return; }
+      const salt = crypto.getRandomValues(new Uint8Array(16)), env = await seal(bundle(), await kdf(pw, salt, 250000));
+      const out = JSON.stringify(Object.assign({pwcb: 1, salt: b64u(salt)}, env)), d = new Date();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], {type: 'application/json'}));
+      a.download = 'coach-board-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      bk = null; $('bk-box').hidden = true; toast('Backup saved. Keep the file and the password somewhere safe.');
+      return;
+    }
+    let b = null; try{ const f = bk.file; b = await unseal(f, await kdf(pw, unb64u(f.salt), 250000)); }catch(e){ toast('Wrong password, or not a board backup.'); return; }
+    if(hasBoard() && Date.now() - bkArm > 5000){ bkArm = Date.now(); toast('This replaces the board on this phone (' + clients.length + (clients.length === 1 ? ' client' : ' clients') + '). Tap Restore again to go ahead.'); return; }
+    try{ applyBundle(b); }catch(e){ toast('That file isn’t a coach board.'); return; }
+    toast('Restored. Opening your board…'); setTimeout(() => location.replace(location.pathname), 700);
+  }
+  $('bk-go').addEventListener('click', () => { if(!hasBoard()){ toast('Nothing to back up yet.'); return; } bkShow('save'); });
+  $('bk-in').addEventListener('click', () => { $('bk-file').value = ''; $('bk-file').click(); });
+  $('bk-file').addEventListener('change', async e => {
+    const fl = e.target.files && e.target.files[0]; if(!fl) return;
+    let o = null; try{ o = JSON.parse(await fl.text()); }catch(x){}
+    if(!o || o.pwcb !== 1 || typeof o.salt !== 'string' || typeof o.iv !== 'string' || typeof o.ct !== 'string'){ toast('That file isn’t a coach board backup.'); return; }
+    bkShow('load', o);
+  });
+  $('bk-ok').addEventListener('click', () => { bkGo().catch(e => toast('Couldn’t do it: ' + e.message)); });
+  $('bk-pw').addEventListener('keydown', e => { if(e.key === 'Enter') $('bk-ok').click(); });
+  $('bk-x').addEventListener('click', () => { bk = null; $('bk-box').hidden = true; });
+  // iPhone and iPad clear a site's storage after a week unvisited unless it's on the home screen; elsewhere ask the browser to keep it
+  { const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const home = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    $('keep-ios').hidden = !(ios && !home);
+    try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }catch(e){} }
+  function qrPath(text){
+    const data = Array.from(new TextEncoder().encode(text));
+    // per version: error-correction codewords per block, blocks, data codewords in each, extra blocks holding one more
+    const T = [[10,1,16,0],[16,1,28,0],[26,1,44,0],[18,2,32,0],[24,2,43,0],[16,4,27,0],[18,4,31,0],[22,2,38,2],[22,3,36,2]];
+    let v = 0, cap = 0;
+    for(; v < T.length; v++){ cap = T[v][1] * T[v][2] + T[v][3] * (T[v][2] + 1); if(data.length + 2 <= cap) break; }
+    if(v === T.length) return null;
+    const [ecN, g1, dN, g2] = T[v++], n = 17 + 4 * v;
+    // mode, length, the bytes and the terminator land on a byte boundary; pad bytes fill the rest
+    const nib = [4, data.length >> 4, data.length & 15]; data.forEach(b => nib.push(b >> 4, b & 15)); nib.push(0);
+    const cw = []; for(let i = 0; i < nib.length; i += 2) cw.push(nib[i] << 4 | nib[i + 1]);
+    for(let i = 0; cw.length < cap; i++) cw.push(i % 2 ? 17 : 236);
+    // Reed-Solomon over GF(256)
+    const exp = new Uint8Array(512), log = new Uint8Array(256);
+    for(let i = 0, x = 1; i < 255; i++){ exp[i] = exp[i + 255] = x; log[x] = i; x <<= 1; if(x & 256) x ^= 285; }
+    const mul = (a, b) => a && b ? exp[log[a] + log[b]] : 0;
+    let gen = [1];
+    for(let i = 0; i < ecN; i++){ const nx = new Array(gen.length + 1).fill(0); gen.forEach((c, j) => { nx[j] ^= c; nx[j + 1] ^= mul(c, exp[i]); }); gen = nx; }
+    const blocks = [], ecs = [];
+    for(let b = 0, at = 0; b < g1 + g2; b++){
+      const len = dN + (b < g1 ? 0 : 1), blk = cw.slice(at, at + len), r = new Array(ecN).fill(0); at += len;
+      blk.forEach(d => { const f = d ^ r.shift(); r.push(0); if(f) for(let j = 1; j <= ecN; j++) r[j - 1] ^= mul(gen[j], f); });
+      blocks.push(blk); ecs.push(r);
+    }
+    const out = [];
+    for(let i = 0; i <= dN; i++) blocks.forEach(b => { if(i < b.length) out.push(b[i]); });
+    for(let i = 0; i < ecN; i++) ecs.forEach(r => out.push(r[i]));
+    // the grid: m = dark or light, fn = fixed pattern (never masked, never data)
+    const m = Array.from({length: n}, () => new Uint8Array(n)), fn = Array.from({length: n}, () => new Uint8Array(n));
+    const put = (x, y, on) => { if(x >= 0 && y >= 0 && x < n && y < n){ m[y][x] = on ? 1 : 0; fn[y][x] = 1; } };
+    [[3, 3], [n - 4, 3], [3, n - 4]].forEach(([cx, cy]) => { for(let dy = -4; dy <= 4; dy++) for(let dx = -4; dx <= 4; dx++){ const d = Math.max(Math.abs(dx), Math.abs(dy)); put(cx + dx, cy + dy, d !== 2 && d !== 4); } });
+    for(let i = 8; i < n - 8; i++){ put(i, 6, i % 2 === 0); put(6, i, i % 2 === 0); }
+    const al = v < 2 ? [] : v < 7 ? [6, n - 7] : [6, (n - 1) / 2, n - 7];
+    al.forEach(cy => al.forEach(cx => { if((cx === 6 && cy === 6) || (cx === 6 && cy === n - 7) || (cx === n - 7 && cy === 6)) return; for(let dy = -2; dy <= 2; dy++) for(let dx = -2; dx <= 2; dx++) put(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }));
+    const format = mask => {
+      let rem = mask; for(let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >> 9) * 1335);
+      const bits = (mask << 10 | rem) ^ 21522, bit = i => (bits >> i) & 1;
+      for(let i = 0; i <= 5; i++) put(8, i, bit(i));
+      put(8, 7, bit(6)); put(8, 8, bit(7)); put(7, 8, bit(8));
+      for(let i = 9; i < 15; i++) put(14 - i, 8, bit(i));
+      for(let i = 0; i < 8; i++) put(n - 1 - i, 8, bit(i));
+      for(let i = 8; i < 15; i++) put(8, n - 15 + i, bit(i));
+      put(8, n - 8, 1);
+    };
+    format(0);
+    if(v >= 7){
+      let rem = v; for(let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >> 11) * 7973);
+      const bits = v << 12 | rem;
+      for(let i = 0; i < 18; i++){ const a = n - 11 + i % 3, b = Math.floor(i / 3), on = (bits >> i) & 1; put(a, b, on); put(b, a, on); }
+    }
+    // data snakes up and down in two-module columns from the bottom right, skipping the timing column
+    let k = 0;
+    for(let right = n - 1; right >= 1; right -= 2){
+      if(right === 6) right = 5;
+      for(let j = 0; j < n; j++) for(let c = 0; c < 2; c++){
+        const x = right - c, y = ((right + 1) & 2) ? j : n - 1 - j;
+        if(!fn[y][x]){ m[y][x] = k < out.length * 8 ? (out[k >> 3] >> (7 - (k & 7))) & 1 : 0; k++; }
+      }
+    }
+    const MASK = [(x, y) => (x + y) % 2, (x, y) => y % 2, (x, y) => x % 3, (x, y) => (x + y) % 3, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2,
+      (x, y) => x * y % 2 + x * y % 3, (x, y) => (x * y % 2 + x * y % 3) % 2, (x, y) => ((x + y) % 2 + x * y % 3) % 2];
+    const flip = i => { for(let y = 0; y < n; y++) for(let x = 0; x < n; x++) if(!fn[y][x] && MASK[i](x, y) === 0) m[y][x] ^= 1; };
+    // the mask that leaves the fewest long runs, blocks, finder look-alikes and the most even balance
+    const score = () => {
+      let p = 0, dark = 0;
+      for(let a = 0; a < n; a++) for(let dir = 0; dir < 2; dir++){
+        let run = 0, last = -1, line = '';
+        for(let b = 0; b < n; b++){
+          const c = dir ? m[b][a] : m[a][b]; line += c;
+          if(c === last) run++; else { if(run >= 5) p += run - 2; run = 1; last = c; }
+        }
+        if(run >= 5) p += run - 2;
+        for(let i = 0; i + 11 <= n; i++){ const s = line.substr(i, 11); if(s === '10111010000' || s === '00001011101') p += 40; }
+      }
+      for(let y = 0; y < n; y++) for(let x = 0; x < n; x++){
+        dark += m[y][x];
+        if(x < n - 1 && y < n - 1 && m[y][x] === m[y][x + 1] && m[y][x] === m[y + 1][x] && m[y][x] === m[y + 1][x + 1]) p += 3;
+      }
+      return p + 10 * Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n));
+    };
+    let best = 0, low = Infinity;
+    for(let i = 0; i < 8; i++){ flip(i); format(i); const s = score(); if(s < low){ low = s; best = i; } flip(i); }
+    flip(best); format(best);
+    let d = '';
+    for(let y = 0; y < n; y++) for(let x = 0; x < n; x++){ if(!m[y][x]) continue; let w = 1; while(x + w < n && m[y][x + w]) w++; d += 'M' + x + ' ' + y + 'h' + w + 'v1h-' + w + 'z'; x += w; }
+    return {n, d};
+  }
 
   /* ---- wiring ---- */
   $('me').value = (() => { try{ return localStorage.getItem('pw.coachName') || ''; }catch(e){ return ''; } })();
