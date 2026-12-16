@@ -861,8 +861,8 @@ const CARDIO = (() => {
     setT($('bk-lvl'), 'Bike level ' + state.level.bike + ' W'); setT($('rw-lvl'), 'Rower level ' + state.level.row + ' W');
     setT($('b-players'), state.players === 1 ? '1 player + AI' : '2 players');
     $('b-rival').hidden = state.players !== 1; setT($('b-rival'), 'AI: ' + state.rival);
-    setT($('b-vbike'), 'Bike cam: ' + (state.view.bike === 'fp' ? '1st person' : 'chase')); setT($('b-vrow'), 'Boat cam: ' + (state.view.row === 'fp' ? '1st person' : 'chase'));
-    $('b-vbike').setAttribute('aria-pressed', String(state.view.bike === 'fp')); $('b-vrow').setAttribute('aria-pressed', String(state.view.row === 'fp'));
+    setT($('b-vbike'), 'Bike cam: ' + CAMN[state.view.bike]); setT($('b-vrow'), 'Boat cam: ' + CAMN[state.view.row]);
+    $('b-vbike').setAttribute('aria-pressed', String(state.view.bike !== 'chase')); $('b-vrow').setAttribute('aria-pressed', String(state.view.row !== 'chase'));
     const res = state.result && now < state.result.until ? state.result : null;
     $('seg').hidden = !s && !res;
     if(s && state.ride.pAt){ setT($('seg-name'), 'Paused · ' + clock(Math.ceil(s.left))); setT($('seg-sub'), 'Resume when you’re ready · Wardrobe on the remote'); }
@@ -883,8 +883,9 @@ const CARDIO = (() => {
   $('b-row').addEventListener('click', connectRower);
   $('b-ride').addEventListener('click', () => { if(state.ride) stopRide(); else startRide(); });
   // settings stay put between visits
+  const CAMS = ['chase', 'fp', 'cine'], CAMN = {chase: 'chase', fp: '1st person', cine: 'cinematic'}, nextCam = c => CAMS[(CAMS.indexOf(c) + 1) % CAMS.length];
   const save = () => { try{ localStorage.setItem('cardio-test', JSON.stringify({players: state.players, rival: state.rival, level: state.level, view: state.view, cast: state.cast})); }catch(e){} };
-  try{ const v = JSON.parse(localStorage.getItem('cardio-test') || 'null'); if(v){ if(v.players === 1 || v.players === 2) state.players = v.players; if(RIVAL[v.rival]) state.rival = v.rival; if(v.level){ for(const k of ['bike', 'row']) if(LEVELS.includes(v.level[k])) state.level[k] = v.level[k]; } if(v.view){ for(const k of ['bike', 'row']) if(v.view[k] === 'fp' || v.view[k] === 'chase') state.view[k] = v.view[k]; } if(v.cast){ for(const k of ['bike', 'solo']) if(v.cast[k] === 0 || v.cast[k] === 1) state.cast[k] = v.cast[k]; } } }catch(e){}
+  try{ const v = JSON.parse(localStorage.getItem('cardio-test') || 'null'); if(v){ if(v.players === 1 || v.players === 2) state.players = v.players; if(RIVAL[v.rival]) state.rival = v.rival; if(v.level){ for(const k of ['bike', 'row']) if(LEVELS.includes(v.level[k])) state.level[k] = v.level[k]; } if(v.view){ for(const k of ['bike', 'row']) if(CAMS.includes(v.view[k])) state.view[k] = v.view[k]; } if(v.cast){ for(const k of ['bike', 'solo']) if(v.cast[k] === 0 || v.cast[k] === 1) state.cast[k] = v.cast[k]; } } }catch(e){}
   const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   $('b-players').addEventListener('click', () => { state.players = state.players === 1 ? 2 : 1; save(); log('Players: ' + state.players); });
   $('b-cast').addEventListener('click', swapCast);
@@ -892,8 +893,8 @@ const CARDIO = (() => {
   $('b-ward').addEventListener('click', () => wardrobe(!state.ward)); $('wd-done').addEventListener('click', () => wardrobe(false));
   [0, 1].forEach(w => $('wd-s' + w).addEventListener('click', () => kitSurprise(w)));
   $('b-rival').addEventListener('click', () => { state.rival = cycle(Object.keys(RIVAL), state.rival); save(); log('AI rival: ' + state.rival); });
-  $('b-vbike').addEventListener('click', () => { state.view.bike = state.view.bike === 'fp' ? 'chase' : 'fp'; save(); });
-  $('b-vrow').addEventListener('click', () => { state.view.row = state.view.row === 'fp' ? 'chase' : 'fp'; save(); });
+  $('b-vbike').addEventListener('click', () => { state.view.bike = nextCam(state.view.bike); save(); });
+  $('b-vrow').addEventListener('click', () => { state.view.row = nextCam(state.view.row); save(); });
   $('bk-lvl').addEventListener('click', () => { state.level.bike = cycle(LEVELS, state.level.bike); save(); log('Bike level: ' + state.level.bike + ' W'); });
   $('rw-lvl').addEventListener('click', () => { state.level.row = cycle(LEVELS, state.level.row); save(); log('Rower level: ' + state.level.row + ' W'); });
   $('b-demo').addEventListener('click', () => { state.demo = !state.demo; $('b-demo').setAttribute('aria-pressed', String(state.demo)); if(!state.demo){ state.row.dist = 0; state.row.watts = 0; state.row.pace = 0; state.row.speed = 0; } log('Demo data ' + (state.demo ? 'on' : 'off')); });
@@ -1067,7 +1068,7 @@ const CARDIO = (() => {
       case 'players': if(m.n === 1 || m.n === 2){ state.players = m.n; save(); } break;
       case 'rival': if(RIVAL[m.v]){ state.rival = m.v; save(); } break;
       case 'lvl': if((m.m === 'bike' || m.m === 'row') && (m.d === 1 || m.d === -1)) lvl(m.m, m.d); break;
-      case 'view': if((m.m === 'bike' || m.m === 'row') && (m.v === 'fp' || m.v === 'chase')){ state.view[m.m] = m.v; save(); } break;
+      case 'view': if((m.m === 'bike' || m.m === 'row') && CAMS.includes(m.v)){ state.view[m.m] = m.v; save(); } break;
       case 'demo': $('b-demo').click(); break;
       case 'cast': swapCast(); break;
       case 'swap': swapSeats(); break;
@@ -1093,7 +1094,7 @@ const CARDIO = (() => {
   // ?demo=1 starts with simulated data and the test ride already going (&at=seconds jumps into it).
   const q = new URLSearchParams(location.search);
   if(q.get('players') === '1' || q.get('players') === '2') state.players = Number(q.get('players'));
-  if(q.get('view')){ const v = q.get('view'); state.view.bike = /b/.test(v) ? 'fp' : 'chase'; state.view.row = /r/.test(v) ? 'fp' : 'chase'; }
+  if(q.get('view') || q.get('cine')){ const v = q.get('view') || '', c = q.get('cine') || ''; state.view.bike = /b/.test(v) ? 'fp' : /b/.test(c) ? 'cine' : 'chase'; state.view.row = /r/.test(v) ? 'fp' : /r/.test(c) ? 'cine' : 'chase'; }
   if(q.get('demo')){ state.demo = true; $('b-demo').setAttribute('aria-pressed', 'true'); startRide(Number(q.get('at')) || 0); }
   return {state, log, RIDE, effortSpeed, rpmFor, sfx: SFX, music: MUSIC, link: LINK, castOf, cast: () => CAST, swapCast, wardrobe, kitStep, kitSurprise, pauseRide};
 })();
@@ -2655,13 +2656,80 @@ function world(T){
   let splitOn = false;
   function views(){
     const riders = ['bike', 'row'].filter(l => S[l].who), fp = l => S[l].who !== 'ai' && S.view && S.view[l] === 'fp';
+    const anyCine = riders.some(l => S[l].who !== 'ai' && S.view && S.view[l] === 'cine'), cine = l => S[l].who === 'ai' ? anyCine : !!(S.view && S.view[l] === 'cine');
     if(!riders.length) return [{kind: 'chase', lanes: []}];
-    if(riders.length === 1) return [fp(riders[0]) ? {kind: 'fp', lane: riders[0]} : {kind: 'chase', lanes: riders}];
+    if(riders.length === 1) return [fp(riders[0]) ? {kind: 'fp', lane: riders[0]} : {kind: 'chase', lanes: riders, cine: cine(riders[0])}];
     const g = Math.abs(lanes.bike.p - lanes.row.p); splitOn = splitOn ? g > 8 : g > 15;
-    if(!splitOn && !riders.some(fp)) return [{kind: 'chase', lanes: riders}];
-    return riders.map(l => fp(l) ? {kind: 'fp', lane: l} : {kind: 'chase', lanes: [l]});
+    if(!splitOn && !riders.some(fp)) return [{kind: 'chase', lanes: riders, cine: anyCine}];
+    return riders.map(l => fp(l) ? {kind: 'fp', lane: l} : {kind: 'chase', lanes: [l], cine: cine(l)});
   }
   const gapEl = $('gap'), api = {EV, A, lanes, actors, running, freeEvent, rent, actor, spy: null, get quality(){ return quality; }, banner, say: (l, t) => CHAT.say(l, t)};
+  /* ---------- cinematic camera: a small director. It holds each shot 6-10 s, never cuts sooner than 5 s, and cuts to what is
+     happening: an animal coming past, something chasing you, a change of lead, the finish. No roll and no shake. ---------- */
+  const DIR = {}, SHOTS1 = ['side', 'front', 'drone', 'flyby', 'ots'], SPRINT1 = ['low', 'side', 'flyby', 'front'], SHOTS2 = ['twofront', 'drone', 'twoback', 'flyby', 'side', 'front'], ONE = ['side', 'front', 'flyby', 'ots', 'low'];
+  const cP = new T.Vector3(), cL = new T.Vector3();
+  function director(v, cam, P, dt){
+    const key = v.lanes.join('+') || 'none', d = DIR[key] || (DIR[key] = {shot: '', t0: -99, len: 0, seen: new Set()});
+    const two = v.lanes.length > 1, lane = two ? null : v.lanes[0] || (S.bike.who ? 'bike' : 'row'), zOf = l => (l === 'bike' ? bike : boat).position.z;
+    let X = two ? 1.6 : lanes[lane].x, Z = two ? (zOf('bike') + zOf('row')) / 2 : zOf(lane), side = two ? 1 : lane === 'bike' ? 1 : -1; let spread = two ? Math.abs(zOf('bike') - zOf('row')) : 0;
+    d.z = d.z == null || Math.abs(d.z - Z) > 5 ? Z : lerp(d.z, Z, Math.min(1, dt * 3)); let z = d.z;   // steady: the boat's surge doesn't shake the shot
+    const sprint = !!(S.seg && /sprint/i.test(S.seg.n || '')), ls = two ? v.lanes : [lane], spd = two ? (S.bike.v + S.row.v) / 2 : S[lane].v;
+    let want = null;
+    if(S.result && S.result.until > performance.now()) want = 'orbit';
+    else if(running.some(r => r.chase && !r.over && ls.includes(r.lane))) want = 'pursuit';
+    else {
+      const a = clock > (d.featOk || 0) && actors.find(a => a.alive && !d.seen.has(a) && a.s - P > 6 && a.s - P < 40 && Math.abs(a.x - X) < 26 && a.y > -4 && a.y < 30);
+      if(a){ want = 'feature'; d.cand = a; } else if(two && leadSide && d.leadSeen !== leadSide) want = 'twofront';
+    }
+    if(d.shot === 'twofront') d.leadSeen = leadSide;
+    const cut = s => { d.shot = s; d.t0 = clock; d.fly = null; d.fz = null; d.z = null; if(two && ONE.includes(s)) d.sub = d.sub === 'bike' ? 'row' : 'bike';   /* both in the view: these shots take one of you at a time, in turn */ d.len = s === 'feature' ? 6.5 : s === 'pursuit' || s === 'orbit' ? 99 : 6 + rnd() * 4;
+      if(s === 'feature'){ d.tgt = d.cand; for(const b of actors) if(Math.abs(b.s - d.cand.s) < 18 && Math.abs(b.x - d.cand.x) < 12) d.seen.add(b); d.featOk = clock + 14; }   /* a herd counts once, and a regular shot comes between */ if(s === 'twofront') d.leadSeen = leadSide; };
+    const pick = () => { const ok = (two ? SHOTS2 : sprint ? SPRINT1 : SHOTS1).filter(s => s !== d.shot); return ok[Math.floor(rnd() * ok.length)]; };
+    const age = clock - d.t0;
+    if(!d.shot || age < 0) cut(two ? 'twofront' : 'side');
+    else if(want === 'orbit' ? d.shot !== 'orbit' : d.shot === 'orbit') cut(want || pick());   // the finish is the one thing that cuts straight in
+    else if(want && want !== d.shot && age > 5) cut(want);
+    else if(age > d.len && want !== d.shot) cut(pick());
+    const t = clock - d.t0; let fov = 42;
+    if(two && ONE.includes(d.shot)){ const sl = d.sub || 'bike'; X = lanes[sl].x; side = sl === 'bike' ? 1 : -1; d.z = d.z == null ? zOf(sl) : lerp(d.z, zOf(sl), Math.min(1, dt * 3)); z = d.z; spread = 0; }
+    switch(d.shot){
+      case 'side': cP.set(X + side * 4.2, 1.15, z + 1.2 - t * 0.12); cL.set(X, 1.15, z - 0.4); fov = 38; break;   // tracking alongside
+      case 'front': cP.set(X + side * 2.4, 1.7, z - 5.4 + t * 0.15); cL.set(X, 1.4, z); fov = 36; break;   // your face, easing in
+      case 'drone': cP.set(X + side * (3.5 + t * 0.1), 5 + t * 0.08, z + 8 + t * 0.45 + spread * 0.5); cL.set(X, 0.4, z - 6); fov = two ? 56 : 50; break;   // up and back, under the viaduct
+      case 'ots': cP.set(X + side * 0.7, 2.25, z + 2.8); cL.set(X - side * 0.4, 0.9, z - 16); fov = 56; break;   // over your shoulder, up the course
+      case 'low': cP.set(X + side * 1.1, 0.45, z + 3.4 + spread * 0.6); cL.set(X, 1, z - 4); fov = 64; break;   // low and fast
+      case 'twoback': cP.set(1.6, 2.7, Math.max(zOf('bike'), zOf('row')) + 9.5); cL.set(1.6, 0.6, Math.min(zOf('bike'), zOf('row')) - 3); fov = clamp(46 + spread * 0.5, 46, 66); break;   // behind and between, the pair of you
+      case 'twofront': { const zf = Math.min(zOf('bike'), zOf('row')); cP.set(1.6, 2.4, zf - 9 - spread * 0.25 + t * 0.2); cL.set(1.6, 0.9, z); fov = clamp(48 + spread * 0.6, 48, 70); break; }   // the two of you, face on
+      case 'flyby': { if(!d.fly) d.fly = {s: P + (z - RZ) * -1 + 10 + spd * 2.5, x: X + side * 2.6}; const fz = RZ - (d.fly.s - P); cP.set(d.fly.x, 0.95, fz); cL.set(X, 1, z); fov = 34; if(fz - z > 9 && age > 5) d.len = 0; d.len = Math.min(d.len, 11); break; }   // parked ahead; you go past
+      case 'feature': {
+        const a = d.tgt;
+        if(a && a.alive){ const ay = a.y + (a.ground ? H(a.x, a.s) : 0) + 0.8, az = RZ - (a.s - P);
+          const fl = two ? (Math.abs(a.x - ROADX) < Math.abs(a.x - RIVX) ? 'bike' : 'row') : lane, fx = lanes[fl].x, fz = d.fz = d.fz == null ? zOf(fl) : lerp(d.fz, zOf(fl), Math.min(1, dt * 3)), toward = Math.sign(a.x - fx) || side;   // whoever is nearest it
+          if(az < fz - 2){ cP.set(fx - toward * 1.4, 2.1, fz + 4.2); cL.set(lerp(fx, a.x, 0.55), lerp(1.1, ay, 0.55), lerp(fz, az, 0.55)); fov = 50; }   // behind you, looking past you at it
+          else { cP.set(lerp(fx, a.x, 0.5) - toward * 1.5, 2, Math.min(fz, az) - 7); cL.set(lerp(fx, a.x, 0.5), 1, (fz + az) / 2); fov = 52; } }   // it's alongside: face on to both
+        else { cP.set(X + side * 0.7, 2.25, z + 2.8); cL.set(X, 0.9, z - 16); fov = 56; }
+        break; }
+      case 'pursuit': { const ch = running.find(r => r.chase && !r.over && ls.includes(r.lane)), g = ch ? ch.gap : 6;   // ahead of you, looking back at what's chasing
+        cP.set(X + side * 1.8, 1.9, z - 6.5 + Math.sin(t * 0.4) * 0.5); cL.set(X, 0.8, z + clamp(g * 0.5, 2, 9)); fov = clamp(42 + g * 1.2, 46, 70); break; }
+      case 'orbit': { const wl = two ? (lanes.bike.p >= lanes.row.p ? 'bike' : 'row') : lane, wx = lanes[wl].x, wz = zOf(wl), an = 0.6 + t * 0.22;   // round the winner
+        cP.set(wx + Math.sin(an) * 5.5, 2 + Math.sin(t * 0.3) * 0.3, wz + Math.cos(an) * 5.5); cL.set(wx, 1.2, wz); fov = 40; break; }
+    }
+    cP.y = Math.max(0.3, cP.y);
+    cam.position.copy(cP); cam.lookAt(cL);
+    d.fov = age < 0.05 || d.fov == null ? fov : lerp(d.fov, fov, Math.min(1, dt * 2));
+    return d.fov + (sprint ? 6 : 0);
+  }
+  // first person: your eyes follow an animal going past at your side for a moment, then come back to the course
+  const gT = new T.Vector3();
+  function glance(cam, lane, P, fwd, dt){
+    const u = cam.userData; let tgt = null, best = 1e9;
+    for(const a of actors){ if(!a.alive || a.y > 25 || a.y < -2) continue; const rel = a.s - P, lat = Math.abs(a.x - lanes[lane].x); if(rel < 1.5 || rel > 26 || lat < 1.5 || lat > 22 || (a.gl || 0) > 3.2) continue; if(rel < best){ best = rel; tgt = a; } }
+    if(tgt){ tgt.gl = (tgt.gl || 0) + dt; u.gt = (u.gt || new T.Vector3()).set(tgt.x, tgt.y + (tgt.ground ? H(tgt.x, tgt.s) : 0) + 0.6, RZ - (tgt.s - P)); }
+    u.gw = lerp(u.gw || 0, tgt ? 1 : 0, Math.min(1, dt * (tgt ? 1.6 : 1.2)));
+    if(u.gw > 0.01 && u.gt) fwd.lerp(u.gt, u.gw * 0.55);
+    return fwd;
+  }
+  api.dir = DIR;
   const BIG = 1.2; let fanW = 0, kBike = 0, kBoat = 0, surgeNow = 0;
   function poseAll(kb, kr){ if(kb !== kBike){ kBike = kb; poseBike(ang, Math.min(1, S.bike.rpm / 90), kb); } if(kr !== kBoat){ kBoat = kr; poseBoat(phase, kr); } }
   let leadSide = 0, ang = 0, phase = 0.9, lastCatch = 0, last = performance.now(), slow = 0, quality = 2, tAll = 0;
@@ -2757,13 +2825,14 @@ function world(T){
       groundU.uP.value = P; rTex.offset.y = (P / TILE) % 1; water.uniforms.uPm.value = P % 628.3185;
       water.uniforms.uBoat.value.set(RIVX, boat.position.z); water.uniforms.uWake.value = W.who ? clamp(W.v / 5, 0, 1) : 0;
       bOwn.forEach(m => { m.visible = !(v.kind === 'fp' && v.lane === 'bike') && !m.userData.off; }); rOwn.forEach(m => { m.visible = !(v.kind === 'fp' && v.lane === 'row') && !m.userData.off; });
+      if(v.cine && v.lanes.length === 1){ RB.tag.visible = false; RW.tag.visible = false; }   // close-ups: the name stays in the corner box, not floating in the shot
       const k2 = clamp((spd - 5) / 13, 0, 1);
       if(v.kind === 'fp' && v.lane === 'bike'){
         const bob = Math.sin(ang * 2) * 0.015;
-        cam.position.set(ROADX, 1.95 + bob, bike.position.z + 0.4); cam.lookAt(ROADX, -1.15, bike.position.z - 12); cam.rotation.z += Math.sin(ang) * 0.008;
+        cam.position.set(ROADX, 1.95 + bob, bike.position.z + 0.4); cam.lookAt(glance(cam, 'bike', P, gT.set(ROADX, -1.15, bike.position.z - 12), dt)); cam.rotation.z += Math.sin(ang) * 0.008;
         fovs[i] = lerp(fovs[i], 72 + k2 * 16, dt * 2);
       } else if(v.kind === 'fp'){
-        const ez = lerp(0.05, boatEye.z, 0.7) + 0.06; cam.position.set(RIVX, boat.position.y + boatEye.y, boat.position.z + ez); cam.lookAt(RIVX, -0.3, boat.position.z + ez - 6);   // your eyes: you slide and swing with the stroke
+        const ez = lerp(0.05, boatEye.z, 0.7) + 0.06; cam.position.set(RIVX, boat.position.y + boatEye.y, boat.position.z + ez); cam.lookAt(glance(cam, 'row', P, gT.set(RIVX, -0.3, boat.position.z + ez - 6), dt));   // your eyes: you slide and swing with the stroke
         fovs[i] = lerp(fovs[i], 74 + k2 * 14, dt * 2);
       } else {
         const solo = v.lanes.length === 1, cx = !v.lanes.length || both && !solo ? 1.6 : (solo ? v.lanes[0] : B.who ? 'bike' : 'row') === 'bike' ? ROADX + (both && !solo ? 2.4 : 0.9) : RIVX - (both && !solo ? 2.9 : 1.4);   // with a rival on the other lane, lean toward the middle so both fit
@@ -2781,7 +2850,8 @@ function world(T){
           const lx = tgtX, ly = lerp(1.25, tall ? -1.2 : 0.5, u), lz = lerp(fz, fz - 4, u);
           cam.position.set(ax, ay, az); cam.lookAt(lx, ly, lz);
         }
-        fovs[i] = lerp(fovs[i], 52 + k2 * 20, dt * 2);
+        if(v.cine && !(it >= 0 && it < 4.6)) fovs[i] = director(v, cam, P, dt);
+        else fovs[i] = lerp(fovs[i], 52 + k2 * 20, dt * 2);
       }
       if(api.spy){ const y = api.spy, o = y.a || {x: 0, y: 0, s: P}; cam.position.set(o.x + y.dx, (o.y || 0) + y.dy, RZ - (o.s + y.ds - P)); cam.lookAt(o.x + (y.tx || 0), (o.y || 0) + (y.ty == null ? 0.5 : y.ty), RZ - (o.s + (y.ts || 0) - P)); fovs[i] = y.fov || 40; }
       if(Math.abs(cam.fov - fovs[i]) > 0.05 || cam.userData.aspect !== cam.aspect){ cam.fov = fovs[i]; cam.userData.aspect = cam.aspect; cam.updateProjectionMatrix(); }

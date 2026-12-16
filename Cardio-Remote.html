@@ -33,6 +33,7 @@ section{background:var(--card);border:1px solid var(--line);border-radius:18px;p
 h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row>button{flex:1 1 0}
+.cams{flex-wrap:nowrap;gap:6px}.cams>.lbl{flex-basis:3.6em}.cams>button{padding-left:4px;padding-right:4px;font-size:.82rem;min-width:0}
 .num{min-width:4.2em;text-align:center;font:800 1.2rem var(--display);font-variant-numeric:tabular-nums}
 .lbl{flex:0 0 5.2em;font:700 .9rem var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 /* pairing */
@@ -146,8 +147,8 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
 
       <section>
         <h2>Camera</h2>
-        <div class="row" style="margin-bottom:8px"><span class="lbl">Bike</span><button data-view="bike" data-v="chase">Chase</button><button data-view="bike" data-v="fp">1st person</button></div>
-        <div class="row"><span class="lbl">Boat</span><button data-view="row" data-v="chase">Chase</button><button data-view="row" data-v="fp">1st person</button></div>
+        <div class="row cams" style="margin-bottom:8px"><span class="lbl">Bike</span><button data-view="bike" data-v="chase">Chase</button><button data-view="bike" data-v="fp">1st person</button><button data-view="bike" data-v="cine">Cinematic</button></div>
+        <div class="row cams"><span class="lbl">Boat</span><button data-view="row" data-v="chase">Chase</button><button data-view="row" data-v="fp">1st person</button><button data-view="row" data-v="cine">Cinematic</button></div>
       </section>
 
       <section>
