@@ -4405,7 +4405,7 @@ function saveData(publish){
 }
 // For the coach board: the last ten sessions by name and category, so the board needs no copy of the session list.
 const histOut = () => logs.slice(0, 10).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null; return {at: l.at, ti: S ? S.title : str(l.ti), tg: S ? S.tag : str(l.tg), min: l.min || 0, full: l.full ? 1 : 0, ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : undefined, pc: typeof l.pc === 'number' ? l.pc : undefined}; });
-const pubData = () => Link.pub('data', {t: dataT, cv: 2, cw: cws, cfg, logs: logs.slice(0, 40), hist: histOut(), stk: stkSave(), music: Music.lib(), pls: Music.pls(), plan, forms: forms.slice(0, 60), fst}, true);
+const pubData = () => Link.pub('data', {t: dataT, cv: 2, cw: cws, mn: MENU.map(k => [k, SESS[k].title, SESS[k].type === 's' ? 's' : 'w']), cfg, logs: logs.slice(0, 40), hist: histOut(), stk: stkSave(), music: Music.lib(), pls: Music.pls(), plan, forms: forms.slice(0, 60), fst}, true);
 // The big screen sends its saved settings and history every time it connects. One that has none of its own waits first, so whatever the room
 // already holds reaches it before it speaks, and then speaks with the lowest stamp there is, so real data always wins over its blank slate.
 let helloT = 0;
@@ -5113,6 +5113,7 @@ const CoachJoin = (() => {
       a = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64u(o.iv)}, k, unb64u(o.ct)))); }catch(e){ return; }
     if(!a || !mine()) return;
     if(t !== T() + '/out/' + st.rid){   // something the coach sent: a workout
+      if(st.st === 'on' && a.t === 'plan' && a.d && typeof a.d === 'object' && !Array.isArray(a.d)) takePlan1(a);
       if(st.st === 'on' && a.t === 'cw' && a.w && typeof a.w === 'object'){ const w = Object.assign({}, a.w, {by: st.cn}), had = own(SESS, w.id) && !SESS[w.id].gone;
         if(setCW([w])){ toast(st.cn + (had ? ' updated ' : ' sent you ') + (SESS[w.id] ? SESS[w.id].title : 'a workout') + '.'); if(screenLinked() && !pending) send('cw', {cw: [w]}); } }
       unretain(t); return;
@@ -5127,6 +5128,22 @@ const CoachJoin = (() => {
       unretain(t); const cn = st.cn; await forget(); stamp(Date.now()); left = cn + ' took you off their board.';
       later(); paint(); share(); toast(left);
     }
+  }
+  /* Days the coach planned. They go into the household's own calendar like any other edit, so the client can still move them.
+     Each day keeps the stamp of the coach's last word on it: a copy that arrives late never undoes a newer one. */
+  function takePlan1(a){
+    const at = Number(a.at) || 0, cn = st.cn;
+    const ws = (Array.isArray(a.ws) ? a.ws : []).filter(w => w && typeof w === 'object').slice(0, 12).map(w => Object.assign({}, w, {by: cn}));
+    if(ws.length && setCW(ws) && screenLinked() && !pending) send('cw', {cw: ws});
+    const s0 = LS.get('pw.cpd', {}), sn = s0 && typeof s0 === 'object' && !Array.isArray(s0) ? s0 : {}, today = dayKey(new Date()), p = Object.assign({}, plan);
+    let n = 0;
+    Object.keys(a.d).slice(0, 60).forEach(d => {
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < today || (Number(sn[d]) || 0) >= at) return;
+      const v = Array.isArray(a.d[d]) ? a.d[d] : [], k = [0, 1].map(i => typeof v[i] === 'string' && own(SESS, v[i]) && !SESS[v[i]].gone ? v[i] : '');
+      sn[d] = at; n++; if(k[0] || k[1]) p[d] = k; else delete p[d];
+    });
+    Object.keys(sn).forEach(d => { if(d < today) delete sn[d]; }); LS.set('pw.cpd', sn);
+    if(n){ commitPlan(p); toast(cn + ' planned ' + n + (n === 1 ? ' day' : ' days') + ' for you. See Plan on the home screen.'); }
   }
   // no coach: the meal key changes, so photos from now on can't be opened by the old one, and anything still waiting for them is taken back
   async function forget(){ st = null; save(); checked = false; await Meals.reset(); paint(); }
@@ -5716,6 +5733,7 @@ function putSlot(p, d, i, k){ const v = (p[d] || ['', '']).slice(); v[i] = k; p[
 const phaseOf = k => SESS[k].type === 's' ? 'hold' : 'work';
 function renderCal(){
   const lib = E['cal-lib'];
+  if(lib.dataset.sig !== MENU.join()){ lib.dataset.sig = MENU.join(); lib.replaceChildren(); }
   if(!lib.firstChild) MENU.forEach(k => {
     const b = document.createElement('button'); b.dataset.k = k; b.dataset.phase = phaseOf(k); b.textContent = SESS[k].title; lib.appendChild(b);
   });

@@ -70,7 +70,15 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 #wk-f{width:100%;height:min(82dvh,900px);border:0;border-radius:14px;background:var(--ink)}
 #wk-send{display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:var(--raise)} #wk-send-l{display:grid;gap:6px} #wk-send-l label{display:flex;gap:8px;align-items:center}
 #wk-send-l input{min-height:0;width:22px;height:22px} #wk-send p{margin:0;color:var(--muted);font-size:.85rem} #wk-send .row{display:flex;gap:8px}
-.wkl{font-size:.8rem}
+.wkl,.pll{font-size:.8rem}
+#pl{background:var(--card);border:1px solid var(--amber);border-radius:18px;padding:12px 14px;display:grid;gap:10px}
+#pl header{display:flex;justify-content:space-between;align-items:center;gap:10px} #pl header b{font:800 1.15rem var(--display);letter-spacing:.04em}
+#pl p{margin:0;color:var(--muted);font-size:.88rem} #pl .row{display:flex;gap:8px;flex-wrap:wrap}
+#pl-days{display:grid;gap:4px;max-height:min(62dvh,660px);overflow:auto;padding-right:4px}
+.pld{display:grid;grid-template-columns:6.4em minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center} .pld span{font:600 .85rem var(--body)} .pld.today span{color:var(--amber)}
+.plw{font:700 .75rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+.pld select{min-width:0;width:100%;min-height:36px;background:var(--ink);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:0 6px;font:500 .85rem var(--body)}
+.pld select.ch{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
 #joins{display:grid;gap:8px} #joins b{font:800 1.2rem var(--display);letter-spacing:.03em}
 .food{background:#ffc44d22;color:var(--amber);border-color:#ffc44d66}
 #mv{position:fixed;inset:0;z-index:8;background:#0b1220ee;display:grid;place-items:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
@@ -101,6 +109,13 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     <iframe id="wk-f" title="Workout builder"></iframe>
     <div id="wk-send" hidden><b id="wk-send-h"></b><div id="wk-send-l"></div><div class="row"><button class="pri" id="wk-send-go">Send</button><button id="wk-send-x">Cancel</button></div>
       <p>Each client gets it locked so only their phones can open it. It shows up in their app next time they open it, under From your coach.</p></div>
+  </section>
+  <section id="pl" hidden aria-label="Plan their days">
+    <header><b id="pl-h">Plan</b><button id="pl-x">Close</button></header>
+    <p id="pl-note"></p>
+    <div id="pl-days"></div>
+    <div class="row"><button class="pri" id="pl-go">Send plan</button><button id="pl-rep">Repeat the first week</button></div>
+    <p>Only the days you change are sent. They land in their calendar like their own plan, so they can still move a day if they need to.</p>
   </section>
   <section id="call" hidden aria-label="Your call">
     <header><b id="call-who">Looking in</b><button id="call-end">Leave</button></header>
@@ -137,9 +152,13 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 
   /* ---- the clients: a pairing code (their room) and a name, kept on this phone only ---- */
   const KEY = /^[A-Za-z0-9_-]{43}$/;
+  const DK = /^\d{4}-\d{2}-\d{2}$/;
+  const dkey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const cleanPd = o => { const p = {}, y = dkey(new Date(Date.now() - 864e5)); if(o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).filter(k => DK.test(k) && k >= y && Array.isArray(o[k])).sort().slice(0, 90).forEach(k => {
+    const v = o[k]; p[k] = [typeof v[0] === 'string' ? v[0].slice(0, 12) : '', typeof v[1] === 'string' ? v[1].slice(0, 12) : '', Number(v[2]) || 0]; }); return p; };
   const clean = a => (Array.isArray(a) ? a : []).filter(c => c && typeof c.room === 'string' && roomOf(c.room).length >= 4).map(c => ({room: roomOf(c.room), nm: typeof c.nm === 'string' ? c.nm.slice(0, 30) : '', keys: (Array.isArray(c.keys) ? c.keys : []).filter(k => KEY.test(k)).slice(-6),
     ph: (Array.isArray(c.ph) ? c.ph : []).filter(p => p && typeof p.r === 'string' && /^[a-z0-9]{6,24}$/.test(p.r) && KEY.test(p.k)).slice(-6),
-    wk: (Array.isArray(c.wk) ? c.wk : []).filter(x => x && /^u[a-z0-9]{6}$/.test(x.id) && typeof x.ti === 'string').slice(-20).map(x => ({id: x.id, ti: x.ti.slice(0, 40), at: Number(x.at) || 0}))})).slice(0, 40);
+    wk: (Array.isArray(c.wk) ? c.wk : []).filter(x => x && /^u[a-z0-9]{6}$/.test(x.id) && typeof x.ti === 'string').slice(-20).map(x => ({id: x.id, ti: x.ti.slice(0, 40), at: Number(x.at) || 0})), pd: cleanPd(c.pd)})).slice(0, 40);
   let clients = clean(LS.get('pw.clients', []));
   const save = () => LS.set('pw.clients', clients);
   function add(raw, nm){
@@ -264,7 +283,8 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     const m0 = /^pwk1\/([a-z0-9-]+)\/(state|data|cardio\/state)$/.exec(topic); if(!m0 || !clients.some(c => c.room === m0[1])) return;
     let m; try{ m = JSON.parse(String(payload)); }catch(e){ return; } if(!m || typeof m !== 'object') return;
     const x = L(m0[1]), now = Date.now(), fresh = !(pkt && pkt.retain);
-    if(m0[2] === 'data'){ if(!x.data || (typeof m.t === 'number' && m.t >= (x.data.t || 0))) x.data = {t: m.t || 0, p1: m.cfg && m.cfg.p1, p2: m.cfg && m.cfg.p2, pl: m.cfg && m.cfg.pl, look: m.cfg && m.cfg.look, logs: Array.isArray(m.logs) ? m.logs.slice(0, 40) : [], hist: cleanHist(m.hist), plan: m.plan && typeof m.plan === 'object' && !Array.isArray(m.plan) ? m.plan : null, stk: m.stk && typeof m.stk === 'object' ? Streak.clean(m.stk) : null, fd: null}; return; }
+    if(m0[2] === 'data'){ if(!x.data || (typeof m.t === 'number' && m.t >= (x.data.t || 0))) x.data = {t: m.t || 0, p1: m.cfg && m.cfg.p1, p2: m.cfg && m.cfg.p2, pl: m.cfg && m.cfg.pl, look: m.cfg && m.cfg.look, logs: Array.isArray(m.logs) ? m.logs.slice(0, 40) : [], hist: cleanHist(m.hist), plan: m.plan && typeof m.plan === 'object' && !Array.isArray(m.plan) ? m.plan : null,
+      mn: Array.isArray(m.mn) ? m.mn.filter(x => Array.isArray(x) && typeof x[0] === 'string' && /^[A-Za-z0-9]{1,8}$/.test(x[0]) && typeof x[1] === 'string').slice(0, 80).map(x => [x[0], x[1].slice(0, 40), x[2] === 's' ? 's' : 'w']) : null, stk: m.stk && typeof m.stk === 'object' ? Streak.clean(m.stk) : null, fd: null}; return; }
     if(m0[2] === 'cardio/state'){ if(fresh){ x.cd = m; x.cdAt = now; } return; }
     if(m.cardio){ if(fresh){ x.here = now; x.cdAt = Math.max(x.cdAt, now - 1); } return; }   // the big screen is in cardio
     if(m.gone){ if(fresh || !x.stAt){ x.st = null; x.stAt = 0; } return; }
@@ -375,9 +395,10 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   function card(c){
     let el = cards[c.room]; if(el) return el;
     el = document.createElement('article'); el.className = 'cl';
-    el.innerHTML = '<div class="top"><h2></h2><span class="chip"></span></div><div class="now"></div><div class="big" hidden></div><div class="bar" hidden><i></i></div><div class="meta"></div><div class="hist" hidden></div><div class="meta wkl" hidden></div>'
-      + '<div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button><button class="rn">Rename</button><button class="rm">Remove</button></div>';
+    el.innerHTML = '<div class="top"><h2></h2><span class="chip"></span></div><div class="now"></div><div class="big" hidden></div><div class="bar" hidden><i></i></div><div class="meta"></div><div class="hist" hidden></div><div class="meta wkl" hidden></div><div class="meta pll" hidden></div>'
+      + '<div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button><button class="plan">Plan</button><button class="rn">Rename</button><button class="rm">Remove</button></div>';
     el.querySelector('.go').addEventListener('click', () => call(c.room));
+    el.querySelector('.plan').addEventListener('click', () => openPlan(c.room));
     el.querySelector('.food').addEventListener('click', () => { viewing = c.room; show(); });
     el.querySelector('.rm').addEventListener('click', () => { if(!confirmRm(c)) return; tellOff(c); drop1(c.room); });
     el.querySelector('.rn').addEventListener('click', () => { const v = prompt('What do you call them?', nameOf(c)); if(v == null) return; c.nm = v.replace(/\s+/g, ' ').trim().slice(0, 30); save(); paint(); });
@@ -413,6 +434,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
         m.push('You can drop in once they’re back in workouts.');
       } else if(s === 'idle') line = 'App open, not working out';
       else line = 'Not on right now';
+      { const pl = el.querySelector('.pll'), t = nextPlanned(c, now); pl.hidden = !t; setT(pl, t); }
       { const wl = el.querySelector('.wkl'), t = (c.wk || []).length ? '📋 Sent: ' + c.wk.slice().reverse().map(x => x.ti).join(', ') : ''; wl.hidden = !t; setT(wl, t); }
       const hb = el.querySelector('.hist'), hh = histHtml(c.room, d, now); hb.hidden = !hh; if(hb.dataset.h !== hh){ hb.dataset.h = hh; hb.innerHTML = hh; }
       if(d && d.logs && d.logs.length && !d.hist && s !== 'work' && s !== 'pause'){ const l = d.logs[0], wk = d.logs.filter(k => now - k.at < 7 * DAY).length; m.push('Last workout ' + ago(l.at) + (l.min ? ', ' + l.min + ' min' : '') + ' · ' + wk + ' this week'); }
@@ -493,6 +515,75 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     }
     save(); $('wk-send').hidden = true; paint(); toast('Sent to ' + n + (n === 1 ? ' client' : ' clients') + '. It shows up in their app next time they open it.');
   }
+  /* ---- plans: the coach fills in a client's calendar, four weeks from today, two slots a day as in their app ---- */
+  const PL_DAYS = 28, WDS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MOS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  let plRoom = '', plBase = {};
+  // their calendar as their screen last sent it, with what this board sent since laid over it
+  function planBase(c){
+    const d = L(c.room).data, src = (d && d.plan) || {}, p = {};
+    Object.keys(src).forEach(k => { if(DK.test(k) && Array.isArray(src[k])) p[k] = [0, 1].map(i => typeof src[k][i] === 'string' ? src[k][i] : ''); });
+    Object.keys(c.pd || {}).forEach(k => { const v = c.pd[k]; if(!d || v[2] > (d.t || 0)) p[k] = [v[0], v[1]]; });
+    return p;
+  }
+  const titleOf = (c, k) => { const d = L(c.room).data, m = d && d.mn && d.mn.find(x => x[0] === k), w = wks.find(x => x.id === k); return m ? m[1] : w ? w.ti : 'a workout'; };
+  function nextPlanned(c, now){
+    const p = planBase(c), t0 = new Date(now); t0.setHours(0, 0, 0, 0);
+    for(let i = 0; i < 14; i++){ const x = new Date(t0); x.setDate(t0.getDate() + i); const v = p[dkey(x)]; if(v && (v[0] || v[1]))
+      return '📅 ' + (i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : WDS[x.getDay()]) + ': ' + v.filter(Boolean).map(k => titleOf(c, k)).join(' + '); }
+    return '';
+  }
+  function openPlan(room){
+    const c = clients.find(k => k.room === room); if(!c) return;
+    if(!(c.ph || []).length){ toast(nameOf(c) + ' joined with an old coach link: invite them again to plan their days.'); return; }
+    if(!myName()){ toast('Type your name first: clients see who planned their days.'); $('me').focus(); return; }
+    plRoom = room; plBase = planBase(c);
+    const d = L(room).data, mn = (d && d.mn) || [], have = new Set(mn.map(x => x[0]));
+    const tpl = document.createElement('select'), opt = (p, v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; p.appendChild(o); };
+    opt(tpl, '', '—');
+    const grp = (lab, list) => { if(!list.length) return; const g = document.createElement('optgroup'); g.label = lab; list.forEach(([v, t]) => opt(g, v, t)); tpl.appendChild(g); };
+    grp('Their routines', mn.filter(x => x[2] === 'w').map(x => [x[0], x[1]]));
+    grp('Stretch', mn.filter(x => x[2] === 's').map(x => [x[0], x[1]]));
+    grp('Your workouts (sent with the plan)', wks.filter(w => !have.has(w.id)).map(w => [w.id, w.ti]));
+    const known = new Set(Array.from(tpl.querySelectorAll('option')).map(o => o.value)), odd = new Set();
+    Object.values(plBase).forEach(v => v.forEach(k => { if(k && !known.has(k)) odd.add(k); }));
+    grp('Already in their plan', Array.from(odd).map(k => [k, titleOf(c, k)]));
+    const box = $('pl-days'); box.replaceChildren();
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    for(let i = 0; i < PL_DAYS; i++){
+      const x = new Date(t0); x.setDate(t0.getDate() + i); const k = dkey(x), v = plBase[k] || ['', ''];
+      if(i === 0 || x.getDay() === 1){ const h = document.createElement('div'); h.className = 'plw'; h.textContent = i === 0 ? 'From today' : 'Week of ' + x.getDate() + ' ' + MOS[x.getMonth()]; box.appendChild(h); }
+      const r = document.createElement('div'), lab = document.createElement('span'); r.className = 'pld' + (i === 0 ? ' today' : ''); r.dataset.d = k;
+      lab.textContent = (i === 0 ? 'Today' : WDS[x.getDay()]) + ' ' + x.getDate() + ' ' + MOS[x.getMonth()]; r.appendChild(lab);
+      [0, 1].forEach(j => { const s = tpl.cloneNode(true); s.value = v[j] || ''; s.dataset.was = s.value; s.setAttribute('aria-label', lab.textContent + ', slot ' + (j + 1)); r.appendChild(s); });
+      box.appendChild(r);
+    }
+    setT($('pl-h'), 'Plan for ' + nameOf(c));
+    setT($('pl-note'), mn.length ? 'Pick what they do each day. Two slots, as in their app: a workout and a stretch, say.' : 'Their app hasn’t sent its routines to the board yet, so only your own workouts are listed. Theirs appear once their big screen has been on.');
+    $('pl').hidden = false; $('pl').scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
+  $('pl-days').addEventListener('change', e => { const s = e.target; if(s.tagName === 'SELECT') s.classList.toggle('ch', s.value !== s.dataset.was); });
+  $('pl-rep').addEventListener('click', () => {
+    const rows = Array.from($('pl-days').querySelectorAll('.pld'));
+    rows.slice(7).forEach((r, i) => { const src = rows[i % 7].querySelectorAll('select'); r.querySelectorAll('select').forEach((s, j) => { s.value = src[j].value; s.classList.toggle('ch', s.value !== s.dataset.was); }); });
+    toast('The first seven days now repeat for the next three weeks. Send plan when it looks right.');
+  });
+  $('pl-x').addEventListener('click', () => { $('pl').hidden = true; plRoom = ''; });
+  async function sendPlan(){
+    const c = clients.find(k => k.room === plRoom); if(!c) return;
+    if(!prof){ toast('Invite your clients first.'); return; }
+    const ch = {};
+    $('pl-days').querySelectorAll('.pld').forEach(r => { const v = Array.from(r.querySelectorAll('select')).map(s => s.value), b = plBase[r.dataset.d] || ['', ''];
+      if(v[0] !== (b[0] || '') || v[1] !== (b[1] || '')) ch[r.dataset.d] = v; });
+    const n = Object.keys(ch).length; if(!n){ toast('Nothing changed yet. Pick a routine for a day first.'); return; }
+    const need = new Set(); Object.values(ch).forEach(v => v.forEach(k => { if(WK.test(k)) need.add(k); }));
+    const ws = wks.filter(w => need.has(w.id)), at = Date.now();
+    for(const p of c.ph || []){ try{ pubAll('pwc1/' + prof.id + '/out/' + p.r + '/p/' + at.toString(36), await lockFor(p.k, {v: 1, t: 'plan', d: ch, ws, at}), true); }catch(e){} }
+    const pd = Object.assign({}, c.pd); Object.keys(ch).forEach(k => { pd[k] = [ch[k][0], ch[k][1], at]; }); c.pd = cleanPd(pd);
+    ws.forEach(w => { c.wk = (c.wk || []).filter(x => x.id !== w.id).concat([{id: w.id, ti: w.ti, at}]).slice(-20); });
+    save(); $('pl').hidden = true; plRoom = ''; paint();
+    toast('Sent ' + n + (n === 1 ? ' day' : ' days') + ' to ' + nameOf(c) + '. Their calendar fills in next time they open the app.');
+  }
+  $('pl-go').addEventListener('click', () => { sendPlan().catch(e => toast('Couldn’t send: ' + e.message)); });
   $('wk-open').addEventListener('click', openWk);
   $('wk-send-go').addEventListener('click', () => { sendWk().catch(e => toast('Couldn’t send: ' + e.message)); });
   $('wk-send-x').addEventListener('click', () => { $('wk-send').hidden = true; });
