@@ -3548,6 +3548,8 @@ const soloBtn = () => soloEl || (soloEl = Object.assign(document.body.appendChil
 const COACH = ROLE === 'remote' && /[#&]coach=[a-z0-9-]{4,}/i.test(location.hash || '');
 // The workout builder on its own, inside the coach board: it keeps nothing and talks to no relay; the board hands workouts in and out.
 const BUILDER = ROLE === 'remote' && !COACH && /[#&]builder=1/.test(location.hash || '');
+// A coach link pasted into a tab that already has the app open only changes the address's #part: start again in the right mode.
+if(ROLE === 'remote' && !BUILDER) addEventListener('hashchange', () => { if(/[#&]coach=[a-z0-9-]{4,}/i.test(location.hash || '') !== COACH) location.reload(); });
 const $ = s => document.querySelector(s);
 const LS = {
   get(k, d){ if(COACH || BUILDER) return d; try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
