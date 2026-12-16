@@ -170,6 +170,65 @@ export function miniMap(track, sectors, marks, el){
   return {draw, info, norm};
 }
 
+/* The cinematic camera on a circuit: a small director, like the one on the duo ride. It holds each shot 6-10 s, never cuts sooner than 5 s,
+   and cuts to what is happening: a set piece the course points at, something chasing you, a new lap. No roll and no shake.
+   Shots are placed in your own frame along the course (ahead, right, up), so they follow every bend, bank and corkscrew.
+   Each frame the course gives o = {clock, dt, s, v, at(s, right, up, out) (a point on the course), sprint, narrow (a tunnel: shots stay close),
+   spots ([{o: Object3D, r: size, until}] set pieces worth a look), chaser (where something chasing you is, or null), orbit (a lap just ended), lift (raise the low shots),
+   force (a shot to hold, e.g. in the warp), scale}. It returns {pos, look, fov, cut} (cut: a new shot started, so don't ease into it). */
+export function director(T, rnd){
+  const d = {shot: '', t0: -99, len: 0, seen: new Set(), featOk: 0, pursOk: 0, side: 1, fly: null, tgt: null};
+  const SHOTS = ['side', 'front', 'drone', 'flyby', 'ots'], SPRINT = ['low', 'side', 'flyby', 'front'], NARROW = ['ots', 'low', 'front'];
+  const pos = new T.Vector3(), look = new T.Vector3(), R0 = new T.Vector3(), Rv = new T.Vector3(), Uv = new T.Vector3(), Tg = new T.Vector3(), A = new T.Vector3(), B = new T.Vector3(), q = {};
+  const P = (o, s, r, u, out) => { const p = o.at(s, r, u, q); return out.set(p.x, p.y, p.z); };
+  function step(o){
+    const sc = o.scale || 1, s = o.s, now = o.clock;
+    P(o, s, 0, 1.2 * sc, R0); P(o, s, 1, 0, Rv).sub(P(o, s, 0, 0, A)); P(o, s, 0, 1, Uv).sub(A);
+    // what is worth cutting to
+    let want = o.force || null;
+    if(!want && o.orbit) want = 'orbit';
+    else if(!want && o.chaser && now > (d.pursOk || 0)) want = 'pursuit';   // a long chase: look back at it, then away for a few seconds, then back
+    else if(!want && !o.narrow && now > d.featOk){
+      for(const sp of o.spots || []){ if(d.seen.has(sp) || !sp.o.visible || now > sp.until) continue; sp.o.getWorldPosition(Tg); const dist = Tg.distanceTo(R0);
+        if(dist < 40 + (sp.r || 2) * 5){ want = 'feature'; d.cand = sp; break; } }
+    }
+    const cut = sh => { d.shot = sh; d.t0 = now; d.fly = null; d.side = rnd() < 0.5 ? -1 : 1; d.len = sh === 'feature' ? 6.5 : sh === 'pursuit' || sh === 'orbit' || sh === o.force ? 99 : 6 + rnd() * 4;
+      if(sh === 'feature'){ d.tgt = d.cand; d.seen.add(d.cand); d.featOk = now + 12; } };
+    const pick = () => { const ok = (o.narrow ? NARROW : o.sprint ? SPRINT : SHOTS).filter(x => x !== d.shot); return ok[Math.floor(rnd() * ok.length)]; };
+    const age = now - d.t0, was = d.shot, held = sh => sh === 'orbit' || sh === 'pursuit' || sh === o.force;
+    if(!d.shot || age < 0) cut(o.narrow ? 'ots' : 'side');
+    else if(d.shot === 'pursuit' && age > 12 && o.chaser){ d.pursOk = now + 7; cut(pick()); }
+    else if(want && (want === 'orbit' || want === o.force) && d.shot !== want) cut(want);   // the lap line and the warp cut straight in
+    else if(held(d.shot) && want !== d.shot) cut(want || pick());
+    else if(want && want !== d.shot && age > 5) cut(want);
+    else if(o.narrow && !NARROW.includes(d.shot) && d.shot !== 'pursuit') cut(pick());   // into a tunnel: nothing that would sit in the rock
+    else if(age > d.len && want !== d.shot) cut(pick());
+    const t = now - d.t0, sd = d.side, lf = o.lift || 0; let fov = 46;   // lift: a course with a see-through road looks down on it a little more
+    switch(d.shot){
+      case 'side': P(o, s - 1.2 * sc + t * 0.12, sd * 4.4 * sc, 1.25 * sc + lf, pos); P(o, s + 0.6 * sc, 0, 1.2 * sc, look); fov = 40; break;   // tracking alongside
+      case 'front': P(o, s + (5.6 - t * 0.15) * sc, sd * 2.4 * sc, 1.75 * sc + lf * 0.6, pos); P(o, s, 0, 1.45 * sc, look); fov = 38; break;   // your face, easing in
+      case 'drone': P(o, s - (8 + t * 0.45) * sc, sd * (3.5 + t * 0.1) * sc, (5 + t * 0.12) * sc, pos); P(o, s + 6 * sc, 0, 0.4 * sc, look); fov = 52; break;   // up and back
+      case 'ots': P(o, s - 2.9 * sc, sd * 0.7 * sc, 2.3 * sc, pos); P(o, s + 16 * sc, -sd * 0.4 * sc, 0.9 * sc, look); fov = 58; break;   // over your shoulder, up the course
+      case 'low': P(o, s - 3.4 * sc, sd * 1.1 * sc, 0.5 * sc + lf * 0.4, pos); P(o, s + 4 * sc, 0, 1 * sc, look); fov = 64; break;   // low and fast
+      case 'flyby': { if(!d.fly) d.fly = {s: s + (10 + o.v * 2.5) * sc, r: sd * 2.8 * sc}; P(o, d.fly.s, d.fly.r, 1 * sc + lf, pos); look.copy(R0); fov = 36;   // parked ahead; you go past
+        const past = o.ahead ? o.ahead(d.fly.s, s) : s - d.fly.s; if(past > 9 * sc && past < 500 && age > 5) d.len = 0; d.len = Math.min(d.len, 11); break; }
+      case 'feature': { const sp = d.tgt;
+        if(sp && sp.o.visible){ sp.o.getWorldPosition(Tg); const dir = A.subVectors(Tg, R0), dist = dir.length() || 1; dir.divideScalar(dist);
+          const away = -Math.sign(dir.dot(Rv)) || sd, k = Math.min(9, 4.5 + dist * 0.03) * sc, h = Math.min(4.5, 1.4 + dist * 0.02) * sc;   // across you, towards it
+          pos.copy(R0).addScaledVector(dir, -k).addScaledVector(Rv, away * k * 0.45).addScaledVector(Uv, h);
+          const toR = B.subVectors(R0, pos).normalize(), toT = look.subVectors(Tg, pos).normalize(), ang = Math.acos(Math.max(-1, Math.min(1, toR.dot(toT))));
+          look.copy(toR).add(toT).normalize().multiplyScalar(10).add(pos); fov = Math.max(40, Math.min(80, ang * 57.3 * 1.7 + 12)); }
+        else { P(o, s - 2.9 * sc, sd * 0.7 * sc, 2.3 * sc, pos); P(o, s + 16 * sc, 0, 0.9 * sc, look); fov = 56; }
+        break; }
+      case 'pursuit': { const c = o.chaser || R0; P(o, s + 6.5 * sc + Math.sin(t * 0.4) * 0.5, sd * 1.8 * sc, 1.9 * sc, pos); look.copy(R0).lerp(c, 0.5);   // ahead of you, looking back at what's chasing
+        fov = Math.max(48, Math.min(74, 42 + R0.distanceTo(c) * 1.1)); break; }
+      case 'orbit': { const an = 0.6 + t * 0.22, r = 5.8 * sc; P(o, s + Math.cos(an) * r, Math.sin(an) * r, 1.6 * sc, pos); look.copy(R0); fov = 42; break; }   // round you, at the lap line
+    }
+    return {pos, look, fov: fov + (o.sprint ? 6 : 0), cut: d.shot !== was, shot: d.shot};
+  }
+  return {step, reset(){ d.shot = ''; d.seen.clear(); d.featOk = d.pursOk = 0; }, get shot(){ return d.shot; }};
+}
+
 /* The chase camera: behind and above, turning with the river, lagging a little; and the first-person seat. A course can take it over for a moment. */
 export function chaseCam(T){
   const cam = new T.PerspectiveCamera(55, 16 / 9, 0.1, 2600), pos = new T.Vector3(), look = new T.Vector3(), want = new T.Vector3(), wantL = new T.Vector3();
@@ -177,12 +236,14 @@ export function chaseCam(T){
   function update(dt, o){
     // o: {x, y, z (boat), tx, tz (forward), fp, back, high, ahead, fov, take: {pos, look, fov, k} }
     const back = o.back ?? 9.5, high = o.high ?? 3.4, ah = o.ahead ?? 6;
-    if(o.fp){ want.set(o.x + o.tx * 0.1, o.y + 1.42, o.z + o.tz * 0.1); wantL.set(o.x + o.tx * 14, o.y + 0.05 + (o.lookY || 0), o.z + o.tz * 14); }
+    if(o.fp && o.eye){ want.copy(o.eye); wantL.set(o.eye.x + o.tx * 14, o.y + 0.05 + (o.lookY || 0), o.eye.z + o.tz * 14); }   // the rider's own eyes, sliding with the seat
+    else if(o.fp){ want.set(o.x + o.tx * 0.1, o.y + 1.42, o.z + o.tz * 0.1); wantL.set(o.x + o.tx * 14, o.y + 0.05 + (o.lookY || 0), o.z + o.tz * 14); }
+    else if(o.base){ want.copy(o.base.pos); wantL.copy(o.base.look); }   // the cinematic director's shot
     else { want.set(o.x - o.tx * back, o.y + high, o.z - o.tz * back); wantL.set(o.x + o.tx * ah, o.y + 0.6 + (o.lookY || 0), o.z + o.tz * ah); }
-    let f = o.fov ?? 55;
+    let f = o.base && !o.fp ? o.base.fov : o.fov ?? 55;
     if(o.take){ const k = o.take.k; want.lerp(o.take.pos, k); wantL.lerp(o.take.look, k); f = lerp(f, o.take.fov ?? f, k); }
-    if(!init || o.snap){ pos.copy(want); look.copy(wantL); init = true; }
-    const kp = o.fp ? 1 : Math.min(1, dt * (o.take ? 2.2 : 3.2)), kl = o.fp ? 1 : Math.min(1, dt * 4.5);
+    if(!init || o.snap){ pos.copy(want); look.copy(wantL); init = true; if(o.snap) fov = f; }
+    const direct = o.fp || o.base, kp = direct ? 1 : Math.min(1, dt * (o.take ? 2.2 : 3.2)), kl = direct ? 1 : Math.min(1, dt * 4.5);
     pos.lerp(want, kp); look.lerp(wantL, kl);
     if(o.minY != null && pos.y < o.minY) pos.y = o.minY;
     shake = Math.max(0, shake - dt * 1.4); const sh = shake * shake * 0.35, tt = performance.now() / 1000;

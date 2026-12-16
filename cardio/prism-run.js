@@ -3,7 +3,7 @@
    a corkscrew through a ringed planet's rings, the Nebula Garden of jellyfish, Whale Deep on a glass road, the Meteor Storm,
    the Slingshot round a black hole, and the Warp Gate that fires you back to the start. Laps 1-3 build up each set piece; from lap 4
    each part picks a version of its own. Built from the cardio page's own pieces (the kit) and the shared circuit code. */
-import {clamp, lerp, smooth, monotone, makeTrack, particles, makeLaps, miniMap, fmt} from './circuit.js';
+import {clamp, lerp, smooth, monotone, makeTrack, particles, makeLaps, miniMap, fmt, director} from './circuit.js';
 
 export default function prismRun(kit){
   const {T, R, S, CARDIO, sfx} = kit;
@@ -495,7 +495,8 @@ export default function prismRun(kit){
   /* ---------- the director: what happens where, lap by lap ---------- */
   // lap 1 the tour, lap 2 things wake up, lap 3 the full show; from lap 4 each part picks a version, never the same as last time, with rare ones mixed in
   let lapNo = 1, vers = {}, lastVers = {}, cues = [], actors = [], timers = [], clock = 0, prevS = 0, started = false, chase = null, heartLevel = 0, warp = null, takes = [];
-  let gateLit = 0, gateOn = 0, pulseN = 0;
+  let gateLit = 0, gateOn = 0, pulseN = 0, lapAt = -99;
+  const spots = [], spot = (o, r, secs) => { if(o) spots.push({o, r, until: clock + secs}); };   // set pieces the cinematic camera may cut to
   const later = (sec, fn) => timers.push({at: clock + sec, fn});
   const act = fn => actors.push(fn);
   const riderS = () => laps.st.s;
@@ -517,7 +518,7 @@ export default function prismRun(kit){
       {s: 1405, fn: ringScene}, {s: 1700, fn: nebulaScene}, {s: 1940, fn: whaleScene}, {s: 2235, fn: meteorScene}, {s: 2612, fn: slingScene}, {s: 2905, fn: gateScene}, {s: AT.warp, fn: warpScene}].map(c => Object.assign(c, {done: false}));
     log('Lap ' + n + ' · versions ' + JSON.stringify(vers));
   }
-  laps.st.onLap = n => { planLap(n); lapSign(); };
+  laps.st.onLap = n => { planLap(n); lapSign(); lapAt = clock; };
   function lapSign(){ const st = laps.st, best = st.newBest && st.last && st.last === st.best;
     drawSign('LAP ' + st.lap, st.last ? 'Last ' + fmt(st.last) + (best ? '  ·  BEST!' : st.best ? '  ·  best ' + fmt(st.best) : '') : 'Prism Run', best ? '#ffd54a' : null);
     if(best){ say('best', 1.5); for(let k = 0; k < 7; k++) later(1 + k * 0.45, () => { const q = at3(70 + rr(-6, 10), rr(-14, 14), rr(10, 20), {}), P = pick([pink, gold, cyan]); for(let j = 0; j < 70; j++){ const v = V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(rr(6, 11)); P.add(q.x, q.y, q.z, v.x, v.y, v.z, rr(1.2, 2), 0.5, 0.15, 1); } sfx.play('pr-crackle', {pan: rr(-0.6, 0.6)}); }); }
@@ -525,14 +526,14 @@ export default function prismRun(kit){
 
   // 1 · Dock
   function dockScene(){ const v = vers.dock; say('dock', 2.5);
-    if(v === 1){ kit.banner('Cargo ship', 'Undocking overhead', 'cute'); let t = 0; ship.visible = true;
+    if(v === 1){ kit.banner('Cargo ship', 'Undocking overhead', 'cute'); let t = 0; ship.visible = true; spot(ship, 24, 16);
       act(dt => { t += dt; const q = at3(riderS() + 50, lerp(-120, 140, t / 16), 16 + Math.sin(t * 0.4) * 2, Q1); ship.position.set(q.x, q.y, q.z); M4.makeBasis(B1.set(-q.fx, -q.fy, -q.fz), B2.set(q.ux, q.uy, q.uz), B3.set(-q.rx, -q.ry, -q.rz)); ship.quaternion.setFromRotationMatrix(M4);
         if(t > 6 && t < 6.1) hear('pr-whoosh', q.x, q.z, {vol: 0.8}); if(t > 16){ ship.visible = false; return false; } }); }
-    if(v === 2){ kit.banner('Hello!', 'An astronaut out for a float', 'cute'); let t = 0; astro.g.visible = true; astro.rod.visible = false;
+    if(v === 2){ kit.banner('Hello!', 'An astronaut out for a float', 'cute'); let t = 0; astro.g.visible = true; astro.rod.visible = false; spot(astro.g, 3, 30);
       act(dt => { t += dt; const q = putOn(astro.g, 120, -7, 2.5 + Math.sin(t) * 0.4); astro.g.rotateY(Math.PI * 0.85); astro.arm.rotation.z = -2.4 + Math.sin(t * 7) * 0.5; if(track.ahead(120, riderS()) > 40 && track.ahead(120, riderS()) < 300){ astro.g.visible = false; return false; } }); }
   }
   // 2 · Solar Skim
-  function sunScene(){ const v = vers.sun; say('sun', 4); kit.banner('Solar Skim', 'The sun up close', 'gold');
+  function sunScene(){ const v = vers.sun; say('sun', 4); kit.banner('Solar Skim', 'The sun up close', 'gold'); if(v === 0) spot(sun, SUN_R, 40);
     if(v === 1 || vers.double){ const list = vers.double ? flares : [flares[0]]; list.forEach((f, i) => { let t = -1; const s0 = (i ? AT.flare2 : AT.flare) - 110;
       act(dt => { const s = riderS(); if(t < 0 && s > s0 && s < s0 + 200){ t = 0; f.visible = true; if(!i){ kit.banner(vers.double ? 'Fire tunnel!' : 'Solar flare!', 'Ride under it', 'scary'); sfx.play('pr-flare'); say('flare', 1.5); takes.push({from: clock + 1.6, to: clock + 7, kind: 'flare', s: AT.flare}); } }
         if(t >= 0){ t += dt; const u = f.material.uniforms; u.uGrow.value = clamp(t / 3, 0, 1.06); u.uA.value = 1 - smooth(14, 18, t); if(Math.random() < dt * 30){ const q = at3(i ? AT.flare2 : AT.flare, rr(-30, 30), rr(20, 36), Q2); fire.add(q.x, q.y, q.z, rr(-2, 2), rr(-4, -1), rr(-2, 2), rr(1.5, 3), rr(1.5, 3), 0.3, 0.9); } if(t > 18){ f.visible = false; return false; } } }); }); }
@@ -540,12 +541,12 @@ export default function prismRun(kit){
   }
   // 3 · Comet Alley
   function cometScene(){ const v = vers.comet;
-    if(v === 0){ kit.banner('Comet!', 'Make a wish', 'cute'); say('comet', 2); let t = 0; const s0 = riderS(), A = at3(s0 + 320, -380, 140, {}), B = at3(s0 + 160, 420, 70, {}); comet.visible = true; hear('pr-whoosh', A.x, A.z, {vol: 0.6});
+    if(v === 0){ kit.banner('Comet!', 'Make a wish', 'cute'); say('comet', 2); let t = 0; const s0 = riderS(), A = at3(s0 + 320, -380, 140, {}), B = at3(s0 + 160, 420, 70, {}); comet.visible = true; spot(comet, 12, 18); hear('pr-whoosh', A.x, A.z, {vol: 0.6});
       act(dt => { t += dt; const u = t / 16; comet.position.set(lerp(A.x, B.x, u), lerp(A.y, B.y, u), lerp(A.z, B.z, u)); const away = V(comet.position.x - SUN.x, comet.position.y - SUN.y, comet.position.z - SUN.z).normalize();
         for(let k = per(70, dt); k > 0; k--) glitter.add(comet.position.x + rr(-2, 2), comet.position.y + rr(-2, 2), comet.position.z + rr(-2, 2), away.x * rr(6, 14) + rr(-1, 1), away.y * rr(6, 14) - 1.5, away.z * rr(6, 14) + rr(-1, 1), rr(3, 6), rr(2, 4), rr(4, 9), 0.7);
         if(t > 7 && t < 20) for(let k = per(40, dt); k > 0; k--){ const q = at3(riderS() + rr(-5, 40), rr(-14, 14), rr(6, 16), Q2); glitter.add(q.x, q.y, q.z, rr(-0.4, 0.4), -rr(0.8, 1.6), rr(-0.4, 0.4), rr(4, 7), 0.18, 0.1, 0.9); }
         if(t > 20){ comet.visible = false; return false; } }); }
-    if(v === 1){ kit.banner('Asteroid crash!', 'Heads up', 'scary'); let t = 0; const C = at3(riderS() + 150, 55, 22, {}), a = mesh(ROCK, rockMat, scene, 0, 0, 0, 7), b = mesh(ROCK, rockMat, scene, 0, 0, 0, 5), frag = [];
+    if(v === 1){ kit.banner('Asteroid crash!', 'Heads up', 'scary'); let t = 0; const C = at3(riderS() + 150, 55, 22, {}), a = mesh(ROCK, rockMat, scene, 0, 0, 0, 7), b = mesh(ROCK, rockMat, scene, 0, 0, 0, 5), frag = []; spot(a, 14, 5);
       act(dt => { t += dt; const u = Math.min(1, t / 5); a.position.set(C.x - 80 * (1 - u), C.y + 20 * (1 - u), C.z); b.position.set(C.x + 70 * (1 - u), C.y - 10 * (1 - u), C.z + 20 * (1 - u)); a.rotation.x += dt; b.rotation.y += dt * 1.4;
         if(t >= 5 && !frag.length){ scene.remove(a); scene.remove(b); kit.flash(0.35); hear('pr-boom', C.x, C.z, {vol: 1}); say('crash', 0.8); const tg = at3(riderS() + 40, 0, 3, {});
           for(let k = 0; k < 14; k++){ const m = mesh(ROCK, rockMat, scene, C.x, C.y, C.z, rr(0.6, 2)); const d = k < 5 ? V(tg.x - C.x + rr(-10, 10), tg.y - C.y + rr(2, 8), tg.z - C.z + rr(-10, 10)).normalize().multiplyScalar(rr(18, 26)) : V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(rr(8, 20)); frag.push({m, d}); }
@@ -554,7 +555,7 @@ export default function prismRun(kit){
         if(t > 13){ frag.forEach(f => scene.remove(f.m)); scene.remove(a); scene.remove(b); return false; } }); }
     if(v === 2){ kit.banner('Ice blizzard!', 'Through the comet’s tail', 'cute'); say('ice', 2); let t = 0;
       act(dt => { t += dt; const k0 = smooth(0, 3, t) * (1 - smooth(16, 20, t)); for(let k = per(320 * k0, dt); k > 0; k--){ const q = at3(riderS() + rr(30, 70), rr(-16, 16), rr(-4, 14), Q2); ice.add(q.x, q.y, q.z, -q.fx * rr(18, 28) + rr(-2, 2), -q.fy * 20 + rr(-1, 1), -q.fz * rr(18, 28) + rr(-2, 2), rr(2, 3), rr(0.12, 0.28), 0.1, 0.9); } if(t > 20) return false; }); }
-    if(vers.fish){ let t = 0; astro.g.visible = true; astro.rod.visible = true; const rk = mesh(ROCK, rockMat, scene, 0, 0, 0, 2.6);
+    if(vers.fish){ let t = 0; astro.g.visible = true; astro.rod.visible = true; const rk = mesh(ROCK, rockMat, scene, 0, 0, 0, 2.6); spot(astro.g, 3, 30);
       act(dt => { t += dt; const q = at3(790, 11, 1.5, Q1); rk.position.set(q.x, q.y, q.z); astro.g.position.set(q.x + q.ux * 2.2, q.y + q.uy * 2.2, q.z + q.uz * 2.2); orient(astro.g, q); astro.g.rotateY(Math.PI / 2); astro.arm.rotation.z = -0.4;
         if(track.ahead(760, riderS()) < 30 && !astro.g.userData.said){ astro.g.userData.said = true; say('fish', 0); }
         if(track.ahead(790, riderS()) > 40 && track.ahead(790, riderS()) < 400){ astro.g.visible = false; astro.g.userData.said = false; scene.remove(rk); return false; } }); }
@@ -563,7 +564,7 @@ export default function prismRun(kit){
   function crystalScene(){ const v = vers.crystal; kit.banner('Crystal Hollow', v === 2 ? 'Every colour at once' : v === 1 ? 'The crystals follow your legs' : 'Ride through the geode', 'cute'); say('crystal', 3); }
   // 4 · Aurora Climb
   function auroraScene(){ const v = vers.aurora; kit.banner('Aurora Climb', v === 2 ? 'Into the lights' : 'Up to the bridge', 'cute'); say('aurora', 3);
-    if(v >= 1){ let t = 0, beep = 0; saucer.g.visible = true; saucer.beam.visible = v === 2; saucer.cow.visible = v === 2; later(4, () => { kit.banner(v === 2 ? 'Is that a cow?' : 'UFO!', v === 2 ? 'Beam her down!' : 'It’s pacing you', 'cute'); say(v === 2 ? 'cow' : 'ufo', 1); });
+    if(v >= 1){ let t = 0, beep = 0; saucer.g.visible = true; spot(saucer.g, 6, 22); saucer.beam.visible = v === 2; saucer.cow.visible = v === 2; later(4, () => { kit.banner(v === 2 ? 'Is that a cow?' : 'UFO!', v === 2 ? 'Beam her down!' : 'It’s pacing you', 'cute'); say(v === 2 ? 'cow' : 'ufo', 1); });
       act(dt => { t += dt; const leave = smooth(22, 28, t), q = at3(riderS() + 24 - leave * 10, 8 + Math.sin(t * 0.7) * 2, 6.5 + Math.sin(t * 1.3) * 1.2 + leave * 160, Q1); saucer.g.position.set(q.x, q.y, q.z); orient(saucer.g, q); saucer.g.rotateY(t * 1.2);
         saucer.lights.forEach((m, i) => m.material.color.setHSL((i / 12 + t * 0.5) % 1, 1, 0.6)); if(v === 2){ saucer.cow.rotation.y += dt * 1.5; saucer.cow.position.y = -7 + Math.sin(t * 1.4) * 0.6; saucer.beam.material.uniforms.uT.value = t; }
         if((beep -= dt) < 0 && t < 22){ beep = v === 2 ? 3.4 : 2.2; sfx.play(v === 2 && beep > 3 && rnd() < 0.5 ? 'pr-moo' : 'pr-beep', {vol: 0.7}); }
@@ -572,16 +573,16 @@ export default function prismRun(kit){
   // the bridge, high over the start straight: a look from the side
   function bridgeScene(){ say('bridge', 1.4); takes.push({from: clock + 1.2, to: clock + 6.2, kind: 'bridge'}); }
   // 5 · Ring Dive
-  function ringScene(){ const v = vers.ring; kit.banner('Ring Dive', 'Corkscrew through the rings', 'gold'); later(9, () => say('rings', 0));
-    if(v === 1){ let t = 0; moon.visible = true; later(3, () => { kit.banner('A moon!', 'The rings ripple', 'cute'); say('moon', 1); });
+  function ringScene(){ const v = vers.ring; kit.banner('Ring Dive', 'Corkscrew through the rings', 'gold'); later(9, () => say('rings', 0)); if(v !== 1) spot(ringPlanet, 76, 40);
+    if(v === 1){ let t = 0; moon.visible = true; spot(moon, 20, 34); later(3, () => { kit.banner('A moon!', 'The rings ripple', 'cute'); say('moon', 1); });
       act(dt => { t += dt; const a = -1.2 + t * 0.05, p = V(Math.cos(a) * 260, 0, Math.sin(a) * 260).applyQuaternion(ringPlanet.quaternion).add(RP); moon.position.copy(p).addScaledVector(RNORM, 60); ringU.uWave.value = smooth(0, 4, t) * (1 - smooth(30, 36, t)); if(t > 36){ moon.visible = false; return false; } }); }
     if(v === 2){ later(5, () => { kit.banner('Lightning!', 'A storm on the dark side', 'scary'); say('storm', 1); }); let t = 0; act(dt => { t += dt; planetU.uFlash.value = Math.random() < 0.08 ? 1 : planetU.uFlash.value * 0.85; if(t > 40){ planetU.uFlash.value = 0; return false; } }); }
   }
   // 6 · Nebula Garden
   function nebulaScene(){ const v = vers.nebula; kit.banner('Nebula Garden', v === 2 ? 'A jelly bloom' : 'Drift with the jellies', 'cute'); say(v === 2 ? 'bloom' : 'jelly', 3);
     const js = []; for(let k = 0; k < 6; k++){ const j = grab('jelly'); js.push({j, s: 1730 + k * 34 + rr(-8, 8), off: (k % 2 ? 1 : -1) * rr(12, 26), up: rr(2, 18), sc: rr(1.6, 3), ph: rr(0, TAU)}); }
-    if(v === 1){ const j = grab('jelly'); js.push({j, s: 1830, off: 0, up: 9.5, sc: 6, ph: 0, big: true}); later(6, () => { kit.banner('The big one', 'Ride under it', 'cute'); say('big', 1); }); }
-    let t = 0;
+    if(v === 1){ const j = grab('jelly'); js.push({j, s: 1830, off: 0, up: 9.5, sc: 6, ph: 0, big: true}); spot(j.g, 9, 40); later(6, () => { kit.banner('The big one', 'Ride under it', 'cute'); say('big', 1); }); }
+    let t = 0; if(v !== 1) spot(js[1].j.g, 4, 30);
     act(dt => { t += dt; js.forEach(o => { const q = at3(o.s + Math.sin(t * 0.2 + o.ph) * 4, o.off + Math.sin(t * 0.3 + o.ph) * 2, o.up + Math.sin(t * 0.8 + o.ph) * 1.4 + t * 0.05, Q1); o.j.g.position.set(q.x, q.y, q.z); o.j.g.scale.setScalar(o.sc); o.j.update(dt, t, o.ph);
         if(o.big && !o.rung && track.ahead(o.s - 2, riderS()) < 4){ o.rung = true; sfx.play('pr-chime', {n: 0.75}); for(let k = 0; k < 90; k++) bloom.add(q.x + rr(-6, 6), q.y - rr(0, 6), q.z + rr(-6, 6), rr(-1, 1), rr(-1.5, 0.5), rr(-1, 1), rr(2, 4), rr(0.2, 0.5), 0.1, 1); } });
       if(v === 2) for(let k = per(90, dt); k > 0; k--){ const q = at3(riderS() + rr(-10, 80), rr(-40, 40), rr(-25, -8), Q2); bloom.add(q.x, q.y, q.z, rr(-0.3, 0.3), rr(2.5, 5), rr(-0.3, 0.3), rr(6, 10), rr(0.3, 0.8), rr(0.2, 0.5), 0.9); }
@@ -589,10 +590,10 @@ export default function prismRun(kit){
   }
   // 7 · Whale Deep
   function whaleScene(){ const v = vers.whale; kit.banner('Whale Deep', 'The road turns to glass', 'cute'); sfx.play('pr-whale', {vol: 0.7}); let t = 0;
-    if(v === 0){ const w = grab('whale'); later(5, () => { say('whale', 0); sfx.play('pr-whale'); });
+    if(v === 0){ const w = grab('whale'); later(5, () => { say('whale', 0); sfx.play('pr-whale'); spot(w.g, 12, 30); });
       act(dt => { t += dt; const s = riderS(), q = at3(s + 40 - smooth(0, 10, t) * 12, 24, 2 + Math.sin(t * 0.3) * 2, Q1); w.g.position.set(q.x, q.y, q.z); orient(w.g, q); w.g.scale.setScalar(5.5);
         const look = smooth(8, 12, t) * (1 - smooth(22, 28, t)); w.g.rotateY(look * 0.45); w.update(dt, t, 1); if(t > 42 || s > 2240){ give('whale', w); return false; } }); }
-    if(v === 1){ const pod = [grab('whale'), grab('whale'), grab('whale')], calf = grab('whale'); later(3, () => { kit.banner('A pod of whales', 'With a calf!', 'cute'); say('pod', 1); sfx.play('pr-whale'); });
+    if(v === 1){ const pod = [grab('whale'), grab('whale'), grab('whale')], calf = grab('whale'); later(3, () => { kit.banner('A pod of whales', 'With a calf!', 'cute'); say('pod', 1); sfx.play('pr-whale'); spot(pod[0].g, 14, 30); });
       act(dt => { t += dt; const s = riderS(); pod.forEach((w, i) => { const q = at3(s + 30 + i * 22, (i % 2 ? 1 : -1) * (34 + i * 8), 8 - i * 6 + Math.sin(t * 0.25 + i) * 3, Q1); w.g.position.set(q.x, q.y, q.z); orient(w.g, q); w.g.scale.setScalar(6 - i); w.update(dt, t + i, 0.8); });
         const a = t * 0.55, q = at3(s + 16, Math.cos(a) * 12, 4 + Math.sin(a) * 12, Q2); calf.g.position.set(q.x, q.y, q.z); orient(calf.g, q); calf.g.rotateZ(-a); calf.g.scale.setScalar(1.6); calf.update(dt, t * 1.6, 1.3);
         if(t > 44 || s > 2240){ pod.forEach(w => give('whale', w)); give('whale', calf); return false; } }); }
@@ -618,8 +619,8 @@ export default function prismRun(kit){
   function boom(p, k){ for(let j = 0; j < 120 * k; j++){ const d = V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(rr(4, 18)); (j % 3 ? fire : dust).add(p.x, p.y, p.z, d.x, d.y, d.z, rr(0.6, 1.6), rr(0.8, 2), rr(2, 5), 0.9); }
     hear('pr-boom', p.x, p.z, {vol: k}); const d = Math.hypot(p.x - rider.x, p.z - rider.z); if(d < 60) shake = Math.max(shake, 0.5 * (1 - d / 60)); }
   // 9 · Slingshot
-  function slingScene(){ const v = vers.sling; kit.banner('Slingshot', v === 1 ? 'Race your echo' : 'Sprint: break free', 'scary'); say(v === 1 ? 'echo' : 'hole', v === 1 ? 6 : 2);
-    if(v === 1 && makeGhost()){ ghost.visible = true; let t = 0; act(dt => { t += dt; if(riderS() > 2890 || riderS() < 2500){ ghost.visible = false; return false; } }); }
+  function slingScene(){ const v = vers.sling; kit.banner('Slingshot', v === 1 ? 'Race your echo' : 'Sprint: break free', 'scary'); say(v === 1 ? 'echo' : 'hole', v === 1 ? 6 : 2); spot(bhGroup, 60, 26);
+    if(v === 1 && makeGhost()){ ghost.visible = true; spot(ghost, 3, 24); let t = 0; act(dt => { t += dt; if(riderS() > 2890 || riderS() < 2500){ ghost.visible = false; return false; } }); }
     if(v === 2){ let t = 0; later(4, () => kit.banner('Torn to dust', 'Asteroids spiral in', 'scary'));
       act(dt => { t += dt; if(t < 24) for(let k = per(60, dt); k > 0; k--){ const a = rr(0, TAU), r = rr(120, 170); dust.add(BH.x + Math.cos(a) * r, BH.y + rr(-12, 12), BH.z + Math.sin(a) * r, -Math.sin(a) * 30, 0, Math.cos(a) * 30, rr(5, 9), rr(1.2, 3), 0.3, 0.9); } if(t > 30) return false; }); }
   }
@@ -647,7 +648,7 @@ export default function prismRun(kit){
   function enter(){ scene.add(bike); bike.visible = true; camInit = false; planLap(laps.st.lap); prevS = laps.st.s; lapSign(); log('Course open'); }
   function leave(){ kit.scene.add(bike); bike.quaternion.identity(); (kit.bOwn || []).forEach(m => { m.visible = !m.userData.off; }); threat.hidden = true; S.circ = null; chase = null; heartLevel = 0; }
   // a new ride starts with an empty stage
-  function clearScenes(){ actors.length = 0; timers.length = 0; takes.length = 0; inUse.forEach((k, c) => { scene.remove(c.g); stock[k].push(c); }); inUse.clear(); chase = null; warp = null; threat.hidden = true; heartLevel = 0;
+  function clearScenes(){ actors.length = 0; timers.length = 0; takes.length = 0; spots.length = 0; cineDir.reset(); inUse.forEach((k, c) => { scene.remove(c.g); stock[k].push(c); }); inUse.clear(); chase = null; warp = null; threat.hidden = true; heartLevel = 0;
     [ship, astro.g, saucer.g, comet, moon, fireWall, tunnel, ducks.sea].forEach(o => { o.visible = false; }); ducks.list.forEach(d => { d.g.visible = false; }); meteors.forEach(m => { m.live = false; m.m.visible = false; }); if(ghost) ghost.visible = false;
     flares.forEach(f => { f.visible = false; }); planetU.uFlash.value = 0; ringU.uWave.value = 0; pools.forEach(p => p.clear()); }
 
@@ -655,6 +656,7 @@ export default function prismRun(kit){
   const cam = new T.PerspectiveCamera(58, 16 / 9, 0.2, 8000);
   const cPos = V(0, 0, 0), cLook = V(0, 0, 0), cUp = V(0, 1, 0), wPos = V(0, 0, 0), wLook = V(0, 0, 0), wUp = V(0, 1, 0), tPos = V(0, 0, 0), tLook = V(0, 0, 0);
   let camInit = false, fov = 58, shake = 0;
+  const cineDir = director(T, Math.random), cineQ = {};
 
   /* ---------- every frame ---------- */
   function passCues(a, b){
@@ -731,10 +733,16 @@ export default function prismRun(kit){
   }
   let fpNow = false;
   function camStep(dt, s, v, q){
-    const fp = S.view && S.view.bike === 'fp'; fpNow = fp; (kit.bOwn || []).forEach(m => { m.visible = !fp && !m.userData.off; });
-    if(fp){ wPos.set(q.x - q.fx * 0.4 + q.ux * 1.95, q.y - q.fy * 0.4 + q.uy * 1.95, q.z - q.fz * 0.4 + q.uz * 1.95); wLook.set(q.x + q.fx * 12 - q.ux * 1.15, q.y + q.fy * 12 - q.uy * 1.15, q.z + q.fz * 12 - q.uz * 1.15); }
+    const fp = S.view && S.view.bike === 'fp', cine = !fp && S.view && S.view.bike === 'cine'; fpNow = fp; (kit.bOwn || []).forEach(m => { m.visible = !fp && !m.userData.off; });
+    if(cine && kit.tags) kit.tags.forEach(m => { m.visible = false; });   // close-ups: your name stays in the corner box, not floating in the shot
+    let cut = false, f = 0;
+    if(cine){ for(let i = spots.length - 1; i >= 0; i--) if(clock > spots[i].until) spots.splice(i, 1);
+      const r = cineDir.step({clock, dt, s, v, at: at3, ahead: track.ahead, scale: 1.25, lift: 1.6, sprint: SECTORS[laps.secOf(s)].effort === 'Sprint', spots, orbit: clock - lapAt < 5 && !warp,
+        chaser: chase ? (() => { const c = at3(s - chase.gap, 0, 3, cineQ); return V(c.x, c.y, c.z); })() : null, force: warp ? 'low' : null});
+      wPos.copy(r.pos); wLook.copy(r.look); f = r.fov; cut = r.cut; }
+    else if(fp){ wPos.set(q.x - q.fx * 0.4 + q.ux * 1.95, q.y - q.fy * 0.4 + q.uy * 1.95, q.z - q.fz * 0.4 + q.uz * 1.95); wLook.set(q.x + q.fx * 12 - q.ux * 1.15, q.y + q.fy * 12 - q.uy * 1.15, q.z + q.fz * 12 - q.uz * 1.15); }
     else { const back = 9.5 + clamp(v - 7, 0, 8) * 0.25 + (chase ? 3 : 0), high = 3.3; wPos.set(q.x - q.fx * back + q.ux * high, q.y - q.fy * back + q.uy * high, q.z - q.fz * back + q.uz * high); wLook.set(q.x + q.fx * 6 + q.ux * 0.9, q.y + q.fy * 6 + q.uy * 0.9, q.z + q.fz * 6 + q.uz * 0.9); }
-    wUp.set(q.ux, q.uy, q.uz); let f = fp ? 72 + clamp(v - 5, 0, 13) : 58 + clamp(v - 6, 0, 9);
+    wUp.set(q.ux, q.uy, q.uz); if(!cine) f = fp ? 72 + clamp(v - 5, 0, 13) : 58 + clamp(v - 6, 0, 9);
     if(warp) f += 22 * smooth(0, 0.6, warp.t); if(s > 2605 && s < 2900) f += 8 * smooth(260, 120, Math.hypot(q.x - BH.x, q.z - BH.z));
     // the shots of its own: the line-up in the countdown, the flare from the side, the bridge from below, the whale's breach
     let k = 0; const cnt = laps.st.count;
@@ -744,17 +752,17 @@ export default function prismRun(kit){
       if(tk.kind === 'bridge'){ const a = at3(AT.bridge + 8, 16, -5, Q2); tPos.set(a.x, a.y, a.z); tLook.set(q.x, q.y + 1, q.z); }
       if(tk.kind === 'breach'){ const a = at3(s + 30, 0, -40, Q2); const b = at3(s - 6, 0, 30, Q1); tPos.set(b.x, b.y, b.z); tLook.set(a.x, a.y + 20, a.z); } }
     if(k > 0.001){ wPos.lerp(tPos, k); wLook.lerp(tLook, k); wUp.lerp(V(0, 1, 0), k * 0.6).normalize(); }
-    if(!camInit){ cPos.copy(wPos); cLook.copy(wLook); cUp.copy(wUp); camInit = true; }
-    const kp = fp ? 1 : Math.min(1, dt * (s > AT.cork0 - 30 && s < AT.cork1 + 20 ? 7 : 4)), kl = fp ? 1 : Math.min(1, dt * 7);
+    if(!camInit || cut){ cPos.copy(wPos); cLook.copy(wLook); cUp.copy(wUp); camInit = true; }
+    const kp = fp || cine ? 1 : Math.min(1, dt * (s > AT.cork0 - 30 && s < AT.cork1 + 20 ? 7 : 4)), kl = fp || cine ? 1 : Math.min(1, dt * 7);
     cPos.lerp(wPos, kp); cLook.lerp(wLook, kl); cUp.lerp(wUp, fp ? 1 : Math.min(1, dt * 4)).normalize();
     shake = Math.max(0, shake - dt * 1.2); const sh = shake * shake * 0.4, tt = performance.now() / 1000;
     cam.position.set(cPos.x + Math.sin(tt * 37) * sh, cPos.y + Math.sin(tt * 43 + 1) * sh, cPos.z + Math.sin(tt * 31 + 2) * sh); cam.up.copy(cUp); cam.lookAt(cLook);
-    fov = lerp(fov, f, Math.min(1, dt * 2)); if(Math.abs(cam.fov - fov) > 0.05){ cam.fov = fov; cam.updateProjectionMatrix(); }
+    fov = cut ? f : lerp(fov, f, Math.min(1, dt * 2)); if(Math.abs(cam.fov - fov) > 0.05){ cam.fov = fov; cam.updateProjectionMatrix(); }
   }
   planLap(1);
   // for tests: jump to s on a lap (the moments on the way still happen if the jump is under 600 m)
   const go = (s, lap) => { if(lap && lap !== laps.st.lap){ laps.st.lap = lap; planLap(lap); prevS = laps.st.s; }
     let from = prevS; const total = track.ahead(from, s); if(total < 600) for(let d = 0; d < total; d += 50){ const to = track.wrap(from + Math.min(50, total - d)); passCues(from, to); from = to; }
-    laps.st.s = s; prevS = s; camInit = false; return 'at ' + s + ' lap ' + laps.st.lap; };
-  return {enter, leave, frame, scene, track, laps, api: {get vers(){ return vers; }, cam, planLap, go, fr, stock, actors, get gateLit(){ return gateLit; }}};
+    laps.st.s = s; prevS = s; camInit = false; cineDir.reset(); return 'at ' + s + ' lap ' + laps.st.lap; };
+  return {enter, leave, frame, scene, track, laps, api: {get vers(){ return vers; }, cam, planLap, go, fr, stock, actors, spots, get shot(){ return cineDir.shot; }, get gateLit(){ return gateLit; }}};
 }

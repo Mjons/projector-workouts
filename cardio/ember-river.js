@@ -2,7 +2,7 @@
    The lap: a crater lake high up, a gorge where water meets lava, a ford of longnecks, lava rapids and a fall, a lava tube,
    a T-rex on a black-sand coast, a basin of geysers, and the flight back to the lake. The volcano builds over four laps:
    quiet, rumbling, eruption, aftermath. Built from the cardio page's own pieces (the kit) and the shared circuit code. */
-import {EFFORT, clamp, lerp, smooth, monotone, linear, makeTrack, trackField, particles, makeLaps, miniMap, chaseCam, fmt} from './circuit.js';
+import {EFFORT, clamp, lerp, smooth, monotone, linear, makeTrack, trackField, particles, makeLaps, miniMap, chaseCam, fmt, director} from './circuit.js';
 
 export default function emberRiver(kit){
   const {T, R, S, CARDIO, sculpt, ball, tube, barrel, spike, dot, coat, shade, tint, eyePair, hide, membrane, glowM, quad, sfx} = kit;
@@ -444,7 +444,7 @@ export default function emberRiver(kit){
   const give = (k, c) => { if(!inUse.has(c)) return; inUse.delete(c); scene.remove(c.g); stock[k].push(c); };
   // a new ride starts with an empty stage: every scene stops, every creature goes back
   function clearScenes(){
-    actors.length = 0; timers.length = 0; inUse.forEach((k, c) => { scene.remove(c.g); stock[k].push(c); }); inUse.clear(); circlers.length = 0;
+    actors.length = 0; timers.length = 0; spots.length = 0; cineDir.reset(); inUse.forEach((k, c) => { scene.remove(c.g); stock[k].push(c); }); inUse.clear(); circlers.length = 0;
     temp.forEach(m => scene.remove(m)); temp.clear(); bombs.forEach(b => { b.live = false; b.m.visible = false; }); snatch = null;
     threat.hidden = true; heartLevel = 0; lookBack = null; rainbow.visible = false; lavafall.visible = false; craterLight.intensity = 0; [...pools, worms].forEach(q => q.clear());
   }
@@ -495,7 +495,7 @@ export default function emberRiver(kit){
   const MARKS = [{s: 60}, {s: 215}, {s: 420}, {s: 680}, {s: 780}, {s: 940}, {s: VENT}];
   const map = miniMap(track, SECTORS, MARKS, $('mmap'));
   const laps = makeLaps(kit, {id: 'ember', name: 'Ember River', track, sectors: SECTORS, mapInfo: map.info, onStart: () => { planLap(laps.st.lap); prevS = laps.st.s; started = true; clearScenes(); }});
-  const cc = chaseCam(T), cam = cc.cam;
+  const cc = chaseCam(T), cam = cc.cam, cineDir = director(T, Math.random);
   const threat = $('threat'), gaugeEl = $('gauge'), gaugeL = $('gauge-l');
   const flashEl = document.createElement('div'); flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#fff4d0 0%,#ff7a20cc 55%,#6a1000ee 100%);z-index:2;mix-blend-mode:screen';
   document.body.appendChild(flashEl); let glare = 0;
@@ -524,20 +524,23 @@ export default function emberRiver(kit){
     ].map(c => Object.assign(c, {done: false}));
     log('Lap ' + n + ' · ' + ['quiet', 'rumbling', 'eruption', 'aftermath'][ph] + ' · versions ' + JSON.stringify(vers));
   }
-  laps.st.onLap = n => planLap(n);
+  laps.st.onLap = n => { planLap(n); lapAt = clock; };
+  // for the cinematic camera: set pieces worth a look, and whatever is chasing you
+  let lapAt = -99, chaserT = -9; const spots = [], spot = (o, r, secs) => { if(o) spots.push({o, r, until: clock + secs}); }, chaserAt = new T.Vector3();
+  const chasing = (x, y, z) => { chaserAt.set(x, y, z); chaserT = clock; };
 
   // 1 · Caldera Lake
   const circlers = [];
   function lakeScene(){
     const v = vers.lake;
-    if(v === 0){ const p = grab('ptero'); let t = 0; say('ptero', 3); hear('screech', boat.position.x, boat.position.z); kit.banner('Pterosaur!', 'Coming in low', 'cute');
+    if(v === 0){ const p = grab('ptero'); let t = 0; spot(p.g, 5, 15); say('ptero', 3); hear('screech', boat.position.x, boat.position.z); kit.banner('Pterosaur!', 'Coming in low', 'cute');
       act(dt => { t += dt; const s = boatS(), u = smooth(0, 4, t), out = smooth(11, 15, t), q = track.side(s + lerp(40, 2, u) + out * 30, -lerp(14, 4.5, u) - out * 6, lerp(26, 1.4, u) + out * 30, P1), nx = track.side(s + 6, -4.5, 1.4, P2);
         p.g.position.set(q.x, q.y, q.z); p.g.rotation.y = track.yawOf(F.tx, F.tz) + (u < 1 ? 0.4 * (1 - u) : 0); p.g.rotation.x = -0.4 * (1 - u) + out * 0.5; p.g.scale.setScalar(2.4); p.update(dt, u < 1 ? 0.3 : out > 0 ? 1 : 0.05, 0.25 * u * (1 - out));
         if(t > 4 && t < 11 && Math.random() < 0.6) spray.add(q.x - F.tz * 4.5 - F.tx * 1, q.y - 1.3, q.z + F.tx * 4.5 - F.tz * 1, rr(-1, 1), rr(1, 3), rr(-1, 1), 0.8, 0.25, 0.6, 0.8);   // the wingtip in the water
         if(t > 17){ give('ptero', p); return false; } }); }
     if(v === 1){ quake(0.8); say('quake', 1.5); for(let k = 0; k < 6; k++) later(k * 0.4, () => { const q = track.side(boatS() + rr(10, 50), rr(-30, 30), 0, P1); ringAt(q.x, 40.08, q.z, rr(6, 12)); }); }
     if(v === 2){ kit.banner('Ash on the water', 'The volcano is waking up', 'scary'); }
-    if(v === 3){ const sp = grab('serpent'), at = track.side(95, 11, 0, {}), t0 = {t: 0}; kit.banner('Something in the lake…', '', 'scary'); say('after', 2);
+    if(v === 3){ const sp = grab('serpent'), at = track.side(95, 11, 0, {}), t0 = {t: 0}; kit.banner('Something in the lake…', '', 'scary'); say('after', 2); spot(sp.g, 5, 30);
       act(dt => { t0.t += dt; const d = track.ahead(boatS(), 95), raise = clamp(1 - Math.abs(d > 600 ? d - L : d) / 60, 0, 1), sink = smooth(0, 6, track.ahead(95, boatS()) < 400 ? track.ahead(95, boatS()) : 0);
         sp.g.position.set(at.x, 40 - 1.4 - sink * 5 + raise * 0.6, at.z); sp.g.scale.setScalar(2.2); sp.g.rotation.y = Math.atan2(-(boat.position.x - at.x), -(boat.position.z - at.z));
         sp.update(dt, clock, {x: at.x, s: -at.z, yaw: sp.g.rotation.y}, {x: boat.position.x, s: -boat.position.z}, raise);
@@ -545,12 +548,12 @@ export default function emberRiver(kit){
   }
   // 2 · Steam Gorge
   function gorgeScene(){ const v = vers.gorge;
-    if(v === 2){ const sp = track.side(250, 1, 0, {}), top = track.side(252, HALF(252) + 5, 14, {}); later(3, () => { kit.banner('The wall split!', 'Lava pouring in', 'scary'); sfx.play('crack'); quake(0.5); lavafall.visible = true; });
+    if(v === 2){ const sp = track.side(250, 1, 0, {}), top = track.side(252, HALF(252) + 5, 14, {}); later(3, () => { kit.banner('The wall split!', 'Lava pouring in', 'scary'); sfx.play('crack'); quake(0.5); lavafall.visible = true; spot(lavafall, 8, 20); });
       let t = 0; act(dt => { t += dt; if(t > 3 && t < 40){ for(let k = per(110, dt); k > 0; k--) fire.add(top.x + rr(-0.6, 0.6), top.y, top.z + rr(-0.6, 0.6), (sp.x - top.x) * 0.3 + rr(-0.3, 0.3), rr(0, 1), (sp.z - top.z) * 0.3 + rr(-0.3, 0.3), 1.6, 1.4, 0.6, 0.9); } return t < 40; }); }
   }
   function steamOut(){ const v = vers.gorge, p = track.at(214, {}); kit.banner('Steam Gorge', 'Water meets lava', 'cute'); sfx.play('steam'); say('steam', 2.2); say('lava', 9);
     let t = 0; act(dt => { t += dt; const n = per(t < 7 ? 140 : 30, dt); for(let k = 0; k < n; k++){ const q = track.side(214 + rr(-12, 20), rr(-6, 6), rr(0, 3), P1); steam.add(q.x, q.y, q.z, rr(-0.8, 0.8), rr(1.5, 3.5), rr(-0.8, 0.8), rr(3, 6), rr(3, 5), rr(9, 14), v === 3 ? 0.55 : 0.4); }
-      if(v === 1 && t > 1 && t < 12 && !rainbow.visible){ rainbow.visible = true; const q = track.side(236, 0, 6, P1); rainbow.position.set(q.x, q.y, q.z); rainbow.rotation.y = track.yawOf(F.tx, F.tz); }
+      if(v === 1 && t > 1 && t < 12 && !rainbow.visible){ rainbow.visible = true; const q = track.side(236, 0, 6, P1); rainbow.position.set(q.x, q.y, q.z); rainbow.rotation.y = track.yawOf(F.tx, F.tz); spot(rainbow, 12, 11); }
       if(t > 12) rainbow.visible = false; return t < 14; }); }
   const rainbow = new T.Group(); rainbow.visible = false; scene.add(rainbow);
   const fallU = {uTime: {value: 0}};
@@ -575,6 +578,7 @@ export default function emberRiver(kit){
     if(v === 2){ for(let k = 0; k < 4; k++){ const q = grab('neck'), off = -(HALF(330) + 7 + k * 3.5); herd.push({q, run: true, off, ds: 12 + k * 9 + rr(0, 4), sc: 4.6 + rnd() * 0.8}); } }
     if(v === 3){ const mom = grab('neck'), kid = grab('neck'); herd.push({q: mom, run: true, off: -(HALF(330) + 10), ds: 16, sc: 5.4}, {q: kid, run: true, off: -(HALF(330) + 5.5), ds: 9, sc: 1.7, kid: true}); }
     if(vers.raptors && v !== 1) raptors(330, 480);
+    if(herd.length) spot((herd.find(h => h.cross != null || h.kid || h.watch) || herd[0]).q.g, 8, 45);
     let t = 0, stepT = 0;
     act(dt => {
       t += dt; const s = boatS(), p = track.at(s, P0);
@@ -597,7 +601,7 @@ export default function emberRiver(kit){
       if(track.ahead(503, s) < 300 && track.ahead(503, s) > 40){ herd.forEach(h => give('neck', h.q)); return false; }
     });
   }
-  function raptors(from, to){ const pack = []; for(let k = 0; k < 3; k++){ const r = grab('raptor'); pack.push({r, ds: rr(-6, 10), off: (k % 2 ? 1 : -1) * (HALF(from + 30) + rr(5, 9)), wob: rr(0, 6)}); } say('raptor', 2.5);
+  function raptors(from, to){ const pack = []; for(let k = 0; k < 3; k++){ const r = grab('raptor'); pack.push({r, ds: rr(-6, 10), off: (k % 2 ? 1 : -1) * (HALF(from + 30) + rr(5, 9)), wob: rr(0, 6)}); } say('raptor', 2.5); spot(pack[0].r.g, 3, 30);
     act(dt => { const s = boatS(); for(const k of pack){ k.sp = k.sp ?? s + k.ds; const want = (S.row.v || 4) + Math.sin(clock * 0.9 + k.wob) * 1.2; k.sp += want * dt; const c = track.side(k.sp, k.off + Math.sin(clock * 1.3 + k.wob) * 1.2, 0, P1);
       k.r.g.position.set(c.x, groundAt(c.x, c.z), c.z); k.r.g.rotation.y = track.yawOf(c.tx, c.tz); k.r.g.scale.setScalar(1.15); k.r.update(dt, clock, want, {roar: Math.sin(clock * 2 + k.wob) > 0.9 ? 1 : 0, look: Math.sin(clock + k.wob) * 0.5}); }
       if(track.ahead(to, s) < 300){ pack.forEach(k => give('raptor', k.r)); return false; } }); }
@@ -622,7 +626,7 @@ export default function emberRiver(kit){
   }
   // 6 · Rex Run
   function rexScene(){
-    const v = vers.rex, rex = grab('rex'); rex.setAsh(v === 3);
+    const v = vers.rex, rex = grab('rex'); rex.setAsh(v === 3); if(v !== 1) spot(rex.g, 9, 80);
     const at = 962, off = HALF(at) + 6, runOff = -(HALF(at) + 7); let t = 0, gap = 26, chomp = 0, done = false, roared = false, nextLook = 0;
     if(v === 0){ kit.banner('Shh…', 'Something big is asleep', 'cute'); }
     if(v === 1){ say('rex', 1); }
@@ -642,7 +646,7 @@ export default function emberRiver(kit){
           if(clock > nextLook && s < 1030){ const first = !nextLook; nextLook = clock + 9; lookBack = {from: clock, to: clock + (first ? 3.4 : 2.4), at: new T.Vector3()}; }
           if(gap < 3 && clock > chomp){ chomp = clock + 4; gap = 13; sfx.play('bite'); kit.flash(1); cc.shake(0.6); say('chomp', 0.3); kit.banner('Chomp!', 'Missed! Keep sprinting', 'scary'); }
           const c = track.side(s - Math.min(gap, 24), runOff, 0, P1); x = c.x; z = c.z; yaw = track.yawOf(c.tx, c.tz);   // drawn no further back than you can see it
-          if(lookBack) lookBack.at.set(x, groundAt(x, z) + 5, z); spd = s < 1036 ? Math.max(4, mine + (want - mine)) : Math.max(0, 6 - t * 0.2); pose = {roar: gap < 8 ? 1 : 0, look: 0.3};
+          if(lookBack) lookBack.at.set(x, groundAt(x, z) + 5, z); if(s < 1036) chasing(x, groundAt(x, z) + 5, z); spd = s < 1036 ? Math.max(4, mine + (want - mine)) : Math.max(0, 6 - t * 0.2); pose = {roar: gap < 8 ? 1 : 0, look: 0.3};
           if(s < 1036){ threat.hidden = false; threat.textContent = 'Rex ' + Math.max(0, Math.round(gap)) + ' m behind'; threat.dataset.hot = gap < 8 ? '1' : '0'; heartLevel = clamp((20 - gap) / 18, 0, 1); }
           else if(!done){ done = true; threat.hidden = true; heartLevel = 0; kit.banner('You escaped!', 'It gave up at the basin', 'gold'); say('escaped', 0.6); hear('roar', x, z); sfx.play('escape'); }
           if(Math.random() < dt * 3) hear('thud', x, z);
@@ -667,7 +671,7 @@ export default function emberRiver(kit){
       if(t < 60) for(let k = per(45, dt); k > 0; k--) cloud.add(craterTop.x + rr(-12, 12), craterTop.y + rr(10, 60), craterTop.z + rr(-12, 12), rr(-4, 4) + 3, rr(14, 26), rr(-4, 4), rr(10, 16), rr(40, 60), rr(110, 170), 0.9);
       craterLight.intensity = (t < 8 ? 9 : 4) * (0.8 + 0.2 * Math.sin(clock * 13) * Math.sin(clock * 7.3)) * (t < 90 ? 1 : smooth(120, 90, t));
       if(t > 6 && s < 1030 && !lookBack && clock > (eruption.nextLook || 0)){ eruption.nextLook = clock + 11; lookBack = {from: clock, to: clock + 2.8, at: new T.Vector3()}; }
-      if(lookBack && s < 1040){ const q = track.side(s - gap - 6, 0, 7, P2); lookBack.at.set(q.x, q.y, q.z); }
+      if(s < 1040){ const q = track.side(s - gap - 6, 0, 7, P2); if(lookBack) lookBack.at.set(q.x, q.y, q.z); chasing(q.x, q.y, q.z); }
       // lava bombs, landing round the boat
       bombT -= dt; if(s < 1040 && bombT < 0){ bombT = rr(0.45, 0.9); bomb(); }
       // the ash cloud rolls down the slope behind you
@@ -720,6 +724,7 @@ export default function emberRiver(kit){
   }
   function leave(){
     inside = false; kit.scene.add(boat); kit.floats.forEach((f, i) => { f.material = floatMats[i]; }); boat.remove(glowLine); boat.rotation.set(0, 0, 0);
+    if(tagHid && kit.tags){ kit.tags[1].visible = true; tagHid = false; }
     threat.hidden = true; gaugeEl.classList.remove('on'); gaugeL.classList.remove('on'); flashEl.style.opacity = 0; S.circ = null;
   }
 
@@ -816,7 +821,14 @@ export default function emberRiver(kit){
     if(lookBack && t > lookBack.to) lookBack = null;
     if(kBack > 0.001 && lookBack.at.lengthSq() > 0){ take = {pos: P3v.set(boat.position.x + F.tx * 8 + F.tz * 3, boat.position.y + 3.2, boat.position.z + F.tz * 8 - F.tx * 3), look: P4v.copy(boat.position).lerp(lookBack.at, 0.6), fov: 62, k: kBack}; }
     const under = vers.ford === 1 && s > 395 && s < 440, chaseBack = threat.hidden ? 9.5 : 13;
-    cc.update(dt, {x: boat.position.x, y: boat.position.y, z: boat.position.z, tx: F.tx, tz: F.tz, fp, back: under ? 7 : inTube ? 7.5 : chaseBack, high: under ? 1.9 : inTube ? 2.6 : 3.4, lookY: under ? 2.2 : 0, fov: inLift ? 60 : 55 + clamp(v - 6, 0, 8), take, minY: boat.position.y + 0.8});
+    // the cinematic camera: a director picks the shots; the course's own moments above still take over from it
+    const cine = !fp && S.view && S.view.row === 'cine'; let base = null, cut = false;
+    const tag = kit.tags && kit.tags[1]; if(tag && cine){ tag.visible = false; tagHid = true; } else if(tag && tagHid){ tag.visible = true; tagHid = false; }   // close-ups: your name stays in the corner box
+    if(cine){ for(let i = spots.length - 1; i >= 0; i--) if(clock > spots[i].until) spots.splice(i, 1);
+      base = cineDir.step({clock: t, dt, s, v, at: track.side, ahead: track.ahead, scale: 1.3, sprint: SECTORS[laps.secOf(s)].effort === 'Sprint', narrow: inTube || under || track.at(s, halfQ).half < 7,
+        spots, orbit: t - lapAt < 5 && s < 300, chaser: t - chaserT < 0.4 ? chaserAt : null}); cut = base.cut; }
+    const be = kit.boatEye, eye = fp && be ? (boat.updateMatrixWorld(), boat.localToWorld(P5v.set(0, be.y, lerp(0.05, be.z, 0.7) + 0.06))) : null;   // the rower's eyes, as in the duo ride
+    cc.update(dt, {x: boat.position.x, y: boat.position.y, z: boat.position.z, tx: F.tx, tz: F.tz, fp, eye, back: under ? 7 : inTube ? 7.5 : chaseBack, high: under ? 1.9 : inTube ? 2.6 : 3.4, lookY: under ? 2.2 : 0, fov: inLift ? 60 : 55 + clamp(v - 6, 0, 8), take, base, snap: cut, minY: boat.position.y + 0.8});
     // keep the chase camera out of the tunnel's roof and the ground
     if(!fp && !take){ const gy = groundAt(cam.position.x, cam.position.z) + 1.2; if(cam.position.y < gy && !inTube) cam.position.y = gy; }
     sky.position.copy(cam.position);
@@ -836,11 +848,12 @@ export default function emberRiver(kit){
     prevS = s;
   }
   const P2v = new T.Vector3(), P3v = new T.Vector3(), P4v = new T.Vector3(), P5v = new T.Vector3();
+  const halfQ = {}; let tagHid = false;
   planLap(1);
   // for tests: jump the boat to s on a lap (the moments between where it was and s still happen if the jump is under 200 m)
   const go = (s, lap) => { if(lap && lap !== laps.st.lap){ laps.st.lap = lap; planLap(lap); prevS = laps.st.s; }
     // forward jumps pass every moment on the way, a few metres at a time
     let from = prevS; const total = track.ahead(from, s); if(total < 600) for(let d = 0; d < total; d += 50){ const to = track.wrap(from + Math.min(50, total - d)); passCues(from, to); from = to; }
-    laps.st.s = s; prevS = s; cc.reset(); return 'at ' + s + ' lap ' + laps.st.lap; };
-  return {enter, leave, frame, scene, track, laps, api: {get ph(){ return ph; }, get vers(){ return vers; }, cam, cc, planLap, eruption, launch, stock, actors, groundAt, go}};
+    laps.st.s = s; prevS = s; cc.reset(); cineDir.reset(); return 'at ' + s + ' lap ' + laps.st.lap; };
+  return {enter, leave, frame, scene, track, laps, api: {get ph(){ return ph; }, get vers(){ return vers; }, get shot(){ return cineDir.shot; }, spots, cam, cc, planLap, eruption, launch, stock, actors, groundAt, go}};
 }

@@ -2845,7 +2845,7 @@ function world(T){
     return {phase, caught: phase < prev, surge: phase < 0.38 ? Math.sin(phase / 0.38 * Math.PI) * 0.22 : 0}; };
   // the bike: legs from the cadence; rev says a turn of the pedals just finished
   const bikeStep = dt => { const B = S.bike, prev = ang; ang += B.rpm / 60 * Math.PI * 2 * dt; poseBike(ang, Math.min(1, B.rpm / 90)); return {ang, rev: Math.floor(ang / (Math.PI * 2)) !== Math.floor(prev / (Math.PI * 2))}; };
-  const kit = {T, R, S, CARDIO, scene, boat, floats: rFloats, sternWheel, poseBoat, rowStep, bike, poseBike, bikeStep, bOwn, RW, rOwn, dressTick, CHAT, sfx, banner, A, quad, sculpt, ball, tube, barrel, spike, dot, coat, shade, tint, eyePair, hide, fur, membrane, glowM, knee, dotTex, mesh, M, part, SPH, CYL, BOX, GS,
+  const kit = {T, R, S, CARDIO, scene, boat, floats: rFloats, sternWheel, boatEye, tags: [RB.tag, RW.tag], poseBoat, rowStep, bike, poseBike, bikeStep, bOwn, RW, rOwn, dressTick, CHAT, sfx, banner, A, quad, sculpt, ball, tube, barrel, spike, dot, coat, shade, tint, eyePair, hide, fur, membrane, glowM, knee, dotTex, mesh, M, part, SPH, CYL, BOX, GS,
     flash(v){ flashT = Math.max(flashT, v); }, get quality(){ return quality; }, get clock(){ return clock; }};
   const CIRC = (() => {
     const FILES = {row: 'cardio/ember-river.js', bike: 'cardio/prism-run.js'}, built = {}, failed = {}; let cur = null, loading = null;
