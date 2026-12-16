@@ -486,6 +486,16 @@ body.fc-on{overflow:hidden}
 #st-duel{flex:none;color:var(--amber);font-variant-numeric:tabular-nums} #st-duel:empty{display:none}
 .pd-duel{color:var(--amber)!important;font-weight:600}
 .fc-duel{margin:0;display:grid;gap:2px;font-weight:600} .fc-duel:empty{display:none} .fc-duel span{color:var(--muted);font-weight:500}
+.meals .meal-snap,.meals .meal-go{min-height:52px;border-radius:14px;background:var(--amber,#ffc44d);color:var(--ink,#0b1220);font:800 1.05rem var(--display);letter-spacing:.08em;text-transform:uppercase;border:0}
+.meal-form{display:grid;gap:10px;justify-items:start}
+.meal-form img{width:100%;max-height:46vh;object-fit:cover;border-radius:14px;border:1px solid var(--line)}
+.meal-form input{width:100%;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
+.meal-form .hseg{flex-wrap:wrap}
+.meal-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.meal-list li{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.92rem}
+.meal-list img,.meal-list i{width:40px;height:40px;border-radius:8px;object-fit:cover;flex:0 0 auto}
+.meal-list i{display:grid;place-items:center;background:var(--raise);color:var(--ok,#74e0a4);font-style:normal;font-weight:800}
+.meal-list li[data-s="wait"] span{color:var(--text)}
 .cc-board{display:block;margin:10px auto 0;text-align:center;color:var(--amber, #ffc44d);font-weight:600;text-decoration:none}
 </style>
 </head>
@@ -516,6 +526,21 @@ body.fc-on{overflow:hidden}
       <button class="go" id="pv-go">Start</button>
     </section>
   </div>
+  <section class="sets meals" id="meals" hidden aria-labelledby="meals-h">
+    <h3 id="meals-h">Meals for your coach</h3>
+    <p class="note">Snap your food and it goes straight to your coach. It never lands in your camera roll, and it’s deleted once they’ve seen it.</p>
+    <input type="file" id="meal-file" accept="image/*" capture="environment" hidden>
+    <button class="meal-snap" id="meal-snap" type="button">📷 Snap a meal</button>
+    <div class="meal-form" id="meal-form" hidden>
+      <img id="meal-prev" alt="Your meal photo">
+      <div class="hseg" id="meal-who" role="group" aria-label="Whose meal"></div>
+      <div class="hseg" id="meal-kind" role="group" aria-label="Which meal"></div>
+      <input id="meal-txt" maxlength="200" autocomplete="off" placeholder="A note for your coach (optional)" aria-label="A note for your coach">
+      <div class="pair"><button id="meal-send" type="button" class="meal-go">Send to coach</button><button id="meal-cancel" type="button">Cancel</button></div>
+    </div>
+    <ul class="meal-list" id="meal-list"></ul>
+    <p class="note" id="meal-note"></p>
+  </section>
   <section class="sets cal" id="cal" aria-label="Plan">
     <h3 class="kit-h"><button id="cal-min" aria-expanded="true" aria-controls="cal-body"><span>Plan</span><i id="cal-min-t">Hide</i></button></h3>
     <div class="cal-body" id="cal-body">
@@ -4478,7 +4503,7 @@ const Coach = (() => {
     $i('cc-go').addEventListener('click', () => { buzz(); if(on) goOff(); else goOn(); });
     // From the coach board: it shows this page in a panel and asks to go straight on screen. A plain coach link offers the board instead.
     const BOARD = /[#&]board=1/.test(location.hash), AUTO = /[#&]go=1/.test(location.hash);
-    $i('cc-board').hidden = BOARD; $i('cc-board').href = 'Coach.html#add=' + ROOM;
+    $i('cc-board').hidden = BOARD; { const mk = /[#&]mk=([A-Za-z0-9_-]{43})/.exec(location.hash || ''); $i('cc-board').href = 'Coach.html#add=' + ROOM + (mk ? '&mk=' + mk[1] : ''); }
     if(BOARD) document.body.classList.add('in-board');
     if(AUTO) setTimeout(() => { if(!on) goOn(); }, 400);
     hold($i('cc-talk'), talk);
@@ -4515,11 +4540,123 @@ const Coach = (() => {
   }, 1000);
   return {relayReset, relayCheck, msg, paint, cam, fc, state: () => ({on, talking, sending, cc: cc && {nm: cc.nm, talk: cc.talk, pc: cst(cc.pc)}, peers: Array.from(peers.values(), p => ({r: p.r, pc: cst(p.pc), hear: p.hear > Date.now()})), mic: !!mic, hearYou: hearYou > Date.now()})};
 })();
-// The coach link: the Remote page in coach mode for this room.
+
+/* ---------- Meal photos for the coach ----------
+   Snapped in the app (the camera opens from a file picker, so nothing lands in the camera roll), shrunk, and locked with this phone's
+   meal key (AES-GCM) before it leaves. The key travels only inside the coach link, after the #, which no server ever sees; the relays carry
+   locked bytes they can't read. The photo waits in the relays (kept messages) and in this app's own storage until the coach taps Got it;
+   then it is deleted from both. Unseen photos are deleted after 7 days. */
+const Meals = (() => {
+  const off = {key: () => '', paint(){}};
+  if(ROLE !== 'remote' || COACH || !window.crypto || !crypto.subtle || typeof indexedDB === 'undefined') return off;
+  const B64 = {to: u8 => { let s = ''; for(let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); },
+    from: s => Uint8Array.from(atob(s), c => c.charCodeAt(0))};
+  const url64 = u8 => B64.to(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  let key = String(LS.get('pw.mkey', '') || '');
+  if(!/^[A-Za-z0-9_-]{43}$/.test(key)){ const r = new Uint8Array(32); crypto.getRandomValues(r); key = url64(r); LS.set('pw.mkey', key); }
+  const keyBytes = () => B64.from(key.replace(/-/g, '+').replace(/_/g, '/') + '=');
+  const kidP = crypto.subtle.digest('SHA-256', keyBytes()).then(h => Array.from(new Uint8Array(h).slice(0, 4), b => b.toString(16).padStart(2, '0')).join(''));
+  const CH = 48000, WEEK = 7 * 864e5, base = 'pwk1/' + ROOM + '/meal/';
+  // app storage for photos still waiting for the coach
+  let dbP = null;
+  const db = () => dbP || (dbP = new Promise((res, rej) => { const q = indexedDB.open('pw-meals', 1); q.onupgradeneeded = () => q.result.createObjectStore('out', {keyPath: 'id'}); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }));
+  const tx = (mode, fn) => db().then(d => new Promise((res, rej) => { const t = d.transaction('out', mode), s = t.objectStore('out'), r = fn(s); t.oncomplete = () => res(r && 'result' in r ? r.result : undefined); t.onerror = () => rej(t.error); }));
+  const all = () => tx('readonly', s => s.getAll()).then(a => a || []);
+  const put = rec => tx('readwrite', s => s.put(rec)), del = id => tx('readwrite', s => s.delete(id));
+  let seen = (LS.get('pw.mealsSeen', []) || []).filter(x => x && Date.now() - x.seen < 3 * 864e5).slice(0, 20);   // a short "seen by coach" list, no photos
+  // the relays, only while there is something to send or watch for
+  const urls = window.__BROKERS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+  let conns = [], waiting = [];
+  function connect(){
+    if(conns.length || typeof mqtt === 'undefined' || !mqtt.connect) return;
+    conns = urls.map(u => { try{
+      const c = mqtt.connect(u, {clientId: 'pwm' + Math.random().toString(36).slice(2, 10), keepalive: 30, reconnectPeriod: 4000, connectTimeout: 9000, clean: true});
+      c.on('connect', () => { c.subscribe(base + '+/ok', {qos: 0}); setTimeout(() => resend(c), 2500); });
+      c.on('message', (t, p, pk) => onAck(t, String(p || ''), pk));
+      c.on('error', () => {}); return c; }catch(e){ return null; } }).filter(Boolean);
+  }
+  const pubOn = (c, t, s, retain) => { if(c.connected){ try{ c.publish(t, s, {qos: 1, retain}); }catch(e){} } };
+  const pub = (t, s, retain) => conns.forEach(c => pubOn(c, t, s, retain));
+  const clear = rec => { for(let i = 0; i < rec.n; i++) pub(base + rec.id + '/c' + i, '', true); pub(base + rec.id + '/m', '', true); };
+  function send1(c, rec){ rec.chunks.forEach((x, i) => pubOn(c, base + rec.id + '/c' + i, x, true)); pubOn(c, base + rec.id + '/m', JSON.stringify({v: 1, id: rec.id, kid: rec.kid, iv: rec.iv, n: rec.n, at: rec.at}), true); }
+  async function resend(c){   // after a reconnect, or if a relay forgot: put back whatever the coach hasn't seen yet
+    const now = Date.now();
+    for(const rec of await all()){
+      if(now - rec.at > WEEK){ clear(rec); await del(rec.id); continue; }
+      if(c) send1(c, rec); else conns.forEach(x => send1(x, rec));
+    }
+    paint();
+  }
+  async function onAck(t, p, pk){
+    const m = /\/meal\/([a-z0-9]{6,24})\/ok$/.exec(t); if(!m || !p) return;
+    let a = {}; try{ a = JSON.parse(p) || {}; }catch(e){}
+    const recs = await all(), rec = recs.find(r => r.id === m[1]);
+    if(rec){ await del(rec.id); clear(rec); pub(t, '', true); if(!seen.some(x => x.id === rec.id)){ seen.unshift({id: rec.id, at: rec.at, meal: rec.meal, who: rec.who, seen: Date.now(), by: typeof a.by === 'string' ? a.by.slice(0, 30) : ''}); LS.set('pw.mealsSeen', seen.slice(0, 20)); } paint(); }
+    else if(typeof a.at === 'number' && Date.now() - a.at > 2 * WEEK) pub(t, '', true);   // a stale note left behind by a phone that's gone
+  }
+  // a photo: shrunk to 1280 px, then locked
+  async function shrink(file){
+    let img; try{ img = await createImageBitmap(file, {imageOrientation: 'from-image'}); }catch(e){
+      img = await new Promise((res, rej) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('That photo could not be read.')); }; i.src = u; }); }
+    const w0 = img.width, h0 = img.height, k = Math.min(1, 1280 / Math.max(w0, h0)), w = Math.round(w0 * k), h = Math.round(h0 * k);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(img, 0, 0, w, h); if(img.close) img.close();
+    let q = 0.72, url = cv.toDataURL('image/jpeg', q); while(url.length > 330000 && q > 0.4){ q -= 0.1; url = cv.toDataURL('image/jpeg', q); }
+    const t = document.createElement('canvas'), tk = 96 / Math.max(w, h); t.width = Math.round(w * tk); t.height = Math.round(h * tk); t.getContext('2d').drawImage(cv, 0, 0, t.width, t.height);
+    return {img: url, thumb: t.toDataURL('image/jpeg', 0.6)};
+  }
+  async function send(file, meal, who, note){
+    const {img, thumb} = await shrink(file), at = Date.now(), kid = await kidP;
+    const k = await crypto.subtle.importKey('raw', keyBytes(), 'AES-GCM', false, ['encrypt']), iv = crypto.getRandomValues(new Uint8Array(12));
+    const body = new TextEncoder().encode(JSON.stringify({v: 1, at, meal, who, note, img}));
+    const ct = B64.to(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, k, body)));
+    const chunks = []; for(let i = 0; i < ct.length; i += CH) chunks.push(ct.slice(i, i + CH));
+    const rec = {id: at.toString(36) + Math.random().toString(36).slice(2, 6), at, kid, iv: B64.to(iv), n: chunks.length, chunks, meal, who, thumb};
+    await put(rec); connect(); conns.forEach(c => send1(c, rec)); paint(); return rec;
+  }
+  // ---- the panel on the remote's home screen
+  const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+  const guess = () => { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h >= 17 && h < 22 ? 'Dinner' : 'Snack'; };
+  let draft = null, busy = false;
+  const el = id => document.getElementById(id);
+  function seg(id, items, cur, pick){ const g = el(id); g.replaceChildren(); items.forEach(([v, t]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', String(v === cur)); b.addEventListener('click', () => { pick(v); paint(); }); g.appendChild(b); }); }
+  const shared = () => LS.get('pw.mkeyShared', '') === key.slice(0, 8);
+  async function paint(){
+    const box = el('meals'); if(!box) return; box.hidden = false;
+    el('meal-form').hidden = !draft; el('meal-snap').hidden = !!draft;
+    if(draft){ el('meal-prev').src = draft.thumbUrl; const nm = [cfg.p1, cfg.p2].filter(Boolean);
+      seg('meal-who', (nm.length ? nm : ['Me']).map((n, i) => [i, n]).concat(nm.length > 1 ? [[2, 'Both']] : []), draft.who, v => { draft.who = v; });
+      seg('meal-kind', MEALS.map(m => [m, m]), draft.meal, v => { draft.meal = v; }); el('meal-send').disabled = busy; setT(el('meal-send'), busy ? 'Sending…' : 'Send to coach'); }
+    const recs = (await all().catch(() => [])).sort((a, b) => b.at - a.at), list = el('meal-list'), now = Date.now();
+    const rows = recs.map(r => ['wait', r]).concat(seen.map(s => ['seen', s])).slice(0, 8), sig = JSON.stringify(rows.map(([k, r]) => k + r.id));
+    if(list.dataset.sig !== sig){ list.dataset.sig = sig; list.replaceChildren();
+      for(const [k, r] of rows){ const li = document.createElement('li'); li.dataset.s = k;
+        if(r.thumb){ const im = document.createElement('img'); im.src = r.thumb; im.alt = ''; li.appendChild(im); } else { const i = document.createElement('i'); i.textContent = '✓'; li.appendChild(i); }
+        const t = document.createElement('span'); t.textContent = (r.meal || 'Meal') + ' · ' + new Date(r.at).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + (k === 'wait' ? ' · waiting for your coach' : ' · seen' + (r.by ? ' by ' + r.by : '') + ', deleted');
+        li.appendChild(t); list.appendChild(li); } }
+    setT(el('meal-note'), shared() ? '' : 'Send your coach link again (Settings → Share coach link) so your coach can open photos from this phone.');
+  }
+  function wire(){
+    const f = el('meal-file'); if(!f) return;
+    el('meal-snap').addEventListener('click', () => { f.value = ''; f.click(); });
+    f.addEventListener('change', () => { const file = f.files && f.files[0]; if(!file) return; if(draft && draft.thumbUrl) URL.revokeObjectURL(draft.thumbUrl);
+      draft = {file, thumbUrl: URL.createObjectURL(file), meal: guess(), who: 0}; el('meal-txt').value = ''; paint(); });
+    el('meal-cancel').addEventListener('click', () => { if(draft) URL.revokeObjectURL(draft.thumbUrl); draft = null; f.value = ''; paint(); });
+    el('meal-send').addEventListener('click', async () => { if(!draft || busy) return; busy = true; paint();
+      const nm = [cfg.p1, cfg.p2].filter(Boolean), who = draft.who === 2 ? nm.join(' & ') : nm[draft.who] || '';
+      try{ await send(draft.file, draft.meal, who, el('meal-txt').value.trim().slice(0, 200)); URL.revokeObjectURL(draft.thumbUrl); draft = null; f.value = ''; toast('Sent to your coach. It’s deleted once they’ve seen it.'); }
+      catch(e){ toast('Couldn’t send that photo: ' + e.message); }
+      busy = false; paint(); });
+    paint(); all().then(a => { if(a.length){ connect(); } }).catch(() => {});
+  }
+  setTimeout(wire, 0);
+  return {key: () => key, paint, markShared: () => LS.set('pw.mkeyShared', key.slice(0, 8)), _all: all, _seen: () => seen};
+})();
+// The coach link: the Remote page in coach mode for this room. It carries this phone's meal key after the #, so the coach can open its photos.
 $('#coach-share').addEventListener('click', async () => {
   let url = '';
-  if(/^https?:$/.test(location.protocol)){ try{ const u = new URL('Workout-Remote.html', location.href); u.search = ''; u.hash = 'coach=' + ROOM; url = u.href; }catch(e){} }
+  if(/^https?:$/.test(location.protocol)){ try{ const u = new URL('Workout-Remote.html', location.href); u.search = ''; u.hash = 'coach=' + ROOM + (Meals.key() ? '&mk=' + Meals.key() : ''); url = u.href; }catch(e){} }
   if(!url){ toast('Open the app from its web address to share a coach link.'); return; }
+  Meals.markShared(); Meals.paint();
   setT(document.getElementById('coach-note'), 'Coach link: ' + url + ' . Anyone with it can follow your session and come on your big screen, so only send it to your coach.');
   try{ if(navigator.share){ await navigator.share({title: 'Coach my workout', text: 'Follow my workout live and come on my big screen:', url}); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
   try{ await navigator.clipboard.writeText(url); toast('Coach link copied. Send it to your coach.'); }catch(e){ toast('Copy the coach link under the button.'); }
@@ -6066,7 +6203,7 @@ if(ROLE === 'remote'){
 }
 requestAnimationFrame(thumbFrame);
 setupPair(); dressKit(); showView(); renderHome(); autoArm();
-window.__pw = {build, SESS, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
+window.__pw = {build, SESS, meals: Meals, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
 })();
 </script>
 </body>
