@@ -53,6 +53,7 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .prev{display:grid;gap:8px;padding:18px;border-radius:20px;background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--ph)}
 .prev h2{margin:0;font:800 clamp(2rem,6vw,2.8rem)/.95 var(--display);text-transform:uppercase}
 .prev .sub{margin:0;color:var(--muted)}
+.pv-notes{margin:.35rem 0 0;padding-left:1.1rem;color:var(--muted);font-size:.9em;line-height:1.35}.pv-notes li{margin:.15rem 0}.pv-notes li:last-child{color:#ffc44d}
 .pv-blocks{display:grid;gap:14px;margin-top:6px}
 .pv-blk{display:grid;gap:8px;align-content:start}
 .pv-blk h3{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;font:700 1.05rem var(--display);letter-spacing:.12em;text-transform:uppercase}
@@ -521,6 +522,7 @@ body.fc-on{overflow:hidden}
       <h2 id="pv-title"></h2>
       <p class="sub" id="pv-sub"></p>
       <p class="sub" id="pv-gear"></p>
+      <ul class="pv-notes" id="pv-notes" hidden></ul>
       <div class="seg pv-view" role="group" aria-label="Preview layout" data-k="view"><button id="pv-view-list" data-v="list">List</button><button id="pv-view-cards" data-v="cards">Cards</button></div>
       <div class="pv-blocks" id="pv-blocks"></div>
       <button class="go" id="pv-go">Start</button>
@@ -1096,10 +1098,49 @@ const SESS = {
     ['Buddy chest opener', 'Partner sits tall, hands behind the head. Kneel behind, hold the elbows and draw them back and up. Slow and steady.', 2, 'Buddy · work on', {ch:'Front arm line: chest, biceps, forearm, palm'}],
     ['Skull base release', 'On your back, two small balls under the base of the skull. Nod yes slowly, then no.', 0, '', {tg:'Suboccipitals, right under the skull', ch:'Back line: sole, calf, hamstrings, spine'}],
     ['Final rest', 'Flat on your back. Let everything go heavy.']
+  ]},
+  // Back care: three stages. fixed = the times below, not the stretch length. d = seconds per hold, sets = rounds with a 20 second rest (sr) between.
+  BK1: {type:'s', fixed:1, unit:'Move', title:'Back 1 · Calm', sub:'Calm a sore back: breathing, rest and an easy walk', tag:'Back care', gear:'A mat, a couch seat, a heat pad', notes:[
+    'Start today. 2 to 3 rounds a day.',
+    'Every time: put socks and shoes on sitting on the bed. Bend the knee and bring the foot to your hands.',
+    'Nightly: sleep on the good side, a pillow between the knees.',
+    'Skip for now: hamstring stretches, slumped sitting, bending, lifting and the leg-raise angle that hurts.',
+    'Every stage: a tingle that fades within a minute is OK. Pain that spreads further down the leg, or lasts 30+ minutes afterward, means drop back a stage.'], poses: [
+    ['90/90 breathing', 'On your back, calves up on the couch seat. Breathe in for 4, out for 6. Let the lower ribs sink.', 0, 'Breathe', {d:300}],
+    ['90/90 rest', 'Stay there with heat under your low back. Let everything go heavy.', 0, 'Rest', {d:600}],
+    ['Easy walk', 'Flat ground, standing tall, an easy pace. 5 to 10 minutes. Skip ahead when you are back.', 0, 'Walk', {d:300}]
+  ]},
+  BK2: {type:'s', fixed:1, unit:'Move', title:'Back 2 · Reconnect', sub:'Wake up the deep core and hips, gently', tag:'Back care', gear:'A mat, a couch seat, the lightest loop band, a long band, a chair', notes:[
+    'Only after the MRI review and a physio’s OK. Once a day.',
+    'The nerve slider is for physio OK only. Skip it if you don’t have that.',
+    'Move to Back 3 when leg pain is mostly gone and this has felt easy for a full week.',
+    'Every stage: a tingle that fades within a minute is OK. Pain that spreads further down the leg, or lasts 30+ minutes afterward, means drop back a stage.'], poses: [
+    ['90/90 breathing, ribs down', 'Calves up on the couch seat. On each breath out, let the lower ribs sink and draw the lower belly in. Five slow breaths.', 0, '5 breaths', {d:55, sets:2}],
+    ['Pelvic tilts', 'Knees bent. Flatten your low back into the floor, then release. Slowly.', 0, '10 slow', {d:60}],
+    ['Knee rocks', 'Knees bent and together. Let both drop a little to one side, then the other.', 0, '10 each way', {d:60}],
+    ['Heel slides', 'Lower belly drawn in. Slide one heel out along the floor and back. The pelvis stays still.', 1, '8 reps', {d:45}],
+    ['Mini bridge', 'Lift your hips about 5 cm. Hold for 3 seconds, then lower slowly.', 0, '8 reps', {d:45, sets:2}],
+    ['Banded clamshell', 'On your side, lightest band above the knees, heels together. Open the top knee a little, then close.', 1, '10 reps', {d:40, sets:2}],
+    ['Banded ankle push', 'Sit with your legs long, band round the balls of your feet. Point your toes away into the band, then back.', 0, '15 reps', {d:45, sets:2}],
+    ['Seated nerve slider', 'Physio OK only, otherwise skip. Sit tall. Straighten the knee while looking up, bend it while looking down. Smooth, no pulling pain.', 0, '5 to 10 reps', {d:60}],
+    ['Easy walk', 'Flat ground, standing tall. 10 to 20 minutes. Skip ahead when you are back.', 0, 'Walk', {d:600}]
+  ]},
+  BK3: {type:'s', fixed:1, unit:'Move', title:'Back 3 · Rebuild', sub:'Core, glutes and the hip hinge', tag:'Back care', gear:'A mat, a couch seat, a loop band, a long band at chest height, a broomstick', notes:[
+    '3 times a week, plus a walk every day.',
+    'If leg pain comes back, drop back to Back 2 for a few days.',
+    'Every stage: a tingle that fades within a minute is OK. Pain that spreads further down the leg, or lasts 30+ minutes afterward, means drop back a stage.'], poses: [
+    ['90/90 breathing, ribs down', 'Calves up on the couch seat. On each breath out, let the lower ribs sink and draw the lower belly in. Five slow breaths.', 0, '5 breaths', {d:55, sets:2}],
+    ['Dead bugs', 'On your back, arms up, knees over hips. Low back stays down. Reach one arm and the opposite leg away, then switch.', 0, '6 each side', {d:50, sets:2}],
+    ['Banded bridge', 'Band above the knees. Push the knees out against it and lift your hips. Lower slowly.', 0, '10 reps', {d:40, sets:3}],
+    ['Bird dogs', 'Hands and knees, back flat. Reach one arm and the opposite leg long, pause, come back. Then the other pair.', 0, '6 each side', {d:50, sets:2}],
+    ['Side plank from the knees', 'Elbow under the shoulder, knees bent. Lift your hips into a straight line from knees to head.', 1, '20 seconds', {d:20, sets:3, sr:15}],
+    ['Band rows', 'Band anchored at chest height. Stand tall, pull the elbows back and squeeze the shoulder blades.', 0, '12 reps', {d:40, sets:2}],
+    ['Broomstick hip hinge', 'Stick along your back, touching your head, upper back and tailbone. Push the hips back with soft knees, keeping all three touching.', 0, '8 reps', {d:40, sets:2}],
+    ['Easy walk', 'Flat ground, standing tall. Build up to 30 minutes. Skip ahead when you are back.', 0, 'Walk', {d:1200}]
   ]}
 };
 const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
-const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','S1','S2','S3','Y','MF','MF2'];
+const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','S1','S2','S3','Y','MF','MF2','BK1','BK2','BK3'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
 const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', pl:'2', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0.0.0', rk:'0', l1:'', l2:''};
@@ -1158,11 +1199,16 @@ function build(key, c){
     const P = posesFor(S, c), target = (LEN_S[c.sLen] || 45) * 60;
     let holds = 0, over = 10;
     P.forEach((p, i) => { holds += p[2] ? 2 : 1; if(p[2]) over += p[2] === 2 ? 12 : 6; if(i < P.length-1) over += 10; });
-    const H = Math.max(30, Math.round((target - over) / holds));
+    const H0 = Math.max(30, Math.round((target - over) / holds));
+    // fixed sessions (back care) carry their own time per hold (d) and sets, with a short rest (sr) between sets
+    const U = S.unit || 'Pose', ex = p => (S.fixed && p[4]) || {};
     const pm = p => Object.assign({n:p[0], cue:p[1]}, p[4], solo ? {alt:null} : null);
-    add('ready', 10, 'Get ready', pm(P[0]), 'Pose 1 of ' + P.length, '', [PH.ready, nextUp(P[0][0])]);
+    add('ready', 10, 'Get ready', pm(P[0]), U + ' 1 of ' + P.length, '', [PH.ready, nextUp(P[0][0])]);
     P.forEach((p, i) => {
-      const ctx = 'Pose ' + (i+1) + ' of ' + P.length, lab = p[3] || 'Hold';
+      const lab = p[3] || 'Hold', sets = ex(p).sets || 1, H = ex(p).d || H0;
+      for(let k = 1; k <= sets; k++){
+      const ctx = U + ' ' + (i+1) + ' of ' + P.length + (sets > 1 ? ' · Set ' + k + ' of ' + sets : ''), first = k === 1;
+      if(!first) add('rest', ex(p).sr || 20, 'Rest', Object.assign(pm(p), {cue:'Rest. Set ' + k + ' is next.'}), ctx, '', [PH.rest], p[2] === 1 ? {side:'L'} : null);
       if(p[2] === 2 && solo){
         // on your own: both stations, one after the other
         const a2 = p[4].alt, second = Object.assign(pm(p), {n:a2.n});
@@ -1176,11 +1222,12 @@ function build(key, c){
         add('switch', 12, 'Swap places', Object.assign(pm(p), {cue:st2 ? 'Trade stations.' : 'Same move, other partner.'}), ctx, '', [PH.swap], {rnd:2, who:2});
         add('hold', H, st2 ? lab : lab + ' ' + who[1], pm(p), ctx, '', [], {rnd:2, who:2});
       } else if(p[2]){
-        add('hold', H, lab + ' · left side', pm(p), ctx, '', [nm(p[0]), PH.L, {c:p[1]}], {side:'L'});
+        add('hold', H, lab + ' · left side', pm(p), ctx, '', first ? [nm(p[0]), PH.L, {c:p[1]}] : [PH.L], {side:'L'});
         add('switch', 6, 'Switch sides', {n:p[0], cue:(p[3] ? 'Same move' : 'Same pose') + ', right side.'}, ctx, '', [PH.sw], {side:'R'});
         add('hold', H, lab + ' · right side', pm(p), ctx, '', [PH.R], {side:'R'});
-      } else add('hold', H, lab, pm(p), ctx, '', [nm(p[0]), {c:p[1]}]);
-      if(i < P.length-1){ const nx = P[i+1]; add('rest', 10, 'Next pose', pm(nx), 'Pose ' + (i+2) + ' of ' + P.length, '', [nextUp(nx[0])], nx[2] === 1 ? {side:'L'} : null); }
+      } else add('hold', H, lab, pm(p), ctx, '', first ? [nm(p[0]), {c:p[1]}] : [PH.go]);
+      }
+      if(i < P.length-1){ const nx = P[i+1]; add('rest', 10, 'Next ' + U.toLowerCase(), pm(nx), U + ' ' + (i+2) + ' of ' + P.length, '', [nextUp(nx[0])], nx[2] === 1 ? {side:'L'} : null); }
     });
   }
   const act = s => s.k === 'work' || s.k === 'hold';
@@ -1190,7 +1237,7 @@ function build(key, c){
     const lead = s.k === 'break' || s.k === 'setup', need = (act(s) || lead) ? 1 : 2;
     let found = 0, txt = '';
     for(let j = i+1; j < st.length; j++){
-      if(act(st[j]) && ++found === need){ txt = (act(s) && st[j].name === s.name && (st[j].side || st[j].who)) ? (st[j].who ? 'Swap places' : 'Other side') : st[j].name; break; }
+      if(act(st[j]) && ++found === need){ txt = (act(s) && st[j].name === s.name) ? (st[j].who ? 'Swap places' : st[j].side ? 'Other side' : 'Next set') : st[j].name; break; }
     }
     s.nxLab = lead ? 'First up' : (need === 1 ? 'Next' : 'Then');
     s.nx = txt || 'Finish';
@@ -1214,7 +1261,8 @@ function outline(key, c){
     ]);
   }
   const P = posesFor(S, c), sided = P.filter(p => p[2] === 1).length, duo = c.pl === '1' ? 0 : P.filter(p => p[2] === 2).length;
-  return [{t:'Poses', note:P.length + ' poses, ' + sided + ' of them on both sides' + (duo ? ', ' + duo + ' with your partner' : ''), m:P.map(p => ({n:p[0], share:c.pl !== '1' && !!(p[4] && p[4].alt)}))}];
+  const u = (S.unit || 'Pose').toLowerCase();
+  return [{t:S.unit ? S.unit + 's' : 'Poses', note:P.length + ' ' + u + 's' + (sided ? ', ' + sided + ' of them on both sides' : '') + (duo ? ', ' + duo + ' with your partner' : ''), m:P.map(p => ({n:p[0], share:c.pl !== '1' && !!(p[4] && p[4].alt)}))}];
 }
 const gearOf = (key, c) => { const g = SESS[key].gear; return typeof g === 'string' ? g : (g ? g[c.equip] || g.bw : ''); };
 if(typeof module !== 'undefined') module.exports = {SESS, ORDER, MENU, LEN_W, LEN_S, DEF, PH, WARMUP, COOL, build, outline, gearOf};
@@ -1662,6 +1710,21 @@ const LIB = {
     two(sup({laf:[352,352], fa:300, lbf:[90,91], fb:20, aaw:[95,91]}), sup({laf:[338,338], fa:290, lbf:[90,91], fb:20, aaw:[95,91]}), [2.0,1.2,1.4,.4])),
   'Buddy chest opener': Object.assign({hot:'chest delt', pal:two({hip:[-36,48], t:6, laf:[183,268], fa:270, aa:[-4,72]}, {hip:[-36,48], t:2, laf:[183,268], fa:270, aa:[-12,74]}, [1.8,1.2,1.4,.4])},
     two(Object.assign({hip:[0,11], t:0, laf:[80,255], lbf:[84,256], fa:280, fb:280}, HH), Object.assign({hip:[0,11], t:-6, bd:-4, hd:-8, laf:[80,255], lbf:[84,256], fa:280, fb:280}, HH), [1.8,1.2,1.4,.4])),
+  // Back care: lying, side-lying and seated moves. Calves on a couch seat = the 90/90 position.
+  '90/90 breathing': Object.assign({hot:'core', props:[['box',12,92,49]]}, two(sup({laf:[2,90], fa:0, aa:[-14,16], ea:1, abw:[100,96]}), sup({laf:[2,90], fa:0, aa:[-14,19], ea:1, abw:[100,96]}), [4,.2,6,.2])),
+  '90/90 rest': {hot:'back', props:[['box',12,92,49]], keys:[sup({laf:[2,90], fa:0, aaw:[100,96]})]},
+  'Easy walk': Object.assign({hot:'thigh'}, run({hip:[0,92], t:3, laf:[162,172], lbf:[200,212], fb:210, aaw:[204,196], abw:[156,140]}, .55)),
+  'Pelvic tilts': Object.assign({hot:'core back'}, two(sup({la:[50,8], aaw:[95,91]}), sup({t:261, hd:6, la:[50,8], aaw:[95,91]}), [1.6,.5,1.6,.5])),
+  'Knee rocks': Object.assign({v:'f', top:1, hot:'back core'}, two({hip:[0,60], t:0, aaf:[250,250], abf:[110,110], laf:[150,200], lbf:[156,204], hd:-8}, {hip:[0,60], t:0, aaf:[250,250], abf:[110,110], laf:[210,160], lbf:[204,156], hd:8}, [1.4,.3,1.4,.3])),
+  'Heel slides': Object.assign({hot:'core'}, two(sup({la:[50,8], lb:[50,8], aaw:[95,91]}), sup({la:[78,6], lb:[50,8], aaw:[95,91]}), [1.5,.4,1.5,.4])),
+  'Mini bridge': Object.assign({hot:'glute'}, two(sup({la:[50,8], aaw:[95,91]}), sup({t:258, hd:12, la:[50,8], aaw:[96,92]}), [1.0,3.0,1.0,.5])),
+  'Banded clamshell': Object.assign({v:'f', hot:'glute', dyn:J => [['band', J.LA.K[0], J.LA.K[1], J.LB.K[0], J.LB.K[1]]]}, two({hip:[0,14], t:-90, hd:8, laf:[112,118], lbf:[112,118], fa:118, fb:118, aa:[-30,22], abw:[272,268]}, {hip:[0,14], t:-90, hd:8, laf:[78,140], lbf:[112,118], fa:140, fb:118, aa:[-30,22], abw:[272,268]}, [1.2,.4,1.2,.4])),
+  'Banded ankle push': Object.assign({hot:'shin', dyn:J => [['band', J.AA.H[0], J.AA.H[1], J.LA.T[0], J.LA.T[1]]]}, two({hip:[0,11], t:-6, laf:[92,91], lbf:[92,91], fa:6, fb:6, aa:[30,38], ab:[30,38]}, {hip:[0,11], t:-6, laf:[92,91], lbf:[92,91], fa:62, fb:62, aa:[30,38], ab:[30,38]}, [.8,.3,.8,.3])),
+  'Seated nerve slider': Object.assign({hot:'thigh', props:[['chair',-52,-10,45]]}, two({hip:[-28,53], t:2, hd:14, laf:[90,180], lbf:[90,180], fa:90, fb:90, aa:[0,58], ab:[0,58]}, {hip:[-28,53], t:0, hd:-16, laf:[88,92], lbf:[90,180], fa:30, fb:90, aa:[0,58], ab:[0,58]}, [1.6,.4,1.6,.4])),
+  'Side plank from the knees': {v:'f', hot:'core', keys:[{hip:[14,30], t:-66, laf:[118,292], lbf:[118,292], fa:250, fb:250, aaw:[180,96], abw:[350,352]}]},
+  'Band rows': Object.assign({hot:'back arm', props:[['wall',104]], dyn:J => [['band', J.AA.H[0], J.AA.H[1], 104, 126]]}, two(st({aa:[52,128], ab:[52,128]}), st({aa:[6,120], ab:[6,120]}), [.9,.5,1.1,.3])),
+  'Broomstick hip hinge': Object.assign({hot:'thigh glute', dyn:J => { const v = [J.head[0]-J.hip[0], J.head[1]-J.hip[1]], l = Math.hypot(v[0], v[1]), u = [v[0]/l, v[1]/l], p = [-u[1]*13, u[0]*13]; return [['tool', J.hip[0]+p[0]-u[0]*14, J.hip[1]+p[1]-u[1]*14, J.head[0]+p[0]+u[0]*10, J.head[1]+p[1]+u[1]*10]]; }},
+    two(st({aa:[-12,150], ab:[-14,98]}), {hip:[-16,90], t:70, la:[0,8], hd:-6, aa:[24,124], ab:[-12,104]}, [1.5,.3,1.2,.3])),
   '__done': {v:'f', hot:'', keys:[fstand({aaf:[328,340]})]}
 };
 /* Anatomy marks for the myofascial sessions: tp = trigger points (pulsing targets), ch = the fascial chain (dotted line).
@@ -1730,7 +1793,7 @@ function paintAnat(ctx, an, J, time){
     });
   }
 }
-const ALIAS = {'Low lunge, left leg forward':['Low lunge','L'], 'Low lunge, right leg forward':['Low lunge','R'], 'Box breathing':['Seated breathing','L'], 'Arch grind':['Foot roll','L'], 'Psoas tool and shin bar':['Psoas tool','L'], 'Trap cane and forearm scrape':['Trap cane','L']};
+const ALIAS = {'90/90 breathing, ribs down':['90/90 breathing','L'], 'Banded bridge':['Glute bridges','L'], 'Low lunge, left leg forward':['Low lunge','L'], 'Low lunge, right leg forward':['Low lunge','R'], 'Box breathing':['Seated breathing','L'], 'Arch grind':['Foot roll','L'], 'Psoas tool and shin bar':['Psoas tool','L'], 'Trap cane and forearm scrape':['Trap cane','L']};
 
 // prepare: normalise poses, sequence length, extents for the camera
 Object.keys(LIB).forEach(name => {
@@ -3436,7 +3499,7 @@ const mins = key => { const k = key + cfg.equip + cfg.wLen + cfg.sLen + cfg.pl; 
 const curKey = () => (sel && own(SESS, sel)) ? sel : (todayPlan()[0] || nextKey('w'));   // what's planned for today comes up first
 
 const E = {};
-['arm','toast','hm-role','hm-link','hm-week','hm-note','hm-tiles','hm-prev','cal','cal-min','cal-min-t','cal-body','cal-lib','cal-prev','cal-next','cal-range','cal-grid','cal-note','pv-tag','pv-title','pv-sub','pv-gear','pv-blocks','pv-go','pair-code','nm-1','nm-2','st-fig','st-cv2','st-tag1','st-tag2','pd-share',
+['arm','toast','hm-role','hm-link','hm-week','hm-note','hm-tiles','hm-prev','cal','cal-min','cal-min-t','cal-body','cal-lib','cal-prev','cal-next','cal-range','cal-grid','cal-note','pv-tag','pv-title','pv-sub','pv-gear','pv-notes','pv-blocks','pv-go','pair-code','nm-1','nm-2','st-fig','st-cv2','st-tag1','st-tag2','pd-share',
  'v-stage','st-where','st-total','st-bar','st-fill','st-main','st-left','st-phase','st-name','st-cue','st-easy','st-hard','st-pair','st-arc','st-time','st-next','st-link','st-over','st-cv','st-view','st-clock','su-name','su-note','su-grid',
  'v-pad','pd-link','pd-ttl','pd-phase','pd-name','pd-time','pd-ctx','pd-fill','pd-next','pd-pause','pd-end',
  'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','mu-pls','mu-new','mu-name','mu-mk','mu-plgo','mu-pldel','kit','kit-min','kit-min-t','kit-pv','kit-cv','kit-cols','pd-mu','pd-mu-open','pd-mu-ttl','pr','pr-qr','pr-h','pr-a','pr-b','pr-x','set-qr','set-qr-el'].forEach(id => { E[id] = document.getElementById(id); });
@@ -4916,6 +4979,7 @@ function renderHome(){
   setT(E['pv-tag'], S.tag + (tp.includes(key) ? ' · planned for today' : key === nw || key === ns ? ' · next in rotation' : ''));
   setT(E['pv-title'], S.title); setT(E['pv-sub'], S.sub + ' · about ' + mins(key) + ' min');
   setT(E['pv-gear'], 'You need: ' + gearOf(key, cfg));
+  { const nt = (S.notes || []).join('\n'), ul = E['pv-notes']; if(ul.dataset.t !== nt){ ul.dataset.t = nt; ul.replaceChildren(...(S.notes || []).map(x => { const li = document.createElement('li'); li.textContent = x; return li; })); } ul.hidden = !nt; }
   setT(E['pv-go'], 'Start ' + S.title);
   const sig = key + '|' + cfg.equip + '|' + cfg.wLen + '|' + cfg.sLen + '|' + cfg.pl;
   if(sig !== pvSig){
