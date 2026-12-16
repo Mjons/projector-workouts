@@ -67,6 +67,7 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
 .lanes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .lane{--c:var(--ember);background:var(--card);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:16px;padding:10px 12px;display:grid;gap:2px;min-width:0}
 .lane.rw{--c:var(--ice)}
+.lanes.one{grid-template-columns:1fr}
 .lane h3{margin:0;font:700 .85rem var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--c)}
 .lane .who{font:600 .78rem var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .lane .who[data-s="ai"]{color:var(--ai)} .lane .who[data-s="on"]{color:var(--ok)}
 .lane .big{font:800 2.8rem/.9 var(--display);font-variant-numeric:tabular-nums}
@@ -86,6 +87,18 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
 #mu-pls button{flex:0 1 auto;min-height:40px;font-size:.92rem;text-transform:none;letter-spacing:.02em}
 #mu-pls button[data-cur="1"]{border-color:var(--amber);color:var(--amber)}
 .note{margin:0;color:var(--muted);font-size:.85rem;text-align:center}
+/* tabs: the two-player ride, or a one-player circuit */
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tabs button{min-height:52px;padding:0 6px;font-size:.95rem;line-height:1.05}
+.tabs button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
+body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no-row{display:none!important} body:not(.circ) .circ-only{display:none!important} body.circ .seats{grid-template-columns:1fr}
+/* the circuit: lap, sector, map */
+#circ{display:grid;grid-template-columns:1fr 132px;gap:10px;align-items:center}
+#circ .lap{display:grid;gap:3px;min-width:0}
+#cc-name{font:800 1.15rem/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ember)}
+#cc-t{font:800 2.6rem/.95 var(--display);font-variant-numeric:tabular-nums}
+#cc-sub{font:600 .9rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#cc-map{width:132px;height:132px}
 .off{opacity:.45;pointer-events:none}
 </style>
 </head>
@@ -107,6 +120,15 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
   </section>
   <div id="ui" class="off">
     <div style="display:grid;gap:12px">
+      <div class="tabs" role="group" aria-label="Ride">
+        <button data-mode="duo">Bike + rower</button>
+        <button data-mode="bike">Bike circuit</button>
+        <button data-mode="row">Rower circuit</button>
+      </div>
+      <section id="circ" class="circ-only">
+        <div class="lap"><div id="cc-name">Circuit</div><div id="cc-t">0:00</div><div id="cc-sub"></div></div>
+        <canvas id="cc-map" aria-label="Map of the circuit"></canvas>
+      </section>
       <section id="now">
         <div id="seg">Ready</div>
         <div id="nx">Press start when you’re on the machine</div>
@@ -116,24 +138,24 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
       </section>
 
       <button id="go">Start ride</button>
-      <div class="row"><button id="pz" hidden>Pause</button><button id="wardb">Wardrobe</button></div>
+      <div class="row"><button id="pz" hidden>Pause</button><button id="wardb">Wardrobe</button><button id="tgts" class="circ-only">Targets on</button></div>
 
       <section id="seats">
         <h2>Who’s riding</h2>
         <div class="seats">
-          <button class="seat bk" id="seat-b"><i>Bike</i><b>–</b></button>
-          <button class="swapb" id="swap" aria-label="Swap riders">⇄</button>
-          <button class="seat rw" id="seat-r"><i>Rower</i><b>–</b></button>
+          <button class="seat bk no-row" id="seat-b"><i>Bike</i><b>–</b></button>
+          <button class="swapb duo-only" id="swap" aria-label="Swap riders">⇄</button>
+          <button class="seat rw no-bike" id="seat-r"><i>Rower</i><b>–</b></button>
         </div>
         <div class="pick" id="pick" hidden><span id="pick-l"></span><div class="row" id="pick-o"></div></div>
       </section>
 
-      <div class="lanes">
-        <div class="lane bk"><h3 id="b-h">Bike</h3><div class="who" id="b-who"></div><div class="big"><span id="b-c">0</span><small>rpm</small></div><div class="tg" id="b-tg" hidden>Target <b></b><u></u></div><div class="sub" id="b-sub"></div></div>
-        <div class="lane rw"><h3 id="r-h">Rower</h3><div class="who" id="r-who"></div><div class="big"><span id="r-c">0</span><small>spm</small></div><div class="tg" id="r-tg" hidden>Target <b></b><u></u></div><div class="sub" id="r-sub"></div></div>
+      <div class="lanes" id="lanes">
+        <div class="lane bk no-row"><h3 id="b-h">Bike</h3><div class="who" id="b-who"></div><div class="big"><span id="b-c">0</span><small>rpm</small></div><div class="tg" id="b-tg" hidden>Target <b></b><u></u></div><div class="sub" id="b-sub"></div></div>
+        <div class="lane rw no-bike"><h3 id="r-h">Rower</h3><div class="who" id="r-who"></div><div class="big"><span id="r-c">0</span><small>spm</small></div><div class="tg" id="r-tg" hidden>Target <b></b><u></u></div><div class="sub" id="r-sub"></div></div>
       </div>
 
-      <section>
+      <section class="duo-only">
         <h2>Race</h2>
         <div class="row" style="margin-bottom:8px"><button id="p1">1 player + AI</button><button id="p2">2 players</button></div>
         <div class="row" id="rivals"></div>
@@ -141,14 +163,14 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
 
       <section>
         <h2>Effort level</h2>
-        <div class="row" style="margin-bottom:8px"><span class="lbl">Bike</span><button data-lvl="bike" data-d="-1">−</button><span class="num" id="lv-bike">–</span><button data-lvl="bike" data-d="1">+</button></div>
-        <div class="row"><span class="lbl">Rower</span><button data-lvl="row" data-d="-1">−</button><span class="num" id="lv-row">–</span><button data-lvl="row" data-d="1">+</button></div>
+        <div class="row no-row" style="margin-bottom:8px"><span class="lbl">Bike</span><button data-lvl="bike" data-d="-1">−</button><span class="num" id="lv-bike">–</span><button data-lvl="bike" data-d="1">+</button></div>
+        <div class="row no-bike"><span class="lbl">Rower</span><button data-lvl="row" data-d="-1">−</button><span class="num" id="lv-row">–</span><button data-lvl="row" data-d="1">+</button></div>
       </section>
 
       <section>
         <h2>Camera</h2>
-        <div class="row cams" style="margin-bottom:8px"><span class="lbl">Bike</span><button data-view="bike" data-v="chase">Chase</button><button data-view="bike" data-v="fp">1st person</button><button data-view="bike" data-v="cine">Cinematic</button></div>
-        <div class="row cams"><span class="lbl">Boat</span><button data-view="row" data-v="chase">Chase</button><button data-view="row" data-v="fp">1st person</button><button data-view="row" data-v="cine">Cinematic</button></div>
+        <div class="row cams no-row" style="margin-bottom:8px"><span class="lbl">Bike</span><button data-view="bike" data-v="chase">Chase</button><button data-view="bike" data-v="fp">1st person</button><button data-view="bike" data-v="cine">Cinematic</button></div>
+        <div class="row cams no-bike"><span class="lbl">Boat</span><button data-view="row" data-v="chase">Chase</button><button data-view="row" data-v="fp">1st person</button><button data-view="row" data-v="cine">Cinematic</button></div>
       </section>
 
       <section>
@@ -236,9 +258,19 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
     if(!room) return;
     if(!on){ if(!wait) wait = setTimeout(() => { if(!live()){ $('pair').hidden = false; setT($('pair-p'), 'No big screen answering on code ' + room + '. Open Cardio-Test.html on the projector phone, tap Remote, and check the code matches.'); $('pair-in').value = room; } }, 9000); return; }
     clearTimeout(wait); wait = null; $('pair').hidden = true;
-    const s = st;
+    const s = st, circ = s.mode && s.mode !== 'duo';
+    document.body.classList.toggle('circ', !!circ); document.body.classList.toggle('c-bike', s.mode === 'bike'); document.body.classList.toggle('c-row', s.mode === 'row');
+    document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === (s.mode || 'duo'))));
+    $('lanes').classList.toggle('one', !!circ);
+    if(circ) paintCirc(s);
     // now
-    if(s.seg){ setT($('seg'), s.seg.n + ' · ' + clock(s.seg.l)); setT($('nx'), s.seg.nx); }
+    if(circ && s.circ){ const c = s.circ;
+      if(c.count > 0){ setT($('seg'), String(c.count)); setT($('nx'), 'Get ready'); }
+      else if(s.res){ setT($('seg'), 'Finish'); setT($('nx'), s.res); }
+      else if(s.ride){ setT($('seg'), c.sec + (c.eff ? ' · ' + c.eff : '')); setT($('nx'), c.left + ' m to go · next: ' + c.next); }
+      else { setT($('seg'), c.sec); setT($('nx'), (s.mode === 'bike' ? 'Free riding' : 'Free rowing') + ' · press Start for a timed ride'); } }
+    else if(circ){ setT($('seg'), 'Loading…'); setT($('nx'), ''); }
+    else if(s.seg){ setT($('seg'), s.seg.n + ' · ' + clock(s.seg.l)); setT($('nx'), s.seg.nx); }
     else if(s.res){ setT($('seg'), 'Finish'); setT($('nx'), s.res); }
     else { setT($('seg'), 'Ready'); setT($('nx'), 'Press start when you’re on the machine'); }
     setT($('gap'), s.gap || ''); $('threat').hidden = !s.threat; setT($('threat'), s.threat || ''); $('threat').dataset.hot = s.hot ? '1' : '0';
@@ -251,8 +283,9 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
       setT($(k + '-sub'), L.who ? L.k + ' km/h · ' + L.w + ' W' + (k === 'r' && L.pace ? ' · ' + L.pace + ' /500 m' : '') : L.on ? 'connected, idle' : 'not connected');
     }
     // who's riding
-    if(s.seats){ const nm = v => v === 'ai' ? 'AI' : (s.who || [])[v] || '–';
-      for(const [id, v] of [['seat-b', s.seats.b], ['seat-r', s.seats.r]]){ const el = $(id); setT(el.children[1], nm(v)); el.dataset.ai = v === 'ai' ? '1' : '0'; el.setAttribute('aria-pressed', String(pickFor === id)); }
+    setT($('tgts'), s.tgt ? 'Targets on' : 'Just ride'); $('tgts').setAttribute('aria-pressed', String(!s.tgt));
+    if(s.seats){ const nm = v => v === 'ai' ? 'AI' : (s.who || [])[v] || '–', solo = circ && (s.solo === 0 || s.solo === 1);   // on a circuit one person rides: the circuit's machine shows them
+      for(const [id, v] of [['seat-b', solo ? s.solo : s.seats.b], ['seat-r', solo ? s.solo : s.seats.r]]){ const el = $(id); setT(el.children[1], nm(v)); el.dataset.ai = v === 'ai' ? '1' : '0'; el.setAttribute('aria-pressed', String(pickFor === id)); }
       paintPick(s); }
     // race
     setT($('b-h'), s.names && s.names[0] ? s.names[0] + ' · bike' : 'Bike'); setT($('r-h'), s.names && s.names[1] ? s.names[1] + ' · rower' : 'Rower');
@@ -275,18 +308,41 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
   }
   setInterval(paint, 1000);
 
+  /* the circuit: lap time, best, sector, and the map with you on it */
+  let map = null;
+  function paintCirc(s){
+    const c = s.circ; if(!c) return; if(c.map) map = c.map;
+    setT($('cc-name'), c.name + ' · lap ' + c.lap); setT($('cc-t'), clock(c.lt));
+    setT($('cc-sub'), 'Best ' + (c.best ? clock(c.best) : '–') + (c.last ? ' · last ' + clock(c.last) : ''));
+    setT($('tgts'), s.tgt ? 'Targets on' : 'Just ride'); $('tgts').setAttribute('aria-pressed', String(!s.tgt));
+    const cv = $('cc-map'), W = cv.clientWidth, dpr = Math.min(2, devicePixelRatio || 1); if(!W || !map) return;
+    if(cv.width !== Math.round(W * dpr)){ cv.width = cv.height = Math.round(W * dpr); }
+    const x = cv.getContext('2d'), z = cv.width, P = map.pts, X = p => [p[0] * z, p[1] * z];
+    x.clearRect(0, 0, z, z); x.lineCap = x.lineJoin = 'round';
+    x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = z * 0.07; x.beginPath(); P.forEach((p, i) => { const q = X(p); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }); x.closePath(); x.stroke();
+    const secAt = i => { let k = 0; map.sec.forEach((q, j) => { if(i >= q[0]) k = j; }); return map.sec[k]; };
+    for(let i = 0; i < P.length; i++){ const a = X(P[i]), b = X(P[(i + 1) % P.length]); x.strokeStyle = secAt(i)[1]; x.lineWidth = z * 0.04; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
+    x.fillStyle = '#fff'; x.strokeStyle = '#111'; x.lineWidth = z * 0.012; (map.marks || []).forEach(m => { const q = X(m); x.beginPath(); x.arc(q[0], q[1], z * 0.028, 0, Math.PI * 2); x.fill(); x.stroke(); });
+    const f = (c.pos / c.L) * P.length, i0 = Math.floor(f) % P.length, a = X(P[i0]), b = X(P[(i0 + 1) % P.length]), u = f - Math.floor(f), px = a[0] + (b[0] - a[0]) * u, py = a[1] + (b[1] - a[1]) * u;
+    x.fillStyle = '#ffc44d'; x.strokeStyle = '#0b1220'; x.lineWidth = z * 0.02; x.beginPath(); x.arc(px, py, z * 0.05, 0, Math.PI * 2); x.fill(); x.stroke();
+  }
+
   // controls
   $('go').addEventListener('click', () => send('ride', {on: !(st && st.ride)}));
+  document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => send('mode', {m: b.dataset.mode})));
+  $('tgts').addEventListener('click', () => send('tgts'));
   /* who's riding: swap in one tap, or tap a machine to pick who sits on it */
   let pickFor = '';
   function paintPick(s){
     const box = $('pick'); box.hidden = !pickFor || !s.seats; if(box.hidden) return;
-    const lane = pickFor === 'seat-b' ? 'b' : 'r', cur = s.seats[lane], o = $('pick-o');
+    const solo = s.mode && s.mode !== 'duo' && (s.solo === 0 || s.solo === 1);   // a circuit: one rider, no AI, picked by swapping the solo rider
+    const lane = pickFor === 'seat-b' ? 'b' : 'r', cur = solo ? s.solo : s.seats[lane], o = $('pick-o');
     setT($('pick-l'), 'Who’s on the ' + (lane === 'b' ? 'bike' : 'rower') + '?');
-    const opts = [[0, (s.who || [])[0] || 'Player 1'], [1, (s.who || [])[1] || 'Player 2'], ['ai', 'AI rival']], sig = JSON.stringify([opts, cur, lane]);
+    const opts = [[0, (s.who || [])[0] || 'Player 1'], [1, (s.who || [])[1] || 'Player 2']].concat(solo ? [] : [['ai', 'AI rival']]), sig = JSON.stringify([opts, cur, lane, solo]);
     if(o.dataset.sig === sig) return; o.dataset.sig = sig; o.replaceChildren();
     for(const [v, label] of opts){ const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-pressed', String(v === cur));
-      b.addEventListener('click', () => { const other = s.seats[lane === 'b' ? 'r' : 'b'];
+      b.addEventListener('click', () => { if(solo){ if(v !== s.solo) send('cast'); pickFor = ''; $('pick').hidden = true; return; }
+        const other = s.seats[lane === 'b' ? 'r' : 'b'];
         let nb = lane === 'b' ? v : other, nr = lane === 'r' ? v : other;
         if(nb === nr) { if(nb === 'ai') return; if(lane === 'b') nr = s.seats.b; else nb = s.seats.r; }   // picking whoever is on the other machine swaps the two of you
         if(nb === 'ai' && nr === 'ai') return;

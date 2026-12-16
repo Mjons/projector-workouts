@@ -1,0 +1,760 @@
+/* Prism Run: one rider on a road of light through space, a figure of eight about 3.1 km round, about eight minutes a lap.
+   The lap: the Dock by a ring station, a skim past the sun, Comet Alley and a crystal asteroid, the Aurora Climb up to the bridge,
+   a corkscrew through a ringed planet's rings, the Nebula Garden of jellyfish, Whale Deep on a glass road, the Meteor Storm,
+   the Slingshot round a black hole, and the Warp Gate that fires you back to the start. Laps 1-3 build up each set piece; from lap 4
+   each part picks a version of its own. Built from the cardio page's own pieces (the kit) and the shared circuit code. */
+import {clamp, lerp, smooth, monotone, makeTrack, particles, makeLaps, miniMap, fmt} from './circuit.js';
+
+export default function prismRun(kit){
+  const {T, R, S, CARDIO, sfx} = kit;
+  const TAU = Math.PI * 2, $ = id => document.getElementById(id);
+  const rnd = (() => { let s = 41; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  const rr = (a, b) => a + rnd() * (b - a), pick = a => a[Math.floor(rnd() * a.length)];
+  const log = m => CARDIO.log('Prism Run: ' + m);
+  const V = (x, y, z) => new T.Vector3(x, y, z);
+
+  /* ---------- the lap ---------- */
+  // a figure of eight: the small loop goes round the sun, the big one round the ringed planet and the black hole; the road crosses itself on a bridge
+  const PTS = [[150, -92], [80, -56], [0, 0], [-115, 78], [-232, 52], [-268, -48], [-196, -122], [-96, -86], [0, 0], [84, 96], [170, 160], [280, 190], [400, 185], [490, 130], [530, 40], [505, -50], [440, -110], [350, -140], [250, -130]];
+  const LAP = 3130, HALF = 4.2;
+  const SECTORS = [
+    {name: 'Dock', from: 0, effort: 'Easy'},
+    {name: 'Solar Skim', from: 220, effort: 'Push', say: 'Push: skim the sun'},
+    {name: 'Comet Alley', from: 640, effort: 'Steady'},
+    {name: 'Aurora Climb', from: 1060, effort: 'Steady'},
+    {name: 'Ring Dive', from: 1400, effort: 'Steady'},
+    {name: 'Nebula Garden', from: 1690, effort: 'Easy'},
+    {name: 'Whale Deep', from: 1935, effort: 'Easy', say: 'Easy: look around'},
+    {name: 'Meteor Storm', from: 2230, effort: 'Push'},
+    {name: 'Slingshot', from: 2605, effort: 'Sprint', say: 'Sprint: break free'},
+    {name: 'Warp Gate', from: 2900, effort: 'Steady', say: 'Hold steady: light the gate'}
+  ];
+  // the road runs through the spectrum once a lap: red at the start line, violet at the end
+  const HUE = s => 0.76 * s / LAP;
+  SECTORS.forEach((q, i) => { const e = i + 1 < SECTORS.length ? SECTORS[i + 1].from : LAP; q.color = '#' + new T.Color().setHSL(HUE((q.from + e) / 2), 0.95, 0.6).getHexString(); });
+  const AT = {flare: 470, flare2: 548, crystal0: 848, crystal1: 908, bridge: 1360, cork0: 1478, cork1: 1612, glass0: 1945, glass1: 2225, gate: 3000, warp: 3004};
+  const HEIGHT = monotone([[0, 0], [220, 0], [268, -2], [640, -6], [900, 12], [1060, 22], [1340, 44], [1400, 44], [1690, 6], [1935, 0], [2230, -10], [2605, -4], [2750, -14], [2900, -4], [3130, 0]]);
+  const track = makeTrack(T, {pts: PTS, lap: LAP, height: HEIGHT, half: () => HALF});
+  const {L, N} = track;
+
+  // the road's own frame every metre: where it is, forward, up (banked into the bends, and all the way round in the corkscrew), right
+  const CORK_R = 9, cork = s => TAU * smooth(AT.cork0, AT.cork1, s);
+  const PX = new Float32Array(N + 1), PY = new Float32Array(N + 1), PZ = new Float32Array(N + 1), FX = new Float32Array(N + 1), FY = new Float32Array(N + 1), FZ = new Float32Array(N + 1);
+  const UX = new Float32Array(N + 1), UY = new Float32Array(N + 1), UZ = new Float32Array(N + 1), RX = new Float32Array(N + 1), RY = new Float32Array(N + 1), RZ = new Float32Array(N + 1);
+  {
+    const n = N, ix = i => ((i % n) + n) % n, f0 = new Float32Array(n * 3), u0 = new Float32Array(n * 3), r0 = new Float32Array(n * 3);
+    const nrm = (a, o) => { const l = Math.hypot(a[o], a[o + 1], a[o + 2]) || 1; a[o] /= l; a[o + 1] /= l; a[o + 2] /= l; };
+    const crs = (f, u, r, o) => { r[o] = f[o + 1] * u[o + 2] - f[o + 2] * u[o + 1]; r[o + 1] = f[o + 2] * u[o] - f[o] * u[o + 2]; r[o + 2] = f[o] * u[o + 1] - f[o + 1] * u[o]; };
+    for(let i = 0; i < n; i++){ const a = ix(i - 2), b = ix(i + 2), o = i * 3;
+      f0[o] = track.X[b] - track.X[a]; f0[o + 1] = track.Y[b] - track.Y[a]; f0[o + 2] = track.Z[b] - track.Z[a]; nrm(f0, o);
+      const fy = f0[o + 1]; u0[o] = -f0[o] * fy; u0[o + 1] = 1 - fy * fy; u0[o + 2] = -f0[o + 2] * fy; nrm(u0, o); crs(f0, u0, r0, o); }
+    // banking: lean into the bend, more for a tighter one
+    const kap = new Float32Array(n), bank = new Float32Array(n);
+    for(let i = 0; i < n; i++){ const a = ix(i - 8) * 3, b = ix(i + 8) * 3, o = i * 3; kap[i] = ((f0[b] - f0[a]) * r0[o] + (f0[b + 2] - f0[a + 2]) * r0[o + 2]) / 16; }
+    for(let i = 0; i < n; i++){ let sm = 0; for(let k = -24; k <= 24; k++) sm += kap[ix(i + k)]; bank[i] = clamp(sm / 49 * 24, -0.5, 0.5); }
+    // the corkscrew: the road winds once round a line through the air, with you on the inside
+    for(let i = 0; i <= N; i++){ const j = i % n, o = j * 3, th = cork(i * L / N), sn = Math.sin(th) * CORK_R, cs = (1 - Math.cos(th)) * CORK_R;
+      PX[i] = track.X[i] + r0[o] * sn + u0[o] * cs; PY[i] = track.Y[i] + r0[o + 1] * sn + u0[o + 1] * cs; PZ[i] = track.Z[i] + r0[o + 2] * sn + u0[o + 2] * cs; }
+    for(let i = 0; i <= N; i++){ const j = i % n, o = j * 3, a = ix(j - 2), b = ix(j + 2);
+      let fx = PX[b] - PX[a], fy = PY[b] - PY[a], fz = PZ[b] - PZ[a]; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+      const phi = bank[j] - cork(i * L / N), c = Math.cos(phi), s = Math.sin(phi);
+      let ux = u0[o] * c + r0[o] * s, uy = u0[o + 1] * c + r0[o + 1] * s, uz = u0[o + 2] * c + r0[o + 2] * s; const d = ux * fx + uy * fy + uz * fz; ux -= fx * d; uy -= fy * d; uz -= fz * d;
+      const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+      FX[i] = fx; FY[i] = fy; FZ[i] = fz; UX[i] = ux; UY[i] = uy; UZ[i] = uz; RX[i] = fy * uz - fz * uy; RY[i] = fz * ux - fx * uz; RZ[i] = fx * uy - fy * ux; }
+  }
+  // where s is, as a frame: position (x, y, z), forward (fx..), up (ux..), right (rx..)
+  function fr(s, o){
+    o = o || {}; const w = track.wrap(s), f = w * N / L, i = Math.min(N - 1, Math.floor(f)), u = f - i;
+    o.x = lerp(PX[i], PX[i + 1], u); o.y = lerp(PY[i], PY[i + 1], u); o.z = lerp(PZ[i], PZ[i + 1], u);
+    let fx = lerp(FX[i], FX[i + 1], u), fy = lerp(FY[i], FY[i + 1], u), fz = lerp(FZ[i], FZ[i + 1], u), l = Math.hypot(fx, fy, fz) || 1; o.fx = fx / l; o.fy = fy / l; o.fz = fz / l;
+    let ux = lerp(UX[i], UX[i + 1], u), uy = lerp(UY[i], UY[i + 1], u), uz = lerp(UZ[i], UZ[i + 1], u); l = Math.hypot(ux, uy, uz) || 1; o.ux = ux / l; o.uy = uy / l; o.uz = uz / l;
+    o.rx = o.fy * o.uz - o.fz * o.uy; o.ry = o.fz * o.ux - o.fx * o.uz; o.rz = o.fx * o.uy - o.fy * o.ux; o.s = w; return o;
+  }
+  // a point off the road: off metres to the right, up metres above it (in the road's own frame)
+  const at3 = (s, off, up, o) => { o = fr(s, o); o.x += o.rx * off + o.ux * up; o.y += o.ry * off + o.uy * up; o.z += o.rz * off + o.uz * up; return o; };
+  const M4 = new T.Matrix4(), B1 = V(0, 0, 0), B2 = V(0, 0, 0), B3 = V(0, 0, 0);
+  // stand an object on the road: its -z faces forward, +y the road's up
+  function orient(obj, o){ M4.makeBasis(B1.set(o.rx, o.ry, o.rz), B2.set(o.ux, o.uy, o.uz), B3.set(-o.fx, -o.fy, -o.fz)); obj.quaternion.setFromRotationMatrix(M4); }
+  function putOn(obj, s, off, up){ const o = at3(s, off || 0, up || 0, Q0); obj.position.set(o.x, o.y, o.z); orient(obj, o); return o; }
+  const Q0 = {}, Q1 = {}, Q2 = {}, Q3 = {};
+  const vec = o => V(o.x, o.y, o.z);
+
+  /* ---------- shared looks ---------- */
+  const NOISE = `
+    float hash(vec3 p){ p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float noise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+                 mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }
+    float fbm(vec3 p){ float a = 0.5, s = 0.0; for(int k = 0; k < 4; k++){ s += a * noise(p); p = p * 2.03 + vec3(11.7, 3.1, 7.3); a *= 0.5; } return s; }
+    vec3 hue(float h){ return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
+  `;
+  const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+  const VS_UV = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+  const glowMat = o => new T.ShaderMaterial(Object.assign({transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide}, o));
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.6)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
+  const glow = (col, size, op) => { const s = new T.Sprite(new T.SpriteMaterial({map: glowTex, color: col, transparent: true, opacity: op ?? 1, blending: T.AdditiveBlending, depthWrite: false})); s.scale.setScalar(size); return s; };
+  const basic = (c, o) => new T.MeshBasicMaterial(Object.assign({color: c}, o || {}));
+  const std = (c, o) => new T.MeshStandardMaterial(Object.assign({color: c, roughness: 0.6}, o || {}));
+  const mesh = (g, m, parent, x, y, z, sx, sy, sz) => { const k = new T.Mesh(g, m); k.position.set(x || 0, y || 0, z || 0); if(sx != null) k.scale.set(sx, sy ?? sx, sz ?? sx); if(parent) parent.add(k); return k; };
+  const SPH = new T.SphereGeometry(1, 20, 14), SPH_LO = new T.SphereGeometry(1, 10, 8), BOX = new T.BoxGeometry(1, 1, 1), CYL = new T.CylinderGeometry(1, 1, 1, 12);
+
+  /* ---------- the scene, the sky and the light ---------- */
+  const scene = new T.Scene();
+  // the sky is painted once into a cube: deep blue, coloured gas clouds and stars, bright enough for a projector in a room that is not dark
+  const skyMat = new T.ShaderMaterial({side: T.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: NOISE + `
+      varying vec3 vD;
+      float star(vec3 d, float sc, float th){ vec3 p = d * sc, i = floor(p); float h = hash(i); if(h < th) return 0.0;
+        vec3 c = i + 0.5 + (vec3(hash(i + 3.1), hash(i + 7.7), hash(i + 1.9)) - 0.5) * 0.5; return smoothstep(0.42, 0.0, length(p - c)) * (0.4 + 0.6 * (h - th) / (1.0 - th)); }
+      void main(){
+        vec3 d = normalize(vD);
+        vec3 col = mix(vec3(0.05, 0.025, 0.08), vec3(0.03, 0.035, 0.11), d.y * 0.5 + 0.5);
+        float band = exp(-pow(dot(d, normalize(vec3(0.35, 0.75, 0.55))), 2.0) * 10.0);   // the galaxy's band
+        float n1 = fbm(d * 2.1 + 1.3), n2 = fbm(d * 3.4 + 7.0), n3 = fbm(d * 1.4 + 3.0);
+        col += vec3(0.55, 0.08, 0.42) * smoothstep(0.42, 0.8, n1) * 0.55;
+        col += vec3(0.04, 0.32, 0.46) * smoothstep(0.46, 0.85, n2) * 0.5;
+        col += vec3(0.6, 0.24, 0.05) * pow(smoothstep(0.5, 0.9, n3), 2.0) * 0.45;
+        col += vec3(0.16, 0.12, 0.22) * band * (0.5 + n2);
+        float st = star(d, 190.0, 0.985 - band * 0.02) + star(d, 95.0, 0.994) * 1.6 + star(d, 320.0, 0.99 - band * 0.04) * 0.6;
+        col += vec3(0.95, 0.92, 1.0) * st * 1.4;
+        gl_FragColor = vec4(col, 1.0);
+      }`});
+  const cubeRT = new T.WebGLCubeRenderTarget(1024, {generateMipmaps: false});
+  { const sk = new T.Scene(); sk.add(new T.Mesh(new T.SphereGeometry(50, 48, 24), skyMat)); const cc = new T.CubeCamera(1, 200, cubeRT);
+    const sc = R.getScissorTest(), ac = R.autoClear; R.setScissorTest(false); R.autoClear = true; cc.update(R, sk); R.autoClear = ac; R.setScissorTest(sc); }
+  scene.background = cubeRT.texture;
+  const hemi = new T.HemisphereLight(0xc8d4ff, 0x4a2a60, 1.1); scene.add(hemi);
+  const sunL = new T.DirectionalLight(0xffe2b0, 2.4); scene.add(sunL, sunL.target);
+  const fillL = new T.PointLight(0xffffff, 0, 40, 1.6); scene.add(fillL);   // a coloured light that follows you through the crystal cave and the gate
+
+  /* ---------- the road of light ---------- */
+  const roadU = {uT: {value: 0}, uL: {value: L}, uRider: {value: 0}, uPulseS: {value: -999}, uPulseT: {value: -99}, uSpeed: {value: 0}, uCycle: {value: 0}, uGlass: {value: new T.Vector2(AT.glass0, AT.glass1)}};
+  const road = (() => {
+    const pos = new Float32Array((N + 1) * 6), aS = new Float32Array((N + 1) * 2), aU = new Float32Array((N + 1) * 2), idx = [];
+    for(let i = 0; i <= N; i++){ for(let k = 0; k < 2; k++){ const sg = k ? 1 : -1, j = i * 2 + k; pos[j * 3] = PX[i] + RX[i] * sg * HALF; pos[j * 3 + 1] = PY[i] + RY[i] * sg * HALF; pos[j * 3 + 2] = PZ[i] + RZ[i] * sg * HALF; aS[j] = i * L / N; aU[j] = sg; }
+      if(i < N){ const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aS', new T.BufferAttribute(aS, 1)); g.setAttribute('aU', new T.BufferAttribute(aU, 1)); g.setIndex(idx); g.computeBoundingSphere();
+    const m = new T.Mesh(g, new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: roadU,
+      vertexShader: 'attribute float aS; attribute float aU; varying float vS; varying float vU; void main(){ vS = aS; vU = aU; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: NOISE + `
+        uniform float uT, uL, uRider, uPulseS, uPulseT, uSpeed, uCycle; uniform vec2 uGlass; varying float vS; varying float vU;
+        void main(){
+          float e = abs(vU);
+          vec3 c = hue(0.76 * vS / uL + uCycle);
+          float glass = smoothstep(uGlass.x, uGlass.x + 25.0, vS) * (1.0 - smoothstep(uGlass.y - 25.0, uGlass.y, vS));
+          float edge = smoothstep(0.82, 0.96, e), rim = smoothstep(0.965, 1.0, e);
+          float cv = fract((vS + e * 2.4) / 7.0), chev = smoothstep(0.0, 0.05, cv) * (1.0 - smoothstep(0.1, 0.17, cv)) * (1.0 - smoothstep(0.5, 0.78, e));
+          float age = uT - uPulseT, pd = vS - (uPulseS + 4.0 + age * 30.0), pulse = exp(-pd * pd * 0.08) * exp(-age * 1.6) * smoothstep(0.0, 0.12, age);   // a ring of light that runs ahead of the wheel
+          float ds = mod(uRider - vS + uL, uL), trail = step(ds, 300.0) * exp(-ds / (1.0 + uSpeed * 1.1)) * (1.0 - smoothstep(0.08, 0.3, e)) * smoothstep(0.0, 1.5, ds);
+          float lap = min(vS, uL - vS), chk = (1.0 - step(1.8, lap)) * step(0.5, mod(floor(vS * 1.7) + floor(vU * 4.0 + 4.0), 2.0));
+          float a = mix(0.6, 0.12, glass) + edge * 0.6 + chev * mix(0.32, 0.14, glass) + pulse * 0.8 + trail * 0.35 + chk * 0.6;
+          vec3 col = c * (0.38 + edge * 1.5 + chev * 0.7 + pulse * 1.7 + trail * 0.8) + vec3(rim * 0.8 + pulse * 0.3 + chk * 1.2);
+          col = mix(col, col * vec3(0.55, 1.0, 1.2) + vec3(0.02, 0.07, 0.1), glass * (1.0 - edge));
+          gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));` + END}));
+    m.renderOrder = 1; m.frustumCulled = false; scene.add(m); return m;
+  })();
+  // rainbow arches every 90 m, coloured like the road under them
+  const ARCH = new T.TorusGeometry(HALF + 1.1, 0.14, 6, 28, Math.PI), archS = [];
+  for(let s = 40; s < L - 40; s += 90) if(!(s > AT.glass0 - 20 && s < AT.glass1 + 20) && !(s > AT.gate - 110)) archS.push(s);
+  const arches = new T.InstancedMesh(ARCH, basic(0xffffff, {toneMapped: false}), archS.length);
+  { const m = new T.Object3D(), c = new T.Color(); archS.forEach((s, i) => { putOn(m, s, 0, 0); m.updateMatrix(); arches.setMatrixAt(i, m.matrix); arches.setColorAt(i, c.setHSL(HUE(s), 1, 0.62)); }); }
+  scene.add(arches);
+
+  /* ---------- particles ---------- */
+  const glitter = particles(T, scene, {n: 1200, color: 0xd8f2ff, add: true, soft: 0.7});
+  const fire = particles(T, scene, {n: 1400, color: 0xff9a3c, add: true, soft: 0.8});
+  const ice = particles(T, scene, {n: 900, color: 0xdff6ff, add: true, soft: 0.6});
+  const dust = particles(T, scene, {n: 700, color: 0xc0a890, add: true, soft: 0.8});
+  const bloom = particles(T, scene, {n: 600, color: 0x9fffe0, add: true, soft: 0.7});
+  const pink = particles(T, scene, {n: 400, color: 0xff6ad5, add: true, soft: 0.7}), gold = particles(T, scene, {n: 400, color: 0xffd54a, add: true, soft: 0.7}), cyan = particles(T, scene, {n: 400, color: 0x5fe8ff, add: true, soft: 0.7});
+  const pools = [glitter, fire, ice, dust, bloom, pink, gold, cyan];
+  const per = (rate, dt) => { const x = rate * dt; return Math.floor(x) + (rnd() < x % 1 ? 1 : 0); };
+  // big still clouds of glowing gas, each its own colour
+  const cloudMat = new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: {uScale: {value: 600}, uA: {value: 1}},
+    vertexShader: 'attribute float aSize; attribute vec4 aCol; varying vec4 vC; uniform float uScale; void main(){ vC = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aSize * uScale / max(1.0, -mv.z); }',
+    fragmentShader: 'uniform float uA; varying vec4 vC; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = (1.0 - smoothstep(0.0, 1.0, d)); a *= a * vC.a * uA; if(a < 0.003) discard; gl_FragColor = vec4(vC.rgb * a, a); }'});
+  function cloudPts(list){ const n = list.length, p = new Float32Array(n * 3), sz = new Float32Array(n), cl = new Float32Array(n * 4);
+    list.forEach((q, i) => { p.set([q[0], q[1], q[2]], i * 3); sz[i] = q[3]; cl.set([q[4], q[5], q[6], q[7]], i * 4); });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('aSize', new T.BufferAttribute(sz, 1)); g.setAttribute('aCol', new T.BufferAttribute(cl, 4));
+    const m = new T.Points(g, cloudMat); m.frustumCulled = false; m.renderOrder = 0; scene.add(m); return m; }
+
+  /* ---------- landmarks ---------- */
+  // the sun, in the middle of the small loop
+  const SUN = V(-232, -10, -22), SUN_R = 82;
+  const sunU = {uT: {value: 0}};
+  const sun = mesh(new T.SphereGeometry(SUN_R, 64, 40), new T.ShaderMaterial({uniforms: sunU,
+    vertexShader: 'varying vec3 vN; varying vec3 vP; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vP = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: NOISE + `uniform float uT; varying vec3 vN; varying vec3 vP; varying vec3 vV;
+      void main(){ float n = fbm(vP * 0.05 + vec3(0.0, uT * 0.04, uT * 0.02)), g = fbm(vP * 0.22 - vec3(uT * 0.12)); float mu = max(dot(vN, vV), 0.0);
+        vec3 col = mix(vec3(0.9, 0.18, 0.02), vec3(1.0, 0.7, 0.25), smoothstep(0.3, 0.8, n)) * (0.55 + 0.7 * g); col *= (0.35 + 0.75 * pow(mu, 0.6)) * 1.35;
+        gl_FragColor = vec4(col, 1.0);` + END}), scene, SUN.x, SUN.y, SUN.z);
+  const sunGlow = glow(0xff7a20, SUN_R * 3.6, 0.5); sunGlow.position.copy(SUN); scene.add(sunGlow);
+  const sunGlow2 = glow(0xffa050, SUN_R * 2.5, 0.4); sunGlow2.position.copy(SUN); scene.add(sunGlow2);
+  // fire: a shader for flares, loops and the wave of fire; uGrow shows it from one end
+  const fireMat = (grow) => glowMat({uniforms: {uT: {value: 0}, uGrow: {value: grow ?? 1}, uA: {value: 1}}, vertexShader: VS_UV,
+    fragmentShader: NOISE + `uniform float uT, uGrow, uA; varying vec2 vUv;
+      void main(){ float n = fbm(vec3(vUv.x * 14.0 - uT * 1.6, vUv.y * 5.0, uT * 0.4)); float show = 1.0 - smoothstep(uGrow - 0.06, uGrow, vUv.x);
+        vec3 col = mix(vec3(1.0, 0.22, 0.02), vec3(1.0, 0.75, 0.3), n * n) * (0.55 + n * 0.8); float a = show * uA * (0.3 + n * 0.7);
+        gl_FragColor = vec4(col, a);` + END});
+  // small loops of fire on the sun's edge, on the side facing the road
+  const sunLoops = []; { const toward = fr(AT.flare, {}), dir = V(toward.x - SUN.x, 0, toward.z - SUN.z).normalize();
+    for(let k = 0; k < 6; k++){ const a = (k - 2.5) * 0.32, d = dir.clone().applyAxisAngle(V(0, 1, 0), a), up = V(0, 1, 0), r = rr(12, 22);
+      const base = SUN.clone().addScaledVector(d, SUN_R * 0.97).addScaledVector(up, rr(-30, 40)), side = new T.Vector3().crossVectors(d, up).normalize();
+      const pts = []; for(let j = 0; j <= 12; j++){ const u = j / 12 * Math.PI; pts.push(base.clone().addScaledVector(side, Math.cos(u) * r).addScaledVector(d, Math.sin(u) * r * 1.4)); }
+      const m = mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 40, 1.6, 8), fireMat(1), scene); m.visible = false; sunLoops.push({m, ph: rr(0, TAU), sp: rr(0.3, 0.6)}); } }
+  // a flare: rises from the sun, arches over the road at s and lands beyond it
+  function flareArch(s){ const q = fr(s, {}), Pq = vec(q), out = V(q.x - SUN.x, 0, q.z - SUN.z).normalize(), S0 = SUN.clone().addScaledVector(out, SUN_R * 0.95);
+    const pts = [S0, S0.clone().lerp(Pq, 0.4).add(V(0, 40, 0)), Pq.clone().add(V(0, 34, 0)), Pq.clone().addScaledVector(out, 45).add(V(0, 18, 0)), Pq.clone().addScaledVector(out, 80).add(V(0, -26, 0))];
+    const m = mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 120, 6, 12), fireMat(0), scene); m.visible = false; m.renderOrder = 3; return m; }
+  const flares = [flareArch(AT.flare), flareArch(AT.flare2)];
+  // the wave of fire that chases you on lap 3
+  const fireWall = mesh(new T.PlaneGeometry(26, 20), fireMat(1), scene); fireWall.visible = false; fireWall.renderOrder = 3;
+
+  // the ring station by the Dock, and the hoop of the start line
+  const station = new T.Group(); scene.add(station);
+  { const st = fr(40, {}); station.position.set(st.x + st.rx * -95, st.y + 34, st.z + st.rz * -95); station.lookAt(st.x, st.y + 10, st.z);
+    const hull = std(0xc8d0e0, {metalness: 0.6, roughness: 0.35}), dark = std(0x3a4258, {metalness: 0.5, roughness: 0.5});
+    const ring = new T.Group(); station.add(ring); station.userData.ring = ring;
+    mesh(new T.TorusGeometry(40, 4.2, 12, 64), hull, ring); mesh(new T.TorusGeometry(40, 4.5, 4, 64), basic(0x7fe8ff, {transparent: true, opacity: 0.0}), ring);
+    for(let k = 0; k < 6; k++){ const a = k / 6 * TAU, sp = mesh(CYL, dark, ring, Math.cos(a) * 20, Math.sin(a) * 20, 0, 1.1, 40, 1.1); sp.rotation.z = a + Math.PI / 2; }
+    mesh(SPH, hull, ring, 0, 0, 0, 9, 9, 12); mesh(CYL, dark, station, 0, 0, 20, 3, 34, 3).rotation.x = Math.PI / 2;
+    for(let k = 0; k < 24; k++){ const a = k / 24 * TAU; mesh(SPH_LO, basic(k % 2 ? 0xffd54a : 0x7fe8ff), ring, Math.cos(a) * 40, Math.sin(a) * 40, 4.4, 0.8); }
+    for(let k = 0; k < 4; k++){ const a = k / 4 * TAU + 0.4, p = mesh(BOX, std(0x2a4a9a, {metalness: 0.4, roughness: 0.3, emissive: 0x0a1840}), station, Math.cos(a) * 14, Math.sin(a) * 14, 26, 18, 0.5, 7); p.rotation.z = a; } }
+  const hoop = new T.Group(); { putOn(hoop, 0, 0, 0); mesh(new T.TorusGeometry(HALF + 2.4, 0.35, 10, 48, Math.PI), basic(0xffffff, {toneMapped: false}), hoop); const g2 = glow(0xfff0c0, 30, 0.35); g2.position.set(0, HALF, 0); hoop.add(g2); scene.add(hoop); }
+  // your lap time written in light above the road after the start line
+  const signC = document.createElement('canvas'); signC.width = 1024; signC.height = 256; const signTex = new T.CanvasTexture(signC); signTex.colorSpace = T.SRGBColorSpace;
+  const sign = mesh(new T.PlaneGeometry(22, 5.5), basic(0xffffff, {map: signTex, transparent: true, depthWrite: false, toneMapped: false, side: T.DoubleSide}), scene); putOn(sign, 70, 0, 7.5); sign.renderOrder = 4;
+  function drawSign(big, small, col){ const g = signC.getContext('2d'); g.clearRect(0, 0, 1024, 256); g.textAlign = 'center'; g.shadowColor = col || '#7fe8ff'; g.shadowBlur = 28; g.fillStyle = '#fff';
+    g.font = '900 128px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText(big, 512, 132); g.font = '700 64px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillStyle = col || '#bff4ff'; g.fillText(small || '', 512, 222); signTex.needsUpdate = true; }
+  drawSign('PRISM RUN', 'Lap 1');
+
+  // rocks: Comet Alley's tumbling field, and more out in the Meteor Storm
+  const ROCK = (() => { const g = new T.IcosahedronGeometry(1, 1), p = g.attributes.position, v = V(0, 0, 0);
+    for(let i = 0; i < p.count; i++){ v.fromBufferAttribute(p, i); const n = Math.sin(v.x * 3.1 + 1) * Math.sin(v.y * 2.7 + 2) * Math.sin(v.z * 3.3 + 0.5); v.multiplyScalar(1 + n * 0.3 + Math.sin(v.x * 7 + v.z * 5) * 0.05); p.setXYZ(i, v.x, v.y * 0.82, v.z); }
+    g.computeVertexNormals(); return g; })();
+  const rockMat = std(0x8a7f92, {roughness: 0.9, flatShading: true});
+  const rocks = []; { const add = (s0, s1, n, near, far, sz) => { for(let k = 0; k < n; k++){ const s = rr(s0, s1), sd = rnd() < 0.5 ? -1 : 1, q = at3(s, sd * rr(near, far), rr(-30, 40), {}); rocks.push({x: q.x, y: q.y, z: q.z, sc: rr(sz[0], sz[1]) * (rnd() < 0.08 ? 3 : 1), ax: V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize(), a: rr(0, TAU), w: rr(-0.4, 0.4)}); } };
+    add(640, 1060, 130, 14, 140, [1, 4.5]); add(2230, 2605, 70, 20, 160, [1.5, 6]); add(220, 640, 20, 40, 120, [2, 5]); }
+  const rockIM = new T.InstancedMesh(ROCK, rockMat, rocks.length); scene.add(rockIM); rockIM.frustumCulled = false;
+  const RQ = new T.Quaternion(), RO = new T.Object3D();
+  function rocksStep(dt){ rocks.forEach((r, i) => { r.a += r.w * dt; RO.position.set(r.x, r.y, r.z); RO.quaternion.setFromAxisAngle(r.ax, r.a); RO.scale.setScalar(r.sc); RO.updateMatrix(); rockIM.setMatrixAt(i, RO.matrix); }); rockIM.instanceMatrix.needsUpdate = true; }
+
+  // the crystal asteroid: a hollow rock the road runs through, lined with glowing crystals
+  const crystalMat = basic(0xffffff, {toneMapped: false});
+  const crystal = new T.Group(); scene.add(crystal);
+  { const J = 34, K = 26, s0 = AT.crystal0 - 10, s1 = AT.crystal1 + 10, pos = [], idx = [], cols = [], c = new T.Color(), q = {};
+    const rad = (j, k) => { const t = j / J, mouth = 1 + 1.6 * Math.pow(Math.abs(t - 0.5) * 2, 6); return (12 + 3.2 * Math.sin(k * 1.7 + j * 0.9) * Math.sin(j * 0.6 + k * 0.4) + 1.6 * Math.sin(k * 3.1 - j * 1.3)) * mouth; };
+    for(let j = 0; j <= J; j++){ const s = lerp(s0, s1, j / J); fr(s, q); const cx = q.x + q.ux * 3, cy = q.y + q.uy * 3, cz = q.z + q.uz * 3;
+      for(let k = 0; k <= K; k++){ const a = k / K * TAU, r = rad(j, k % K), dx = q.rx * Math.cos(a) + q.ux * Math.sin(a), dy = q.ry * Math.cos(a) + q.uy * Math.sin(a), dz = q.rz * Math.cos(a) + q.uz * Math.sin(a);
+        pos.push(cx + dx * r, cy + dy * r, cz + dz * r); c.setHSL(0.75 + 0.05 * Math.sin(j + k), 0.25, 0.22 + 0.08 * Math.sin(j * 2.1 + k * 1.3)); cols.push(c.r, c.g, c.b); } }
+    for(let j = 0; j < J; j++) for(let k = 0; k < K; k++){ const a = j * (K + 1) + k, b = a + K + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(cols, 3)); g.setIndex(idx); g.computeVertexNormals();
+    mesh(g, std(0xffffff, {vertexColors: true, roughness: 0.95, flatShading: true, side: T.DoubleSide}), crystal);
+    // crystals on the inside, pointing in
+    const CR = new T.ConeGeometry(0.55, 4, 5); CR.translate(0, 2, 0); const n = 150, im = new T.InstancedMesh(CR, crystalMat, n), o = new T.Object3D();
+    for(let i = 0; i < n; i++){ const j = Math.floor(rr(3, J - 3)), k = Math.floor(rr(0, K)), s = lerp(s0, s1, j / J); fr(s, q); const a = k / K * TAU, r = rad(j, k) * 0.96;
+      const d = V(q.rx * Math.cos(a) + q.ux * Math.sin(a), q.ry * Math.cos(a) + q.uy * Math.sin(a), q.rz * Math.cos(a) + q.uz * Math.sin(a));
+      if(d.dot(V(q.ux, q.uy, q.uz)) < -0.45){ i--; continue; }   // none in the road
+      o.position.set(q.x + q.ux * 3 + d.x * r, q.y + q.uy * 3 + d.y * r, q.z + q.uz * 3 + d.z * r); o.quaternion.setFromUnitVectors(V(0, 1, 0), d.clone().negate().add(V(rr(-0.3, 0.3), rr(-0.3, 0.3), rr(-0.3, 0.3))).normalize()); o.scale.set(rr(0.6, 1.6), rr(0.6, 2.2), rr(0.6, 1.6)); o.updateMatrix();
+      im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.setHSL(pick([0.52, 0.85, 0.75, 0.48]), 1, 0.62)); }
+    crystal.add(im); crystal.userData.im = im; crystal.userData.base = []; for(let i = 0; i < n; i++){ const cc = new T.Color(); im.getColorAt(i, cc); crystal.userData.base.push(cc); } }
+
+  // the ice planet below the bridge, with aurora curtains hanging over the Aurora Climb
+  const ICE = V(-60, -175, -430);
+  const iceTex = (() => {   // frozen bands, dark cracks and a few bright frost fields, painted once
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const g = cv.getContext('2d');
+    for(let y = 0; y < 256; y++){ const b = 0.5 + 0.5 * Math.sin(y * 0.11) * Math.sin(y * 0.037 + 1.3); g.fillStyle = `hsl(${198 + b * 22}, ${48 + b * 22}%, ${52 + b * 26}%)`; g.fillRect(0, y, 512, 1); }
+    for(let k = 0; k < 26; k++){ g.fillStyle = `hsla(${rr(185, 215)}, 80%, ${rr(78, 94)}%, ${rr(0.25, 0.6)})`; g.beginPath(); g.ellipse(rr(0, 512), rr(30, 226), rr(20, 70), rr(6, 22), 0, 0, TAU); g.fill(); }
+    g.lineWidth = 1.6; for(let k = 0; k < 70; k++){ let x = rr(0, 512), y = rr(10, 246); g.strokeStyle = `hsla(220, 70%, ${rr(22, 38)}%, ${rr(0.35, 0.8)})`; g.beginPath(); g.moveTo(x, y); for(let j = 0; j < 7; j++){ x += rr(-22, 22); y += rr(-9, 9); g.lineTo(x, y); } g.stroke(); }
+    const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; return t; })();
+  const icePlanet = mesh(new T.SphereGeometry(150, 48, 32), std(0xffffff, {map: iceTex, roughness: 0.6, emissive: 0x1a3050}), scene, ICE.x, ICE.y, ICE.z);
+  icePlanet.rotation.z = 0.35;
+  const curtainU = {uT: {value: 0}, uPulse: {value: 0}, uA: {value: 0}};
+  const curtainMat = glowMat({uniforms: curtainU, vertexShader: 'uniform float uT; varying vec2 vUv; void main(){ vUv = uv; vec3 p = position; p.x += sin(uv.x * 18.0 + uT * 0.6) * 3.0 * uv.y; p.z += cos(uv.x * 13.0 - uT * 0.5) * 3.0 * uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+    fragmentShader: NOISE + `uniform float uT, uPulse, uA; varying vec2 vUv;
+      void main(){ float ray = noise(vec3(vUv.x * 90.0, uT * 0.8, 0.0)) * 0.7 + noise(vec3(vUv.x * 300.0, uT * 2.0, 3.0)) * 0.5;
+        float hgt = smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y)); float wav = 0.6 + 0.4 * sin(vUv.x * 30.0 - uT * 0.9);
+        vec3 col = mix(vec3(0.15, 1.0, 0.45), vec3(0.85, 0.25, 0.95), smoothstep(0.25, 0.8, vUv.y)); float a = hgt * ray * wav * uA * (0.4 + uPulse * 0.7);
+        gl_FragColor = vec4(col * (0.75 + uPulse * 1.1), a);` + END});
+  function curtain(s0, s1, off, lean, base, h){ const n = 90, pos = [], uv = [], idx = [], q = {};
+    for(let i = 0; i <= n; i++){ const s = lerp(s0, s1, i / n), o = typeof off === 'function' ? off(s) : off; fr(s, q); const bx = q.x + q.rx * o, by = q.y + base, bz = q.z + q.rz * o, sg = Math.sign(o) || 1;
+      for(let k = 0; k <= 1; k++){ pos.push(bx - q.rx * sg * lean * k * h, by + k * h, bz - q.rz * sg * lean * k * h); uv.push(i / n, k); } if(i < n){ const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const m = mesh(g, curtainMat, scene); m.frustumCulled = false; m.renderOrder = 2; return m; }
+  const curtainsWide = [curtain(1070, 1390, s => -38 - 14 * Math.sin(s * 0.02), 0.1, -20, 90), curtain(1090, 1380, s => 46 + 12 * Math.sin(s * 0.017 + 1), 0.1, -24, 100), curtain(1150, 1340, -95, 0, -50, 140)];
+  const curtainsTunnel = [curtain(1120, 1350, -11, 0.5, -6, 26), curtain(1120, 1350, 11, 0.5, -6, 26)];
+  const iceCap = mesh(new T.TorusGeometry(70, 9, 8, 60), glowMat({uniforms: {uT: curtainU.uT}, vertexShader: VS_UV, fragmentShader: 'uniform float uT; varying vec2 vUv; void main(){ float a = 0.35 + 0.25 * sin(vUv.x * 40.0 + uT); gl_FragColor = vec4(vec3(0.2, 1.0, 0.5) * a, a);' + END}), scene, ICE.x, ICE.y + 128, ICE.z); iceCap.rotation.x = Math.PI / 2;
+
+  // the ringed planet: the road corkscrews down through its rings
+  const RP = V(55, -42, 290), RNORM = V(-0.28, 0.92, -0.27).normalize();
+  const ringPlanet = new T.Group(); ringPlanet.position.copy(RP); ringPlanet.quaternion.setFromUnitVectors(V(0, 1, 0), RNORM); scene.add(ringPlanet);
+  const planetU = {uT: {value: 0}, uSun: {value: V(0, 1, 0)}, uFlash: {value: 0}};
+  mesh(new T.SphereGeometry(76, 64, 40), new T.ShaderMaterial({uniforms: planetU,
+    vertexShader: 'varying vec3 vP; varying vec3 vN; void main(){ vP = position; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: NOISE + `uniform float uT, uFlash; uniform vec3 uSun; varying vec3 vP; varying vec3 vN;
+      void main(){ float lat = vP.y / 76.0; float b = fbm(vec3(lat * 9.0, vP.x * 0.01 + uT * 0.01, vP.z * 0.01)); float bands = sin(lat * 26.0 + b * 4.0) * 0.5 + 0.5;
+        vec3 col = mix(vec3(0.12, 0.42, 0.24), vec3(0.62, 0.9, 0.55), bands * 0.7 + b * 0.3); float d = max(dot(normalize(vN), normalize(uSun)), 0.0); col *= 0.12 + 1.05 * d;
+        float bolt = step(0.82, noise(vP * 0.08 + vec3(floor(uT * 7.0)))) * (1.0 - smoothstep(0.0, 0.25, d)) * uFlash; col += vec3(0.7, 0.85, 1.0) * bolt * 1.6;
+        gl_FragColor = vec4(col, 1.0);` + END}), ringPlanet);
+  const ringU = {uT: {value: 0}, uWave: {value: 0}};
+  const rings = mesh(new T.RingGeometry(104, 215, 200, 2), new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: ringU,
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: NOISE + `uniform float uT, uWave; varying vec2 vP;
+      void main(){ float r = length(vP), w = uWave * sin(r * 0.09 - uT * 2.2) * 2.0; float b = noise(vec3((r + w) * 0.35, 0.0, 0.0)) * 0.6 + noise(vec3((r + w) * 1.6, 2.0, 0.0)) * 0.4;
+        float gap = smoothstep(150.0, 152.0, r) * (1.0 - smoothstep(158.0, 160.0, r)); float edge = smoothstep(104.0, 112.0, r) * (1.0 - smoothstep(200.0, 215.0, r));
+        vec3 col = mix(vec3(0.75, 0.9, 0.7), vec3(1.0, 0.95, 0.8), b); float a = edge * (0.25 + b * 0.55) * (1.0 - gap * 0.9);
+        gl_FragColor = vec4(col, a);` + END}), ringPlanet); rings.rotation.x = -Math.PI / 2; rings.renderOrder = 1;
+  const poleGlow = mesh(new T.TorusGeometry(26, 5, 8, 48), glowMat({uniforms: {uT: curtainU.uT}, vertexShader: VS_UV, fragmentShader: 'uniform float uT; varying vec2 vUv; void main(){ float a = 0.5 + 0.3 * sin(vUv.x * 30.0 + uT * 2.0); gl_FragColor = vec4(vec3(0.3, 1.0, 0.6) * a, a);' + END}), ringPlanet, 0, 72, 0);
+  poleGlow.rotation.x = Math.PI / 2; poleGlow.visible = false;
+  const moon = mesh(new T.SphereGeometry(20, 28, 18), std(0xc8c0b8, {roughness: 1, flatShading: true, emissive: 0x2a2620}), scene); moon.visible = false;
+  // ice chunks in the rings; the ones beside the road ring a note as you pass
+  const chunkMat = std(0xe6f6ff, {roughness: 0.25, metalness: 0.1, emissive: 0x204060, flatShading: true});
+  const chunks = []; for(let k = 0; k < 220; k++){ const s = rr(1420, 1680), q = at3(s, (rnd() < 0.5 ? -1 : 1) * rr(10, 80), rr(-25, 25), {}); chunks.push({x: q.x, y: q.y, z: q.z, sc: rr(0.6, 2.6), ax: V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize(), a: rr(0, TAU), w: rr(-0.6, 0.6)}); }
+  const chimes = []; for(let s = 1430; s < 1680; s += 22){ const sd = (chimes.length % 2 ? 1 : -1), q = at3(s, sd * 6.5, 2.4, {}); chimes.push({s, n: chimes.length}); chunks.push({x: q.x, y: q.y, z: q.z, sc: 0.9, ax: V(rr(-1, 1), 1, rr(-1, 1)).normalize(), a: 0, w: 0.8, chime: true}); }
+  const chunkIM = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), chunkMat, chunks.length); chunkIM.frustumCulled = false; scene.add(chunkIM);
+  function chunksStep(dt){ chunks.forEach((r, i) => { r.a += r.w * dt; RO.position.set(r.x, r.y, r.z); RO.quaternion.setFromAxisAngle(r.ax, r.a); RO.scale.setScalar(r.sc * (r.ring ? 1 + r.ring : 1)); RO.updateMatrix(); chunkIM.setMatrixAt(i, RO.matrix); if(r.ring) r.ring = Math.max(0, r.ring - dt * 1.5); }); chunkIM.instanceMatrix.needsUpdate = true; }
+  rocksStep(0); chunksStep(0);
+  // a line of hoops to ride through (rare)
+  const hoops = []; for(let k = 0; k < 6; k++){ const h = new T.Group(); mesh(new T.TorusGeometry(3.2, 0.22, 8, 32), basic(0xffd54a, {toneMapped: false}), h); putOn(h, 1626 + k * 11, 0, 2.2); h.visible = false; scene.add(h); hoops.push(h); }
+
+  // the nebula garden: still clouds of pink and teal gas round the road
+  const nebula = (() => { const list = []; for(let k = 0; k < 260; k++){ const s = rr(1680, 1950), q = at3(s, (rnd() < 0.5 ? -1 : 1) * rr(8, 90), rr(-30, 50), {}), c = pick([[1, 0.35, 0.8], [0.3, 0.95, 0.9], [0.6, 0.4, 1], [1, 0.6, 0.4]]); list.push([q.x, q.y, q.z, rr(14, 46), c[0], c[1], c[2], rr(0.05, 0.16)]); } return cloudPts(list); })();
+
+  // the black hole, inside the big loop's last bend
+  const BH = V(480, 6, -330);   // dead ahead as the Slingshot starts, then swung past on the right
+  const bhGroup = new T.Group(); bhGroup.position.copy(BH); scene.add(bhGroup);
+  mesh(new T.SphereGeometry(18, 32, 20), basic(0x000000), bhGroup);
+  const diskU = {uT: {value: 0}, uK: {value: 1}};
+  const diskMat = glowMat({uniforms: diskU, vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: NOISE + `uniform float uT, uK; varying vec2 vP;
+      void main(){ float r = length(vP), a = atan(vP.y, vP.x); float sw = fbm(vec3(cos(a - uT * 2.0 * 30.0 / r) * 2.0, sin(a - uT * 2.0 * 30.0 / r) * 2.0, r * 0.08));
+        float t = clamp((r - 24.0) / 70.0, 0.0, 1.0); vec3 col = mix(vec3(1.0, 0.95, 0.85), mix(vec3(1.0, 0.55, 0.12), vec3(0.7, 0.12, 0.05), smoothstep(0.3, 1.0, t)), smoothstep(0.0, 0.35, t));
+        float dop = 0.75 + 0.45 * cos(a + 0.6); float k = (1.0 - smoothstep(0.75, 1.0, t)) * smoothstep(0.0, 0.04, t) * (0.45 + sw * 1.1) * dop;
+        gl_FragColor = vec4(col * k * 2.2 * uK, k * uK);` + END});
+  const lensMat = diskMat.clone(); lensMat.uniforms = {uT: diskU.uT, uK: {value: 0.38}};
+  const disk = mesh(new T.RingGeometry(23, 96, 160, 8), diskMat, bhGroup); disk.rotation.x = -Math.PI / 2 + 0.22; disk.rotation.y = 0.1;
+  const lens = mesh(new T.RingGeometry(20, 44, 120, 4), lensMat, bhGroup); lens.renderOrder = 2;   // the bent light of the far side of the disk, always facing you
+  const photon = mesh(new T.RingGeometry(18.2, 19.6, 96, 1), basic(0xffe8c0, {transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide}), bhGroup);
+  const bhGlow = glow(0xff9a50, 120, 0.3); bhGroup.add(bhGlow);
+
+  // the warp gate: four rings that light one by one while you hold your pace; then the tunnel
+  const gate = new T.Group(); putOn(gate, AT.gate, 0, 2.5); scene.add(gate);
+  const gateRings = [9.5, 11.2, 12.9, 14.6].map((r, i) => { const m = mesh(new T.TorusGeometry(r, 0.45, 10, 64), basic(0x404060, {toneMapped: false}), gate); m.userData.ax = [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0), V(1, 1, 0).normalize()][i]; return m; });
+  const gateCore = mesh(new T.CircleGeometry(9, 48), glowMat({uniforms: {uT: {value: 0}, uA: {value: 0.15}}, vertexShader: VS_UV,
+    fragmentShader: 'uniform float uT, uA; varying vec2 vUv; void main(){ vec2 p = vUv - 0.5; float r = length(p) * 2.0, a = atan(p.y, p.x); float sw = 0.5 + 0.5 * sin(a * 6.0 + r * 12.0 - uT * 4.0); vec3 c = 0.5 + 0.5 * cos(6.2831 * (r * 0.6 + uT * 0.2 + vec3(0.0, 0.33, 0.67))); float k = uA * (0.4 + sw * 0.6) * (1.0 - smoothstep(0.8, 1.0, r)); gl_FragColor = vec4(c * k * 1.6, k);' + END}), gate);
+  const tunnelU = {uT: {value: 0}, uOn: {value: 0}, uCycle: {value: 0}};
+  const tunnel = (() => { const pts = []; for(let s = AT.gate - 8; s <= L + 20; s += 6){ const q = at3(s, 0, 2.5, {}); pts.push(vec(q)); }
+    const m = mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 120, 9, 32, false), glowMat({uniforms: tunnelU, vertexShader: VS_UV,
+      fragmentShader: `uniform float uT, uOn, uCycle; varying vec2 vUv; float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+        void main(){ float lane = floor(vUv.y * 72.0), sp = 0.8 + h1(lane) * 1.6, x = fract(vUv.x * 4.0 + uT * sp + h1(lane + 7.0));
+          float st = smoothstep(0.0, 0.55, x) * (1.0 - smoothstep(0.55, 0.6, x)) * step(0.4, h1(lane + 3.0));
+          vec3 base = mix(vec3(0.75, 0.88, 1.0), 0.5 + 0.5 * cos(6.2831 * (vUv.x * 2.0 - uT * 0.7 + vec3(0.0, 0.33, 0.67))), uCycle);
+          float a = (0.12 + st * 0.9) * uOn; gl_FragColor = vec4(base * (0.5 + st * 2.2), a);` + END}), scene);
+    m.visible = false; m.renderOrder = 5; m.frustumCulled = false; return m; })();
+  // speed streaks: lines of light round you, longer as you go faster, stretched near the black hole and in the warp
+  const NSTK = 90, stkMat = basic(0xe8f4ff, {transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false});
+  const streaks = new T.InstancedMesh(new T.BoxGeometry(0.05, 0.05, 1), stkMat, NSTK); streaks.frustumCulled = false; scene.add(streaks);
+  const stk = []; for(let i = 0; i < NSTK; i++){ const a = rr(0, TAU), r = rr(8, 28); stk.push({a, r, s: rr(-20, 80)}); }
+
+  /* ---------- creatures and craft ---------- */
+  // the star whale: dark blue, a pale belly, constellations in its skin; it swims with its tail
+  const starTex = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 256);
+    for(let k = 0; k < 260; k++){ const x = rnd() * 512, y = rnd() * 256, r = rnd() < 0.08 ? 2.6 : 1.2; g.fillStyle = rnd() < 0.5 ? '#9ff0ff' : '#ffffff'; g.globalAlpha = rr(0.4, 1); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+    g.globalAlpha = 0.5; g.strokeStyle = '#7fe8ff'; g.lineWidth = 1.2; for(let k = 0; k < 9; k++){ let x = rnd() * 512, y = rr(40, 200); g.beginPath(); g.moveTo(x, y); for(let j = 0; j < 4; j++){ x += rr(-40, 40); y += rr(-25, 25); g.lineTo(x, y); g.fillStyle = '#fff'; g.fillRect(x - 2, y - 2, 4, 4); } g.stroke(); }
+    g.globalAlpha = 1; for(let x = 0; x < 512; x += 14){ g.fillStyle = '#5fe8ff'; g.beginPath(); g.arc(x, 128 + Math.sin(x * 0.05) * 6, 2.2, 0, TAU); g.fill(); }   // a line of lights along each side
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
+  const whaleGeo = (() => { const g = new T.SphereGeometry(1, 36, 22); g.rotateX(Math.PI / 2); const p = g.attributes.position, cl = []; const c = new T.Color(), top = new T.Color(0x182a5c), belly = new T.Color(0x9cb8e8);
+    for(let i = 0; i < p.count; i++){ const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = (z + 1) / 2, a = Math.atan2(y, x);
+      const R0 = 0.16 + 0.84 * Math.pow(Math.sin(Math.PI * Math.pow(0.1 + 0.9 * t, 0.85)), 0.75), close = Math.min(1, Math.sqrt(Math.max(0, 1 - z * z)) * 5);
+      const r = R0 * close; const yy = Math.sin(a) * r * (Math.sin(a) < 0 ? 0.82 : 1); p.setXYZ(i, Math.cos(a) * r, yy, z * 3.1);
+      const groove = y < -0.2 && t < 0.5 ? 0.25 * (0.5 + 0.5 * Math.sin(a * 40)) : 0; c.copy(top).lerp(belly, smooth(0.05, -0.55, Math.sin(a)) - groove); cl.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); return g; })();
+  const FLUKE = (() => { const sh = new T.Shape(); sh.moveTo(0, 0); sh.bezierCurveTo(0.6, 0.3, 1.5, 0.5, 1.9, 1.1); sh.bezierCurveTo(1.3, 1.0, 0.7, 1.0, 0, 0.55); sh.bezierCurveTo(-0.7, 1.0, -1.3, 1.0, -1.9, 1.1); sh.bezierCurveTo(-1.5, 0.5, -0.6, 0.3, 0, 0);
+    const g = new T.ExtrudeGeometry(sh, {depth: 0.08, bevelEnabled: false}); g.rotateX(Math.PI / 2); g.translate(0, 0.04, 0); return g; })();
+  const whaleMat = std(0xffffff, {vertexColors: true, roughness: 0.55, emissiveMap: starTex, emissive: 0xffffff, emissiveIntensity: 1.2});
+  const finMat = std(0x22346a, {roughness: 0.55, emissiveMap: starTex, emissive: 0xffffff, emissiveIntensity: 1.0});
+  function whale(){
+    const g = new T.Group(), body = mesh(whaleGeo, whaleMat, g);
+    for(const sd of [-1, 1]){ const e = mesh(SPH_LO, basic(0xffffff), g, sd * 0.66, 0.05, -2.2, 0.09); mesh(SPH_LO, basic(0x0a0a20), e, sd * 0.4, 0, -0.5, 0.6); }
+    const fins = [-1, 1].map(sd => { const f = new T.Group(); f.position.set(sd * 0.75, -0.35, -1.0); g.add(f); const m = mesh(SPH, finMat, f, sd * 0.8, 0, 0.3, 0.95, 0.07, 0.36); m.rotation.y = sd * -0.5; return f; });
+    const tail = new T.Group(); tail.position.set(0, 0, 3.0); g.add(tail); mesh(FLUKE, finMat, tail, 0, 0, 0.05);
+    return {g, update(dt, t, swim, beat){ tail.rotation.x = Math.sin(t * 1.5 * (beat || 1)) * 0.38 * swim; body.rotation.x = Math.sin(t * 1.5 * (beat || 1) - 1.2) * 0.04 * swim; fins.forEach((f, i) => { f.rotation.z = (i ? -1 : 1) * (0.25 + Math.sin(t * 0.9) * 0.12); }); }};
+  }
+  // jellyfish: a glowing bell with a bright rim, and tentacles that trail and sway
+  const bellGeo = new T.SphereGeometry(1, 28, 14, 0, TAU, 0, Math.PI * 0.55);
+  function jelly(col){
+    const g = new T.Group(), c = new T.Color(col);
+    const bell = mesh(bellGeo, glowMat({uniforms: {uC: {value: c}, uA: {value: 1}}, vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 uC; uniform float uA; varying vec3 vN; varying vec3 vV; void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float k = (0.18 + pow(f, 2.2) * 1.1) * uA; gl_FragColor = vec4(uC * k * 1.4, k);' + END}), g);
+    mesh(SPH_LO, basic(c.clone().lerp(new T.Color(0xffffff), 0.5), {transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false}), g, 0, 0.35, 0, 0.35);
+    const lines = []; for(let k = 0; k < 7; k++){ const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array(14 * 3), 3)); const l = new T.Line(geo, new T.LineBasicMaterial({color: c, transparent: true, opacity: 0.75, blending: T.AdditiveBlending, depthWrite: false})); l.frustumCulled = false; g.add(l); lines.push({l, a: k / 7 * TAU, r: k ? 0.7 : 0, len: k ? rr(2.4, 4) : 5}); }
+    return {g, bell, update(dt, t, ph){ const pulse = Math.sin(t * 1.6 + ph); bell.scale.set(1 + pulse * 0.08, 0.85 - pulse * 0.1, 1 + pulse * 0.08);
+      lines.forEach(L => { const p = L.l.geometry.attributes.position; for(let j = 0; j < 14; j++){ const u = j / 13, sw = Math.sin(t * 1.3 + ph + u * 4 + L.a) * u * 0.6; p.setXYZ(j, Math.cos(L.a) * L.r * (1 - u * 0.3) + sw, -u * L.len, Math.sin(L.a) * L.r * (1 - u * 0.3) + Math.cos(t * 1.1 + u * 3 + L.a) * u * 0.5); } p.needsUpdate = true; }); }};
+  }
+  const JCOL = [0xff6ad5, 0x5fe8ff, 0xb07bff, 0x7fffb0, 0xffa06a];
+  // the flying saucer, its beam, and a cow
+  const saucer = (() => { const g = new T.Group(); mesh(SPH, std(0xc0c8d8, {metalness: 0.8, roughness: 0.25}), g, 0, 0, 0, 4.2, 0.9, 4.2); mesh(SPH, new T.MeshStandardMaterial({color: 0x7fe8ff, transparent: true, opacity: 0.55, roughness: 0.1, emissive: 0x0a3040}), g, 0, 0.7, 0, 1.8, 1.4, 1.8);
+    const lights = []; for(let k = 0; k < 12; k++){ const a = k / 12 * TAU; lights.push(mesh(SPH_LO, basic(0xffffff, {toneMapped: false}), g, Math.cos(a) * 3.9, -0.1, Math.sin(a) * 3.9, 0.3)); }
+    const beam = mesh(new T.ConeGeometry(4, 12, 24, 1, true), glowMat({uniforms: {uT: {value: 0}}, vertexShader: VS_UV, fragmentShader: 'uniform float uT; varying vec2 vUv; void main(){ float k = (0.12 + 0.1 * sin(vUv.y * 30.0 + uT * 6.0)) * (0.3 + vUv.y * 0.7); gl_FragColor = vec4(vec3(0.6, 1.0, 0.7) * k, k);' + END}), g, 0, -6.6, 0); beam.visible = false;
+    const cow = new T.Group(); const wht = std(0xf4f0ea), blk = std(0x222222), pnk = std(0xf0a8b0); mesh(BOX, wht, cow, 0, 0, 0, 1.4, 0.8, 0.75); mesh(BOX, blk, cow, 0.2, 0.15, 0.38, 0.5, 0.4, 0.02); mesh(BOX, blk, cow, -0.35, -0.1, -0.38, 0.4, 0.35, 0.02);
+    mesh(BOX, wht, cow, 0.85, 0.25, 0, 0.5, 0.45, 0.45); mesh(BOX, pnk, cow, 1.12, 0.15, 0, 0.12, 0.25, 0.35); for(const [x, z] of [[0.5, 0.25], [0.5, -0.25], [-0.5, 0.25], [-0.5, -0.25]]) mesh(BOX, wht, cow, x, -0.6, z, 0.16, 0.5, 0.16); mesh(BOX, blk, cow, 0.85, 0.55, 0.18, 0.08, 0.15, 0.08); mesh(BOX, blk, cow, 0.85, 0.55, -0.18, 0.08, 0.15, 0.08);
+    cow.position.y = -7; cow.visible = false; g.add(cow); g.visible = false; scene.add(g); return {g, lights, beam, cow}; })();
+  // the cargo ship that undocks on lap 2, and an astronaut who waves
+  const ship = (() => { const g = new T.Group(), hull = std(0xb8bcc8, {metalness: 0.5, roughness: 0.4}); mesh(BOX, hull, g, 0, 0, 0, 7, 5, 46); mesh(BOX, hull, g, 0, 3, -20, 5, 3, 8);
+    [0xff6b3d, 0x3ba0ff, 0xffd54a, 0x4ade80, 0xff6ad5].forEach((c, i) => { mesh(BOX, std(c), g, i % 2 ? 4.6 : -4.6, 0, -14 + i * 7, 2.6, 4, 6); });
+    for(const x of [-2.2, 2.2]){ mesh(CYL, std(0x444a58), g, x, 0, 24, 1.6, 3, 1.6).rotation.x = Math.PI / 2; const fl = glow(0x7fd8ff, 9, 0.9); fl.position.set(x, 0, 26); g.add(fl); }
+    for(let k = 0; k < 6; k++) mesh(SPH_LO, basic(k % 2 ? 0xff4040 : 0x40ff80), g, k % 2 ? 3.6 : -3.6, 2.6, -22 + k * 9, 0.35);
+    g.visible = false; scene.add(g); return g; })();
+  const astro = (() => { const g = new T.Group(), suit = std(0xf4f6fa, {roughness: 0.5}); mesh(SPH, suit, g, 0, 1.15, 0, 0.36, 0.45, 0.3); mesh(SPH, suit, g, 0, 1.75, 0, 0.27); mesh(SPH, std(0xffc04a, {metalness: 0.9, roughness: 0.15}), g, 0, 1.76, -0.14, 0.2, 0.17, 0.15);
+    mesh(BOX, std(0xc8ccd8), g, 0, 1.2, 0.3, 0.5, 0.6, 0.25); for(const x of [-0.13, 0.13]) mesh(CYL, suit, g, x, 0.5, 0, 0.11, 0.75, 0.11);
+    const arm = new T.Group(); arm.position.set(0.36, 1.45, 0); g.add(arm); mesh(CYL, suit, arm, 0, 0.35, 0, 0.09, 0.7, 0.09); mesh(CYL, suit, g, -0.36, 1.1, 0, 0.09, 0.7, 0.09).rotation.z = 0.3;
+    const rod = mesh(CYL, std(0x6a4a2a), g, -0.5, 1.4, -0.6, 0.02, 2.6, 0.02); rod.rotation.x = -0.8; rod.visible = false;
+    g.scale.setScalar(1.6); g.visible = false; scene.add(g); return {g, arm, rod}; })();
+  // giant rubber ducks, for the wrong turn
+  const ducks = (() => { const list = [], yel = std(0xffd23a, {roughness: 0.4}), org = std(0xff8a1a, {roughness: 0.4}), blk = basic(0x111111);
+    const one = () => { const g = new T.Group(); mesh(SPH, yel, g, 0, 0, 0, 1.3, 0.85, 1.7); mesh(SPH, yel, g, 0, 1.15, -0.9, 0.75); mesh(SPH, org, g, 0, 1.0, -1.65, 0.38, 0.14, 0.4); mesh(SPH_LO, blk, g, 0.32, 1.35, -1.45, 0.1); mesh(SPH_LO, blk, g, -0.32, 1.35, -1.45, 0.1); mesh(SPH, yel, g, 0, 0.5, 1.5, 0.4, 0.5, 0.3); return g; };
+    const sea = mesh(new T.CircleGeometry(260, 48), std(0x2a7ad8, {roughness: 0.3, metalness: 0.2, emissive: 0x0a2a50}), scene); sea.rotation.x = -Math.PI / 2; sea.visible = false;
+    for(let k = 0; k < 14; k++){ const g = one(); g.visible = false; scene.add(g); list.push({g, ph: rr(0, TAU), sc: rr(2.5, 6)}); } return {list, sea}; })();
+  // meteors: a glowing head that streaks across, leaving fire behind
+  const meteors = []; for(let k = 0; k < 10; k++){ const m = mesh(SPH_LO, basic(0xfff0c0, {toneMapped: false}), scene, 0, 0, 0, 1.2); const gl = glow(0xffa040, 14, 0.9); m.add(gl); m.visible = false; meteors.push({m, live: false}); }
+  // the comet
+  const comet = (() => { const m = mesh(SPH_LO, basic(0xe8fbff, {toneMapped: false}), scene, 0, 0, 0, 3); m.add(glow(0x9fe8ff, 9, 0.8)); m.visible = false; return m; })();
+  // a ghost of you, for the echo in the Slingshot
+  let ghost = null; const gSrc = [], gDst = [];
+  function makeGhost(){ if(ghost) return ghost; let skinned = false; kit.bike.traverse(o => { if(o.isSkinnedMesh) skinned = true; }); if(skinned) return null;
+    ghost = kit.bike.clone(true); const gm = basic(0x9fe8ff, {transparent: true, opacity: 0.32, blending: T.AdditiveBlending, depthWrite: false});
+    ghost.traverse(o => { if(o.isMesh) o.material = gm; if(o.isSprite) o.visible = false; }); kit.bike.traverse(o => gSrc.push(o)); ghost.traverse(o => gDst.push(o)); ghost.visible = false; scene.add(ghost); return ghost; }
+  // whales and jellies are built a few at a time after the course opens, so nothing stutters
+  const stock = {whale: [], jelly: []};
+  const want = [['whale', whale, 4], ['jelly', () => jelly(JCOL[stock.jelly.length % JCOL.length]), 9]];
+  const queue = []; want.forEach(([k, mk, n]) => { for(let i = 0; i < n; i++) queue.push([k, mk]); });
+  const inUse = new Map();
+  const grab = k => { if(!stock[k].length){ const w = want.find(x => x[0] === k); stock[k].push(w[1]()); } const c = stock[k].pop(); inUse.set(c, k); scene.add(c.g); c.g.visible = true; return c; };
+  const give = (k, c) => { if(!inUse.has(c)) return; inUse.delete(c); scene.remove(c.g); stock[k].push(c); };
+
+  /* ---------- sounds and things to say ---------- */
+  sfx.add('pr-whale', (p, tone) => { tone({f: 170, f2: 92, dur: 3.4, vib: 5, vibAmt: 0.04, vol: 0.13 * p.vol, a: 0.9}); tone({f: 340, f2: 250, at: 1.4, dur: 2.4, vol: 0.05 * p.vol, a: 0.6, vib: 3}); tone({f: 90, f2: 130, at: 2.6, dur: 2, vol: 0.08 * p.vol, a: 0.5}); });
+  sfx.add('pr-flare', (p, tone, hiss) => { hiss({type: 'lowpass', f: 700, f2: 120, dur: 3, vol: 0.45 * p.vol, a: 0.4}); tone({f: 70, f2: 38, type: 'sawtooth', lp: 380, dur: 2.6, vol: 0.22 * p.vol, a: 0.3}); });
+  sfx.add('pr-warp', (p, tone, hiss) => { tone({f: 110, f2: 1900, type: 'sawtooth', lp: 3200, dur: 2.6, vol: 0.14 * p.vol, a: 0.7}); hiss({f: 700, f2: 6000, q: 0.7, dur: 2.8, vol: 0.22 * p.vol, a: 0.9}); });
+  sfx.add('pr-chime', (p, tone) => { const n = p.n || 1; tone({f: 880 * n, dur: 0.9, vol: 0.06 * p.vol, a: 0.005, pan: p.pan}); tone({f: 1320 * n, dur: 0.7, vol: 0.03 * p.vol, at: 0.02, pan: p.pan}); });
+  sfx.add('pr-boom', (p, tone, hiss) => { hiss({type: 'lowpass', f: 1000, f2: 90, dur: 1.3, vol: 0.45 * p.vol, a: 0.01, pan: p.pan}); tone({f: 90, f2: 32, dur: 0.9, vol: 0.3 * p.vol, pan: p.pan}); });
+  sfx.add('pr-whoosh', (p, tone, hiss) => { hiss({f: 300, f2: 2600, q: 1.1, dur: 1, vol: 0.2 * p.vol, a: 0.35, pan: p.pan}); });
+  sfx.add('pr-beep', (p, tone) => { tone({f: 1180, dur: 0.09, vol: 0.05 * p.vol, type: 'square', lp: 2600}); tone({f: 1560, at: 0.13, dur: 0.09, vol: 0.05 * p.vol, type: 'square', lp: 2600}); tone({f: 980, at: 0.26, dur: 0.12, vol: 0.04 * p.vol, type: 'square', lp: 2600}); });
+  sfx.add('pr-moo', (p, tone) => { tone({f: 150, f2: 115, type: 'sawtooth', lp: 650, dur: 1.2, vib: 4, vol: 0.12 * p.vol, a: 0.15}); });
+  sfx.add('pr-quack', (p, tone) => { tone({f: 720, f2: 430, type: 'sawtooth', lp: 1600, dur: 0.2, vol: 0.1 * p.vol, pan: p.pan}); });
+  sfx.add('pr-gate', (p, tone) => { const n = p.n || 1; tone({f: 523 * n, dur: 0.5, vol: 0.08 * p.vol, type: 'triangle'}); tone({f: 784 * n, at: 0.08, dur: 0.5, vol: 0.05 * p.vol, type: 'triangle'}); });
+  sfx.add('pr-crackle', (p, tone, hiss) => { hiss({type: 'highpass', f: 2400, dur: 0.5, vol: 0.12 * p.vol, a: 0.01, pan: p.pan}); });
+  const LINES = {
+    dock: ['Space road. Obviously.', 'Is this road made of rainbows?', 'Next stop: everywhere.'],
+    sun: ['Sunscreen. Did I bring sunscreen?', 'Hot hot hot!', 'Don’t look directly at it!'],
+    flare: ['It’s arching over me!', 'Under the fire! Go go go!', 'That flare has my name on it!'],
+    chaseF: ['Fire behind! Pedal!', 'Outrun the sun!', 'Not today, sunshine!'],
+    comet: ['Make a wish!', 'Comet! Pretty!', 'Glitter from space!'],
+    crash: ['Rocks! Duck!', 'Space bumper cars!', 'That was close!'],
+    ice: ['Brrr! Space snow!', 'Ice blizzard!', 'Can’t see a thing!'],
+    crystal: ['Sparkly!', 'Inside a giant geode!', 'Shiny shiny shiny.'],
+    fish: ['Catching anything?', 'Space fishing. Of course.'],
+    aurora: ['The lights are dancing!', 'Aurora! Wow.', 'Riding through a dream.'],
+    ufo: ['UFO! Act natural.', 'Is it… beeping at me?', 'Take me to your leader.'],
+    cow: ['Is that a cow?!', 'Moo-ving at light speed!', 'Put her down!'],
+    bridge: ['Look down!', 'Long way down!', 'I can see the start from here!'],
+    rings: ['Upside down! Whoa!', 'Round and round!', 'Corkscrew time!'],
+    moon: ['The rings are rippling!', 'Moon coming through!'],
+    storm: ['Lightning on the planet!', 'Spooky storm.'],
+    hoops: ['Through the hoops!', 'Ding ding ding!'],
+    jelly: ['Space jellyfish!', 'They glow!', 'Don’t touch the tentacles.'],
+    big: ['Under the big one!', 'It’s right above me!'],
+    bloom: ['So many!', 'Jelly party!'],
+    whale: ['A whale! In SPACE!', 'Hello, big friend!', 'It’s looking at me!'],
+    pod: ['A whole family!', 'Baby whale!', 'Look at it loop!'],
+    breach: ['It went UNDER me!', 'WHOA! Starlight shower!', 'Best. Thing. Ever.'],
+    meteor: ['Shooting stars!', 'Make a wish! Lots of wishes!'],
+    impact: ['Boom!', 'That was close!', 'Space rocks are rude.'],
+    chaseM: ['Meteors behind! Go!', 'Pedal pedal pedal!', 'Faster than a falling star!'],
+    hole: ['Black hole. Sprint!', 'Don’t get sucked in!', 'Everything is stretching!'],
+    echo: ['Is that… me?', 'My ghost is faster than me!', 'Spooky echo.'],
+    gate: ['Light up the gate!', 'Hold it steady…', 'Warp gate! Ready?'],
+    warp: ['WARP SPEED!', 'Wheeee!', 'Hold on to your helmet!'],
+    ducks: ['Wait, where are we?', 'Ducks?! Giant ducks!', 'Wrong turn! Wrong turn!'],
+    singed: ['Ow! Toasty!', 'My eyebrows!', 'Ouch! Spicy!'],
+    escaped: ['Phew!', 'Made it!', 'Too fast for you!'],
+    best: ['Fireworks! For me?', 'New record!']
+  };
+  const used = {};
+  const say = (cat, delay) => { const l = LINES[cat]; if(!l) return; let i; do i = Math.floor(Math.random() * l.length); while(l.length > 1 && i === used[cat]); used[cat] = i; later(delay ?? 0.6, () => { try{ kit.CHAT.say('bike', l[i]); }catch(e){} }); };
+
+  /* ---------- the ride: laps, the map ---------- */
+  const MARKS = [{s: 70}, {s: AT.flare}, {s: AT.crystal0 + 30}, {s: 1250}, {s: 1545}, {s: 1810}, {s: 2080}, {s: 2420}, {s: 2700}, {s: AT.gate}];
+  const map = miniMap(track, SECTORS, MARKS, $('mmap'));
+  const laps = makeLaps(kit, {id: 'prism', name: 'Prism Run', track, sectors: SECTORS, mapInfo: map.info, lane: 'bike', onStart: () => { planLap(laps.st.lap); prevS = laps.st.s; started = true; clearScenes(); }});
+  const threat = $('threat');
+
+  /* ---------- the director: what happens where, lap by lap ---------- */
+  // lap 1 the tour, lap 2 things wake up, lap 3 the full show; from lap 4 each part picks a version, never the same as last time, with rare ones mixed in
+  let lapNo = 1, vers = {}, lastVers = {}, cues = [], actors = [], timers = [], clock = 0, prevS = 0, started = false, chase = null, heartLevel = 0, warp = null, takes = [];
+  let gateLit = 0, gateOn = 0, pulseN = 0;
+  const later = (sec, fn) => timers.push({at: clock + sec, fn});
+  const act = fn => actors.push(fn);
+  const riderS = () => laps.st.s;
+  const passed = (a, b, x) => { const da = track.ahead(a, x), db = track.ahead(a, b); return db < 200 && da > 0 && da <= db; };
+  const rider = {x: 0, y: 0, z: 0};
+  const hear = (name, x, z, o) => { const d = Math.hypot(x - rider.x, z - rider.z); sfx.play(name, Object.assign({vol: clamp(1.8 / (1 + d / 18), 0.05, 1)}, o || {})); };
+  const KEYS = ['dock', 'sun', 'comet', 'crystal', 'aurora', 'ring', 'nebula', 'whale', 'meteor', 'sling', 'gate'];
+  function planLap(n){
+    lapNo = n; vers = {};
+    for(const k of KEYS){ let v = Math.min(2, n - 1); if(n >= 4){ do v = Math.floor(rnd() * 3); while(v === lastVers[k]); } vers[k] = v; lastVers[k] = v; }
+    vers.double = n >= 4 && rnd() < 0.2; vers.fish = n >= 2 && rnd() < 0.2; vers.hoops = n >= 4 && rnd() < 0.3; vers.wrong = n >= 3 && rnd() < 0.25;
+    SECTORS[8].say = vers.sling === 1 ? 'Sprint: race your echo' : 'Sprint: break free';
+    SECTORS[1].say = vers.sun === 2 ? 'Push: outrun the flare' : 'Push: skim the sun';
+    SECTORS[7].say = vers.meteor === 2 ? 'Push: outrun the meteors' : null;
+    flares.forEach(f => { f.visible = false; f.material.uniforms.uGrow.value = 0; }); sunLoops.forEach(l => { l.m.visible = vers.sun === 0; });
+    curtainsWide.forEach(c => { c.visible = vers.aurora !== 2; }); curtainsTunnel.forEach(c => { c.visible = vers.aurora === 2; });
+    poleGlow.visible = vers.ring === 2; hoops.forEach(h => { h.visible = vers.hoops; h.userData.done = false; });
+    cues = [{s: 8, fn: dockScene}, {s: 230, fn: sunScene}, {s: 660, fn: cometScene}, {s: AT.crystal0 - 30, fn: crystalScene}, {s: 1070, fn: auroraScene}, {s: AT.bridge - 22, fn: bridgeScene},
+      {s: 1405, fn: ringScene}, {s: 1700, fn: nebulaScene}, {s: 1940, fn: whaleScene}, {s: 2235, fn: meteorScene}, {s: 2612, fn: slingScene}, {s: 2905, fn: gateScene}, {s: AT.warp, fn: warpScene}].map(c => Object.assign(c, {done: false}));
+    log('Lap ' + n + ' · versions ' + JSON.stringify(vers));
+  }
+  laps.st.onLap = n => { planLap(n); lapSign(); };
+  function lapSign(){ const st = laps.st, best = st.newBest && st.last && st.last === st.best;
+    drawSign('LAP ' + st.lap, st.last ? 'Last ' + fmt(st.last) + (best ? '  ·  BEST!' : st.best ? '  ·  best ' + fmt(st.best) : '') : 'Prism Run', best ? '#ffd54a' : null);
+    if(best){ say('best', 1.5); for(let k = 0; k < 7; k++) later(1 + k * 0.45, () => { const q = at3(70 + rr(-6, 10), rr(-14, 14), rr(10, 20), {}), P = pick([pink, gold, cyan]); for(let j = 0; j < 70; j++){ const v = V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(rr(6, 11)); P.add(q.x, q.y, q.z, v.x, v.y, v.z, rr(1.2, 2), 0.5, 0.15, 1); } sfx.play('pr-crackle', {pan: rr(-0.6, 0.6)}); }); }
+  }
+
+  // 1 · Dock
+  function dockScene(){ const v = vers.dock; say('dock', 2.5);
+    if(v === 1){ kit.banner('Cargo ship', 'Undocking overhead', 'cute'); let t = 0; ship.visible = true;
+      act(dt => { t += dt; const q = at3(riderS() + 50, lerp(-120, 140, t / 16), 16 + Math.sin(t * 0.4) * 2, Q1); ship.position.set(q.x, q.y, q.z); M4.makeBasis(B1.set(-q.fx, -q.fy, -q.fz), B2.set(q.ux, q.uy, q.uz), B3.set(-q.rx, -q.ry, -q.rz)); ship.quaternion.setFromRotationMatrix(M4);
+        if(t > 6 && t < 6.1) hear('pr-whoosh', q.x, q.z, {vol: 0.8}); if(t > 16){ ship.visible = false; return false; } }); }
+    if(v === 2){ kit.banner('Hello!', 'An astronaut out for a float', 'cute'); let t = 0; astro.g.visible = true; astro.rod.visible = false;
+      act(dt => { t += dt; const q = putOn(astro.g, 120, -7, 2.5 + Math.sin(t) * 0.4); astro.g.rotateY(Math.PI * 0.85); astro.arm.rotation.z = -2.4 + Math.sin(t * 7) * 0.5; if(track.ahead(120, riderS()) > 40 && track.ahead(120, riderS()) < 300){ astro.g.visible = false; return false; } }); }
+  }
+  // 2 · Solar Skim
+  function sunScene(){ const v = vers.sun; say('sun', 4); kit.banner('Solar Skim', 'The sun up close', 'gold');
+    if(v === 1 || vers.double){ const list = vers.double ? flares : [flares[0]]; list.forEach((f, i) => { let t = -1; const s0 = (i ? AT.flare2 : AT.flare) - 110;
+      act(dt => { const s = riderS(); if(t < 0 && s > s0 && s < s0 + 200){ t = 0; f.visible = true; if(!i){ kit.banner(vers.double ? 'Fire tunnel!' : 'Solar flare!', 'Ride under it', 'scary'); sfx.play('pr-flare'); say('flare', 1.5); takes.push({from: clock + 1.6, to: clock + 7, kind: 'flare', s: AT.flare}); } }
+        if(t >= 0){ t += dt; const u = f.material.uniforms; u.uGrow.value = clamp(t / 3, 0, 1.06); u.uA.value = 1 - smooth(14, 18, t); if(Math.random() < dt * 30){ const q = at3(i ? AT.flare2 : AT.flare, rr(-30, 30), rr(20, 36), Q2); fire.add(q.x, q.y, q.z, rr(-2, 2), rr(-4, -1), rr(-2, 2), rr(1.5, 3), rr(1.5, 3), 0.3, 0.9); } if(t > 18){ f.visible = false; return false; } } }); }); }
+    if(v === 2) later(4, () => { startChase('Flare', 'flare', 7.6, 632); kit.banner('Flare behind you!', 'Push to stay ahead', 'scary'); sfx.play('pr-flare'); say('chaseF', 1); });
+  }
+  // 3 · Comet Alley
+  function cometScene(){ const v = vers.comet;
+    if(v === 0){ kit.banner('Comet!', 'Make a wish', 'cute'); say('comet', 2); let t = 0; const s0 = riderS(), A = at3(s0 + 320, -380, 140, {}), B = at3(s0 + 160, 420, 70, {}); comet.visible = true; hear('pr-whoosh', A.x, A.z, {vol: 0.6});
+      act(dt => { t += dt; const u = t / 16; comet.position.set(lerp(A.x, B.x, u), lerp(A.y, B.y, u), lerp(A.z, B.z, u)); const away = V(comet.position.x - SUN.x, comet.position.y - SUN.y, comet.position.z - SUN.z).normalize();
+        for(let k = per(70, dt); k > 0; k--) glitter.add(comet.position.x + rr(-2, 2), comet.position.y + rr(-2, 2), comet.position.z + rr(-2, 2), away.x * rr(6, 14) + rr(-1, 1), away.y * rr(6, 14) - 1.5, away.z * rr(6, 14) + rr(-1, 1), rr(3, 6), rr(2, 4), rr(4, 9), 0.7);
+        if(t > 7 && t < 20) for(let k = per(40, dt); k > 0; k--){ const q = at3(riderS() + rr(-5, 40), rr(-14, 14), rr(6, 16), Q2); glitter.add(q.x, q.y, q.z, rr(-0.4, 0.4), -rr(0.8, 1.6), rr(-0.4, 0.4), rr(4, 7), 0.18, 0.1, 0.9); }
+        if(t > 20){ comet.visible = false; return false; } }); }
+    if(v === 1){ kit.banner('Asteroid crash!', 'Heads up', 'scary'); let t = 0; const C = at3(riderS() + 150, 55, 22, {}), a = mesh(ROCK, rockMat, scene, 0, 0, 0, 7), b = mesh(ROCK, rockMat, scene, 0, 0, 0, 5), frag = [];
+      act(dt => { t += dt; const u = Math.min(1, t / 5); a.position.set(C.x - 80 * (1 - u), C.y + 20 * (1 - u), C.z); b.position.set(C.x + 70 * (1 - u), C.y - 10 * (1 - u), C.z + 20 * (1 - u)); a.rotation.x += dt; b.rotation.y += dt * 1.4;
+        if(t >= 5 && !frag.length){ scene.remove(a); scene.remove(b); kit.flash(0.35); hear('pr-boom', C.x, C.z, {vol: 1}); say('crash', 0.8); const tg = at3(riderS() + 40, 0, 3, {});
+          for(let k = 0; k < 14; k++){ const m = mesh(ROCK, rockMat, scene, C.x, C.y, C.z, rr(0.6, 2)); const d = k < 5 ? V(tg.x - C.x + rr(-10, 10), tg.y - C.y + rr(2, 8), tg.z - C.z + rr(-10, 10)).normalize().multiplyScalar(rr(18, 26)) : V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(rr(8, 20)); frag.push({m, d}); }
+          for(let k = 0; k < 160; k++){ const d = V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(rr(4, 16)); (k % 3 ? dust : fire).add(C.x, C.y, C.z, d.x, d.y, d.z, rr(1, 2.5), rr(1, 3), rr(3, 6), 0.8); } }
+        frag.forEach(f => { f.m.position.addScaledVector(f.d, dt); f.m.rotation.x += dt * 2; f.m.rotation.z += dt; });
+        if(t > 13){ frag.forEach(f => scene.remove(f.m)); scene.remove(a); scene.remove(b); return false; } }); }
+    if(v === 2){ kit.banner('Ice blizzard!', 'Through the comet’s tail', 'cute'); say('ice', 2); let t = 0;
+      act(dt => { t += dt; const k0 = smooth(0, 3, t) * (1 - smooth(16, 20, t)); for(let k = per(320 * k0, dt); k > 0; k--){ const q = at3(riderS() + rr(30, 70), rr(-16, 16), rr(-4, 14), Q2); ice.add(q.x, q.y, q.z, -q.fx * rr(18, 28) + rr(-2, 2), -q.fy * 20 + rr(-1, 1), -q.fz * rr(18, 28) + rr(-2, 2), rr(2, 3), rr(0.12, 0.28), 0.1, 0.9); } if(t > 20) return false; }); }
+    if(vers.fish){ let t = 0; astro.g.visible = true; astro.rod.visible = true; const rk = mesh(ROCK, rockMat, scene, 0, 0, 0, 2.6);
+      act(dt => { t += dt; const q = at3(790, 11, 1.5, Q1); rk.position.set(q.x, q.y, q.z); astro.g.position.set(q.x + q.ux * 2.2, q.y + q.uy * 2.2, q.z + q.uz * 2.2); orient(astro.g, q); astro.g.rotateY(Math.PI / 2); astro.arm.rotation.z = -0.4;
+        if(track.ahead(760, riderS()) < 30 && !astro.g.userData.said){ astro.g.userData.said = true; say('fish', 0); }
+        if(track.ahead(790, riderS()) > 40 && track.ahead(790, riderS()) < 400){ astro.g.visible = false; astro.g.userData.said = false; scene.remove(rk); return false; } }); }
+  }
+  // the crystal asteroid: every lap; the crystals answer your pedalling
+  function crystalScene(){ const v = vers.crystal; kit.banner('Crystal Hollow', v === 2 ? 'Every colour at once' : v === 1 ? 'The crystals follow your legs' : 'Ride through the geode', 'cute'); say('crystal', 3); }
+  // 4 · Aurora Climb
+  function auroraScene(){ const v = vers.aurora; kit.banner('Aurora Climb', v === 2 ? 'Into the lights' : 'Up to the bridge', 'cute'); say('aurora', 3);
+    if(v >= 1){ let t = 0, beep = 0; saucer.g.visible = true; saucer.beam.visible = v === 2; saucer.cow.visible = v === 2; later(4, () => { kit.banner(v === 2 ? 'Is that a cow?' : 'UFO!', v === 2 ? 'Beam her down!' : 'It’s pacing you', 'cute'); say(v === 2 ? 'cow' : 'ufo', 1); });
+      act(dt => { t += dt; const leave = smooth(22, 28, t), q = at3(riderS() + 24 - leave * 10, 8 + Math.sin(t * 0.7) * 2, 6.5 + Math.sin(t * 1.3) * 1.2 + leave * 160, Q1); saucer.g.position.set(q.x, q.y, q.z); orient(saucer.g, q); saucer.g.rotateY(t * 1.2);
+        saucer.lights.forEach((m, i) => m.material.color.setHSL((i / 12 + t * 0.5) % 1, 1, 0.6)); if(v === 2){ saucer.cow.rotation.y += dt * 1.5; saucer.cow.position.y = -7 + Math.sin(t * 1.4) * 0.6; saucer.beam.material.uniforms.uT.value = t; }
+        if((beep -= dt) < 0 && t < 22){ beep = v === 2 ? 3.4 : 2.2; sfx.play(v === 2 && beep > 3 && rnd() < 0.5 ? 'pr-moo' : 'pr-beep', {vol: 0.7}); }
+        if(t > 28){ saucer.g.visible = false; return false; } }); }
+  }
+  // the bridge, high over the start straight: a look from the side
+  function bridgeScene(){ say('bridge', 1.4); takes.push({from: clock + 1.2, to: clock + 6.2, kind: 'bridge'}); }
+  // 5 · Ring Dive
+  function ringScene(){ const v = vers.ring; kit.banner('Ring Dive', 'Corkscrew through the rings', 'gold'); later(9, () => say('rings', 0));
+    if(v === 1){ let t = 0; moon.visible = true; later(3, () => { kit.banner('A moon!', 'The rings ripple', 'cute'); say('moon', 1); });
+      act(dt => { t += dt; const a = -1.2 + t * 0.05, p = V(Math.cos(a) * 260, 0, Math.sin(a) * 260).applyQuaternion(ringPlanet.quaternion).add(RP); moon.position.copy(p).addScaledVector(RNORM, 60); ringU.uWave.value = smooth(0, 4, t) * (1 - smooth(30, 36, t)); if(t > 36){ moon.visible = false; return false; } }); }
+    if(v === 2){ later(5, () => { kit.banner('Lightning!', 'A storm on the dark side', 'scary'); say('storm', 1); }); let t = 0; act(dt => { t += dt; planetU.uFlash.value = Math.random() < 0.08 ? 1 : planetU.uFlash.value * 0.85; if(t > 40){ planetU.uFlash.value = 0; return false; } }); }
+  }
+  // 6 · Nebula Garden
+  function nebulaScene(){ const v = vers.nebula; kit.banner('Nebula Garden', v === 2 ? 'A jelly bloom' : 'Drift with the jellies', 'cute'); say(v === 2 ? 'bloom' : 'jelly', 3);
+    const js = []; for(let k = 0; k < 6; k++){ const j = grab('jelly'); js.push({j, s: 1730 + k * 34 + rr(-8, 8), off: (k % 2 ? 1 : -1) * rr(12, 26), up: rr(2, 18), sc: rr(1.6, 3), ph: rr(0, TAU)}); }
+    if(v === 1){ const j = grab('jelly'); js.push({j, s: 1830, off: 0, up: 9.5, sc: 6, ph: 0, big: true}); later(6, () => { kit.banner('The big one', 'Ride under it', 'cute'); say('big', 1); }); }
+    let t = 0;
+    act(dt => { t += dt; js.forEach(o => { const q = at3(o.s + Math.sin(t * 0.2 + o.ph) * 4, o.off + Math.sin(t * 0.3 + o.ph) * 2, o.up + Math.sin(t * 0.8 + o.ph) * 1.4 + t * 0.05, Q1); o.j.g.position.set(q.x, q.y, q.z); o.j.g.scale.setScalar(o.sc); o.j.update(dt, t, o.ph);
+        if(o.big && !o.rung && track.ahead(o.s - 2, riderS()) < 4){ o.rung = true; sfx.play('pr-chime', {n: 0.75}); for(let k = 0; k < 90; k++) bloom.add(q.x + rr(-6, 6), q.y - rr(0, 6), q.z + rr(-6, 6), rr(-1, 1), rr(-1.5, 0.5), rr(-1, 1), rr(2, 4), rr(0.2, 0.5), 0.1, 1); } });
+      if(v === 2) for(let k = per(90, dt); k > 0; k--){ const q = at3(riderS() + rr(-10, 80), rr(-40, 40), rr(-25, -8), Q2); bloom.add(q.x, q.y, q.z, rr(-0.3, 0.3), rr(2.5, 5), rr(-0.3, 0.3), rr(6, 10), rr(0.3, 0.8), rr(0.2, 0.5), 0.9); }
+      if(riderS() > 1950 || riderS() < 1600){ js.forEach(o => give('jelly', o.j)); return false; } });
+  }
+  // 7 · Whale Deep
+  function whaleScene(){ const v = vers.whale; kit.banner('Whale Deep', 'The road turns to glass', 'cute'); sfx.play('pr-whale', {vol: 0.7}); let t = 0;
+    if(v === 0){ const w = grab('whale'); later(5, () => { say('whale', 0); sfx.play('pr-whale'); });
+      act(dt => { t += dt; const s = riderS(), q = at3(s + 40 - smooth(0, 10, t) * 12, 24, 2 + Math.sin(t * 0.3) * 2, Q1); w.g.position.set(q.x, q.y, q.z); orient(w.g, q); w.g.scale.setScalar(5.5);
+        const look = smooth(8, 12, t) * (1 - smooth(22, 28, t)); w.g.rotateY(look * 0.45); w.update(dt, t, 1); if(t > 42 || s > 2240){ give('whale', w); return false; } }); }
+    if(v === 1){ const pod = [grab('whale'), grab('whale'), grab('whale')], calf = grab('whale'); later(3, () => { kit.banner('A pod of whales', 'With a calf!', 'cute'); say('pod', 1); sfx.play('pr-whale'); });
+      act(dt => { t += dt; const s = riderS(); pod.forEach((w, i) => { const q = at3(s + 30 + i * 22, (i % 2 ? 1 : -1) * (34 + i * 8), 8 - i * 6 + Math.sin(t * 0.25 + i) * 3, Q1); w.g.position.set(q.x, q.y, q.z); orient(w.g, q); w.g.scale.setScalar(6 - i); w.update(dt, t + i, 0.8); });
+        const a = t * 0.55, q = at3(s + 16, Math.cos(a) * 12, 4 + Math.sin(a) * 12, Q2); calf.g.position.set(q.x, q.y, q.z); orient(calf.g, q); calf.g.rotateZ(-a); calf.g.scale.setScalar(1.6); calf.update(dt, t * 1.6, 1.3);
+        if(t > 44 || s > 2240){ pod.forEach(w => give('whale', w)); give('whale', calf); return false; } }); }
+    if(v === 2){ const w = grab('whale'); let breached = false; later(4, () => { kit.banner('Under the glass…', 'Something huge', 'cute'); sfx.play('pr-whale', {vol: 1}); });
+      act(dt => { t += dt; const s = riderS(), u = smooth(4, 16, t), b = clamp((t - 18) / 6, 0, 1);
+        let q; if(b <= 0) q = at3(s + lerp(80, 6, u), 0, -11 + Math.sin(t * 0.4), Q1); else { const a = b * Math.PI; q = at3(s + 26, lerp(-34, 34, b), -8 + Math.sin(a) * 30, Q1); }
+        w.g.position.set(q.x, q.y, q.z); orient(w.g, q); if(b > 0){ w.g.rotateY(-Math.PI / 2); w.g.rotateX(Math.cos(b * Math.PI) * 0.9); } w.g.scale.setScalar(10); w.update(dt, t, 1, 0.7);
+        if(b > 0 && !breached){ breached = true; kit.banner('BREACH!', 'Starlight shower', 'gold'); say('breach', 0.6); sfx.play('pr-whale', {vol: 1}); takes.push({from: clock, to: clock + 5.5, kind: 'breach'}); }
+        if(b > 0.35 && b < 0.85) for(let k = per(500, dt); k > 0; k--){ glitter.add(q.x + rr(-12, 12), q.y + rr(-3, 3), q.z + rr(-12, 12), rr(-4, 4), rr(-2, 6), rr(-4, 4), rr(2, 4), rr(0.3, 0.7), 0.1, 1); }
+        if(t > 30 || s > 2240){ give('whale', w); return false; } }); }
+  }
+  // 8 · Meteor Storm
+  function meteorScene(){ const v = vers.meteor; kit.banner('Meteor Storm', v === 2 ? 'They’re right behind you' : 'Shooting stars everywhere', v === 2 ? 'scary' : 'cute'); say(v === 2 ? 'chaseM' : 'meteor', 2);
+    let t = 0, next = 0; act(dt => { t += dt; if((next -= dt) < 0 && t < 38){ next = v === 0 ? rr(0.8, 1.8) : rr(0.6, 1.3); fireMeteor(v); } if(t > 40 || riderS() > 2610) return false; });
+    if(v === 2) later(3, () => startChase('Meteors', 'meteor', 7.6, 2600));
+  }
+  function fireMeteor(v){ const m = meteors.find(x => !x.live); if(!m) return; const s = riderS(), close = v >= 1 && rnd() < 0.6;
+    const tgt = close ? at3(s + rr(25, 80), rr(-14, 14), rr(-6, 4), {}) : at3(s + rr(120, 400), rr(-300, 300), rr(-60, 80), {}), from = V(tgt.x + rr(-80, 80), tgt.y + rr(90, 160), tgt.z + rr(-80, 80));
+    m.live = true; m.t = 0; m.dur = close ? rr(1.4, 2) : rr(2, 3.5); m.a = from; m.b = vec(tgt); m.close = close; m.m.visible = true; if(close) hear('pr-whoosh', tgt.x, tgt.z, {vol: 0.9}); }
+  function meteorsStep(dt){ meteors.forEach(m => { if(!m.live) return; m.t += dt; const u = Math.min(1, m.t / m.dur); m.m.position.lerpVectors(m.a, m.b, u);
+    for(let k = per(m.close ? 120 : 50, dt); k > 0; k--) fire.add(m.m.position.x + rr(-0.5, 0.5), m.m.position.y + rr(-0.5, 0.5), m.m.position.z + rr(-0.5, 0.5), rr(-1, 1), rr(-1, 1), rr(-1, 1), rr(0.8, 1.6), m.close ? rr(1.2, 2.2) : rr(2, 4), 0.2, 0.8);
+    if(u >= 1){ m.live = false; m.m.visible = false; if(m.close){ boom(m.b, 1); if(rnd() < 0.4) say('impact', 0.3); } } }); }
+  function boom(p, k){ for(let j = 0; j < 120 * k; j++){ const d = V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(rr(4, 18)); (j % 3 ? fire : dust).add(p.x, p.y, p.z, d.x, d.y, d.z, rr(0.6, 1.6), rr(0.8, 2), rr(2, 5), 0.9); }
+    hear('pr-boom', p.x, p.z, {vol: k}); const d = Math.hypot(p.x - rider.x, p.z - rider.z); if(d < 60) shake = Math.max(shake, 0.5 * (1 - d / 60)); }
+  // 9 · Slingshot
+  function slingScene(){ const v = vers.sling; kit.banner('Slingshot', v === 1 ? 'Race your echo' : 'Sprint: break free', 'scary'); say(v === 1 ? 'echo' : 'hole', v === 1 ? 6 : 2);
+    if(v === 1 && makeGhost()){ ghost.visible = true; let t = 0; act(dt => { t += dt; if(riderS() > 2890 || riderS() < 2500){ ghost.visible = false; return false; } }); }
+    if(v === 2){ let t = 0; later(4, () => kit.banner('Torn to dust', 'Asteroids spiral in', 'scary'));
+      act(dt => { t += dt; if(t < 24) for(let k = per(60, dt); k > 0; k--){ const a = rr(0, TAU), r = rr(120, 170); dust.add(BH.x + Math.cos(a) * r, BH.y + rr(-12, 12), BH.z + Math.sin(a) * r, -Math.sin(a) * 30, 0, Math.cos(a) * 30, rr(5, 9), rr(1.2, 3), 0.3, 0.9); } if(t > 30) return false; }); }
+  }
+  // 10 · Warp Gate
+  function gateScene(){ gateLit = 0; gateOn = 0; kit.banner('Warp Gate', 'Hold your pace to light the rings', 'gold'); say('gate', 2); }
+  function warpScene(){ const full = gateLit >= 4, wrong = vers.wrong;
+    warp = {t: 0, full, wrong, v: wrong ? 21 : full ? 44 : 36}; tunnel.visible = !wrong; tunnelU.uCycle.value = vers.gate >= 1 || full ? 1 : 0; sfx.play('pr-warp', {vol: full ? 1.2 : 1}); kit.flash(0.5); say('warp', 0.4);
+    if(full) kit.banner('Full warp!', 'Every ring lit', 'gold');
+    if(wrong){ kit.banner('Wrong turn!', 'Somewhere very silly', 'cute'); say('ducks', 1); ducks.sea.visible = true; ducks.list.forEach(d => { d.g.visible = true; d.side = rnd() < 0.5 ? -1 : 1; d.off = rr(9, 40); d.ds = rr(-20, 120); }); }
+  }
+
+  /* ---------- chases: something behind you; hold the target and it hangs back ---------- */
+  function startChase(name, kind, need, until){ chase = {name, kind, need, until, gap: 28, hitT: -9, t: 0}; }
+  function chaseStep(dt, v){ if(!chase) return; const c = chase, s = riderS(); c.t += dt;
+    if(s >= c.until || s < c.until - 700){ chase = null; threat.hidden = true; heartLevel = 0; fireWall.visible = false; kit.banner('Escaped!', '', 'gold'); say('escaped', 0.5); return; }
+    c.gap = clamp(c.gap + (v - c.need) * dt * 0.9, 2, 42);
+    if(c.gap < 4.5 && clock - c.hitT > 5){ c.hitT = clock; c.gap = 15; kit.flash(0.7); shake = 0.6; kit.banner(c.kind === 'flare' ? 'Singed!' : 'Ouch!', 'Keep pushing', 'scary'); say('singed', 0.3); }
+    heartLevel = smooth(18, 4, c.gap); const tx = c.name + ' ' + Math.round(c.gap) + ' m behind'; threat.hidden = false; if(threat.textContent !== tx) threat.textContent = tx; threat.dataset.hot = c.gap < 8 ? '1' : '0';
+    if(c.kind === 'flare'){ const q = putOn(fireWall, s - c.gap, 0, 8); fireWall.visible = true; fireWall.material.uniforms.uGrow.value = 1.2; for(let k = per(160, dt); k > 0; k--){ const p = at3(s - c.gap + rr(-2, 2), rr(-13, 13), rr(0, 16), Q2); fire.add(p.x, p.y, p.z, q.fx * rr(2, 6), rr(1, 4), q.fz * rr(2, 6), rr(0.6, 1.2), rr(1.5, 3), 0.3, 0.9); } }
+    if(c.kind === 'meteor' && Math.random() < dt * 2.2){ const p = at3(s - c.gap + rr(-3, 3), rr(-8, 8), rr(-2, 3), {}); boom(vec(p), 0.7); }
+  }
+
+  /* ---------- entering and leaving the tab ---------- */
+  const bike = kit.bike, mmapWrap = $('mmap');
+  function enter(){ scene.add(bike); bike.visible = true; camInit = false; planLap(laps.st.lap); prevS = laps.st.s; lapSign(); log('Course open'); }
+  function leave(){ kit.scene.add(bike); bike.quaternion.identity(); (kit.bOwn || []).forEach(m => { m.visible = !m.userData.off; }); threat.hidden = true; S.circ = null; chase = null; heartLevel = 0; }
+  // a new ride starts with an empty stage
+  function clearScenes(){ actors.length = 0; timers.length = 0; takes.length = 0; inUse.forEach((k, c) => { scene.remove(c.g); stock[k].push(c); }); inUse.clear(); chase = null; warp = null; threat.hidden = true; heartLevel = 0;
+    [ship, astro.g, saucer.g, comet, moon, fireWall, tunnel, ducks.sea].forEach(o => { o.visible = false; }); ducks.list.forEach(d => { d.g.visible = false; }); meteors.forEach(m => { m.live = false; m.m.visible = false; }); if(ghost) ghost.visible = false;
+    flares.forEach(f => { f.visible = false; }); planetU.uFlash.value = 0; ringU.uWave.value = 0; pools.forEach(p => p.clear()); }
+
+  /* ---------- the camera: behind you, rolling with the road; or first person; with a few shots of its own ---------- */
+  const cam = new T.PerspectiveCamera(58, 16 / 9, 0.2, 8000);
+  const cPos = V(0, 0, 0), cLook = V(0, 0, 0), cUp = V(0, 1, 0), wPos = V(0, 0, 0), wLook = V(0, 0, 0), wUp = V(0, 1, 0), tPos = V(0, 0, 0), tLook = V(0, 0, 0);
+  let camInit = false, fov = 58, shake = 0;
+
+  /* ---------- every frame ---------- */
+  function passCues(a, b){
+    for(const c of cues) if(!c.done && passed(a, b, c.s)){ c.done = true; try{ c.fn(); }catch(e){ log('Cue error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } }
+    chimes.forEach((c, i) => { if(passed(a, b, c.s)){ sfx.play('pr-chime', {n: [1, 1.125, 1.25, 1.5, 1.333, 1.125][i % 6], pan: i % 2 ? 0.5 : -0.5, vol: 0.8}); const ch = chunks[chunks.length - chimes.length + i]; ch.ring = 0.8; } });
+    if(vers.hoops) hoops.forEach((h, i) => { if(passed(a, b, 1626 + i * 11)){ sfx.play('pr-gate', {n: 1 + i * 0.125}); if(i === 0) say('hoops', 0.2); h.userData.flash = 1; } });
+  }
+  let warm = 0;
+  const TS = Number(new URLSearchParams(location.search).get('ts')) || 1;   // tests only: run time faster where frames are slow
+  function frame(dt){
+    dt *= TS; clock += dt; const t = clock, B = S.bike, paused = !!(S.ride && S.ride.pAt), pdt = paused ? 0 : dt;
+    if(queue.length && (warm -= dt) < 0){ warm = 0.3; const [k, mk] = queue.shift(); try{ stock[k].push(mk()); }catch(e){ log('Build failed (' + k + '): ' + e.message); } }
+    // the rider: legs from the real cadence; a pulse of light runs ahead at each turn of the pedals
+    const bs = kit.bikeStep(paused ? 0 : dt); kit.dressTick(t);
+    if(bs.rev && B.v > 0.5){ pulseN++; roadU.uPulseS.value = laps.st.s; roadU.uPulseT.value = t; curtainU.uPulse.value = vers.aurora === 1 ? 1 : 0.35; }
+    // speed: your effort, except in the countdown; the warp carries you
+    const sNow = laps.st.s; let v = B.who ? B.v : 0;
+    if(warp && sNow >= AT.warp - 1) v = warp.v;
+    let before = prevS; laps.frame(dt, v, B.w); const s = laps.st.s; if(started){ started = false; before = s; }
+    passCues(before, s);
+    for(let i = timers.length - 1; i >= 0; i--) if(t >= timers[i].at){ const f = timers[i].fn; timers.splice(i, 1); try{ f(); }catch(e){ log('Timer error: ' + e.message); } }
+    for(let i = actors.length - 1; i >= 0; i--){ let keep; try{ keep = actors[i](pdt); }catch(e){ keep = false; log('Scene error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } if(keep === false) actors.splice(i, 1); }
+    chaseStep(pdt, v); meteorsStep(pdt);
+    // the bike on the road
+    const q = fr(s, Q3); bike.position.set(q.x, q.y, q.z); orient(bike, q); rider.x = q.x; rider.y = q.y; rider.z = q.z;
+    // the warp: the tunnel, then a flash at the start line; or six seconds somewhere silly
+    if(warp){ warp.t += dt; tunnelU.uOn.value = smooth(0, 0.4, warp.t) * (s > 20 && s < AT.warp ? 0 : 1);
+      if(warp.wrong){ ducks.sea.position.set(q.x, q.y - 1.6, q.z); ducks.list.forEach((d, i) => { const p = at3(AT.warp + d.ds, d.side * d.off, -1.2 + Math.sin(t * 1.2 + d.ph) * 0.3, Q2); d.g.position.set(p.x, p.y, p.z); orient(d.g, p); d.g.rotateY(d.side * 1.2 + Math.sin(t * 0.5 + d.ph) * 0.3); d.g.scale.setScalar(d.sc); });
+        if(Math.random() < dt * 1.5) sfx.play('pr-quack', {pan: rr(-0.8, 0.8)}); }
+      if(s < AT.warp - 1 && s < 200){ kit.flash(0.9); sfx.play('pr-whoosh'); tunnel.visible = false; ducks.sea.visible = false; ducks.list.forEach(d => { d.g.visible = false; }); if(warp.wrong) kit.banner('Back on track', 'Lap ' + laps.st.lap, 'cute'); warp = null; } }
+    // the gate: a ring lights for every three seconds you hold your pace on the way in
+    if(s > 2905 && s < AT.gate){ const on = v >= 5.9; if(on) gateOn += dt; const lit = Math.min(4, Math.floor(gateOn / 3)); if(lit > gateLit){ gateLit = lit; sfx.play('pr-gate', {n: [1, 1.25, 1.5, 2][lit - 1]}); } }
+    gateRings.forEach((m, i) => { m.rotateOnAxis(m.userData.ax, dt * (0.3 + i * 0.15) * (i % 2 ? -1 : 1)); m.material.color.setHSL(i * 0.2 + t * 0.05, i < gateLit ? 1 : 0.2, i < gateLit ? 0.62 : 0.3); });
+    gateCore.material.uniforms.uT.value = t; gateCore.material.uniforms.uA.value = 0.15 + gateLit * 0.18;
+    // the echo: a ghost of you a few metres ahead, pedalling as you do
+    if(ghost && ghost.visible){ for(let i = 1; i < gDst.length && i < gSrc.length; i++){ gDst[i].position.copy(gSrc[i].position); gDst[i].quaternion.copy(gSrc[i].quaternion); gDst[i].scale.copy(gSrc[i].scale); } const g = fr(s + 7 + Math.sin(t * 0.7) * 1.5, Q2); ghost.position.set(g.x, g.y, g.z); orient(ghost, g); }
+    // the world moves on its own
+    station.userData.ring.rotation.z += dt * 0.05; sunU.uT.value = t; sunLoops.forEach(l => { if(l.m.visible){ l.m.material.uniforms.uT.value = t; l.m.material.uniforms.uGrow.value = 0.55 + 0.5 * Math.sin(t * l.sp + l.ph); } });
+    flares.forEach(f => { f.material.uniforms.uT.value = t; }); fireWall.material.uniforms.uT.value = t;
+    curtainU.uT.value = t; curtainU.uPulse.value = Math.max(0, curtainU.uPulse.value - dt * 2.5); curtainU.uA.value = 0.5 + 0.5 * smooth(1000, 1100, s) * (1 - smooth(1380, 1450, s));
+    planetU.uT.value = t; ringU.uT.value = t; diskU.uT.value = t; tunnelU.uT.value = t;
+    lens.quaternion.copy(cam.quaternion); photon.quaternion.copy(cam.quaternion);
+    if(sNow > 1380 && sNow < 1700) chunksStep(dt); if(t % 0.5 < dt || (sNow > 600 && sNow < 1100) || (sNow > 2200 && sNow < 2650)) rocksStep(dt);
+    hoops.forEach(h => { if(h.userData.flash){ h.userData.flash = Math.max(0, h.userData.flash - dt); h.scale.setScalar(1 + h.userData.flash * 0.4); } });
+    // the crystals: glow as you come through, chase your pedalling on lap 2, every colour on lap 3
+    { const near = s > AT.crystal0 - 40 && s < AT.crystal1 + 20; fillL.intensity = lerp(fillL.intensity, near ? 18 : 0, Math.min(1, dt * 3)); if(near){ fillL.position.set(q.x + q.ux * 4, q.y + q.uy * 4, q.z + q.uz * 4); fillL.color.setHSL((t * 0.1) % 1, 0.8, 0.6);
+      const im = crystal.userData.im, base = crystal.userData.base, c = new T.Color(); for(let i = 0; i < base.length; i++){ if(vers.crystal === 2) c.setHSL((i * 0.07 + t * 0.3) % 1, 1, 0.6); else c.copy(base[i]).multiplyScalar(vers.crystal === 1 ? 0.5 + 0.9 * Math.max(0, Math.sin(i * 0.9 - (t - roadU.uPulseT.value) * 9)) * Math.exp(-(t - roadU.uPulseT.value)) : 1); im.setColorAt(i, c); } im.instanceColor.needsUpdate = true;
+      if(vers.crystal === 2) for(let k = per(60, dt); k > 0; k--){ const p = at3(s + rr(0, 30), rr(-8, 8), rr(0, 10), Q2); glitter.add(p.x, p.y, p.z, 0, -0.6, 0, rr(1, 2), 0.2, 0.05, 1); } } }
+    // shooting stars, now and then, anywhere
+    if(Math.random() < dt / 9){ const a = at3(s + rr(80, 300), rr(-300, 300), rr(80, 200), {}), d = V(rr(-1, 1), -rr(0.2, 0.6), rr(-1, 1)).normalize(); let u = 0; act(dd => { u += dd; for(let k = 0; k < 6; k++) glitter.add(a.x + d.x * u * 120, a.y + d.y * u * 120, a.z + d.z * u * 120, 0, 0, 0, 0.6, 1.4, 0.2, 1); return u < 1.1; }); }
+    // the black hole: the heartbeat, the hush, the stretching light
+    const nearBH = smooth(260, 120, Math.hypot(q.x - BH.x, q.z - BH.z)), inSling = s > 2605 && s < 2900;
+    if(vers.sling === 2) dust.ps.forEach(p => { const dx = BH.x - p.x, dz = BH.z - p.z, d = Math.hypot(dx, dz) || 1; if(d < 220){ p.vx += dx / d * 18 * dt; p.vz += dz / d * 18 * dt; p.vy += (BH.y - p.y) * dt * 0.6; if(d < 24) p.age = p.life; } });
+    sfx.heartbeat(Math.max(heartLevel, inSling ? 0.55 : 0), performance.now()); sfx.wind((inSling ? 0.4 : 0.8) * (warp ? 14 : v));
+    // the streaks
+    const kS = clamp((v - 7) / 9, 0, 1) * 0.35 + (inSling ? nearBH * 0.6 : 0) + (warp ? 1 : 0); stkMat.opacity = Math.min(1, kS) * 0.7; streaks.visible = kS > 0.02;
+    if(streaks.visible){ const len = 1 + v * 0.35 + (warp ? 14 : 0) + nearBH * 8 * (inSling ? 1 : 0); stk.forEach((p, i) => { p.s -= (v + 8) * dt * 0.4; if(p.s < -25) p.s += 110; const o = at3(s + p.s, Math.cos(p.a) * p.r, 1.5 + Math.sin(p.a) * p.r, Q2);
+      RO.position.set(o.x, o.y, o.z); orient(RO, o); RO.scale.set(1, 1, len); RO.updateMatrix(); streaks.setMatrixAt(i, RO.matrix); }); streaks.instanceMatrix.needsUpdate = true; }
+    // the road knows where you are, how fast you go and what colour the lap is
+    roadU.uT.value = t; roadU.uRider.value = s; roadU.uSpeed.value = warp ? 20 : v; roadU.uCycle.value = warp && (warp.full || vers.gate >= 1) ? t * 0.6 : 0;
+    // light: the sun lights you from wherever it is
+    sunL.position.set(q.x + (SUN.x - q.x) * 0.2, q.y + 60, q.z + (SUN.z - q.z) * 0.2); sunL.target.position.set(q.x, q.y, q.z); planetU.uSun.value.set(SUN.x - RP.x, SUN.y - RP.y + 120, SUN.z - RP.z).normalize();
+    pools.forEach(p => p.step(pdt));
+    camStep(dt, s, v, q);
+    // draw
+    const w = R.domElement.clientWidth, h = R.domElement.clientHeight;
+    if(R.domElement.width !== Math.round(w * R.getPixelRatio()) || R.domElement.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false);
+    cam.aspect = w / h; cam.updateProjectionMatrix();
+    const scale = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); pools.forEach(p => { p.mat.uniforms.uScale.value = scale; }); cloudMat.uniforms.uScale.value = scale;
+    R.toneMappingExposure = 1.05; R.setScissorTest(false); R.setViewport(0, 0, w, h); R.setClearColor(0x000000); R.clear(); R.render(scene, cam); R.setScissorTest(true);
+    try{ kit.CHAT.tick(dt); kit.CHAT.mark({kind: fpNow ? 'fp' : 'chase', lane: 'bike'}, cam, 0, 0, w, h, h); kit.CHAT.place(); }catch(e){}
+    map.draw(s, t);
+    prevS = s;
+  }
+  let fpNow = false;
+  function camStep(dt, s, v, q){
+    const fp = S.view && S.view.bike === 'fp'; fpNow = fp; (kit.bOwn || []).forEach(m => { m.visible = !fp && !m.userData.off; });
+    if(fp){ wPos.set(q.x - q.fx * 0.4 + q.ux * 1.95, q.y - q.fy * 0.4 + q.uy * 1.95, q.z - q.fz * 0.4 + q.uz * 1.95); wLook.set(q.x + q.fx * 12 - q.ux * 1.15, q.y + q.fy * 12 - q.uy * 1.15, q.z + q.fz * 12 - q.uz * 1.15); }
+    else { const back = 9.5 + clamp(v - 7, 0, 8) * 0.25 + (chase ? 3 : 0), high = 3.3; wPos.set(q.x - q.fx * back + q.ux * high, q.y - q.fy * back + q.uy * high, q.z - q.fz * back + q.uz * high); wLook.set(q.x + q.fx * 6 + q.ux * 0.9, q.y + q.fy * 6 + q.uy * 0.9, q.z + q.fz * 6 + q.uz * 0.9); }
+    wUp.set(q.ux, q.uy, q.uz); let f = fp ? 72 + clamp(v - 5, 0, 13) : 58 + clamp(v - 6, 0, 9);
+    if(warp) f += 22 * smooth(0, 0.6, warp.t); if(s > 2605 && s < 2900) f += 8 * smooth(260, 120, Math.hypot(q.x - BH.x, q.z - BH.z));
+    // the shots of its own: the line-up in the countdown, the flare from the side, the bridge from below, the whale's breach
+    let k = 0; const cnt = laps.st.count;
+    if(!fp && S.ride && cnt > 0){ k = 1 - smooth(0.4, 2.6, 3.4 - cnt); tPos.set(q.x + q.fx * 4.2 + q.rx * 1.2 + q.ux * 1.5, q.y + q.fy * 4.2 + q.ry * 1.2 + q.uy * 1.5, q.z + q.fz * 4.2 + q.rz * 1.2 + q.uz * 1.5); tLook.set(q.x + q.ux * 1.2, q.y + q.uy * 1.2, q.z + q.uz * 1.2); }
+    for(let i = takes.length - 1; i >= 0; i--){ const tk = takes[i]; if(clock > tk.to){ takes.splice(i, 1); continue; } if(fp || clock < tk.from) continue; const kk = smooth(tk.from, tk.from + 0.7, clock) * (1 - smooth(tk.to - 0.8, tk.to, clock)); if(kk <= k) continue; k = kk;
+      if(tk.kind === 'flare'){ const a = at3(tk.s + 22, -30, 4, Q2); tPos.set(a.x, a.y, a.z); tLook.set(q.x + q.ux * 8, q.y + q.uy * 8 + 6, q.z + q.uz * 8); }
+      if(tk.kind === 'bridge'){ const a = at3(AT.bridge + 8, 16, -5, Q2); tPos.set(a.x, a.y, a.z); tLook.set(q.x, q.y + 1, q.z); }
+      if(tk.kind === 'breach'){ const a = at3(s + 30, 0, -40, Q2); const b = at3(s - 6, 0, 30, Q1); tPos.set(b.x, b.y, b.z); tLook.set(a.x, a.y + 20, a.z); } }
+    if(k > 0.001){ wPos.lerp(tPos, k); wLook.lerp(tLook, k); wUp.lerp(V(0, 1, 0), k * 0.6).normalize(); }
+    if(!camInit){ cPos.copy(wPos); cLook.copy(wLook); cUp.copy(wUp); camInit = true; }
+    const kp = fp ? 1 : Math.min(1, dt * (s > AT.cork0 - 30 && s < AT.cork1 + 20 ? 7 : 4)), kl = fp ? 1 : Math.min(1, dt * 7);
+    cPos.lerp(wPos, kp); cLook.lerp(wLook, kl); cUp.lerp(wUp, fp ? 1 : Math.min(1, dt * 4)).normalize();
+    shake = Math.max(0, shake - dt * 1.2); const sh = shake * shake * 0.4, tt = performance.now() / 1000;
+    cam.position.set(cPos.x + Math.sin(tt * 37) * sh, cPos.y + Math.sin(tt * 43 + 1) * sh, cPos.z + Math.sin(tt * 31 + 2) * sh); cam.up.copy(cUp); cam.lookAt(cLook);
+    fov = lerp(fov, f, Math.min(1, dt * 2)); if(Math.abs(cam.fov - fov) > 0.05){ cam.fov = fov; cam.updateProjectionMatrix(); }
+  }
+  planLap(1);
+  // for tests: jump to s on a lap (the moments on the way still happen if the jump is under 600 m)
+  const go = (s, lap) => { if(lap && lap !== laps.st.lap){ laps.st.lap = lap; planLap(lap); prevS = laps.st.s; }
+    let from = prevS; const total = track.ahead(from, s); if(total < 600) for(let d = 0; d < total; d += 50){ const to = track.wrap(from + Math.min(50, total - d)); passCues(from, to); from = to; }
+    laps.st.s = s; prevS = s; camInit = false; return 'at ' + s + ' lap ' + laps.st.lap; };
+  return {enter, leave, frame, scene, track, laps, api: {get vers(){ return vers; }, cam, planLap, go, fr, stock, actors, get gateLit(){ return gateLit; }}};
+}

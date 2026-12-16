@@ -119,6 +119,26 @@ body.ward #wd{display:block} body.ward .hud{display:none}
 #log header b{font:700 1rem var(--display);letter-spacing:.14em;text-transform:uppercase}
 #log header button{min-height:36px;padding:0 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line);font:700 .9rem var(--display);letter-spacing:.08em;text-transform:uppercase}
 #log pre{margin:0;overflow:auto;font:12px/1.4 ui-monospace,Consolas,monospace;color:#cfe;white-space:pre-wrap;word-break:break-all}
+/* the tabs: today's two-machine ride, and the one-player circuits */
+.tabs{display:flex;justify-content:center;gap:6px;margin:0 0 8px}
+.tabs button{min-height:38px;padding:0 16px;border-radius:999px;background:color-mix(in srgb,var(--ink) 72%,transparent);border:1px solid var(--line);font:700 .98rem var(--display);letter-spacing:.1em;text-transform:uppercase;backdrop-filter:blur(5px)}
+.tabs button[aria-selected="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
+.tabs button:disabled{opacity:.45;cursor:default}
+body.circ .duo-only{display:none!important}
+body:not(.circ) .circ-only{display:none!important}
+body.circ-row .lane-bike,body.circ-bike .lane-row{display:none!important}   /* a circuit shows only its own machine */
+/* a circuit: the lap card with the mini map takes the left column */
+.card.lapc{--c:#ff7a2e;justify-items:stretch}
+.lapc .big{font-size:clamp(1.6rem,calc(var(--u)*6.6),3.6rem)}
+#mmap{display:block;width:clamp(110px,calc(var(--u)*30),280px);aspect-ratio:1;margin-top:calc(var(--u)*.4)}
+#gauge{position:fixed;right:max(2vw,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:clamp(26px,4.2vh,44px);height:38vh;border-radius:99px;border:2px solid #fff8;background:#0b1220aa;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .4s}
+#gauge.on{opacity:1}
+#gauge i{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(#e8fbff,#56d2e2 40%,#1f8fb8);transition:height .25s}
+#gauge b{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);font:800 .8rem var(--display);letter-spacing:.1em;color:#fff;text-shadow:0 1px 6px #000}
+#gauge span{position:absolute;left:50%;top:-1px;transform:translateX(-50%) rotate(-90deg) translateX(-50%);transform-origin:0 0}
+.gauge-l{position:fixed;right:max(2vw,env(safe-area-inset-right));top:calc(50% - 19vh - 2.2em);font:800 clamp(.7rem,2.2vh,1rem) var(--display);letter-spacing:.12em;text-transform:uppercase;color:#e8fbff;text-shadow:0 1px 6px #000;opacity:0;transition:opacity .4s;pointer-events:none}
+.gauge-l.on{opacity:1}
+#loading{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font:800 clamp(1.2rem,5vh,2.4rem) var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--amber);text-shadow:0 2px 12px #000}
 @media (orientation:portrait){
   .hud{--u:1.3vw}
   .top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1vh 2vw}
@@ -133,7 +153,15 @@ body.ward #wd{display:block} body.ward .hud{display:none}
 <div class="hud">
   <div class="top">
     <div class="col l">
-      <section class="card bike" aria-label="Bike">
+      <section class="card lapc circ-only" aria-label="Lap">
+        <h2><span id="lp-name">Ember River</span> <i id="lp-lap">Lap 1</i></h2>
+        <div class="stat">
+          <div class="big"><span id="lp-t">0:00</span></div>
+          <div class="side"><div class="tgt"><span>Best <b id="lp-best">–</b></span></div><div class="sub" id="lp-sub">Last –</div></div>
+        </div>
+        <canvas id="mmap" aria-label="Map of the circuit"></canvas>
+      </section>
+      <section class="card bike lane-bike" id="bk-card" aria-label="Bike">
         <h2><span id="bk-nm">Assault bike</span> <i id="bk-st" data-s="off">not connected</i></h2>
         <div class="stat">
           <div class="big"><span id="bk-rpm">0</span><small>rpm</small></div>
@@ -151,7 +179,7 @@ body.ward #wd{display:block} body.ward .hud{display:none}
       <div id="evt"><b></b><span></span></div>
     </div>
     <div class="col r">
-      <section class="card row" aria-label="Rower">
+      <section class="card row lane-row" id="rw-card" aria-label="Rower">
         <h2><span id="rw-nm">Rower</span> <i id="rw-st" data-s="off">not connected</i></h2>
         <div class="stat">
           <div class="big"><span id="rw-spm">0</span><small>spm</small></div>
@@ -165,22 +193,28 @@ body.ward #wd{display:block} body.ward .hud{display:none}
     </div>
   </div>
   <div class="ctl">
+    <div class="tabs" role="tablist" aria-label="Ride">
+      <button role="tab" data-mode="duo" aria-selected="true">Duo</button>
+      <button role="tab" data-mode="bike" aria-selected="false">Bike circuit</button>
+      <button role="tab" data-mode="row" aria-selected="false">Rower circuit</button>
+    </div>
     <div class="bar">
       <button id="b-home">‹ Workouts</button>
-      <button id="b-bike">Connect bike sensor</button>
-      <button id="b-row">Connect rower</button>
+      <button id="b-bike" class="lane-bike">Connect bike sensor</button>
+      <button id="b-row" class="lane-row">Connect rower</button>
       <button id="b-ride" class="pri">Start test ride</button>
       <button id="b-pause" hidden>Pause</button>
       <button id="b-ward">Wardrobe</button>
       <button id="b-snd" aria-pressed="false">Sound</button>
       <button id="b-rmt" aria-pressed="false">Remote</button>
-      <button id="b-players"></button>
+      <button id="b-players" class="duo-only"></button>
       <button id="b-cast"></button>
-      <button id="b-rival"></button>
-      <button id="bk-lvl"></button>
-      <button id="rw-lvl"></button>
-      <button id="b-vbike"></button>
-      <button id="b-vrow"></button>
+      <button id="b-rival" class="duo-only"></button>
+      <button id="b-tgts" class="circ-only" aria-pressed="true">Targets on</button>
+      <button id="bk-lvl" class="lane-bike"></button>
+      <button id="rw-lvl" class="lane-row"></button>
+      <button id="b-vbike" class="lane-bike"></button>
+      <button id="b-vrow" class="lane-row"></button>
       <button id="b-demo" aria-pressed="false">Demo data</button>
       <button id="b-log" aria-pressed="false">Log</button>
     </div>
@@ -203,6 +237,8 @@ body.ward #wd{display:block} body.ward .hud{display:none}
   </div>
 </aside>
 <p class="say" id="say-bike"></p><p class="say" id="say-row"></p>
+<div class="gauge-l" id="gauge-l">Geyser</div><div id="gauge"><i></i></div>
+<div id="loading" hidden>Loading the course…</div>
 <div id="wd">
   <div class="wd-top"><b>Wardrobe</b><span>Change outfits on the remote · or tap Surprise me</span></div>
   <p class="wq" id="wq-0"></p><p class="wq r" id="wq-1"></p>
@@ -355,7 +391,9 @@ const SFX = (() => {
   // a heartbeat that quickens as whatever is chasing you closes in: level runs from 0 (off) to 1 (on your heels)
   function heartbeat(level, now){ if(level <= 0 || !ready()) return; if(now - beat > 1000 - 520 * Math.min(1, level)){ beat = now; play('heart'); } }
   function apply(){ if(out) out.gain.setTargetAtTime(on ? vol : 0, ac.currentTime, 0.05); save(); }
-  return {unlock, play, wind, rain, heartbeat,
+  // a course adds its own sounds, made from the same tones and noise
+  function add(name, fn){ S[name] = p => fn(p, tone, hiss); }
+  return {unlock, play, wind, rain, heartbeat, add,
     get on(){ return on; }, get vol(){ return vol; }, get names(){ return Object.keys(S); }, get trouble(){ return errs ? errs + ' (' + lastErr + ')' : ''; },
     setOn(v){ on = !!v; apply(); }, setVol(v){ vol = Math.max(0, Math.min(1, Math.round(v * 10) / 10)); apply(); }};
 })();
@@ -519,8 +557,11 @@ const CARDIO = (() => {
     bike: {on: false, rpm: 0, watts: null, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Bike'},
     row: {on: false, live: {rowing: false, spm: 0, speed: 0, pace: 0, at: -1e9}, spm: 0, speed: 0, pace: 0, watts: 0, dist: 0, strokeState: 0, catchAt: 0, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Rower'},
     demo: false, ride: null, seg: null, result: null,
-    players: 1, rival: 'even', level: {bike: 150, row: 150}, view: {bike: 'chase', row: 'chase'}
+    players: 1, rival: 'even', level: {bike: 150, row: 150}, view: {bike: 'chase', row: 'chase'},
+    // mode: 'duo' (bike and rower side by side) or a one-player circuit ('row': Ember River). circ: the circuit's lap and sector, filled by the course. tgt: show effort targets on a circuit
+    mode: 'duo', circ: null, tgt: true
   };
+  const CIRC_LANE = {row: 'row', bike: 'bike'};
   /* ---- log ---- */
   const lines = [], seen = {};
   function log(s){
@@ -689,13 +730,19 @@ const CARDIO = (() => {
     {n: 'Easy', d: 40, mult: 0.6, spm: 20, mood: 0}
   ];
   const bikeTarget = seg => Math.round(rpmFor(state.level.bike * seg.mult));
-  function startRide(at){ state.ride = {t0: performance.now() - (at || 0) * 1000}; state.bike.d = state.row.d = 0; state.result = null; segSeen = -1; keepAwake(); SFX.play('start'); log('Test ride started'); }
+  function startRide(at){ state.ride = {t0: performance.now() - (at || 0) * 1000}; state.bike.d = state.row.d = 0; state.result = null; segSeen = -1; keepAwake(); if(state.mode === 'duo') SFX.play('start'); log((state.mode === 'duo' ? 'Test ride' : 'Circuit ride') + ' started'); }
   let segSeen = -1, segMult = 1, beeped = 9;
   function pauseRide(on){ const R0 = state.ride; if(!R0 || !!R0.pAt === !!on) return; const now = performance.now();
     if(on){ R0.pAt = now; SFX.play('down'); log('Ride paused'); } else { R0.pz = (R0.pz || 0) + now - R0.pAt; R0.pAt = 0; if(state.ward) wardrobe(false); SFX.play('up'); log('Ride resumed'); } }
   function stopRide(why){
     if(why === 'finished') SFX.play('fanfare');
-    state.ride = null; state.seg = null; log('Test ride ' + (why || 'stopped'));
+    const c = state.mode !== 'duo' && state.circ && state.circ.stats;
+    if(c && c.time > 5){   // a circuit ride ends whenever you like: what you did, and your best lap
+      const km = c.dist >= 1000 ? (c.dist / 1000).toFixed(2) + ' km' : Math.round(c.dist) + ' m', n = c.laps.length;
+      state.result = {text: n + (n === 1 ? ' lap' : ' laps') + ' · ' + km + ' · ' + clock(c.time) + ' · ' + Math.round(c.w) + ' W avg' + (c.best ? ' · best lap ' + clock(c.best) + (c.newBest ? ' (new!)' : '') : ''), until: performance.now() + 40000};
+      SFX.play('fanfare'); log('Circuit result: ' + state.result.text);
+    }
+    state.ride = null; state.seg = null; log((state.mode === 'duo' ? 'Test ride ' : 'Circuit ride ') + (why || 'stopped'));
     const B = state.bike, R = state.row;
     if(why === 'finished' && B.who && R.who){
       const gap = Math.round(Math.abs(B.d - R.d)), win = B.d >= R.d ? B : R;
@@ -705,6 +752,7 @@ const CARDIO = (() => {
   }
   function rideTick(now){
     if(!state.ride){ state.seg = null; return; }
+    if(state.mode !== 'duo'){ state.seg = state.circ && state.circ.seg ? state.circ.seg : null; return; }   // a circuit runs until you stop it; the course says which sector you are in
     const R0 = state.ride; let t = ((R0.pAt || now) - R0.t0 - (R0.pz || 0)) / 1000;
     for(let i = 0; i < RIDE.length; i++){ if(t < RIDE[i].d){ state.seg = Object.assign({i, left: RIDE[i].d - t, next: RIDE[i + 1] || null}, RIDE[i]); return; } t -= RIDE[i].d; }
     stopRide('finished');
@@ -714,6 +762,11 @@ const CARDIO = (() => {
   // One player with both machines connected: you are on whichever one you used last, and the AI rides the other.
   let soloLane = '', usedB = -1e9, usedR = -1e9;
   function seat(now){
+    if(CIRC_LANE[state.mode]){   // a circuit: one person on one machine, nobody else
+      const l = CIRC_LANE[state.mode], o = l === 'bike' ? 'row' : 'bike', L = state[l];
+      state[o].who = ''; state[o].label = o === 'bike' ? 'Bike' : 'Rower'; L.who = L.on ? 'you' : state.demo ? 'demo' : '';
+      const n = castOf(l); L.label = n >= 0 ? CAST[n].n : 'You'; return;
+    }
     const B = state.bike, R = state.row, M = R.live; let b = B.on ? 'you' : '', r = R.on ? 'you' : '';
     if(state.players === 2){ if(state.demo){ if(!b) b = 'demo'; if(!r) r = 'demo'; } }
     else {
@@ -744,7 +797,7 @@ const CARDIO = (() => {
   // which of the two is on a lane: in a race of two, the bike goes to one and the rower to the other; riding alone against the AI, it is the solo rider
   function castOf(l){ const L = state[l], O = state[l === 'bike' ? 'row' : 'bike']; if(!L.who || L.who === 'ai') return -1;
     if(O.who === 'ai' || !O.who) return state.cast.solo; return l === 'bike' ? state.cast.bike : 1 - state.cast.bike; }
-  const castLine = () => state.players === 1 ? 'Rider: ' + CAST[state.cast.solo].n : CAST[state.cast.bike].n + ' bike · ' + CAST[1 - state.cast.bike].n + ' row';
+  const castLine = () => state.players === 1 || state.mode !== 'duo' ? 'Rider: ' + CAST[state.cast.solo].n : CAST[state.cast.bike].n + ' bike · ' + CAST[1 - state.cast.bike].n + ' row';
   /* who sits on which machine: a person (0 or 1) or 'ai'. Two people means a race of two; a person and the AI means riding solo */
   function seatsNow(){
     const both = (b, r) => ({b, r});
@@ -769,7 +822,7 @@ const CARDIO = (() => {
     if(need.length) note('Connect the ' + need.join(' and the ') + ' for that.');
   }
   function swapSeats(){ const n = seatsNow(); setSeats(n.r, n.b); }
-  function swapCast(){ if(state.players === 1) state.cast.solo = 1 - state.cast.solo; else state.cast.bike = 1 - state.cast.bike; save(); log('Riders: ' + castLine()); }
+  function swapCast(){ if(state.players === 1 || state.mode !== 'duo') state.cast.solo = 1 - state.cast.solo; else state.cast.bike = 1 - state.cast.bike; save(); log('Riders: ' + castLine()); }
 
   /* ---- the wardrobe: change outfits from the remote while the ride waits; saved back to the workout app ---- */
   const KEYS = ['s','c','h','e','n','w','f','b','t','p','hs','hc'], KIT_ORDER = [0, 1, 10, 11, 8, 9, 2, 3, 4, 5, 6, 7];
@@ -864,12 +917,37 @@ const CARDIO = (() => {
     setT($('b-vbike'), 'Bike cam: ' + CAMN[state.view.bike]); setT($('b-vrow'), 'Boat cam: ' + CAMN[state.view.row]);
     $('b-vbike').setAttribute('aria-pressed', String(state.view.bike !== 'chase')); $('b-vrow').setAttribute('aria-pressed', String(state.view.row !== 'chase'));
     const res = state.result && now < state.result.until ? state.result : null;
-    $('seg').hidden = !s && !res;
-    if(s && state.ride.pAt){ setT($('seg-name'), 'Paused · ' + clock(Math.ceil(s.left))); setT($('seg-sub'), 'Resume when you’re ready · Wardrobe on the remote'); }
-    else if(s){ setT($('seg-name'), s.n + ' · ' + clock(Math.ceil(s.left))); setT($('seg-sub'), s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'); }
-    else if(res){ setT($('seg-name'), 'Finish'); setT($('seg-sub'), res.text); }
-    setT($('b-ride'), state.ride ? 'Stop test ride' : 'Start test ride'); $('b-pause').hidden = !state.ride; setT($('b-pause'), state.ride && state.ride.pAt ? 'Resume' : 'Pause');
+    if(state.mode !== 'duo') paintCirc(res);
+    else {
+      $('seg').hidden = !s && !res;
+      if(s && state.ride.pAt){ setT($('seg-name'), 'Paused · ' + clock(Math.ceil(s.left))); setT($('seg-sub'), 'Resume when you’re ready · Wardrobe on the remote'); }
+      else if(s){ setT($('seg-name'), s.n + ' · ' + clock(Math.ceil(s.left))); setT($('seg-sub'), s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'); }
+      else if(res){ setT($('seg-name'), 'Finish'); setT($('seg-sub'), res.text); }
+    }
+    const rideWord = state.mode === 'duo' ? ' test ride' : ' ride';
+    setT($('b-ride'), (state.ride ? 'Stop' : 'Start') + rideWord); $('b-pause').hidden = !state.ride; setT($('b-pause'), state.ride && state.ride.pAt ? 'Resume' : 'Pause');
+    setT($('b-tgts'), state.tgt ? 'Targets on' : 'Just ride'); $('b-tgts').setAttribute('aria-pressed', String(state.tgt));
     hud.classList.toggle('quiet', !!state.ride && !state.ride.pAt && !state.ward && now - touchedAt > 7000 && $('snd').hidden && $('log').hidden && $('rmt').hidden);
+  }
+  /* a circuit: the sector and its effort in the middle, the lap card on the left (the course draws the map) */
+  function paintCirc(res){
+    const c = state.circ, R0 = state.ride; $('seg').hidden = false;
+    if(!c){ setT($('seg-name'), state.mode === 'bike' ? 'Prism Run' : 'Ember River'); setT($('seg-sub'), 'Loading the course…'); return; }
+    if(R0 && R0.pAt){ setT($('seg-name'), 'Paused · lap ' + c.lap); setT($('seg-sub'), 'Resume when you’re ready · Wardrobe on the remote'); }
+    else if(R0 && c.count > 0){ setT($('seg-name'), String(Math.ceil(c.count))); setT($('seg-sub'), 'Get ready · ' + c.name); }
+    else if(!R0 && res){ setT($('seg-name'), 'Finish'); setT($('seg-sub'), res.text); }
+    else { setT($('seg-name'), c.sec.name + (c.seg ? ' · ' + c.seg.n : ''));
+      setT($('seg-sub'), R0 ? (c.sec.say || (Math.max(0, Math.round(c.sec.left)) + ' m to go')) + ' · next: ' + c.next : (state.mode === 'bike' ? 'Free riding' : 'Free rowing') + ' · press Start for a timed ride'); }
+    setT($('lp-name'), c.name); setT($('lp-lap'), 'Lap ' + c.lap); setT($('lp-t'), clock(c.lapT)); setT($('lp-best'), c.best ? clock(c.best) : '–'); setT($('lp-sub'), c.last ? 'Last ' + clock(c.last) : R0 ? 'First lap' : 'Not timing');
+  }
+  function setMode(m){
+    if(!['duo', 'row', 'bike'].includes(m) || m === state.mode) return;
+    if(state.ride) stopRide(); state.mode = m; state.circ = null; state.result = null; state.seg = null;
+    document.body.classList.toggle('circ', m !== 'duo'); document.body.classList.toggle('circ-row', m === 'row'); document.body.classList.toggle('circ-bike', m === 'bike');
+    // the bike circuit: the bike's card moves to the right, where the rower's sits, since the lap card takes the left
+    const bc = $('bk-card'); if(m === 'bike') $('rw-card').before(bc); else document.querySelector('.col.l').appendChild(bc);
+    document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mode === m)));
+    save(); log('Ride: ' + (m === 'duo' ? 'Duo' : m === 'bike' ? 'Bike circuit' : 'Rower circuit'));
   }
   /* during a ride the buttons fade after a few seconds, so nothing sits over the picture on the projector; a tap anywhere brings them back */
   const hud = document.querySelector('.hud'); let touchedAt = performance.now(), hush = 0;
@@ -883,12 +961,15 @@ const CARDIO = (() => {
   $('b-row').addEventListener('click', connectRower);
   $('b-ride').addEventListener('click', () => { if(state.ride) stopRide(); else startRide(); });
   // settings stay put between visits
+  let savedMode = 'duo';
   const CAMS = ['chase', 'fp', 'cine'], CAMN = {chase: 'chase', fp: '1st person', cine: 'cinematic'}, nextCam = c => CAMS[(CAMS.indexOf(c) + 1) % CAMS.length];
-  const save = () => { try{ localStorage.setItem('cardio-test', JSON.stringify({players: state.players, rival: state.rival, level: state.level, view: state.view, cast: state.cast})); }catch(e){} };
-  try{ const v = JSON.parse(localStorage.getItem('cardio-test') || 'null'); if(v){ if(v.players === 1 || v.players === 2) state.players = v.players; if(RIVAL[v.rival]) state.rival = v.rival; if(v.level){ for(const k of ['bike', 'row']) if(LEVELS.includes(v.level[k])) state.level[k] = v.level[k]; } if(v.view){ for(const k of ['bike', 'row']) if(CAMS.includes(v.view[k])) state.view[k] = v.view[k]; } if(v.cast){ for(const k of ['bike', 'solo']) if(v.cast[k] === 0 || v.cast[k] === 1) state.cast[k] = v.cast[k]; } } }catch(e){}
+  const save = () => { try{ localStorage.setItem('cardio-test', JSON.stringify({players: state.players, rival: state.rival, level: state.level, view: state.view, cast: state.cast, mode: state.mode, tgt: state.tgt})); }catch(e){} };
+  try{ const v = JSON.parse(localStorage.getItem('cardio-test') || 'null'); if(v){ if(v.mode === 'row' || v.mode === 'bike') savedMode = v.mode; if(v.tgt === false) state.tgt = false; if(v.players === 1 || v.players === 2) state.players = v.players; if(RIVAL[v.rival]) state.rival = v.rival; if(v.level){ for(const k of ['bike', 'row']) if(LEVELS.includes(v.level[k])) state.level[k] = v.level[k]; } if(v.view){ for(const k of ['bike', 'row']) if(CAMS.includes(v.view[k])) state.view[k] = v.view[k]; } if(v.cast){ for(const k of ['bike', 'solo']) if(v.cast[k] === 0 || v.cast[k] === 1) state.cast[k] = v.cast[k]; } } }catch(e){}
   const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   $('b-players').addEventListener('click', () => { state.players = state.players === 1 ? 2 : 1; save(); log('Players: ' + state.players); });
   $('b-cast').addEventListener('click', swapCast);
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  $('b-tgts').addEventListener('click', () => { state.tgt = !state.tgt; save(); log('Targets ' + (state.tgt ? 'on' : 'off')); });
   $('b-pause').addEventListener('click', () => pauseRide(!state.ride.pAt));
   $('b-ward').addEventListener('click', () => wardrobe(!state.ward)); $('wd-done').addEventListener('click', () => wardrobe(false));
   [0, 1].forEach(w => $('wd-s' + w).addEventListener('click', () => kitSurprise(w)));
@@ -1048,6 +1129,10 @@ const CARDIO = (() => {
     setT($('b-rmt'), LINK.seen ? 'Remote ✓' : 'Remote'); }, 500);
   const verdict = (v, t, tol) => t == null ? '' : v - t < -tol ? 'low' : v - t > tol ? 'high' : 'on';
   const txt = id => { const e = $(id); return e && !e.hidden ? e.textContent : ''; };
+  // a circuit, for the remote: lap, sector and where you are on the map (the map's shape goes along every few seconds)
+  let mapSent = 0;
+  function circSnap(){ const c = state.circ; if(state.mode === 'duo' || !c) return null; const now = Date.now(), withMap = now - mapSent > 5000; if(withMap) mapSent = now;
+    return {id: c.id, name: c.name, lap: c.lap, lt: Math.floor(c.lapT), best: Math.floor(c.best || 0), last: Math.floor(c.last || 0), sec: c.sec.name, eff: c.seg ? c.seg.n : '', left: Math.round(c.sec.left), next: c.next, count: Math.ceil(c.count || 0), pos: Math.round(c.s), L: c.L, map: withMap ? c.map : null}; }
   LINK.setSnap(() => {
     const B = state.bike, R = state.row, s = state.seg, now = performance.now(), res = state.result && now < state.result.until ? state.result.text : '';
     const ev = $('evt'), showEv = ev.classList.contains('show');
@@ -1057,7 +1142,7 @@ const CARDIO = (() => {
       gap: $('gap').textContent, threat: txt('threat'), hot: $('threat').dataset.hot === '1', evt: showEv ? [ev.children[0].textContent, ev.children[1].textContent] : null,
       b: {who: B.who, on: !!B.on, st: $('bk-st').textContent, c: Math.round(B.rpm), k: Math.round(B.kmh), w: Math.round(B.w), tg: bt, p: verdict(B.rpm, bt, 4)},
       r: {who: R.who, on: !!R.on, st: $('rw-st').textContent, c: Math.round(R.spm), k: Math.round(R.kmh), w: Math.round(R.w), pace: R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '', tg: rt, p: verdict(R.spm, rt, 2)},
-      mu: MUSIC.info, fx: {on: SFX.on, v: Math.round(SFX.vol * 100)}, bt: !!navigator.bluetooth};
+      mu: MUSIC.info, fx: {on: SFX.on, v: Math.round(SFX.vol * 100)}, bt: !!navigator.bluetooth, mode: state.mode, tgt: state.tgt, solo: state.cast.solo, circ: circSnap()};
   });
   LINK.start(m => {
     SFX.unlock();
@@ -1066,6 +1151,8 @@ const CARDIO = (() => {
       case 'home': goHome(); break;
       case 'ride': if(state.ride && m.on !== true){ stopRide(); log('Remote: ride stopped'); } else if(!state.ride && m.on !== false){ startRide(); log('Remote: ride started'); } break;
       case 'players': if(m.n === 1 || m.n === 2){ state.players = m.n; save(); } break;
+      case 'mode': setMode(m.m); break;
+      case 'tgts': state.tgt = m.on == null ? !state.tgt : !!m.on; save(); break;
       case 'rival': if(RIVAL[m.v]){ state.rival = m.v; save(); } break;
       case 'lvl': if((m.m === 'bike' || m.m === 'row') && (m.d === 1 || m.d === -1)) lvl(m.m, m.d); break;
       case 'view': if((m.m === 'bike' || m.m === 'row') && CAMS.includes(m.v)){ state.view[m.m] = m.v; save(); } break;
@@ -1095,8 +1182,12 @@ const CARDIO = (() => {
   const q = new URLSearchParams(location.search);
   if(q.get('players') === '1' || q.get('players') === '2') state.players = Number(q.get('players'));
   if(q.get('view') || q.get('cine')){ const v = q.get('view') || '', c = q.get('cine') || ''; state.view.bike = /b/.test(v) ? 'fp' : /b/.test(c) ? 'cine' : 'chase'; state.view.row = /r/.test(v) ? 'fp' : /r/.test(c) ? 'cine' : 'chase'; }
+  // ?mode=row opens a circuit; with demo, &lap= and &s= start the ride there with no countdown (for testing set pieces)
+  setMode(q.get('mode') || savedMode);
+  if(q.get('s') || q.get('lap')) state.circStart = {s: Number(q.get('s')) || 0, lap: Math.max(1, Number(q.get('lap')) || 1), noCount: true};
+  if(q.get('tgt') === '0') state.tgt = false;
   if(q.get('demo')){ state.demo = true; $('b-demo').setAttribute('aria-pressed', 'true'); startRide(Number(q.get('at')) || 0); }
-  return {state, log, RIDE, effortSpeed, rpmFor, sfx: SFX, music: MUSIC, link: LINK, castOf, cast: () => CAST, swapCast, wardrobe, kitStep, kitSurprise, pauseRide};
+  return {state, log, RIDE, effortSpeed, rpmFor, sfx: SFX, music: MUSIC, link: LINK, castOf, cast: () => CAST, swapCast, wardrobe, kitStep, kitSurprise, pauseRide, setMode, startRide, stopRide};
 })();
 </script>
 <script type="module">
@@ -1473,8 +1564,9 @@ function world(T){
      fan housing, the fan spins up with every stroke and a little stern wheel does the splashing. No brand on it anywhere. ---------- */
   const boat = new T.Group(); scene.add(boat);
   const alu = smoothM(0xc9d1dc, {metalness: 0.8, roughness: 0.3}), ergDark = smoothM(0x262a33, {roughness: 0.5}), ergBlk = smoothM(0x14161b, {roughness: 0.75}), ergOra = smoothM(0xff6b3d);
+  const rFloats = [];   // the circuits dress these for lava
   { const floatG = new T.CapsuleGeometry(0.2, 3.5, 6, 14), floatM = smoothM(0xf3efe6, {roughness: 0.35});
-    for(const s of [-1, 1]){ const f = new T.Mesh(floatG, floatM); f.rotation.x = Math.PI / 2; f.scale.set(1, 1, 0.75); f.position.set(s * 0.6, 0.1, 0.15); f.castShadow = true; boat.add(f); mesh(BOX, ergOra, boat, s * 0.6, 0.252, 0.15, 0.07, 0.012, 3.3); }
+    for(const s of [-1, 1]){ const f = new T.Mesh(floatG, floatM); f.rotation.x = Math.PI / 2; f.scale.set(1, 1, 0.75); f.position.set(s * 0.6, 0.1, 0.15); f.castShadow = true; boat.add(f); rFloats.push(f); mesh(BOX, ergOra, boat, s * 0.6, 0.252, 0.15, 0.07, 0.012, 3.3); }
     [-1.35, -0.62, 0.5, 1.5].forEach(z => mesh(BOX, alu, boat, 0, 0.27, z, 1.2, 0.045, 0.09)); }
   mesh(BOX, alu, boat, 0, 0.415, 0.42, 0.09, 0.07, 2.25); mesh(BOX, smoothM(0xeef2f6, {metalness: 0.9, roughness: 0.15}), boat, 0, 0.453, 0.42, 0.05, 0.006, 2.2);   // the rail the seat rolls on
   [0.5, 1.5].forEach(z => mesh(BOX, alu, boat, 0, 0.335, z, 0.07, 0.1, 0.07));
@@ -2734,6 +2826,42 @@ function world(T){
   function poseAll(kb, kr){ if(kb !== kBike){ kBike = kb; poseBike(ang, Math.min(1, S.bike.rpm / 90), kb); } if(kr !== kBoat){ kBoat = kr; poseBoat(phase, kr); } }
   let leadSide = 0, ang = 0, phase = 0.9, lastCatch = 0, last = performance.now(), slow = 0, quality = 2, tAll = 0;
 
+  /* ---------- circuits: a course file builds its own world from the pieces here, and draws while its tab is open ---------- */
+  const rowStep = dt => { const W = S.row, prev = phase; if(W.who === 'you' && W.catchAt && W.catchAt !== lastCatch){ lastCatch = W.catchAt; phase = 0; } else if(W.spm > 0) phase = (phase + W.spm / 60 * dt) % 1;
+    poseBoat(phase); fanW = lerp(fanW, W.who ? (4 + W.v * 1.7) * (phase < 0.38 ? 1.3 : 0.9) : 0, Math.min(1, dt * 3)); fan.rotation.x -= fanW * dt; sternWheel.rotation.x -= W.v / 0.3 * dt; pmDraw();
+    return {phase, caught: phase < prev, surge: phase < 0.38 ? Math.sin(phase / 0.38 * Math.PI) * 0.22 : 0}; };
+  // the bike: legs from the cadence; rev says a turn of the pedals just finished
+  const bikeStep = dt => { const B = S.bike, prev = ang; ang += B.rpm / 60 * Math.PI * 2 * dt; poseBike(ang, Math.min(1, B.rpm / 90)); return {ang, rev: Math.floor(ang / (Math.PI * 2)) !== Math.floor(prev / (Math.PI * 2))}; };
+  const kit = {T, R, S, CARDIO, scene, boat, floats: rFloats, sternWheel, poseBoat, rowStep, bike, poseBike, bikeStep, bOwn, RW, rOwn, dressTick, CHAT, sfx, banner, A, quad, sculpt, ball, tube, barrel, spike, dot, coat, shade, tint, eyePair, hide, fur, membrane, glowM, knee, dotTex, mesh, M, part, SPH, CYL, BOX, GS,
+    flash(v){ flashT = Math.max(flashT, v); }, get quality(){ return quality; }, get clock(){ return clock; }};
+  const CIRC = (() => {
+    const FILES = {row: 'cardio/ember-river.js', bike: 'cardio/prism-run.js'}, built = {}, failed = {}; let cur = null, loading = null;
+    const busy = $('loading');
+    function frame(dt, now){
+      const m = FILES[S.mode] ? S.mode : '';
+      if(cur && cur.mode !== m){ try{ cur.leave(); }catch(e){ CARDIO.log('Course leave error: ' + e.message); } cur = null; S.circ = null; }
+      if(!m){ busy.hidden = true; return false; }
+      if(!cur){
+        if(built[m]){ cur = built[m]; try{ cur.enter(); }catch(e){ CARDIO.log('Course enter error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } }
+        else {
+          if(failed[m]){ busy.hidden = true; return false; }
+          busy.hidden = false;
+          if(!loading){ const t0 = performance.now(); loading = import(new URL(FILES[m], location.href).href).then(mod => { const c = mod.default(kit); c.mode = m; built[m] = c; CARDIO.log('Course built in ' + Math.round(performance.now() - t0) + ' ms'); })
+            .catch(e => { failed[m] = 1; CARDIO.log('Course failed to load: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); note('The course could not load. Showing the Duo ride instead.'); }).finally(() => { loading = null; }); }
+          R.setScissorTest(false); R.setViewport(0, 0, cv.clientWidth, cv.clientHeight); R.setClearColor(0x0b1220); R.clear(); R.setScissorTest(true); return true;
+        }
+      }
+      busy.hidden = true;
+      // the page's own timers (speech lines say things a moment later) and the red flash keep running under a course
+      for(let i = timers.length - 1; i >= 0; i--) if(clock >= timers[i].at){ const f = timers[i].fn; timers.splice(i, 1); try{ f(); }catch(e){ CARDIO.log('Event error: ' + e.message); } }
+      flashT = Math.max(0, flashT - dt * 0.8); flash.style.opacity = (flashT * 0.8).toFixed(3);
+      try{ cur.frame(dt, now); }catch(e){ CARDIO.log('Course error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); }
+      return true;
+    }
+    return {frame, get cur(){ return cur; }};
+  })();
+  const note = t => { const el = document.getElementById('note'); if(el) el.textContent = t; };
+
   function frame(now){
     requestAnimationFrame(frame);
     const dt = clamp((now - last) / 1000, 0, 0.1); last = now; clock += dt; tAll += dt;
@@ -2744,6 +2872,8 @@ function world(T){
     // the wardrobe takes over the screen while it is open; the ride waits behind it
     if(S.ward){ CHAT.place(); if(!wardOn){ wardOn = true; ROOM.open(); sfx.wind(0); sfx.rain(0); } const w = cv.clientWidth, h = cv.clientHeight; if(cv.width !== Math.round(w * R.getPixelRatio()) || cv.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false); ROOM.frame(dt, w, h); return; }
     wardOn = false;
+    // a circuit tab takes over the picture the same way, with a world of its own
+    if(CIRC.frame(dt, now)) return;
 
     // where each lane is along the route
     for(const l of ['bike', 'row']) if(S[l].who) lanes[l].p += S[l].v * dt;
@@ -2868,7 +2998,7 @@ function world(T){
   }
   moodApply();
   requestAnimationFrame(frame);
-  CARDIO.world = api;
+  CARDIO.world = api; api.kit = kit; api.circ = CIRC;
   CARDIO.log('3D world running');
 }
 </script>
