@@ -4403,8 +4403,8 @@ function saveData(publish){
   LS.set('pw.cfg', cfg); LS.set('pw.logs', logs); LS.set('pw.music', Music.lib()); LS.set('pw.pls', Music.pls()); LS.set('pw.plan', plan); LS.set('pw.formlog', forms); LS.set('pw.fst', fst);
   if(publish && ROLE === 'screen'){ dataT = Date.now(); LS.set('pw.dataT', dataT); pubData(); }
 }
-// For the coach board: the last ten sessions by name and category, so the board needs no copy of the session list.
-const histOut = () => logs.slice(0, 10).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null; return {at: l.at, ti: S ? S.title : str(l.ti), tg: S ? S.tag : str(l.tg), min: l.min || 0, full: l.full ? 1 : 0, ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : undefined, pc: typeof l.pc === 'number' ? l.pc : undefined}; });
+// For the coach board: every session kept (up to 60) by name, category and kind, so the board needs no copy of the session list.
+const histOut = () => logs.slice(0, 60).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null; return {at: l.at, ty: l.type === 's' || l.type === 'c' ? l.type : 'w', ti: S ? S.title : str(l.ti), tg: S ? S.tag : str(l.tg), min: l.min || 0, full: l.full ? 1 : 0, ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : undefined, pc: typeof l.pc === 'number' ? l.pc : undefined}; });
 const pubData = () => Link.pub('data', {t: dataT, cv: 2, cw: cws, mn: MENU.map(k => [k, SESS[k].title, SESS[k].type === 's' ? 's' : 'w']), cfg, logs: logs.slice(0, 40), hist: histOut(), stk: stkSave(), music: Music.lib(), pls: Music.pls(), plan, forms: forms.slice(0, 60), fst}, true);
 // The big screen sends its saved settings and history every time it connects. One that has none of its own waits first, so whatever the room
 // already holds reaches it before it speaks, and then speaks with the lowest stamp there is, so real data always wins over its blank slate.

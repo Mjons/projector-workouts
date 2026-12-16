@@ -55,6 +55,16 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .hist ol{list-style:none;margin:0;padding:0;display:grid;gap:3px}
 .hist li{display:grid;grid-template-columns:5.6em 1fr;gap:8px} .hist li b{color:var(--text);font-weight:600} .hist li i{font-style:normal;color:var(--amber)} .hist li i.ok{color:var(--ok)}
 #mv-big{margin:6px 0;text-align:center;font:800 3.6rem/1 var(--display);font-variant-numeric:tabular-nums;color:var(--text)}
+.hist .row2{display:flex;gap:6px;flex-wrap:wrap}
+.d60{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:4px}
+.d60 b{font:700 .66rem var(--display);letter-spacing:.1em;text-align:center;color:var(--muted)}
+.d60 .dd{min-height:0;height:36px;padding:2px 0 0;border-radius:8px;display:grid;grid-template-rows:auto 1fr;justify-items:center;font:600 .72rem var(--body);letter-spacing:0;text-transform:none;background:var(--ink);color:var(--muted)}
+.d60 .dd:disabled{opacity:1;cursor:default} .d60 .dd.old{opacity:.3} .d60 .dd.td{border-color:var(--amber)} .d60 .dd.on{background:var(--raise);border-color:var(--text);color:var(--text)}
+.d60 .dd.m1 span{color:var(--text)}
+.d60 .dd u{display:flex;gap:2px;align-items:center;text-decoration:none}
+.d60 i{display:block;width:7px;height:7px;border-radius:50%;background:var(--ember)} .d60 i.t-s{background:var(--ok)} .d60 i.t-c{background:var(--ice)} .d60 i.no{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ember)} .d60 i.t-s.no{box-shadow:inset 0 0 0 1.5px var(--ok)}
+.lg{display:flex;gap:10px;flex-wrap:wrap;font-size:.74rem} .lg i{display:inline-block;margin-right:4px;vertical-align:middle}
+.hist .sum{color:var(--text)}
 .hist .more{min-height:30px;padding:0 10px;justify-self:start;font-size:.78rem;border-radius:9px}
 .acts{display:flex;gap:8px;margin-top:4px} .acts .pri{flex:1}
 .cl .rm,.cl .rn{display:none} body.edit .cl .rm,body.edit .cl .rn{display:inline-block} body.edit .acts .pri{display:none}
@@ -275,8 +285,19 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   })();
   // the last ten sessions, as the client's big screen names them
   const s40 = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
-  const cleanHist = a => Array.isArray(a) ? a.filter(h => h && typeof h.at === 'number').slice(0, 10).map(h => ({at: h.at, ti: s40(h.ti, 40), tg: s40(h.tg, 24), min: Math.max(0, Math.round(Number(h.min) || 0)), full: !!h.full,
+  const cleanHist = (a, n) => Array.isArray(a) ? a.filter(h => h && typeof h.at === 'number').slice(0, n || 60).map(h => ({at: h.at, ty: h.ty === 's' || h.ty === 'c' ? h.ty : h.ty === 'w' ? 'w' : /stretch/i.test(h.tg || '') ? 's' : 'w', ti: s40(h.ti, 40), tg: s40(h.tg, 24), min: Math.max(0, Math.round(Number(h.min) || 0)), full: !!h.full,
     ok: h.ok === 1 ? 1 : h.ok === 0 ? 0 : null, pc: typeof h.pc === 'number' && h.pc >= 0 && h.pc <= 100 ? Math.round(h.pc) : null})) : null;
+  /* The board keeps its own copy of each client's sessions, so the history grows past the 60 their screen keeps while the board is in use. */
+  const HMAX = 240;
+  let HS = (() => { const o = LS.get('pw.coachHist', {}), r = {}; if(o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(k => { const h = cleanHist(o[k], HMAX); if(h && h.length) r[k] = h; }); return r; })();
+  const saveHS = () => { const r = {}; clients.forEach(c => { if(HS[c.room]) r[c.room] = HS[c.room]; }); HS = r; LS.set('pw.coachHist', HS); };
+  function keepHist(room, h){
+    if(!h || !h.length) return;
+    const by = new Map(); (HS[room] || []).forEach(x => by.set(x.at, x)); h.forEach(x => by.set(x.at, x));   // what just came in wins
+    const m = Array.from(by.values()).sort((a, b) => b.at - a.at).slice(0, HMAX);
+    if(JSON.stringify(m) === JSON.stringify(HS[room] || [])) return;
+    HS[room] = m; saveHS();
+  }
   function onMsg(topic, payload, pkt){
     if(topic.startsWith('pwc1/')){ onJoin(topic, String(payload || '')); return; }
     const mm = MT.exec(topic); if(mm){ if(clients.some(c => c.room === mm[1])) onMeal(mm[1], mm[2], mm[3] === 'm' || mm[3] === 'ok' ? mm[3] : 'c', Number(mm[4]), String(payload || '')); return; }
@@ -284,7 +305,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     let m; try{ m = JSON.parse(String(payload)); }catch(e){ return; } if(!m || typeof m !== 'object') return;
     const x = L(m0[1]), now = Date.now(), fresh = !(pkt && pkt.retain);
     if(m0[2] === 'data'){ if(!x.data || (typeof m.t === 'number' && m.t >= (x.data.t || 0))) x.data = {t: m.t || 0, p1: m.cfg && m.cfg.p1, p2: m.cfg && m.cfg.p2, pl: m.cfg && m.cfg.pl, look: m.cfg && m.cfg.look, logs: Array.isArray(m.logs) ? m.logs.slice(0, 40) : [], hist: cleanHist(m.hist), plan: m.plan && typeof m.plan === 'object' && !Array.isArray(m.plan) ? m.plan : null,
-      mn: Array.isArray(m.mn) ? m.mn.filter(x => Array.isArray(x) && typeof x[0] === 'string' && /^[A-Za-z0-9]{1,8}$/.test(x[0]) && typeof x[1] === 'string').slice(0, 80).map(x => [x[0], x[1].slice(0, 40), x[2] === 's' ? 's' : 'w']) : null, stk: m.stk && typeof m.stk === 'object' ? Streak.clean(m.stk) : null, fd: null}; return; }
+      mn: Array.isArray(m.mn) ? m.mn.filter(x => Array.isArray(x) && typeof x[0] === 'string' && /^[A-Za-z0-9]{1,8}$/.test(x[0]) && typeof x[1] === 'string').slice(0, 80).map(x => [x[0], x[1].slice(0, 40), x[2] === 's' ? 's' : 'w']) : null, stk: m.stk && typeof m.stk === 'object' ? Streak.clean(m.stk) : null, fd: null}; if(clients.some(c => c.room === m0[1])) keepHist(m0[1], cleanHist(m.hist)); return; }
     if(m0[2] === 'cardio/state'){ if(fresh){ x.cd = m; x.cdAt = now; } return; }
     if(m.cardio){ if(fresh){ x.here = now; x.cdAt = Math.max(x.cdAt, now - 1); } return; }   // the big screen is in cardio
     if(m.gone){ if(fresh || !x.stAt){ x.st = null; x.stAt = 0; } return; }
@@ -361,7 +382,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   }
   // taken off the board: each of their phones that joined by invite is told, and lets go of this coach
   function tellOff(c){ if(!prof) return; (c.ph || []).forEach(async p => { try{ pubAll('pwc1/' + prof.id + '/out/' + p.r, await lockFor(p.k, {v: 1, t: 'off', at: Date.now()}), true); }catch(e){} }); }
-  function drop1(room){ clients = clients.filter(k => k.room !== room); save(); if(calling === room) end(); if(cards[room]){ cards[room].remove(); delete cards[room]; } paint(); }
+  function drop1(room){ clients = clients.filter(k => k.room !== room); save(); delete HS[room]; saveHS(); if(calling === room) end(); if(cards[room]){ cards[room].remove(); delete cards[room]; } paint(); }
   function paintJoins(){
     const jb = $('joins'), list = Array.from(joins.values()).sort((a, b) => a.at - b.at), sig = list.map(j => j.nid).join(',');
     jb.hidden = !list.length; if(jb.dataset.sig === sig) return; jb.dataset.sig = sig;
@@ -457,15 +478,47 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   // recent sessions on a card: three, or ten once More is tapped
   const wide = new Set();
   function histHtml(room, d, now){
-    const h = (d && d.hist) || [], st = d && d.stk ? Streak.now(d.stk, d.logs, d.plan, now) : null; if(!h.length && !st) return '';
+    const h = HS[room] && HS[room].length ? HS[room] : (d && d.hist) || [], st = d && d.stk ? Streak.now(d.stk, d.logs, d.plan, now) : null; if(!h.length && !st) return '';
     const top = st ? '<div class="stk">' + (st.n ? '🔥 ' : '') + esc(st.n || st.best ? Streak.say(st) : 'No streak yet') + (st.best > st.n ? ' · best ' + st.best : '') + '</div>' : '';
     if(!h.length) return top;
     const m0 = new Date(now); m0.setHours(0, 0, 0, 0); m0.setDate(m0.getDate() - (m0.getDay() + 6) % 7);   // this week starts on Monday, as in their app
-    const wk = (d.logs && d.logs.length ? d.logs : h).filter(k => k.at >= m0.getTime()).length, n = wide.has(room) ? 10 : 3;
+    const wk = (d && d.logs && d.logs.length ? d.logs : h).filter(k => k.at >= m0.getTime()).length, n = wide.has(room) ? 10 : 3;
     const day = t => { const a = ago(t); return a.charAt(0).toUpperCase() + a.slice(1); };
-    const rows = h.slice(0, n).map(k => '<li><span>' + esc(day(k.at)) + '</span><span><b>' + esc(k.ti || 'Session') + '</b>' + (k.tg && k.tg !== k.ti ? ' · ' + esc(k.tg) : '') + (k.min ? ' · ' + k.min + ' min' : '') + (k.ok === 1 ? ' · <i class="ok">✓ finished</i>' : k.ok === 0 ? ' · <i>' + (k.full ? 'skipped a lot' : 'ended early') + (k.pc != null ? ' (' + k.pc + '%)' : '') + '</i>' : k.full ? '' : ' · <i>cut short</i>') + '</span></li>').join('');
-    return top + '<div>Recent · ' + wk + ' this week</div><ol>' + rows + '</ol>' + (h.length > 3 ? '<button class="more" data-room="' + esc(room) + '">' + (wide.has(room) ? 'Show less' : 'Show ' + h.length) + '</button>' : '');
+    const row = (k, lab) => '<li><span>' + esc(lab) + '</span><span><b>' + esc(k.ti || 'Session') + '</b>' + (k.tg && k.tg !== k.ti ? ' · ' + esc(k.tg) : '') + (k.min ? ' · ' + k.min + ' min' : '') + (k.ok === 1 ? ' · <i class="ok">✓ finished</i>' : k.ok === 0 ? ' · <i>' + (k.full ? 'skipped a lot' : 'ended early') + (k.pc != null ? ' (' + k.pc + '%)' : '') + '</i>' : k.full ? '' : ' · <i>cut short</i>') + '</span></li>';
+    const rows = h.slice(0, n).map(k => row(k, day(k.at))).join('');
+    // the last 30 days in one line
+    const m30 = h.filter(k => now - k.at < 30 * DAY), cnt = t => m30.filter(k => k.ty === t).length, pl = (x, a, b) => x + ' ' + (x === 1 ? a : b);
+    const parts = [pl(cnt('w'), 'workout', 'workouts'), cnt('s') ? pl(cnt('s'), 'stretch', 'stretches') : '', cnt('c') ? pl(cnt('c'), 'ride', 'rides') : '',
+      m30.some(k => k.ok === 1) ? m30.filter(k => k.ok === 1).length + ' finished' : '', m30.some(k => k.ok === 0) ? m30.filter(k => k.ok === 0).length + ' ended early' : ''].filter(Boolean);
+    const sum = '<div class="sum">Last 30 days: ' + parts.join(' · ') + '</div>';
+    const btns = '<div class="row2">' + (h.length > 3 ? '<button class="more" data-room="' + esc(room) + '">' + (wide.has(room) ? 'Show less' : 'Show ' + Math.min(10, h.length)) + '</button>' : '')
+      + '<button class="more d60b" data-room="' + esc(room) + '">' + (open60.has(room) ? 'Hide 60 days' : '60 days') + '</button></div>';
+    return top + sum + '<div>Recent · ' + wk + ' this week</div><ol>' + rows + '</ol>' + btns + (open60.has(room) ? cal60(room, h, now, row) : '');
   }
+  // two months on a calendar, Monday first: a dot per session (filled when finished properly, a ring when not), tap a day for its sessions
+  const open60 = new Set(), sel60 = {}, MO3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function cal60(room, h, now, row){
+    const t0 = new Date(now); t0.setHours(0, 0, 0, 0); const first = new Date(t0); first.setDate(t0.getDate() - 59);
+    const s = new Date(first); s.setDate(s.getDate() - (s.getDay() + 6) % 7);
+    const per = {}; h.forEach(k => { const key = dkey(new Date(k.at)); (per[key] = per[key] || []).push(k); });
+    const today = dkey(t0), sel = sel60[room] || '';
+    let g = '<div class="d60">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => '<b>' + x + '</b>').join('');
+    for(const d = new Date(s); d <= t0; d.setDate(d.getDate() + 1)){
+      const k = dkey(d), L = per[k] || [], old = d < first;
+      const dots = L.slice(0, 3).map(x => '<i class="t-' + x.ty + (x.ty !== 'c' && (x.ok === 0 || (x.ok == null && !x.full)) ? ' no' : '') + '"></i>').join('');
+      g += '<button class="dd' + (old ? ' old' : '') + (k === today ? ' td' : '') + (k === sel ? ' on' : '') + (d.getDate() === 1 ? ' m1' : '') + '" data-room="' + esc(room) + '" data-k="' + k + '"' + (L.length ? '' : ' disabled')
+        + ' aria-label="' + d.getDate() + ' ' + MO3[d.getMonth()] + ': ' + (L.length ? L.length + (L.length === 1 ? ' session' : ' sessions') : 'nothing') + '"><span>' + (d.getDate() === 1 ? MO3[d.getMonth()] : d.getDate()) + '</span><u>' + dots + '</u></button>';
+    }
+    g += '</div><div class="lg"><span><i class="t-w" style="width:7px;height:7px;border-radius:50%;background:var(--ember)"></i>workout</span><span><i style="width:7px;height:7px;border-radius:50%;background:var(--ok)"></i>stretch</span><span><i style="width:7px;height:7px;border-radius:50%;background:var(--ice)"></i>ride</span><span><i style="width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--muted)"></i>ended early</span></div>';
+    if(sel && per[sel]){ const p = sel.split('-').map(Number), dt = new Date(p[0], p[1] - 1, p[2]);
+      g += '<div>' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()] + ' ' + dt.getDate() + ' ' + MO3[dt.getMonth()] + '</div><ol>'
+        + per[sel].slice().reverse().map(k => { const t = new Date(k.at); return row(k, String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0')); }).join('') + '</ol>'; }
+    return g;
+  }
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('.hist .d60b, .hist .dd'); if(!t) return; e.stopImmediatePropagation(); const r = t.dataset.room;
+    if(t.classList.contains('d60b')){ if(open60.has(r)) open60.delete(r); else open60.add(r); }
+    else sel60[r] = sel60[r] === t.dataset.k ? '' : t.dataset.k;
+    paint(); }, true);
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.hist .more'); if(!b) return; const r = b.dataset.room; if(wide.has(r)) wide.delete(r); else wide.add(r); paint(); });
   const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[ch]);
 
