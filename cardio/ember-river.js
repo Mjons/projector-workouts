@@ -3,6 +3,7 @@
    a T-rex on a black-sand coast, a basin of geysers, and the flight back to the lake. The volcano builds over four laps:
    quiet, rumbling, eruption, aftermath. Built from the cardio page's own pieces (the kit) and the shared circuit code. */
 import {EFFORT, clamp, lerp, smooth, monotone, linear, makeTrack, trackField, particles, makeLaps, miniMap, chaseCam, fmt, director} from './circuit.js';
+import {skyVisitors} from './sky-visitors.js';
 
 export default function emberRiver(kit){
   const {T, R, S, CARDIO, sculpt, ball, tube, barrel, spike, dot, coat, shade, tint, eyePair, hide: sharedHide, membrane: sharedWing, glowM, quad, sfx} = kit;
@@ -1637,6 +1638,8 @@ export default function emberRiver(kit){
   const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), tanAt = (w, out) => flyPath.getTangentAt(clamp(w, 0, 1), out);
   const sV = new T.Vector3(), sW = new T.Vector3(), sX = new T.Vector3(), sY = new T.Vector3(), UPV = new T.Vector3(0, 1, 0);
   const homeYaw = track.yawOf(HOME.tx, HOME.tz);
+  const visitors = skyVisitors({T,ball,tube,spike,sculpt,shade,apex:APEX});
+  scene.add(visitors.root);
   const DROPCAM = (() => { const c = [-1, 1].map(sd => ({x: HOME.x - HOME.tz * sd * 18 + HOME.tx * 12, z: HOME.z + HOME.tx * sd * 18 + HOME.tz * 12})); return lakeQ(c[0].x, c[0].z) < lakeQ(c[1].x, c[1].z) ? c[0] : c[1]; })();   // on the water, on the lake's side of the landing
   function launch(){
     if(sky.on) return;
@@ -1885,6 +1888,9 @@ export default function emberRiver(kit){
     boat.position.set(p.x, p.y + bob, p.z); boat.rotation.order = 'YXZ'; boat.rotation.set(-pitch, track.yawOf(p.tx, p.tz), roll);
     if(s >= VENT - 0.5 && s < L && !sky.on) launch();   // a jump straight into the ride still gets the whole of it
     if(sky.on) skyStep(paused ? 0 : dt, s, t);
+    const flight = inLift && sky.on ? carryW(clamp((sky.u-RIDE.grab)/(RIDE.rel-RIDE.grab),0,1)) : 0;
+    visitors.update(ph,flight,sky.u*RIDE.dur);
+    const sighting = smooth(0.14,0.27,flight)*(1-smooth(0.79,0.9,flight));
     glowLine.visible = LAVA(s) > 0.3 && !inLift; glowLine.material.opacity = 0.6 + 0.3 * Math.sin(t * 4);
     // the geyser's column
     // the column: it climbs under the boat and holds it at the top, then falls away once the giant has you
@@ -1936,7 +1942,9 @@ export default function emberRiver(kit){
       else if(u < RIDE.grab + 0.05){ P3v.set(ventP.x + sx * 19 + F.tx * 7, APEX - 1, ventP.z + sz * 19 + F.tz * 7); P4v.set(bp.x - F.tx * 3, bp.y + 4.5, bp.z - F.tz * 3); fv = 60; }
       else if(u < RIDE.rel){ const w = carryW((u - RIDE.grab) / (RIDE.rel - RIDE.grab)), kS = smooth(0.5, 0.6, w) * (1 - smooth(0.78, 0.88, w));
         P3v.set(bp.x - F.tx * 26 + sx * 6, bp.y + 11, bp.z - F.tz * 26 + sz * 6).lerp(P5v.set(bp.x - sx * 46 - F.tx * 12, bp.y + 7, bp.z - sz * 46 - F.tz * 12), kS);
-        P4v.set(bp.x + F.tx * 16, bp.y - 5, bp.z + F.tz * 16).lerp(P5v.set(bp.x + F.tx * 4, bp.y + 1.5, bp.z + F.tz * 4), kS); fv = lerp(64, 56, kS); }
+        P4v.set(bp.x + F.tx * 16, bp.y - 5, bp.z + F.tz * 16).lerp(P5v.set(bp.x + F.tx * 4, bp.y + 1.5, bp.z + F.tz * 4), kS);
+        P4v.lerp(visitors.root.position,0.32*sighting);
+        fv = lerp(64, 56, kS); }
       else { P3v.set(DROPCAM.x, HOME.y + 1.4, DROPCAM.z); P4v.set(bp.x, bp.y + 1, bp.z); fv = 58; }
       take = {pos: P3v, look: P4v, fov: fv, k: kSky}; }
     const kFall = !fp ? smooth(650, 662, s) * (1 - smooth(688, 694, s)) : 0;
@@ -1958,7 +1966,11 @@ export default function emberRiver(kit){
       base = cineDir.step({clock: t, dt, s, v, at: track.side, ahead: track.ahead, scale: 1.3, sprint: SECTORS[laps.secOf(s)].effort === 'Sprint', narrow: inTube || under || track.at(s, halfQ).half < 7,
         spots, orbit: t - lapAt < 5 && s < 300, chaser: t - chaserT < 0.4 ? chaserAt : null}); cut = base.cut; }
     const be = kit.boatEye, eye = fp && be ? (boat.updateMatrixWorld(), boat.localToWorld(P5v.set(0, be.y, lerp(0.05, be.z, 0.7) + 0.06))) : null;   // the rower's eyes, as in the duo ride
-    cc.update(dt, {x: boat.position.x, y: boat.position.y, z: boat.position.z, tx: F.tx, tz: F.tz, fp, eye, back: under ? 7 : inTube ? 7.5 : chaseBack, high: under ? 1.9 : inTube ? 2.6 : 3.4, lookY: under ? 2.2 : 0, fov: fp ? 74 + clamp((v - 5) / 13, 0, 1) * 14 : inLift ? 60 : 55 + clamp(v - 6, 0, 8), take, base, snap: cut, minY: kSky > 0.001 ? null : boat.position.y + 0.8});
+    // A small glance into the banking turn, independent of the boat's heading.
+    const glance = fp ? 0.53*smooth(0.36,0.52,flight)*(1-smooth(0.72,0.88,flight)) : 0;
+    const tx = F.tx*Math.cos(glance)-F.tz*Math.sin(glance);
+    const tz = F.tz*Math.cos(glance)+F.tx*Math.sin(glance);
+    cc.update(dt, {x: boat.position.x, y: boat.position.y, z: boat.position.z, tx, tz, fp, eye, back: under ? 7 : inTube ? 7.5 : chaseBack, high: under ? 1.9 : inTube ? 2.6 : 3.4, lookY: under ? 2.2 : 2.05*sighting, fov: fp ? 74 + clamp((v - 5) / 13, 0, 1) * 14 : inLift ? 60 : 55 + clamp(v - 6, 0, 8), take, base, snap: cut, minY: kSky > 0.001 ? null : boat.position.y + 0.8});
     // keep the chase camera out of the tunnel's roof and the ground
     if(!fp && !take){ const gy = groundAt(cam.position.x, cam.position.z) + 1.2; if(cam.position.y < gy && !inTube) cam.position.y = gy; }
     skyDome.position.copy(cam.position);
