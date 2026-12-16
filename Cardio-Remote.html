@@ -174,6 +174,12 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
       </section>
 
       <section>
+        <h2>Big screen info</h2>
+        <div class="row cams"><button data-ui="full">Full</button><button data-ui="min">Minimal</button><button data-ui="off">Off</button></div>
+        <p class="hint" style="margin:6px 0 0">Off clears the picture while you ride. A tap on the big screen brings it back for a few seconds.</p>
+      </section>
+
+      <section>
         <h2>Music</h2>
         <p id="mu-line">Nothing playing</p>
         <div class="row" style="margin-bottom:8px"><button data-mu="prev">Prev</button><button data-mu="toggle" id="mu-play" style="background:var(--amber);color:var(--ink);border-color:transparent">Play</button><button data-mu="next">Next</button></div>
@@ -296,6 +302,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
     for(const m of ['bike', 'row']){ setT($('lv-' + m), s.level[m] + ' W'); const i = s.lv.indexOf(s.level[m]);
       document.querySelector('[data-lvl="' + m + '"][data-d="-1"]').disabled = i <= 0; document.querySelector('[data-lvl="' + m + '"][data-d="1"]').disabled = i >= s.lv.length - 1;
       document.querySelectorAll('[data-view="' + m + '"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === s.view[m]))); }
+    document.querySelectorAll('[data-ui]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ui === (s.ui || 'full'))));
     // music and sound
     const mu = s.mu || {};
     setT($('mu-line'), mu.e || (mu.t ? (mu.p ? 'Playing: ' : 'Paused: ') + mu.t : 'Nothing playing')); $('mu-line').dataset.bad = mu.e ? '1' : '0';
@@ -354,6 +361,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
   $('p1').addEventListener('click', () => send('players', {n: 1})); $('p2').addEventListener('click', () => send('players', {n: 2}));
   document.querySelectorAll('[data-lvl]').forEach(b => b.addEventListener('click', () => send('lvl', {m: b.dataset.lvl, d: Number(b.dataset.d)})));
   document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => send('view', {m: b.dataset.view, v: b.dataset.v})));
+  document.querySelectorAll('[data-ui]').forEach(b => b.addEventListener('click', () => send('ui', {v: b.dataset.ui})));
   document.querySelectorAll('[data-mu]').forEach(b => b.addEventListener('click', () => send('mu', b.dataset.d ? {a: b.dataset.mu, d: Number(b.dataset.d)} : {a: b.dataset.mu})));
   $('fx-on').addEventListener('click', () => send('fx', {a: 'on'}));
   document.querySelectorAll('[data-fx="vol"]').forEach(b => b.addEventListener('click', () => send('fx', {a: 'vol', d: Number(b.dataset.d)})));

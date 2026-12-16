@@ -26,6 +26,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hud.quiet .ctl{opacity:0;pointer-events:none}
 .tap{grid-row:3;grid-column:1;align-self:end;justify-self:center;opacity:0;transition:opacity .45s;font:600 .8rem var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--text);text-shadow:0 1px 6px #000}
 .hud.quiet .tap{opacity:.5}
+/* screen info, set from the remote: minimal keeps one number per rider and the segment on one line; off clears the picture while you ride */
+body.ui-min .tap,body.ui-off .tap{display:none}
+body.ui-min .card h2,body.ui-min .card .side,body.ui-min .seg span,body.ui-min #mmap,body.ui-min .lapc h2{display:none}
+body.ui-min .card{padding:calc(var(--u)*.5) calc(var(--u)*1.3);border-radius:calc(var(--u)*1.4)}
+body.ui-min .big{font-size:clamp(1.3rem,calc(var(--u)*5.4),3rem)}
+body.ui-min .card:has(.tgt[data-p="on"]:not([hidden])) .big{color:var(--ok)} body.ui-min .card:has(.tgt[data-p="low"]:not([hidden])) .big,body.ui-min .card:has(.tgt[data-p="high"]:not([hidden])) .big{color:var(--amber)}
+body.ui-min .seg{padding:calc(var(--u)*.45) calc(var(--u)*1.6)} body.ui-min .seg b{font-size:clamp(1rem,calc(var(--u)*3.6),2rem)}
+body.ui-off.hq .top,body.ui-off.hq .say,body.ui-off.hq #gauge,body.ui-off.hq .gauge-l{visibility:hidden!important}
 /* everything that reports sits along the top edge, over the sky, so nothing covers the riders or what is chasing them */
 .top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:1.2vw;align-items:start}
 .col{display:grid;gap:calc(var(--u)*.9);justify-items:start;min-width:0}
@@ -215,6 +223,7 @@ body.circ-row .lane-bike,body.circ-bike .lane-row{display:none!important}   /* a
       <button id="rw-lvl" class="lane-row"></button>
       <button id="b-vbike" class="lane-bike"></button>
       <button id="b-vrow" class="lane-row"></button>
+      <button id="b-ui"></button>
       <button id="b-demo" aria-pressed="false">Demo data</button>
       <button id="b-log" aria-pressed="false">Log</button>
     </div>
@@ -557,7 +566,7 @@ const CARDIO = (() => {
     bike: {on: false, rpm: 0, watts: null, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Bike'},
     row: {on: false, live: {rowing: false, spm: 0, speed: 0, pace: 0, at: -1e9}, spm: 0, speed: 0, pace: 0, watts: 0, dist: 0, strokeState: 0, catchAt: 0, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Rower'},
     demo: false, ride: null, seg: null, result: null,
-    players: 1, rival: 'even', level: {bike: 150, row: 150}, view: {bike: 'chase', row: 'chase'},
+    players: 1, rival: 'even', level: {bike: 150, row: 150}, view: {bike: 'chase', row: 'chase'}, ui: 'full',
     // mode: 'duo' (bike and rower side by side) or a one-player circuit ('row': Ember River). circ: the circuit's lap and sector, filled by the course. tgt: show effort targets on a circuit
     mode: 'duo', circ: null, tgt: true
   };
@@ -940,7 +949,11 @@ const CARDIO = (() => {
     const rideWord = state.mode === 'duo' ? ' test ride' : ' ride';
     setT($('b-ride'), (state.ride ? 'Stop' : 'Start') + rideWord); $('b-pause').hidden = !state.ride; setT($('b-pause'), state.ride && state.ride.pAt ? 'Resume' : 'Pause');
     setT($('b-tgts'), state.tgt ? 'Targets on' : 'Just ride'); $('b-tgts').setAttribute('aria-pressed', String(state.tgt));
-    hud.classList.toggle('quiet', !!state.ride && !state.ride.pAt && !state.ward && now - touchedAt > 7000 && $('snd').hidden && $('log').hidden && $('rmt').hidden);
+    const quiet = !!state.ride && !state.ride.pAt && !state.ward && now - touchedAt > 7000 && $('snd').hidden && $('log').hidden && $('rmt').hidden;
+    hud.classList.toggle('quiet', quiet); document.body.classList.toggle('hq', quiet);
+    for(const u of UIS) document.body.classList.toggle('ui-' + u, state.ui === u);
+    state.noTags = state.ui === 'min' || (state.ui === 'off' && quiet);   /* the floating names go too */
+    setT($('b-ui'), 'Screen info: ' + UIN[state.ui]); $('b-ui').setAttribute('aria-pressed', String(state.ui !== 'full'));
   }
   /* a circuit: the sector and its effort in the middle, the lap card on the left (the course draws the map) */
   function paintCirc(res){
@@ -975,12 +988,14 @@ const CARDIO = (() => {
   $('b-ride').addEventListener('click', () => { if(state.ride) stopRide(); else startRide(); });
   // settings stay put between visits
   let savedMode = 'duo';
+  const UIS = ['full', 'min', 'off'], UIN = {full: 'full', min: 'minimal', off: 'off while riding'};
   const CAMS = ['chase', 'fp', 'cine'], CAMN = {chase: 'chase', fp: '1st person', cine: 'cinematic'}, nextCam = c => CAMS[(CAMS.indexOf(c) + 1) % CAMS.length];
-  const save = () => { try{ localStorage.setItem('cardio-test', JSON.stringify({players: state.players, rival: state.rival, level: state.level, view: state.view, cast: state.cast, mode: state.mode, tgt: state.tgt})); }catch(e){} };
-  try{ const v = JSON.parse(localStorage.getItem('cardio-test') || 'null'); if(v){ if(v.mode === 'row' || v.mode === 'bike') savedMode = v.mode; if(v.tgt === false) state.tgt = false; if(v.players === 1 || v.players === 2) state.players = v.players; if(RIVAL[v.rival]) state.rival = v.rival; if(v.level){ for(const k of ['bike', 'row']) if(LEVELS.includes(v.level[k])) state.level[k] = v.level[k]; } if(v.view){ for(const k of ['bike', 'row']) if(CAMS.includes(v.view[k])) state.view[k] = v.view[k]; } if(v.cast){ for(const k of ['bike', 'solo']) if(v.cast[k] === 0 || v.cast[k] === 1) state.cast[k] = v.cast[k]; } } }catch(e){}
+  const save = () => { try{ localStorage.setItem('cardio-test', JSON.stringify({players: state.players, rival: state.rival, level: state.level, view: state.view, cast: state.cast, mode: state.mode, tgt: state.tgt, ui: state.ui})); }catch(e){} };
+  try{ const v = JSON.parse(localStorage.getItem('cardio-test') || 'null'); if(v){ if(UIS.includes(v.ui)) state.ui = v.ui; if(v.mode === 'row' || v.mode === 'bike') savedMode = v.mode; if(v.tgt === false) state.tgt = false; if(v.players === 1 || v.players === 2) state.players = v.players; if(RIVAL[v.rival]) state.rival = v.rival; if(v.level){ for(const k of ['bike', 'row']) if(LEVELS.includes(v.level[k])) state.level[k] = v.level[k]; } if(v.view){ for(const k of ['bike', 'row']) if(CAMS.includes(v.view[k])) state.view[k] = v.view[k]; } if(v.cast){ for(const k of ['bike', 'solo']) if(v.cast[k] === 0 || v.cast[k] === 1) state.cast[k] = v.cast[k]; } } }catch(e){}
   const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   $('b-players').addEventListener('click', () => { state.players = state.players === 1 ? 2 : 1; save(); log('Players: ' + state.players); });
   $('b-cast').addEventListener('click', swapCast);
+  $('b-ui').addEventListener('click', () => { state.ui = cycle(UIS, state.ui); save(); log('Screen info: ' + UIN[state.ui]); });
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
   $('b-tgts').addEventListener('click', () => { state.tgt = !state.tgt; save(); log('Targets ' + (state.tgt ? 'on' : 'off')); });
   $('b-pause').addEventListener('click', () => pauseRide(!state.ride.pAt));
@@ -1151,7 +1166,7 @@ const CARDIO = (() => {
     const ev = $('evt'), showEv = ev.classList.contains('show');
     const bt = s && B.who ? bikeTarget(s) : null, rt = s && R.who ? s.spm : null;
     return {ward: !!state.ward, paused: !!(state.ride && state.ride.pAt), kits: CAST.map(c => c.k.slice()), who: CAST.map(c => c.n), ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
-      players: state.players, rival: state.rival, cast: castLine(), seats: seatsNow(), names: [castOf('bike') >= 0 ? CAST[castOf('bike')].n : '', castOf('row') >= 0 ? CAST[castOf('row')].n : ''], rivals: Object.keys(RIVAL), lv: LEVELS, level: state.level, view: state.view, demo: !!state.demo,
+      players: state.players, rival: state.rival, cast: castLine(), seats: seatsNow(), names: [castOf('bike') >= 0 ? CAST[castOf('bike')].n : '', castOf('row') >= 0 ? CAST[castOf('row')].n : ''], rivals: Object.keys(RIVAL), lv: LEVELS, level: state.level, view: state.view, ui: state.ui, demo: !!state.demo,
       gap: $('gap').textContent, threat: txt('threat'), hot: $('threat').dataset.hot === '1', evt: showEv ? [ev.children[0].textContent, ev.children[1].textContent] : null,
       b: {who: B.who, on: !!B.on, st: $('bk-st').textContent, c: Math.round(B.rpm), k: Math.round(B.kmh), w: Math.round(B.w), tg: bt, p: verdict(B.rpm, bt, 4)},
       r: {who: R.who, on: !!R.on, st: $('rw-st').textContent, c: Math.round(R.spm), k: Math.round(R.kmh), w: Math.round(R.w), pace: R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '', tg: rt, p: verdict(R.spm, rt, 2)},
@@ -1168,6 +1183,7 @@ const CARDIO = (() => {
       case 'tgts': state.tgt = m.on == null ? !state.tgt : !!m.on; save(); break;
       case 'rival': if(RIVAL[m.v]){ state.rival = m.v; save(); } break;
       case 'lvl': if((m.m === 'bike' || m.m === 'row') && (m.d === 1 || m.d === -1)) lvl(m.m, m.d); break;
+      case 'ui': if(UIS.includes(m.v)){ state.ui = m.v; save(); log('Screen info: ' + UIN[state.ui]); } break;
       case 'view': if((m.m === 'bike' || m.m === 'row') && CAMS.includes(m.v)){ state.view[m.m] = m.v; save(); } break;
       case 'demo': $('b-demo').click(); break;
       case 'cast': swapCast(); break;
@@ -1751,7 +1767,7 @@ function world(T){
   [RB.hd, RB.nk, RB.hp, RB.free, RB.tag].forEach(m => bOwn.push(m));
   const rOwn = [rTorso, rHead, rCap, RW.hd, RW.nk, RW.hp, RW.free, RW.tag];   // the same in the boat   // your own first-person view: no head or back in the way, the hands stay
   function nameTag(r, text, col){
-    const x = r.nameCv.getContext('2d'); x.clearRect(0, 0, 256, 64); r.tag.visible = !!text; if(!text) return;
+    const x = r.nameCv.getContext('2d'); x.clearRect(0, 0, 256, 64); r.tagOn = !!text; r.tag.visible = !!text; if(!text) return;
     x.font = '800 34px "Barlow Condensed", "Arial Narrow", sans-serif'; const w = Math.min(240, x.measureText(text).width + 34);
     x.fillStyle = 'rgba(11,18,32,0.72)'; x.beginPath(); if(x.roundRect) x.roundRect(128 - w / 2, 8, w, 48, 24); else x.rect(128 - w / 2, 8, w, 48); x.fill(); x.fillStyle = col; x.fillRect(128 - w / 2 + 18, 50, w - 36, 3);
     x.fillStyle = '#f4f0e6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text.toUpperCase(), 128, 31); r.nameTex.needsUpdate = true;
@@ -2969,7 +2985,7 @@ function world(T){
       groundU.uP.value = P; rTex.offset.y = (P / TILE) % 1; water.uniforms.uPm.value = P % 628.3185;
       water.uniforms.uBoat.value.set(RIVX, boat.position.z); water.uniforms.uWake.value = W.who ? clamp(W.v / 5, 0, 1) : 0;
       bOwn.forEach(m => { m.visible = !(v.kind === 'fp' && v.lane === 'bike') && !m.userData.off; }); rOwn.forEach(m => { m.visible = !(v.kind === 'fp' && v.lane === 'row') && !m.userData.off; });
-      if(v.cine && v.lanes.length === 1){ RB.tag.visible = false; RW.tag.visible = false; }   // close-ups: the name stays in the corner box, not floating in the shot
+      { const off = S.noTags || (v.cine && v.lanes.length === 1); RB.tag.visible = !off && RB.tagOn !== false; RW.tag.visible = !off && RW.tagOn !== false; }   // close-ups: the name stays in the corner box, not floating in the shot
       const k2 = clamp((spd - 5) / 13, 0, 1);
       if(v.kind === 'fp' && v.lane === 'bike'){
         const bob = Math.sin(ang * 2) * 0.015;
