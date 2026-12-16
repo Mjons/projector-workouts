@@ -486,6 +486,7 @@ body.fc-on{overflow:hidden}
 #st-duel{flex:none;color:var(--amber);font-variant-numeric:tabular-nums} #st-duel:empty{display:none}
 .pd-duel{color:var(--amber)!important;font-weight:600}
 .fc-duel{margin:0;display:grid;gap:2px;font-weight:600} .fc-duel:empty{display:none} .fc-duel span{color:var(--muted);font-weight:500}
+.cc-board{display:block;margin:10px auto 0;text-align:center;color:var(--amber, #ffc44d);font-weight:600;text-decoration:none}
 </style>
 </head>
 <body data-role="remote">
@@ -643,6 +644,7 @@ body.fc-on{overflow:hidden}
   <button class="cc-talk" id="cc-talk" data-on="0" disabled>Hold to talk</button>
   <div class="cc-row"><input id="cc-nm" autocomplete="off" maxlength="20" placeholder="Your name" aria-label="Your name, as their screen shows it"><button id="cc-go" data-on="0">Go on screen</button></div>
   <p class="cc-dbg" id="cc-dbg"></p>
+  <a class="cc-board" id="cc-board" href="Coach.html">Add to my coach board ›</a>
 </section>
 <div id="cw-pip" hidden data-talk="0"><video id="cw-v" playsinline autoplay></video><p class="cw-tag"><b id="cw-who">Coach</b><span id="cw-say"></span></p><button id="cw-snd" hidden>Tap to hear your coach</button></div>
 <div id="cw-bar" hidden data-talk="0" role="region" aria-label="Talk to your coach"><p class="cw-st"><b id="cw-who2">Coach</b><span id="cw-say2" role="status"></span></p><button id="cw-talk" data-on="0">Hold to talk</button><button id="cw-end">End</button><p class="cw-dbg" id="cw-dbg"></p></div>
@@ -4474,6 +4476,11 @@ const Coach = (() => {
     $i('cc-nm').value = myName;
     $i('cc-nm').addEventListener('change', e => { myName = nm(e.target.value); try{ localStorage.setItem('pw.coachName', myName); }catch(x){} beat(); });
     $i('cc-go').addEventListener('click', () => { buzz(); if(on) goOff(); else goOn(); });
+    // From the coach board: it shows this page in a panel and asks to go straight on screen. A plain coach link offers the board instead.
+    const BOARD = /[#&]board=1/.test(location.hash), AUTO = /[#&]go=1/.test(location.hash);
+    $i('cc-board').hidden = BOARD; $i('cc-board').href = 'Coach.html#add=' + ROOM;
+    if(BOARD) document.body.classList.add('in-board');
+    if(AUTO) setTimeout(() => { if(!on) goOn(); }, 400);
     hold($i('cc-talk'), talk);
     $i('cc-rep').addEventListener('click', () => { rep = null; paint(); });
     // Space anywhere on the page talks too, for a coach at a laptop.

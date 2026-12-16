@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Coach board">
+<title>Coach board</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.18.0/dist/mqtt.min.js" async></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0b1220;--raise:#141d30;--card:#111a2b;--line:#2b3854;--text:#f4f0e6;--muted:#9ba8c0;--ember:#ff6b3d;--ice:#56d2e2;--amber:#ffc44d;--ok:#74e0a4;--ai:#b9a6ff;--bad:#ff5a4a;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;--body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--ink);color:var(--text);font:500 1rem/1.35 var(--body)}
+body{min-height:100dvh;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;min-height:44px;padding:0 14px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:700 1rem var(--display);letter-spacing:.06em;text-transform:uppercase}
+button:active{transform:scale(.97)} button:disabled{opacity:.4}
+button.pri{background:var(--amber);color:var(--ink);border-color:transparent}
+button.pri:disabled{background:var(--raise);color:var(--muted);border-color:var(--line);opacity:1}
+input{min-height:44px;padding:0 12px;border-radius:12px;background:var(--ink);border:1px solid var(--line);min-width:0}
+main{max-width:1100px;margin:0 auto;display:grid;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{margin:0;font:800 1.5rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase}
+h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transform:none;color:var(--muted);margin-top:4px}
+.me{display:flex;gap:8px;align-items:center}
+.me input{width:9.5em}
+#net{font:600 .82rem var(--body);color:var(--muted)} #net[data-s="on"]{color:var(--ok)} #net[data-s="off"]{color:var(--bad)}
+/* the call */
+#call{position:sticky;top:0;z-index:3;background:var(--card);border:1px solid var(--amber);border-radius:18px;padding:10px;display:grid;gap:8px;box-shadow:0 10px 30px #000a}
+#call header b{font:800 1.1rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--amber)}
+#call iframe{width:100%;height:min(68dvh,640px);border:0;border-radius:12px;background:#000}
+/* the clients */
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.cl{--c:var(--line);background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:16px;padding:12px 14px;display:grid;gap:6px;min-width:0}
+.cl[data-s="work"]{--c:var(--ember)} .cl[data-s="cardio"]{--c:var(--ice)} .cl[data-s="pause"]{--c:var(--amber)} .cl[data-s="idle"]{--c:var(--ok)}
+.cl[data-call="1"]{border-color:var(--amber);border-left-color:var(--amber);box-shadow:0 0 0 2px #ffc44d55}
+.cl .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.cl h2{margin:0;font:800 1.35rem/1.05 var(--display);letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{flex:0 0 auto;font:700 .75rem var(--display);letter-spacing:.12em;text-transform:uppercase;padding:3px 8px;border-radius:99px;background:var(--raise);color:var(--muted)}
+.cl[data-s="work"] .chip{background:#ff6b3d22;color:var(--ember)} .cl[data-s="cardio"] .chip{background:#56d2e222;color:var(--ice)} .cl[data-s="pause"] .chip{background:#ffc44d22;color:var(--amber)} .cl[data-s="idle"] .chip{background:#74e0a422;color:var(--ok)}
+.now{font:700 1.15rem/1.15 var(--display);letter-spacing:.02em}
+.now span{color:var(--muted);font-weight:600}
+.big{font:800 2.2rem/1 var(--display);font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;background:var(--raise);overflow:hidden} .bar i{display:block;height:100%;width:0;background:var(--c);transition:width .8s linear}
+.meta{font:500 .85rem/1.35 var(--body);color:var(--muted)} .meta b{color:var(--text);font-weight:600}
+.acts{display:flex;gap:8px;margin-top:4px} .acts .pri{flex:1}
+.cl .rm{display:none} body.edit .cl .rm{display:inline-block} body.edit .acts .pri{display:none}
+/* adding */
+#add{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
+#add .row{display:flex;gap:8px;flex-wrap:wrap} #add .row input{flex:1 1 10em}
+#add p,.empty{margin:0;color:var(--muted);font-size:.9rem}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:#fffaf0;color:#1b2233;font:600 .95rem var(--body);box-shadow:0 6px 20px #0008;z-index:9;max-width:92vw;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Coach board<small>Everyone you coach, live. Tap Go on screen to drop in.</small></h1>
+    <div class="me"><input id="me" maxlength="20" placeholder="Your name" aria-label="Your name, as their screens show it"><button id="edit">Edit</button></div>
+  </header>
+  <p id="net" data-s="wait">Connecting…</p>
+
+  <section id="call" hidden aria-label="Your call">
+    <header><b id="call-who">On their screen</b><button id="call-end">Leave</button></header>
+    <iframe id="call-f" title="Your call" allow="camera; microphone; autoplay; fullscreen; display-capture"></iframe>
+  </section>
+
+  <div id="list"></div>
+  <p class="empty" id="empty">No clients yet. Ask each one for their coach link (Settings → Share with your coach in their app) and paste it below.</p>
+
+  <section id="add">
+    <b>Add a client</b>
+    <div class="row"><input id="add-link" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Their coach link or pairing code"><input id="add-name" maxlength="30" placeholder="Name (optional)"><button id="add-go" class="pri">Add</button></div>
+    <p>Their names show up by themselves once their app is open.</p>
+  </section>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const setT = (el, t) => { t = String(t); if(el.textContent !== t) el.textContent = t; };
+  const roomOf = s => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
+  const LS = {get: (k, d) => { try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set: (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }};
+  const clock = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  let toastT = 0; const toast = t => { let el = document.querySelector('.toast'); if(!el){ el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); } el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3500); };
+
+  /* ---- the clients: a pairing code (their room) and a name, kept on this phone only ---- */
+  const clean = a => (Array.isArray(a) ? a : []).filter(c => c && typeof c.room === 'string' && roomOf(c.room).length >= 4).map(c => ({room: roomOf(c.room), nm: typeof c.nm === 'string' ? c.nm.slice(0, 30) : ''})).slice(0, 40);
+  let clients = clean(LS.get('pw.clients', []));
+  const save = () => LS.set('pw.clients', clients);
+  function add(raw, nm){
+    const s = String(raw || '').trim(), m = /[#&](?:coach|room)=([a-z0-9-]{4,24})/i.exec(s), room = roomOf(m ? m[1] : s);
+    if(room.length < 4){ toast('Paste their coach link, or their pairing code.'); return false; }
+    const have = clients.find(c => c.room === room);
+    if(have){ if(nm) have.nm = nm.slice(0, 30); save(); toast('Already on your board.'); paint(); return true; }
+    clients.push({room, nm: String(nm || '').slice(0, 30)}); save(); watch(room); paint(); toast('Added.'); return true;
+  }
+
+  /* ---- live: every client's room on the relays, read-only. Nothing is sent to a room from here; going on screen happens in the call panel ---- */
+  const urls = window.__BROKERS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+  const live = {};   // room -> {st, stAt, gone, data, cd, cdAt, here}
+  let conns = [];
+  const L = room => live[room] || (live[room] = {st: null, stAt: 0, cd: null, cdAt: 0, here: 0, data: null});
+  const topics = room => ['pwk1/' + room + '/state', 'pwk1/' + room + '/data', 'pwk1/' + room + '/cardio/state'];
+  function watch(room){ conns.forEach(c => { if(c.connected) c.subscribe(topics(room), {qos: 0}); }); }
+  function onMsg(topic, payload, pkt){
+    const m0 = /^pwk1\/([a-z0-9-]+)\/(state|data|cardio\/state)$/.exec(topic); if(!m0 || !clients.some(c => c.room === m0[1])) return;
+    let m; try{ m = JSON.parse(String(payload)); }catch(e){ return; } if(!m || typeof m !== 'object') return;
+    const x = L(m0[1]), now = Date.now(), fresh = !(pkt && pkt.retain);
+    if(m0[2] === 'data'){ if(!x.data || (typeof m.t === 'number' && m.t >= (x.data.t || 0))) x.data = {t: m.t || 0, p1: m.cfg && m.cfg.p1, p2: m.cfg && m.cfg.p2, pl: m.cfg && m.cfg.pl, logs: Array.isArray(m.logs) ? m.logs.slice(0, 20) : [], fd: null}; return; }
+    if(m0[2] === 'cardio/state'){ if(fresh){ x.cd = m; x.cdAt = now; } return; }
+    if(m.cardio){ if(fresh){ x.here = now; x.cdAt = Math.max(x.cdAt, now - 1); } return; }   // the big screen is in cardio
+    if(m.gone){ if(fresh || !x.stAt){ x.st = null; x.stAt = 0; } return; }
+    if(typeof m.v !== 'number') return;
+    if(fresh){ x.st = m; x.stAt = now; x.here = now; } else if(!x.st){ x.st = m; x.stAt = 0; }   // a kept one says what it last did, not that it is on now
+  }
+  function connect(){
+    if(typeof mqtt === 'undefined' || !mqtt.connect){ setTimeout(connect, 400); return; }
+    conns = urls.map(u => { try{
+      const c = mqtt.connect(u, {clientId: 'pwb' + Math.random().toString(36).slice(2, 10), keepalive: 25, reconnectPeriod: 3000, connectTimeout: 9000, clean: true});
+      c.on('connect', () => { const t = clients.flatMap(cl => topics(cl.room)); if(t.length) c.subscribe(t, {qos: 0}); });
+      c.on('message', onMsg); c.on('error', () => {}); return c; }catch(e){ return null; } }).filter(Boolean);
+  }
+
+  /* ---- what each client is doing ---- */
+  const DAY = 86400000;
+  function ago(t){ const d = new Date(t), now = new Date(), days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / DAY);
+    return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? d.toLocaleDateString(undefined, {weekday: 'long'}) : d.toLocaleDateString(undefined, {month: 'short', day: 'numeric'}); }
+  function statusOf(room){
+    const x = L(room), now = Date.now(), st = x.st, on = st && now - x.stAt < 12000;
+    if(now - x.cdAt < 10000) return 'cardio';
+    if(on && st.on) return st.p ? 'pause' : 'work';
+    if(on || now - x.here < 12000) return 'idle';
+    return 'off';
+  }
+  const LABEL = {work: 'Working out', pause: 'Paused', cardio: 'Cardio', idle: 'Screen on', off: 'Offline'};
+  const ORDER = {work: 0, pause: 1, cardio: 2, idle: 3, off: 4};
+  let calling = '', cards = {};
+  function nameOf(c){ const d = L(c.room).data; const ppl = d && [d.p1, d.p2].filter(Boolean); return c.nm || (ppl && ppl.length ? (d.pl === '1' ? ppl[0] : ppl.join(' & ')) : c.room); }
+  function card(c){
+    let el = cards[c.room]; if(el) return el;
+    el = document.createElement('article'); el.className = 'cl';
+    el.innerHTML = '<div class="top"><h2></h2><span class="chip"></span></div><div class="now"></div><div class="big" hidden></div><div class="bar" hidden><i></i></div><div class="meta"></div>'
+      + '<div class="acts"><button class="pri go">Go on screen</button><button class="rm">Remove</button></div>';
+    el.querySelector('.go').addEventListener('click', () => call(c.room));
+    el.querySelector('.rm').addEventListener('click', () => { if(!confirmRm(c)) return; clients = clients.filter(k => k.room !== c.room); save(); if(calling === c.room) end(); el.remove(); delete cards[c.room]; paint(); });
+    return cards[c.room] = el;
+  }
+  let rmAsk = '', rmAt = 0;
+  function confirmRm(c){ if(rmAsk === c.room && Date.now() - rmAt < 4000){ rmAsk = ''; return true; } rmAsk = c.room; rmAt = Date.now(); toast('Tap Remove again to take ' + nameOf(c) + ' off your board.'); return false; }
+  function paint(){
+    const now = Date.now(), list = $('list');
+    $('empty').hidden = clients.length > 0;
+    const sorted = clients.slice().sort((a, b) => ORDER[statusOf(a.room)] - ORDER[statusOf(b.room)] || nameOf(a).localeCompare(nameOf(b)));
+    sorted.forEach((c, i) => { const el = card(c); if(list.children[i] !== el) list.insertBefore(el, list.children[i] || null); });
+    for(const c of clients){
+      const el = cards[c.room], x = L(c.room), s = statusOf(c.room), st = x.st, cd = x.cd, d = x.data;
+      el.dataset.s = s; el.dataset.call = calling === c.room ? '1' : '0';
+      setT(el.querySelector('h2'), nameOf(c)); setT(el.querySelector('.chip'), LABEL[s]);
+      const nowEl = el.querySelector('.now'), big = el.querySelector('.big'), bar = el.querySelector('.bar'), meta = el.querySelector('.meta');
+      let line = '', bigT = '', pct = -1, m = [];
+      if((s === 'work' || s === 'pause') && st){
+        line = (st.lab ? st.lab + ' · ' : '') + (st.nm || ''); const rem = st.p ? st.rem : st.rem - (now - x.stAt);
+        bigT = clock(rem); if(st.tot) pct = Math.min(100, 100 * (st.el + (st.p ? 0 : now - x.stAt)) / st.tot);
+        m.push('<b>' + esc(st.ttl || 'Session') + '</b> · step ' + (st.i + 1) + ' of ' + st.n); if(st.fd) m.push(esc(st.fd));
+      } else if(s === 'cardio'){
+        if(cd && now - x.cdAt < 10000){
+          line = cd.seg ? cd.seg.n + ' · ' + clock(cd.seg.l * 1000) + ' left' : cd.res || (cd.ride ? 'Riding' : 'On the machines, not riding yet');
+          const lane = (L0, kind, u) => L0 && L0.who ? (L0.who === 'ai' ? 'AI' : L0.who === 'demo' ? 'demo' : '') + (L0.c != null ? ' ' + L0.c + ' ' + u : '') : '';
+          const names = cd.names || [], b = cd.b, r = cd.r;
+          if(b && b.who) m.push('<b>Bike</b> ' + esc(b.who === 'ai' ? 'AI' : names[0] || '') + ' · ' + b.c + ' rpm' + (b.tg ? ' / ' + b.tg : ''));
+          if(r && r.who) m.push('<b>Rower</b> ' + esc(r.who === 'ai' ? 'AI' : names[1] || '') + ' · ' + r.c + ' spm' + (r.tg ? ' / ' + r.tg : ''));
+          if(cd.gap) m.push(esc(cd.gap));
+        } else line = 'In cardio';
+        m.push('You can drop in once they’re back in workouts.');
+      } else if(s === 'idle') line = 'App open, not working out';
+      else line = 'Not on right now';
+      if(d && d.logs && d.logs.length && s !== 'work' && s !== 'pause'){ const l = d.logs[0], wk = d.logs.filter(k => now - k.at < 7 * DAY).length; m.push('Last workout ' + ago(l.at) + (l.min ? ', ' + l.min + ' min' : '') + ' · ' + wk + ' this week'); }
+      setT(nowEl, line); big.hidden = !bigT; setT(big, bigT); bar.hidden = pct < 0; if(pct >= 0) bar.firstChild.style.width = pct + '%';
+      const html = m.join('<br>'); if(meta.dataset.h !== html){ meta.dataset.h = html; meta.innerHTML = html; }
+      const go = el.querySelector('.go'); go.disabled = s === 'off' || s === 'cardio'; setT(go, calling === c.room ? 'On their screen' : s === 'cardio' ? 'In cardio' : 'Go on screen');
+    }
+    const up = conns.some(c => c.connected), n = clients.filter(c => ['work', 'pause', 'cardio'].includes(statusOf(c.room))).length;
+    $('net').dataset.s = up ? 'on' : conns.length ? 'off' : 'wait';
+    setT($('net'), !up ? (conns.length ? 'No connection. Retrying…' : 'Connecting…') : !clients.length ? 'Connected' : n ? n + ' of ' + clients.length + ' working out now' : 'Nobody working out right now');
+    if(calling){ const c = clients.find(k => k.room === calling); setT($('call-who'), 'On ' + (c ? nameOf(c) : 'their') + '’s screen'); }
+  }
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[ch]);
+
+  /* ---- the call: the coach page for that room, in a panel. Switching clients loads the next one; the last one hangs up as it goes ---- */
+  function call(room){
+    if(calling === room){ $('call').scrollIntoView({behavior: 'smooth'}); return; }
+    calling = room; $('call').hidden = false;
+    $('call-f').src = 'Workout-Remote.html?call=' + Date.now().toString(36) + '#coach=' + room + '&go=1&board=1';
+    paint(); window.scrollTo({top: 0, behavior: 'smooth'});
+  }
+  function end(){ calling = ''; $('call-f').src = 'about:blank'; $('call').hidden = true; paint(); }
+  $('call-end').addEventListener('click', end);
+
+  /* ---- wiring ---- */
+  $('me').value = (() => { try{ return localStorage.getItem('pw.coachName') || ''; }catch(e){ return ''; } })();
+  $('me').addEventListener('change', e => { try{ localStorage.setItem('pw.coachName', e.target.value.replace(/\s+/g, ' ').trim().slice(0, 40)); }catch(x){} toast('Saved. Their screens show you by this name.'); });
+  $('edit').addEventListener('click', () => { const on = document.body.classList.toggle('edit'); setT($('edit'), on ? 'Done' : 'Edit'); });
+  $('add-go').addEventListener('click', () => { if(add($('add-link').value, $('add-name').value.trim())){ $('add-link').value = ''; $('add-name').value = ''; } });
+  $('add-link').addEventListener('keydown', e => { if(e.key === 'Enter') $('add-go').click(); });
+  window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end};
+  // opened from a coach link's "Add to my coach board": the room arrives in the address
+  { const m = /[#&]add=([a-z0-9-]{4,24})/i.exec(location.hash || ''); if(m){ add(m[1], ''); try{ history.replaceState(null, '', location.pathname); }catch(e){} } }
+  connect(); paint(); setInterval(paint, 1000);
+})();
+</script>
+</body>
+</html>
