@@ -1823,21 +1823,28 @@ function world(T){
   const bArms = [-1, 1].map(() => limb(bike, SKIN, 0.07)), bHands = [-1, 1].map(() => mesh(SPH, smoothM(0x222222), bike, 0, 0, 0, 0.05));
   const bLegs = [-1, 1].map(() => [limb(bike, 0x232b3d, 0.12), limb(bike, SKIN, 0.09), mesh(BOX, smoothM(0x222222), bike, 0, 0, 0, 0.09, 0.07, 0.22)]);
   const bOwn = [bTorso, bHips, bHead, bHelm, bGlass];   // hidden in your own first-person view
+  /* How hard each rider is working, from 0 (at or under their usual effort) to 1 (flat out): watts against their own level, so it means the
+     same on any machine and for any rider. a: the strain, which drives the harder pose and the face; wet: the sweat, which builds the longer
+     you keep it up and dries off slowly. See SWEAT below. */
+  const STR = {bike: {a: 0, wet: 0}, row: {a: 0, wet: 0}};
   /* Riders are drawn a size up from their machines when seen from outside (k = 1.2); your own first-person view keeps them life-size.
-     The saddle, pedals, bars, seat, footplates and handle stay where the machine has them: only the body grows. */
+     The saddle, pedals, bars, seat, footplates and handle stay where the machine has them: only the body grows.
+     Under strain the rider drops lower over the bars, comes up off the saddle a little on each push, and rocks the shoulders and head with the pedals. */
   function poseBike(ang, lean, k = 1){
     KS = k;
-    const hy = 1.0 + (k - 1) * 0.05, hz = 0.28, sy = hy + 0.05 * k + (0.43 - lean * 0.07) * k, sz = hz + (-0.34 - lean * 0.12) * k;
-    put(bTorso, 0, hy + 0.05 * k, hz, 0, sy, sz); bHips.position.set(0, hy, hz); bHips.scale.set(0.17 * k, 0.13 * k, 0.18 * k);
-    const hdy = sy + 0.2 * k, hdz = sz - 0.08 * k; bHead.position.set(0, hdy, hdz); bHead.scale.setScalar(0.12 * k);
-    bHelm.position.set(0, hdy + 0.03 * k, hdz + 0.01 * k); bHelm.scale.set(0.145 * k, 0.13 * k, 0.17 * k); bGlass.position.set(0, hdy + 0.01 * k, hdz - 0.11 * k); bGlass.scale.set(0.2 * k, 0.045 * k, 0.04 * k);
+    const ag = STR.bike.a, rock = Math.sin(ang) * ag, ln = lean + ag * 0.55;
+    const hy = 1.0 + (k - 1) * 0.05 + ag * (0.02 + 0.025 * Math.abs(Math.cos(ang))) * k, hz = 0.28 - ag * 0.04 * k, sy = hy + 0.05 * k + (0.43 - ln * 0.07) * k, sz = hz + (-0.34 - ln * 0.12) * k;
+    const hx = -rock * 0.022 * k, sx = rock * 0.075 * k;
+    put(bTorso, hx, hy + 0.05 * k, hz, sx, sy, sz); bHips.position.set(hx, hy, hz); bHips.scale.set(0.17 * k, 0.13 * k, 0.18 * k);
+    const hdx = sx * 1.25, hdy = sy + 0.2 * k - ag * 0.03 * k * (0.5 + 0.5 * Math.cos(ang * 2)), hdz = sz - 0.08 * k - ag * 0.02 * k; bHead.position.set(hdx, hdy, hdz); bHead.scale.setScalar(0.12 * k);
+    bHelm.position.set(hdx, hdy + 0.03 * k, hdz + 0.01 * k); bHelm.scale.set(0.145 * k, 0.13 * k, 0.17 * k); bGlass.position.set(hdx, hdy + 0.01 * k, hdz - 0.11 * k); bGlass.scale.set(0.2 * k, 0.045 * k, 0.04 * k);
     [-1, 1].forEach((s, i) => {
-      put(bArms[i], s * 0.17 * k, sy - 0.04 * k, sz, s * 0.22, 1.08, -0.42); bHands[i].position.set(s * 0.22, 1.08, -0.42); bHands[i].scale.setScalar(0.05 * k);
+      put(bArms[i], s * 0.17 * k + sx, sy - 0.04 * k, sz, s * 0.22, 1.08, -0.42); bHands[i].position.set(s * 0.22, 1.08, -0.42); bHands[i].scale.setScalar(0.05 * k);
       const a = ang + (i ? Math.PI : 0), fy = 0.36 + Math.sin(a) * 0.17, fz = 0.04 + Math.cos(a) * 0.17, kn = knee(hy, hz, fy, fz, 0.46 * k, 0.48 * k, -1);
-      put(bLegs[i][0], s * 0.1 * k, hy, hz, s * 0.12, kn[0], kn[1]); put(bLegs[i][1], s * 0.12, kn[0], kn[1], s * 0.12, fy, fz); bLegs[i][2].position.set(s * 0.12, fy - 0.03, fz - 0.04 * k); bLegs[i][2].scale.set(0.09 * k, 0.07 * k, 0.22 * k);
+      put(bLegs[i][0], s * 0.1 * k + hx, hy, hz, s * 0.12, kn[0], kn[1]); put(bLegs[i][1], s * 0.12, kn[0], kn[1], s * 0.12, fy, fz); bLegs[i][2].position.set(s * 0.12, fy - 0.03, fz - 0.04 * k); bLegs[i][2].scale.set(0.09 * k, 0.07 * k, 0.22 * k);
     });
     wheels.forEach(w => { w.rotation.x = -ang * 1.6; }); ring.rotation.x = -ang;
-    anchorRig(RB, bHead, [0, sy, sz], [0, hy, hz], bTorso.quaternion, bHands.map(m => m.position));
+    anchorRig(RB, bHead, [sx, sy, sz], [hx, hy, hz], bTorso.quaternion, bHands.map(m => m.position));
     KS = 1;
   }
 
@@ -1915,12 +1922,13 @@ function world(T){
     const l1 = 0.46 * k, l2 = 0.48 * k, tl = 0.56 * k, hy = 0.5 + 0.09 * k;
     const shy = PLATE[0] + PN[1] * 0.05 * k, shz = PLATE[1] + PN[2] * 0.05 * k, fy = shy - PD[1] * 0.07 * k + PN[1] * 0.05 * k, fz = shz - PD[2] * 0.07 * k + PN[2] * 0.05 * k;   // the shoe on its plate, and the ankle above its heel
     const zC = fz + 0.5 * k, zF = fz + Math.sqrt(Math.max(0.01, Math.pow(0.97 * (l1 + l2), 2) - (hy - fy) * (hy - fy))), seatZ = lerp(zC, zF, uL);
-    const lean = lerp(-0.4, 0.3, uB), sy = hy + Math.cos(lean) * tl, sz = seatZ + Math.sin(lean) * tl;
+    const ag = STR.row.a;   // under strain: a longer reach and a bigger swing back, the head driving back at the finish
+    const lean = lerp(-0.4 - ag * 0.12, 0.3 + ag * 0.2, uB), sy = hy + Math.cos(lean) * tl, sz = seatZ + Math.sin(lean) * tl;
     seat.position.z = seatZ; put(rTorso, 0, hy, seatZ, 0, sy, sz);
-    rHead.position.set(0, sy + 0.2 * k, sz - 0.04 * k); rHead.scale.setScalar(0.12 * k); rCap.position.set(0, sy + 0.25 * k, sz - 0.03 * k); rCap.scale.set(0.13 * k, 0.1 * k, 0.13 * k);
+    rHead.position.set(0, sy + 0.2 * k - ag * 0.02 * k * (1 - uB), sz - 0.04 * k + ag * k * (0.05 * uA - 0.035 * (1 - uB))); rHead.scale.setScalar(0.12 * k); rCap.position.set(0, rHead.position.y + 0.05 * k, rHead.position.z + 0.01 * k); rCap.scale.set(0.13 * k, 0.1 * k, 0.13 * k);
     // the handle: at arm's length until the arms draw it in to the ribs
     const A = 0.3 * k, F = 0.29 * k, shY = sy - 0.06 * k, y0 = 0.9, zStraight = Math.max(-0.9, sz - Math.sqrt(Math.max(0.01, Math.pow(0.97 * (A + F), 2) - (shY - y0) * (shY - y0))));
-    const hyh = lerp(y0, hy + 0.27 * k, uA), hzh = lerp(zStraight, seatZ + Math.sin(lean) * 0.27 * k - 0.17 * k, uA);
+    const hyh = lerp(y0, hy + (0.27 + ag * 0.04) * k, uA), hzh = lerp(zStraight, seatZ + Math.sin(lean) * 0.27 * k - 0.17 * k, uA);
     handle.position.set(0, hyh, hzh); put(chain, 0, EXIT[0], EXIT[1], 0, hyh, hzh - 0.03);
     [-1, 1].forEach((s, i) => {
       const kn = knee(hy, seatZ, fy, fz, l1, l2, -1);
@@ -2018,6 +2026,89 @@ function world(T){
   const RW = makeRig(boat, {jersey: rJersey, torso: rTorso, head: rHead, plain: [rCap], arms: rArms, hands: rHands, legs: rLegs, hips: null});
   [RB.hd, RB.nk, RB.hp, RB.free, RB.tag].forEach(m => bOwn.push(m));
   const rOwn = [rTorso, rHead, rCap, RW.hd, RW.nk, RW.hp, RW.free, RW.tag];   // the same in the boat   // your own first-person view: no head or back in the way, the hands stay
+
+  /* ---------- working hard shows: strain and sweat ----------
+     Each rider's strain (STR above) comes from their watts against their own level: nothing at their usual effort, building from 1.2 times it
+     and full at 1.8 times (a Push segment asks 1.5, a Sprint 2.2). Under strain the pose works harder (poseBike, poseBoat), the brows come
+     down, the teeth grit and the cheeks flush. Sweat runs down the temples, flies off the head and drips from the chin, and the drops that
+     land on the machine stay there as beads (the bars and top tube of the bike; the rail, floats, crossbars and monitor of the rower) until
+     they dry. Everything lives in the machine's own frame, so it rides along on the circuits too. ?strain=0..1 holds a strain, for testing. */
+  const SWEAT = (() => {
+    const force = (() => { try{ const u = new URLSearchParams(location.search).get('strain'); return u != null && u !== '' && isFinite(u) ? clamp(Number(u), 0, 1) : null; }catch(e){ return null; } })();
+    const R0 = Math.random, rnd2 = (a, b) => a + R0() * (b - a);
+    // a teardrop, tip up: drops fly round end first, with the tip trailing
+    const tear = (() => { const pts = []; for(let i = 0; i <= 12; i++){ const t = Math.PI - i / 12 * Math.PI; pts.push(new T.Vector2(Math.max(0.0001, Math.sin(t) * Math.sin(t / 2)), Math.cos(t) * 1.1)); } return new T.LatheGeometry(pts, 10); })();
+    const bead = new T.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);   // a dome: a bead sitting on a tube
+    const wetM = new T.MeshStandardMaterial({color: 0xe4f6ff, emissive: 0x5d9cc8, emissiveIntensity: 0.5, roughness: 0.04, metalness: 0.25, transparent: true, opacity: 0.9, side: T.DoubleSide});
+    const flushM = new T.MeshStandardMaterial({color: 0xff4a3a, roughness: 0.6, transparent: true, opacity: 0, depthWrite: false});
+    const browM = new T.MeshStandardMaterial({color: 0x2a1d17, roughness: 0.7}), teethM = new T.MeshStandardMaterial({color: 0xfbf8f0, roughness: 0.35}), lipM = new T.MeshStandardMaterial({color: 0x7a3b2e, roughness: 0.6});
+    const dm2 = new T.Object3D(), up = new T.Vector3(0, 1, 0), vel = new T.Vector3();
+    // where a falling drop lands on each machine, in its own frame: the height of the top of the part under (x, z), or -1
+    const onBike = (x, z) => Math.abs(z + 0.43) < 0.04 && Math.abs(x) < 0.25 ? 1.09 : Math.abs(x) < 0.045 && z > -0.42 && z < 0.2 ? lerp(0.985, 0.945, (z + 0.36) / 0.63) : -1;
+    const onBoat = (x, z) => Math.abs(z + 0.99) < 0.12 && Math.abs(x) < 0.13 ? 1.2 : Math.abs(x) < 0.04 && z > -0.7 && z < 1.5 ? 0.457 : Math.abs(z + 1.02) < 0.39 && Math.abs(x) < 0.05 ? 0.46
+      : Math.abs(Math.abs(x) - 0.6) < 0.13 && z > -1.5 && z < 1.8 ? 0.27 : Math.abs(x) < 0.6 && [-1.35, -0.62, 0.5, 1.5].some(c => Math.abs(z - c) < 0.045) ? 0.293 : -1;
+    function rig(lane, g, head, r, ownList, land){
+      const leaf = m => { m.frustumCulled = false; m.castShadow = false; m.clone = () => new T.Object3D(); g.add(m); return m; };   // a copy of the machine (Prism Run's ghost) leaves the sweat behind
+      const drops = leaf(new T.InstancedMesh(tear, wetM, 48)), beads = leaf(new T.InstancedMesh(bead, wetM, 36)); drops.count = beads.count = 0;
+      // the face, in head radii (the face looks down -z), placed on the head after each pose
+      const face = new T.Group(); face.clone = () => new T.Object3D(); g.add(face); ownList.push(face);
+      const fm = flushM.clone(), cheeks = [-1, 1].map(s => { const m = new T.Mesh(SPH, fm); m.position.set(s * 0.5, -0.17, -0.86); m.scale.set(0.27, 0.17, 0.08); face.add(m); return m; });
+      const brows = [-1, 1].map(s => { const m = new T.Mesh(BOX, browM); m.position.set(s * 0.33, 0.43, -0.95); m.rotation.set(-0.35, -s * 0.3, s * 0.42); face.add(m); return m; });
+      const grit = new T.Group(); grit.position.set(0, -0.4, -1.04);   // out past a beard grit.rotation.x = 0.25; face.add(grit);
+      { const t = new T.Mesh(BOX, teethM); t.scale.set(0.44, 0.15, 0.07); grit.add(t); const l = new T.Mesh(BOX, lipM); l.scale.set(0.46, 0.022, 0.08); l.position.z = -0.01; grit.add(l);
+        for(const x of [-0.11, 0, 0.11]){ const v = new T.Mesh(BOX, lipM); v.scale.set(0.014, 0.15, 0.075); v.position.set(x, 0, -0.005); grit.add(v); } }
+      const runs = [[-0.74, 0.42, -0.62, -0.8, -0.1, -0.66, 0], [0.74, 0.42, -0.62, 0.8, -0.1, -0.66, 0.45], [-0.22, 0.66, -0.78, -0.3, 0.3, -1.0, 0.75]].map(([x0, y0, z0, x1, y1, z1, ph]) => {   // the drops that run down the temples and the brow
+        const m = new T.Mesh(tear, wetM); face.add(m); return {m, a: new T.Vector3(x0, y0, z0).setLength(1.08), b: new T.Vector3(x1, y1, z1).setLength(1.06), u: ph}; });
+      [...cheeks, ...brows, grit, ...runs.map(q => q.m)].forEach(m => { m.castShadow = false; m.visible = false; });
+      const sw = {lane, g, head, r, drops, beads, face, fm, cheeks, brows, grit, runs, land, ds: [], bs: [], fly: 0, drip: 0, said: -1e9, t: 0};
+      r.sw = sw; return sw;
+    }
+    const kits = [rig('bike', bike, bHead, RB, bOwn, onBike), rig('row', boat, rHead, RW, rOwn, onBoat)];
+    const LINES = {you: ['I’m sweating buckets!', 'Is it hot in here, or is it me?', 'Somebody fetch a mop!', 'Sweat is just my muscles crying happy tears.', 'Leaving a puddle. Worth it.', 'I’m basically a sprinkler now.'],
+      ai: ['Coolant leak detected.', 'Fans at 100%.', 'Warning: chassis overheating.']};
+    // on each pose: the face sits on the head
+    function face(sw, head){ const f = sw.face; f.position.copy(head.position); f.scale.copy(head.scale); }
+    function step(lane, dt){
+      const sw = kits[lane === 'bike' ? 0 : 1], st = STR[lane], L = S[lane];
+      const lv = (S.level && S.level[lane]) || 150, ratio = L.who ? (L.w || 0) / lv : 0;
+      const want = force != null && L.who ? force : smooth(1.2, 1.8, ratio);
+      st.a += (want - st.a) * Math.min(1, dt * (want > st.a ? 0.9 : 0.4));
+      st.wet = clamp(st.wet + dt * (st.a > 0.3 ? st.a / 18 : -1 / 80), 0, 1);
+      sw.t += dt; const a = st.a, wet = st.wet, hp = sw.head.position, hs = sw.head.scale.x / 0.12, v = L.v || 0, fp = S.view && S.view[lane] === 'fp';
+      // the face
+      const flush = smooth(0.15, 0.85, a); sw.fm.opacity = 0.55 * flush; sw.cheeks.forEach(m => { m.visible = flush > 0.02; });
+      const bw = smooth(0.35, 0.75, a); sw.brows.forEach(m => { m.visible = bw > 0.02; m.scale.set(0.34 * bw, 0.075, 0.06); });
+      const gr = smooth(0.55, 0.9, a); sw.grit.visible = gr > 0.02; sw.grit.scale.set(gr, 0.4 + 0.6 * gr, 1);
+      const rn = smooth(0.08, 0.4, wet); sw.runs.forEach((q, i) => { q.m.visible = rn > 0.02 && (i < 2 || wet > 0.5); if(!q.m.visible) return;
+        q.u += dt * (0.22 + 0.2 * a); if(q.u > 1){ q.u -= 1; if(R0() < 0.6 && sw.ds.length < 48) sw.ds.push({p: new T.Vector3().copy(q.b).multiplyScalar(hs * 0.12).add(hp), v: new T.Vector3(rnd2(-0.2, 0.2), -0.3, rnd2(-0.1, 0.2)), r: 0.02, stick: true}); }
+        const u = q.u, gsz = smooth(0, 0.25, u) * (1 - smooth(0.9, 1, u)); q.m.position.lerpVectors(q.a, q.b, smooth(0.15, 1, u)); q.m.scale.set(0.11 * gsz * rn, 0.16 * gsz * rn, 0.09 * gsz * rn); });
+      // new drops: flung off the head (not in your own first-person view, where they'd fly through your eyes) and dripping from the chin
+      if(a > 0.3 && v > 0.3){ const k = (a - 0.3) / 0.7;
+        sw.fly += dt * k * (5 + 16 * wet) * (fp ? 0 : 1); sw.drip += dt * k * (1.5 + 5 * wet);
+        while(sw.fly >= 1){ sw.fly--; const s = R0() < 0.5 ? -1 : 1; if(sw.ds.length < 48) sw.ds.push({p: new T.Vector3(hp.x + s * 0.09 * hs, hp.y + rnd2(-0.02, 0.1) * hs, hp.z + rnd2(-0.06, 0.06)), v: new T.Vector3(s * rnd2(0.5, 1.6), rnd2(0.4, 1.5), rnd2(0.1, 0.8)), r: rnd2(0.022, 0.034), stick: R0() < 0.5}); }
+        while(sw.drip >= 1){ sw.drip--; if(sw.ds.length < 48) sw.ds.push({p: new T.Vector3(hp.x + rnd2(-0.04, 0.04), hp.y - 0.12 * hs, hp.z - 0.1 * hs), v: new T.Vector3(rnd2(-0.08, 0.08), -0.25, rnd2(-0.05, 0.1)), r: rnd2(0.02, 0.028), stick: true}); } }
+      else { sw.fly = sw.drip = 0; }
+      // the drops fall, with the wind of your speed pushing them back; on the machine they stay as beads, anywhere else they're gone
+      const wind = Math.min(6, v * 0.5);
+      for(let i = sw.ds.length - 1; i >= 0; i--){ const d = sw.ds[i], y0 = d.p.y;
+        d.v.y -= 9.8 * dt; d.v.z += wind * dt; d.p.addScaledVector(d.v, dt);
+        const top = d.spray ? -1 : sw.land(d.p.x, d.p.z);
+        if(top > 0 && y0 >= top && d.p.y < top){ sw.ds.splice(i, 1);
+          if(d.stick){ if(sw.bs.length >= 36) sw.bs.shift(); sw.bs.push({x: d.p.x, y: top, z: d.p.z, r: d.r * rnd2(0.8, 1.15), life: rnd2(30, 55), t: 0}); }
+          for(let k = 0; k < 2 && sw.ds.length < 48; k++) sw.ds.push({p: new T.Vector3(d.p.x, top + 0.01, d.p.z), v: new T.Vector3(rnd2(-0.5, 0.5), rnd2(0.6, 1.1), rnd2(-0.5, 0.5)), r: d.r * 0.4, spray: true, t: 0});   // a little splash
+          continue; }
+        if(d.p.y < 0.02 || (d.spray && (d.t = (d.t || 0) + dt) > 0.35)) sw.ds.splice(i, 1); }
+      let n = 0; for(const d of sw.ds){ vel.copy(d.v).normalize().negate(); dm2.position.copy(d.p); dm2.quaternion.setFromUnitVectors(up, vel); const sp = Math.min(1.6, 1 + d.v.length() * 0.12); dm2.scale.set(d.r, d.r * sp, d.r); dm2.updateMatrix(); sw.drops.setMatrixAt(n++, dm2.matrix); }
+      sw.drops.count = n; if(n) sw.drops.instanceMatrix.needsUpdate = true;
+      // the beads dry off: they shrink away over their last quarter
+      n = 0; for(let i = sw.bs.length - 1; i >= 0; i--){ const b = sw.bs[i]; b.t += dt; if(b.t > b.life){ sw.bs.splice(i, 1); continue; }
+        const k = 1 - smooth(0.75, 1, b.t / b.life), grow = smooth(0, 0.15, b.t); dm2.position.set(b.x, b.y - b.r * 0.15, b.z); dm2.quaternion.identity(); dm2.scale.set(b.r * 1.15 * k * (0.6 + 0.4 * grow), b.r * 0.75 * k, b.r * 1.3 * k); dm2.updateMatrix(); sw.beads.setMatrixAt(n++, dm2.matrix); }
+      sw.beads.count = n; if(n) sw.beads.instanceMatrix.needsUpdate = true;
+      // the first time it gets really hard (and once in a while after), the rider says so
+      if(a > 0.92 && wet > 0.25 && sw.t - sw.said > 80){ sw.said = sw.t; try{ CHAT.say(lane, (L.who === 'ai' ? LINES.ai : LINES.you)[Math.floor(R0() * (L.who === 'ai' ? LINES.ai : LINES.you).length)]); }catch(e){} }
+    }
+    return {step, face, kits, get forced(){ return force; }};
+  })();
   function nameTag(r, text, col){
     const x = r.nameCv.getContext('2d'); x.clearRect(0, 0, 256, 64); r.tagOn = !!text; r.tag.visible = !!text; if(!text) return;
     x.font = '800 34px "Barlow Condensed", "Arial Narrow", sans-serif'; const w = Math.min(240, x.measureText(text).width + 34);
@@ -2191,6 +2282,7 @@ function world(T){
   }
   // after each pose: the anchors follow the body
   function anchorRig(r, head, spineTop, hip, q, hands){
+    if(r.sw) SWEAT.face(r.sw, head);
     r.hd.position.copy(head.position); r.hd.scale.setScalar(0.12 * KS); r.nk.scale.setScalar(KS); r.hp.scale.setScalar(KS); r.hn.forEach(Hn => Hn.scale.setScalar(KS)); r.nk.position.set(...spineTop); r.nk.quaternion.copy(q); r.hp.position.set(...hip); r.hp.quaternion.copy(q);
     r.hn.forEach((Hn, i) => Hn.position.copy(hands[i])); r.hipPt = r.hipPt || new T.Vector3(); r.hipPt.set(...hip); r.shoulder = r.shoulder || new T.Vector3(); r.shoulder.set(spineTop[0], spineTop[1] - 0.02 * KS, spineTop[2] + 0.12 * KS);
     r.tag.position.set(head.position.x, head.position.y + (r.who >= 0 ? 0.62 : 0.5) * KS, head.position.z);
@@ -3130,11 +3222,11 @@ function world(T){
       const step = Math.max(run * 0.35, run + owe * Math.min(1, dt * 10)); owe -= step - run;   // never backwards: when ahead of you it slows down
       const p = phase + step; if(p >= 1) hit = true; phase = p % 1; }
     return hit; };
-  const rowStep = (dt, k = BIG) => { const W = S.row, caught = strokeTick(dt);
+  const rowStep = (dt, k = BIG) => { const W = S.row, caught = strokeTick(dt); SWEAT.step("row", dt);
     poseBoat(phase, k); fanW = lerp(fanW, W.who ? (4 + W.v * 1.7) * (phase < 0.38 ? 1.3 : 0.9) : 0, Math.min(1, dt * 3)); fan.rotation.x -= fanW * dt; sternWheel.rotation.x -= W.v / 0.3 * dt; pmDraw();
     return {phase, caught, surge: phase < 0.38 ? Math.sin(phase / 0.38 * Math.PI) * 0.22 : 0}; };
   // the bike: legs from the cadence; rev says a turn of the pedals just finished
-  const bikeStep = (dt, k = BIG) => { const B = S.bike, prev = ang; ang += B.rpm / 60 * Math.PI * 2 * dt; poseBike(ang, Math.min(1, B.rpm / 90), k); return {ang, rev: Math.floor(ang / (Math.PI * 2)) !== Math.floor(prev / (Math.PI * 2))}; };
+  const bikeStep = (dt, k = BIG) => { const B = S.bike, prev = ang; SWEAT.step("bike", dt); ang += B.rpm / 60 * Math.PI * 2 * dt; poseBike(ang, Math.min(1, B.rpm / 90), k); return {ang, rev: Math.floor(ang / (Math.PI * 2)) !== Math.floor(prev / (Math.PI * 2))}; };
   const kit = {T, R, S, CARDIO, scene, boat, floats: rFloats, sternWheel, boatEye, tags: [RB.tag, RW.tag], poseBoat, rowStep, bike, poseBike, bikeStep, bOwn, RW, rOwn, dressTick, CHAT, sfx, banner, A, quad, sculpt, ball, tube, barrel, spike, dot, coat, shade, tint, eyePair, hide, fur, membrane, glowM, knee, dotTex, mesh, M, part, SPH, CYL, BOX, GS,
     flash(v){ flashT = Math.max(flashT, v); }, get quality(){ return quality; }, get clock(){ return clock; }};
   const CIRC = (() => {
@@ -3192,7 +3284,7 @@ function world(T){
 
     // animation of the two athletes
     ang += B.rpm / 60 * Math.PI * 2 * dt;
-    const caught = strokeTick(dt);
+    const caught = strokeTick(dt); SWEAT.step("bike", dt); SWEAT.step("row", dt);
     kBike = kBoat = 0; poseAll(BIG, BIG);
     fanW = lerp(fanW, W.who ? (4 + W.v * 1.7) * (phase < 0.38 ? 1.3 : 0.9) : 0, Math.min(1, dt * 3)); fan.rotation.x -= fanW * dt; sternWheel.rotation.x -= W.v / 0.3 * dt; pmDraw();
     dressTick(clock);
@@ -3303,7 +3395,7 @@ function world(T){
   }
   moodApply();
   requestAnimationFrame(frame);
-  CARDIO.world = api; api.kit = kit; api.circ = CIRC;
+  CARDIO.world = api; api.kit = kit; api.circ = CIRC; api.strain = STR; api.sweat = SWEAT;
   CARDIO.log('3D world running');
 }
 </script>
