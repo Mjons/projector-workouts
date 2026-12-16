@@ -607,7 +607,7 @@ body.fc-on{overflow:hidden}
     <div class="set"><label for="pair-code">Pairing code</label><div class="pair"><input id="pair-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24"><button id="pair-save">Save</button></div></div>
     <div class="set" id="set-qr" hidden><span>Scan to add a remote</span><div class="pr-qr sm" id="set-qr-el"></div></div>
     <div class="set"><span>Invite a coach</span><div class="pair"><button id="coach-share">Share coach link</button></div></div>
-    <div class="set"><label for="cj-in">Join a coach</label><div class="pair"><input id="cj-in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste their invite link" aria-label="Your coach's invite link"><button id="cj-paste">Join</button></div></div>
+    <div class="set"><label for="cj-in" id="cj-lab">Join a coach</label><div class="pair"><input id="cj-in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste their invite link" aria-label="Your coach's invite link"><button id="cj-paste">Join</button><button id="cj-leave" hidden>Leave</button></div></div>
     <p class="note" id="cj-note" role="status">Got an invite link from a coach? Tap it, or paste it here.</p>
     <p class="note" id="coach-note">Your coach opens the link to follow your session live, and can come on the big screen with camera and voice. Hold Talk on the remote to answer. Anyone with the link can do this, so only send it to your coach.</p>
   </section>
@@ -3449,6 +3449,8 @@ function cleanCfg(o){
   // The slots locked against Surprise me: their numbers joined by dots, in order, each one once.
   // The coach-call relay: a Metered TURN credentials address, pasted from its dashboard, or empty for none.
   if(typeof o.relay === 'string'){ const v = relayUrl(o.relay); if(v !== null) c.relay = v; }
+  // The household's coach: when it was chosen, then the board id, key and name, or nothing after the when for no coach.
+  if(typeof o.coach === 'string' && /^\d{10,15}\|(?:[a-z0-9]{8,16}\|[A-Za-z0-9_-]{87}\|[^|]{1,30})?$/.test(o.coach)) c.coach = o.coach;
   ['l1','l2'].forEach(k => { if(typeof o[k] === 'string' && /^(\d{1,2}(\.\d{1,2})*)?$/.test(o[k])) c[k] = [...new Set(o[k].split('.').filter(Boolean).map(Number))].filter(n => n < FIGURE.wear.length).sort((a, b) => a - b).join('.'); });
   return c;
 }
@@ -4687,7 +4689,7 @@ const Meals = (() => {
   let key = String(LS.get('pw.mkey', '') || '');
   if(!/^[A-Za-z0-9_-]{43}$/.test(key)){ const r = new Uint8Array(32); crypto.getRandomValues(r); key = url64(r); LS.set('pw.mkey', key); }
   const keyBytes = () => B64.from(key.replace(/-/g, '+').replace(/_/g, '/') + '=');
-  const kidP = crypto.subtle.digest('SHA-256', keyBytes()).then(h => Array.from(new Uint8Array(h).slice(0, 4), b => b.toString(16).padStart(2, '0')).join(''));
+  let kidP = crypto.subtle.digest('SHA-256', keyBytes()).then(h => Array.from(new Uint8Array(h).slice(0, 4), b => b.toString(16).padStart(2, '0')).join(''));
   const CH = 48000, WEEK = 7 * 864e5, base = 'pwk1/' + ROOM + '/meal/';
   // app storage for photos still waiting for the coach
   let dbP = null;
@@ -4753,12 +4755,14 @@ const Meals = (() => {
   function seg(id, items, cur, pick){ const g = el(id); g.replaceChildren(); items.forEach(([v, t]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', String(v === cur)); b.addEventListener('click', () => { pick(v); paint(); }); g.appendChild(b); }); }
   const shared = () => LS.get('pw.mkeyShared', '') === key.slice(0, 8);
   async function paint(){
-    const box = el('meals'); if(!box) return; box.hidden = false;
+    const box = el('meals'); if(!box) return;
     el('meal-form').hidden = !draft; el('meal-snap').hidden = !!draft;
     if(draft){ el('meal-prev').src = draft.thumbUrl; const nm = [cfg.p1, cfg.p2].filter(Boolean);
       seg('meal-who', (nm.length ? nm : ['Me']).map((n, i) => [i, n]).concat(nm.length > 1 ? [[2, 'Both']] : []), draft.who, v => { draft.who = v; });
       seg('meal-kind', MEALS.map(m => [m, m]), draft.meal, v => { draft.meal = v; }); el('meal-send').disabled = busy; setT(el('meal-send'), busy ? 'Sending…' : 'Send to coach'); }
     const recs = (await all().catch(() => [])).sort((a, b) => b.at - a.at), list = el('meal-list'), now = Date.now();
+    let hc = false; try{ hc = CoachJoin.has(); }catch(e){}
+    box.hidden = !(hc || shared() || recs.length || draft);   // only for someone with a coach
     const rows = recs.map(r => ['wait', r]).concat(seen.map(s => ['seen', s])).slice(0, 8), sig = JSON.stringify(rows.map(([k, r]) => k + r.id));
     if(list.dataset.sig !== sig){ list.dataset.sig = sig; list.replaceChildren();
       for(const [k, r] of rows){ const li = document.createElement('li'); li.dataset.s = k;
@@ -4781,7 +4785,16 @@ const Meals = (() => {
     paint(); all().then(a => { if(a.length){ connect(); } }).catch(() => {});
   }
   setTimeout(wire, 0);
-  return {key: () => key, paint, markShared: () => LS.set('pw.mkeyShared', key.slice(0, 8)), _all: all, _seen: () => seen};
+  // A new key when the coach goes: photos still waiting for them are taken back, and new ones can't be opened with the old key.
+  async function reset(){
+    const recs = await all().catch(() => []);
+    for(const r of recs) await del(r.id).catch(() => {});
+    if(recs.length){ connect(); setTimeout(() => recs.forEach(clear), 3000); }
+    const r = new Uint8Array(32); crypto.getRandomValues(r); key = url64(r); LS.set('pw.mkey', key); LS.set('pw.mkeyShared', '');
+    kidP = crypto.subtle.digest('SHA-256', keyBytes()).then(h => Array.from(new Uint8Array(h).slice(0, 4), b => b.toString(16).padStart(2, '0')).join(''));
+    seen = []; LS.set('pw.mealsSeen', []); if(draft){ URL.revokeObjectURL(draft.thumbUrl); draft = null; } paint();
+  }
+  return {key: () => key, paint, reset, markShared: () => LS.set('pw.mkeyShared', key.slice(0, 8)), _all: all, _seen: () => seen};
 })();
 // The coach link: the Remote page in coach mode for this room. It carries this phone's meal key after the #, so the coach can open its photos.
 $('#coach-share').addEventListener('click', async () => {
@@ -4799,7 +4812,7 @@ $('#coach-share').addEventListener('click', async () => {
    on each open, in case a relay forgot) until the coach taps Accept or Decline. The answer comes back locked with the meal key. */
 const CoachJoin = (() => {
   const el = id => document.getElementById(id);
-  if(ROLE !== 'remote' || COACH || !window.crypto || !crypto.subtle) return {state: () => null};
+  if(ROLE !== 'remote' || COACH || !window.crypto || !crypto.subtle) return {state: () => null, has: () => false};
   const b64u = u8 => { let s = ''; for(let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
   const cat = (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
@@ -4809,11 +4822,18 @@ const CoachJoin = (() => {
   function parse(s){
     s = String(s || ''); const g = k => { const m = new RegExp('[#&?]' + k + '=([^&#]*)').exec(s); return m ? m[1] : ''; };
     const id = g('join'), ck = g('ck'); let cn = ''; try{ cn = decodeURIComponent(g('cn')); }catch(e){}
-    return ID.test(id) && CK.test(ck) ? {id, ck, cn: cn.replace(/\s+/g, ' ').trim().slice(0, 30) || 'Your coach'} : null;
+    return ID.test(id) && CK.test(ck) ? {id, ck, cn: cn.replace(/[\s|]+/g, ' ').trim().slice(0, 30) || 'Your coach'} : null;
   }
   const cleanSt = s => s && typeof s === 'object' && ID.test(s.id) && CK.test(s.ck) && ['wait', 'on', 'no'].includes(s.st) ? s : null;
-  let st = cleanSt(LS.get('pw.coach', null)), ask = null;
-  const save = () => LS.set('pw.coach', st);
+  let st = cleanSt(LS.get('pw.coach', null)), ask = null, checked = false, leaveAsk = 0, left = '';
+  let outbox = (Array.isArray(LS.get('pw.coachOut', null)) ? LS.get('pw.coachOut', null) : []).filter(o => o && typeof o.t === 'string' && /^pwc1\//.test(o.t) && typeof o.p === 'string').slice(-6);
+  const save = () => LS.set('pw.coach', st), saveOut = () => LS.set('pw.coachOut', outbox);
+  const queue = (t, p) => { outbox.push({t, p}); outbox = outbox.slice(-6); saveOut(); };
+  // The household's coach, shared through the settings so every phone follows it: 'when|board id|key|name', or 'when|' for none.
+  // The newest choice wins: a phone that joins, leaves or is taken off the board stamps it; the others follow.
+  const myT = () => Number(LS.get('pw.coachT', 0)) || 0, stamp = t => LS.set('pw.coachT', t);
+  function house(){ const m = /^(\d{10,15})\|(?:([a-z0-9]{8,16})\|([A-Za-z0-9_-]{87})\|([^|]{1,30}))?$/.exec(cfg.coach || ''); return m ? {t: Number(m[1]), id: m[2] || '', ck: m[3] || '', cn: m[4] || ''} : null; }
+  if(st && st.st === 'on' && !myT()) stamp(st.at || Date.now());   // joined before the household shared it
   // a note only that coach's board can open: a one-time key pair here, agreed with the board's public key
   async function lock(ck, obj){
     const pub = await crypto.subtle.importKey('raw', unb64u(ck), EC, false, []), eph = await crypto.subtle.generateKey(EC, true, ['deriveBits']);
@@ -4822,38 +4842,80 @@ const CoachJoin = (() => {
     const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, k, new TextEncoder().encode(JSON.stringify(obj))));
     return JSON.stringify({v: 1, e: b64u(er), iv: b64u(iv), ct: b64u(ct)});
   }
-  // the relays, only while waiting for an answer
+  // The relays: while waiting for an answer, for a short look on each open (has the coach taken us off?), and to send what's queued.
   const urls = window.__BROKERS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
   let conns = [];
   const T = () => 'pwc1/' + st.id;
+  const need = () => outbox.length > 0 || !!st && (st.st === 'wait' || st.st === 'on' && !checked);
   function connect(){
-    if(conns.length || !st || st.st !== 'wait' || typeof mqtt === 'undefined' || !mqtt.connect) return;
+    if(conns.length || !need() || typeof mqtt === 'undefined' || !mqtt.connect) return;
     conns = urls.map(u => { try{
       const c = mqtt.connect(u, {clientId: 'pwj' + rnd(8), keepalive: 30, reconnectPeriod: 4000, connectTimeout: 9000, clean: true});
-      c.on('connect', () => { if(!st || st.st !== 'wait') return;
-        (st.clr || []).forEach(t => { try{ c.publish(t, '', {qos: 1, retain: true}); }catch(e){} });   // a note left with a coach this phone no longer wants
-        c.subscribe(T() + '/out/' + st.rid, {qos: 1}); c.publish(T() + '/in/' + st.nid, st.note, {qos: 1, retain: true}); });
+      c.on('connect', () => {
+        outbox.slice().forEach(o => { try{ c.publish(o.t, o.p, {qos: 1, retain: true}, err => { if(!err){ outbox = outbox.filter(x => x !== o); saveOut(); later(); } }); }catch(e){} });
+        if(!st) return;
+        if(st.st === 'wait'){ (st.clr || []).forEach(t => { try{ c.publish(t, '', {qos: 1, retain: true}); }catch(e){} }); c.subscribe(T() + '/out/' + st.rid, {qos: 1}); c.publish(T() + '/in/' + st.nid, st.note, {qos: 1, retain: true}); }
+        else if(st.st === 'on' && !checked){ c.subscribe(T() + '/out/' + st.rid, {qos: 1}); setTimeout(() => { checked = true; later(); }, 12000); }
+      });
       c.on('message', (t, p) => onAnswer(t, String(p || '')));
       c.on('error', () => {}); return c; }catch(e){ return null; } }).filter(Boolean);
   }
   function drop(){ const c0 = conns; conns = []; setTimeout(() => c0.forEach(c => { try{ c.end(); }catch(e){} }), 1500); }
+  const later = () => { if(conns.length && !need()) drop(); };
+  const unretain = t => conns.forEach(c => { if(c.connected){ try{ c.publish(t, '', {qos: 1, retain: true}); }catch(e){} } });
   async function onAnswer(t, p){
-    if(!st || st.st !== 'wait' || !p || t !== T() + '/out/' + st.rid) return;
+    if(!st || !p || t !== T() + '/out/' + st.rid) return;
     let a = null; try{ const o = JSON.parse(p), k = await crypto.subtle.importKey('raw', unb64u(st.mk), 'AES-GCM', false, ['decrypt']);
       a = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64u(o.iv)}, k, unb64u(o.ct)))); }catch(e){ return; }
-    if(!a || (a.t !== 'ok' && a.t !== 'no') || !st || st.st !== 'wait') return;
-    conns.forEach(c => { if(c.connected) try{ c.publish(t, '', {qos: 1, retain: true}); }catch(e){} });
-    st = Object.assign({}, st, {st: a.t === 'ok' ? 'on' : 'no', note: '', clr: []}); save(); drop(); paint();
-    toast(a.t === 'ok' ? 'You’re with ' + st.cn + ' now.' : st.cn + ' didn’t add you this time.');
+    if(!a || !st || t !== T() + '/out/' + st.rid) return;
+    if(st.st === 'wait' && (a.t === 'ok' || a.t === 'no')){
+      unretain(t); const auto = !!st.auto;
+      st = Object.assign({}, st, {st: a.t === 'ok' ? 'on' : 'no', note: '', clr: [], auto: 0}); save(); checked = true;
+      if(a.t === 'ok' && !auto) stamp(Date.now());   // this phone chose: the rest of the household follows
+      later(); paint(); share(); Meals.paint();
+      if(!auto) toast(a.t === 'ok' ? 'You’re with ' + st.cn + ' now.' : st.cn + ' didn’t add you this time.');
+    } else if(st.st === 'on' && a.t === 'off'){
+      unretain(t); const cn = st.cn; await forget(); stamp(Date.now()); left = cn + ' took you off their board.';
+      later(); paint(); share(); toast(left);
+    }
   }
-  async function join(inv){
+  // no coach: the meal key changes, so photos from now on can't be opened by the old one, and anything still waiting for them is taken back
+  async function forget(){ st = null; save(); checked = false; await Meals.reset(); paint(); }
+  async function leaveNote(old){
+    if(old.st === 'on' || old.st === 'wait'){ try{ queue('pwc1/' + old.id + '/in/' + rnd(12), await lock(old.ck, {v: 1, t: 'leave', room: ROOM, mk: old.mk, at: Date.now()})); }catch(e){} }
+    if(old.st === 'wait' && NID.test(old.nid || '')) queue('pwc1/' + old.id + '/in/' + old.nid, '');
+  }
+  async function join(inv, auto){
+    if(st && st.st !== 'no' && st.id !== inv.id){ const old = st; if(!auto) await leaveNote(old); await forget(); }
     const mk = Meals.key(); if(!mk){ toast('This phone can’t join a coach.'); return; }
     const names = [cfg.p1, cfg.p2].filter(Boolean), nm = (cfg.pl === '1' ? names.slice(0, 1) : names).join(' & ');
     const nid = rnd(12), rid = rnd(12), note = await lock(inv.ck, {v: 1, t: 'join', room: ROOM, nm, mk, rid, at: Date.now()});
-    const clr = st && st.st === 'wait' && st.id !== inv.id && NID.test(st.nid || '') ? ['pwc1/' + st.id + '/in/' + st.nid] : [];
-    drop(); st = {id: inv.id, ck: inv.ck, cn: inv.cn, st: 'wait', nid, rid, mk, note, clr, at: Date.now()}; save();
+    drop(); checked = false; left = '';
+    st = {id: inv.id, ck: inv.ck, cn: inv.cn, st: 'wait', nid, rid, mk, note, clr: [], auto: auto ? 1 : 0, at: Date.now()}; save();
     Meals.markShared(); Meals.paint(); setTimeout(connect, 1600); paint();
-    toast('Sent to ' + inv.cn + '. It says here when they accept.');
+    if(!auto) toast('Sent to ' + inv.cn + '. It says here when they accept.');
+  }
+  async function leave(){
+    if(!st) return; const old = st;
+    await leaveNote(old); await forget(); stamp(Date.now());
+    left = 'You left ' + old.cn + '. They still know your pairing code: change it under Pairing code to keep them out of live sessions too.';
+    paint(); share(); connect(); toast('You left ' + old.cn + '.');
+  }
+  // tell the household when this phone's choice is the newest (through the big screen, which keeps the settings)
+  function share(){
+    const h = house(), t = myT(); if(!t || (h && h.t >= t)) return;
+    if(!screenLinked() || pending) return;
+    const v = t + '|' + (st && st.st === 'on' ? st.id + '|' + st.ck + '|' + st.cn : '');
+    if(applyCfg({coach: v})){ saveData(true); send('cfg', {cfg: Object.assign({}, cfg)}); }
+  }
+  // follow the household when its choice is newer: join its coach quietly with this phone's own key, or let go of the old one
+  let following = false;
+  function follow(){
+    const h = house(); if(following || !h || h.t <= myT()) return;
+    stamp(h.t);
+    if(!h.id){ if(st && st.st !== 'no'){ const cn = st.cn; following = true; forget().finally(() => { following = false; left = cn + ' is no longer your coach.'; paint(); }); } return; }
+    if(st && st.id === h.id && st.st !== 'no') return;
+    following = true; join({id: h.id, ck: h.ck, cn: h.cn}, true).catch(() => {}).finally(() => { following = false; });
   }
   function offer(inv){
     const v = el('cj'); if(!v) return;
@@ -4864,21 +4926,26 @@ const CoachJoin = (() => {
     v.hidden = false; el('cj-go').focus();
   }
   function paint(){
-    const n = el('cj-note'); if(!n) return;
-    setT(n, !st ? 'Got an invite link from a coach? Tap it, or paste it here.' : st.st === 'wait' ? 'Waiting for ' + st.cn + ' to accept.' : st.st === 'on' ? 'You’re with ' + st.cn + '. They see your workouts, your streak and the meal photos you send.' : st.cn + ' didn’t add you. Ask them, or paste another invite link.');
+    const n = el('cj-note'); if(!n) return; const on = !!st && st.st !== 'no';
+    el('cj-leave').hidden = !on; setT(el('cj-leave'), leaveAsk > Date.now() ? 'Tap again' : 'Leave'); setT(el('cj-lab'), on ? 'Your coach' : 'Join a coach');
+    setT(n, !st ? left || 'Got an invite link from a coach? Tap it, or paste it here.' : st.st === 'wait' ? 'Waiting for ' + st.cn + ' to accept.' : st.st === 'on' ? 'You’re with ' + st.cn + '. They see your workouts, your streak and the meal photos you send.' : st.cn + ' didn’t add you. Ask them, or paste another invite link.');
   }
   function wire(){
     if(!el('cj')) return;
-    el('cj-go').addEventListener('click', async () => { const inv = ask; ask = null; el('cj').hidden = true; if(inv){ try{ await join(inv); }catch(e){ toast('Couldn’t join: ' + e.message); } } });
+    el('cj-go').addEventListener('click', async () => { const inv = ask; ask = null; el('cj').hidden = true; if(inv){ try{ await join(inv, false); }catch(e){ toast('Couldn’t join: ' + e.message); } } });
     el('cj-no').addEventListener('click', () => { ask = null; el('cj').hidden = true; });
     el('cj-paste').addEventListener('click', () => { const inv = parse(el('cj-in').value); if(!inv){ toast('That isn’t an invite link. Ask your coach to send it again.'); return; } el('cj-in').value = ''; offer(inv); });
     el('cj-in').addEventListener('keydown', e => { if(e.key === 'Enter') el('cj-paste').click(); });
-    const inv = parse(location.hash);
-    if(/[#&]join=/.test(location.hash)){ try{ const h = location.hash.replace(/^#/, '').split('&').filter(x => !/^(join|ck|cn)=/.test(x)).join('&'); history.replaceState(null, '', location.pathname + location.search + (h ? '#' + h : '')); }catch(e){} }
-    paint(); connect(); if(inv) offer(inv);
+    el('cj-leave').addEventListener('click', () => { if(leaveAsk > Date.now()){ leaveAsk = 0; leave().catch(() => {}); return; } leaveAsk = Date.now() + 4000; paint(); setTimeout(paint, 4100); });
+    // an invite in the address: on opening, or pasted into a tab that's already open
+    const fromHash = () => { const inv = parse(location.hash);
+      if(/[#&]join=/.test(location.hash)){ try{ const h = location.hash.replace(/^#/, '').split('&').filter(x => !/^(join|ck|cn)=/.test(x)).join('&'); history.replaceState(null, '', location.pathname + location.search + (h ? '#' + h : '')); }catch(e){} }
+      if(inv) offer(inv); };
+    paint(); connect(); fromHash(); addEventListener('hashchange', fromHash);
+    setInterval(() => { follow(); share(); if(!conns.length) connect(); }, 4000);
   }
   setTimeout(wire, 0);
-  return {state: () => st};
+  return {state: () => st, has: () => !!st && st.st !== 'no'};
 })();
 const screenLinked = () => scr.live && !!scr.st && Date.now() < scr.exp;
 // The pad stays up through a short gap in the link, so a missed heartbeat or a phone waking up doesn't bounce to the session list and back.

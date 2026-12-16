@@ -126,7 +126,8 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 
   /* ---- the clients: a pairing code (their room) and a name, kept on this phone only ---- */
   const KEY = /^[A-Za-z0-9_-]{43}$/;
-  const clean = a => (Array.isArray(a) ? a : []).filter(c => c && typeof c.room === 'string' && roomOf(c.room).length >= 4).map(c => ({room: roomOf(c.room), nm: typeof c.nm === 'string' ? c.nm.slice(0, 30) : '', keys: (Array.isArray(c.keys) ? c.keys : []).filter(k => KEY.test(k)).slice(-6)})).slice(0, 40);
+  const clean = a => (Array.isArray(a) ? a : []).filter(c => c && typeof c.room === 'string' && roomOf(c.room).length >= 4).map(c => ({room: roomOf(c.room), nm: typeof c.nm === 'string' ? c.nm.slice(0, 30) : '', keys: (Array.isArray(c.keys) ? c.keys : []).filter(k => KEY.test(k)).slice(-6),
+    ph: (Array.isArray(c.ph) ? c.ph : []).filter(p => p && typeof p.r === 'string' && /^[a-z0-9]{6,24}$/.test(p.r) && KEY.test(p.k)).slice(-6)})).slice(0, 40);
   let clients = clean(LS.get('pw.clients', []));
   const save = () => LS.set('pw.clients', clients);
   function add(raw, nm){
@@ -293,6 +294,10 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     if(!s){ if(joins.delete(nid)) paint(); return; }
     if(joins.has(nid) || joins.size >= 20) return;
     let n = null; try{ n = await openNote(s); }catch(e){ return; }
+    if(n && n.t === 'leave'){   // they left: off the board, if the note carries one of their own keys
+      const c = clients.find(k => k.room === roomOf(n.room)); if(c && typeof n.mk === 'string' && c.keys.includes(n.mk)){ drop1(c.room); toast(nameOf(c) + ' left your board.'); }
+      pubAll('pwc1/' + prof.id + '/in/' + nid, '', true); return;
+    }
     if(!n || n.t !== 'join' || joins.has(nid)) return;
     const room = roomOf(n.room), mk = typeof n.mk === 'string' && KEY.test(n.mk) ? n.mk : '', rid = typeof n.rid === 'string' && /^[a-z0-9]{6,24}$/.test(n.rid) ? n.rid : '';
     if(room.length < 4 || !rid || !mk) return;
@@ -309,14 +314,17 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     joins.delete(j.nid);
     if(yes){
       const have = clients.find(c => c.room === j.room);
-      if(have){ if(!have.keys.includes(j.mk)){ have.keys.push(j.mk); have.keys = have.keys.slice(-6); } }
-      else { clients.push({room: j.room, nm: j.nm, keys: [j.mk]}); watch(j.room); }
+      if(have){ if(!have.keys.includes(j.mk)){ have.keys.push(j.mk); have.keys = have.keys.slice(-6); } have.ph = have.ph.filter(p => p.r !== j.rid).concat([{r: j.rid, k: j.mk}]).slice(-6); }
+      else { clients.push({room: j.room, nm: j.nm, keys: [j.mk], ph: [{r: j.rid, k: j.mk}]}); watch(j.room); }
       save(); retry(j.room); if(!quiet) toast((j.nm || 'Your new client') + ' is on your board.');
     }
     try{ pubAll('pwc1/' + prof.id + '/out/' + j.rid, await lockFor(j.mk, {v: 1, t: yes ? 'ok' : 'no', at: Date.now()}), true); }catch(e){}
     pubAll('pwc1/' + prof.id + '/in/' + j.nid, '', true);
     paint();
   }
+  // taken off the board: each of their phones that joined by invite is told, and lets go of this coach
+  function tellOff(c){ if(!prof) return; (c.ph || []).forEach(async p => { try{ pubAll('pwc1/' + prof.id + '/out/' + p.r, await lockFor(p.k, {v: 1, t: 'off', at: Date.now()}), true); }catch(e){} }); }
+  function drop1(room){ clients = clients.filter(k => k.room !== room); save(); if(calling === room) end(); if(cards[room]){ cards[room].remove(); delete cards[room]; } paint(); }
   function paintJoins(){
     const jb = $('joins'), list = Array.from(joins.values()).sort((a, b) => a.at - b.at), sig = list.map(j => j.nid).join(',');
     jb.hidden = !list.length; if(jb.dataset.sig === sig) return; jb.dataset.sig = sig;
@@ -354,7 +362,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       + '<div class="acts"><button class="pri go">Go on screen</button><button class="food" hidden></button><button class="rm">Remove</button></div>';
     el.querySelector('.go').addEventListener('click', () => call(c.room));
     el.querySelector('.food').addEventListener('click', () => { viewing = c.room; show(); });
-    el.querySelector('.rm').addEventListener('click', () => { if(!confirmRm(c)) return; clients = clients.filter(k => k.room !== c.room); save(); if(calling === c.room) end(); el.remove(); delete cards[c.room]; paint(); });
+    el.querySelector('.rm').addEventListener('click', () => { if(!confirmRm(c)) return; tellOff(c); drop1(c.room); });
     return cards[c.room] = el;
   }
   let rmAsk = '', rmAt = 0;
