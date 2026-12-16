@@ -621,6 +621,7 @@ const CARDIO = (() => {
     const brief = t => { note(t); setTimeout(() => { if($('note').textContent === t) note(''); }, 6000); };
     const lane = k === rowK ? 'row' : 'bike';
     if(k.picking) return;   /* its chooser is already open */
+    claim(); bikeK.gone = rowK.gone = false;
     hold[lane] = Date.now() + 60000;   /* the chooser is opening: nothing automatic underneath it */
     if(!healthy()) k.cancel(); else k.stop();
     k.picking = true;
@@ -632,8 +633,8 @@ const CARDIO = (() => {
     }catch(e){
       hold[lane] = Date.now() + (e.name === 'NotFoundError' ? 8000 : 15000);
       log(label + ' connect failed: ' + e.message);
-      if(e.name !== 'NotFoundError'){ note(label + ': ' + e.message); if(k.dev && !k.busy) k.again(); }   /* it didn't connect: keep trying by itself */
-      else if(k.dev && !k.dev.gatt.connected && !k.busy) k.again();   /* chooser closed: carry on with the retries */
+      if(e.name !== 'NotFoundError'){ note(label + ': ' + e.message + (lane === 'row' && /15 s|attempt failed|GATT/i.test(e.message) ? '. Turn the PM5 off and on, close other tabs and rowing apps, then try again.' : '')); if(k.dev && !k.busy) k.again(); }   /* it didn't connect: keep trying by itself */
+      else { if(lane === 'row' && !(k.dev && k.dev.gatt.connected)) note(heldNote()); if(k.dev && !k.dev.gatt.connected && !k.busy) k.again(); }   /* chooser closed: carry on with the retries */
     }
   }
 
@@ -683,12 +684,13 @@ const CARDIO = (() => {
   const lastTry = {bike: 0, row: 0}, gap = {bike: 8000, row: 8000}, hold = {bike: 0, row: 0};
   function autoOpen(lane, why){
     const k = lane === 'row' ? rowK : bikeK, now = Date.now();
-    if(!k.dev || k.gone || k.busy || k.timer || now < hold[lane] || (k.dev.gatt.connected && state[lane].on) || now - lastTry[lane] < gap[lane]) return;
+    if(yielded || !k.dev || k.gone || k.busy || k.timer || now < hold[lane] || (k.dev.gatt.connected && state[lane].on) || now - lastTry[lane] < gap[lane]) return;
     lastTry[lane] = now; k.tries = 0; log((lane === 'row' ? 'Rower' : 'Bike') + ': ' + why + ', connecting by itself');
-    k.open().then(ok => { if(ok){ gap[lane] = 8000; keepAwake(); note(''); } }).catch(e => { lastTry[lane] = Date.now(); gap[lane] = Math.min(60000, gap[lane] * 2); log((lane === 'row' ? 'Rower' : 'Bike') + ' auto-connect: ' + e.message + ' (next try in ' + Math.round(gap[lane] / 1000) + ' s)'); });   /* it wouldn't connect: wait longer each time */
+    k.open().then(ok => { if(ok){ gap[lane] = 8000; keepAwake(); note(''); } }).catch(e => { lastTry[lane] = Date.now(); gap[lane] = Math.min(60000, gap[lane] * 2); log((lane === 'row' ? 'Rower' : 'Bike') + ' auto-connect: ' + e.message + ' (next try in ' + Math.round(gap[lane] / 1000) + ' s)'); if(lane === 'row' && /15 s/.test(e.message)) note('The rower answers but won\u2019t finish connecting. Turn the PM5 off and on (or let it sleep a minute), then tap Connect rower.'); });   /* it wouldn't connect: wait longer each time */
   }
   async function autoConnect(){
-    if(!AUTO) return;
+    claim();
+    if(!AUTO || yielded) return;
     let devs = []; try{ devs = await navigator.bluetooth.getDevices(); }catch(e){ log('Auto-connect unavailable: ' + e.message); return; }
     log('Auto-connect: ' + devs.length + ' machine' + (devs.length === 1 ? '' : 's') + ' remembered' + (devs.length ? ' (' + devs.map(d => d.name || '?').join(', ') + ')' : ''));
     for(const dev of devs){
@@ -707,6 +709,17 @@ const CARDIO = (() => {
   const dropLinks = () => { for(const k of [bikeK, rowK]){ k.gone = true; k.stop(); k.hangUp(); } };
   addEventListener('pagehide', dropLinks);
   addEventListener('pageshow', e => { if(e.persisted) bikeK.gone = rowK.gone = false; });
+  /* ---- one Cardio tab at a time holds the machines ----
+     A PM5 takes one connection and goes quiet while it has one, so a Cardio tab left open from before would keep it from this one:
+     Chrome's chooser can't list it and this page waits on "connecting". The tab you're looking at claims the machines; any other
+     Cardio tab in this browser lets go of them and stops connecting by itself until you go back to it. */
+  const TAB = Math.random().toString(36).slice(2), chan = (() => { try{ return new BroadcastChannel('cardio-machines'); }catch(e){ return null; } })();
+  let yielded = false;
+  function claim(){ if(document.hidden) return; if(yielded){ yielded = false; bikeK.gone = rowK.gone = false; note(''); } try{ if(chan) chan.postMessage({t: 'claim', id: TAB}); }catch(e){} }
+  if(chan) chan.onmessage = e => { const m = e.data || {}; if(m.t !== 'claim' || m.id === TAB || yielded) return;
+    yielded = true; if(state.ride) stopRide('stopped: another Cardio tab took the machines'); dropLinks(); for(const k of [bikeK, rowK]) k.cancel();
+    log('Another Cardio tab took over the machines'); note('Another Cardio tab is using the machines. Come back to this one to take them back.'); };
+  const heldNote = () => 'Not seeing the PM5 in the list? It only takes one connection and goes quiet while something has it: another Chrome tab, the ErgData app, or Android Bluetooth (forget it there). Close those, put the PM5 on its Connect screen, then tap Connect rower again.';
   const noBt = () => 'This browser has no Bluetooth. Use Chrome or Edge on Android, Windows, a Mac or a Chromebook, on a secure (https) page. iPhones and iPads do not support it.';
   let wl = null;
   async function keepAwake(){ try{ if(!wl && navigator.wakeLock){ wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } }catch(e){} }
