@@ -1433,7 +1433,7 @@ const CARDIO = (() => {
       case 'rival': if(RIVAL[m.v]){ state.rival = m.v; save(); } break;
       case 'lvl': if((m.m === 'bike' || m.m === 'row') && (m.d === 1 || m.d === -1)) lvl(m.m, m.d); break;
       case 'ui': if(UIS.includes(m.v)){ state.ui = m.v; save(); log('Screen info: ' + UIN[state.ui]); } break;
-      case 'bikeFork': if(state.mode==='bike') CARDIO.world?.circ.cur?.api.chooseFork?.(m.lap,m.side); break;
+      case 'bikeFork': if(state.mode==='bike') CARDIO.world?.circ.cur?.api.chooseFork?.(m.lap,m.fork,m.side); break;
       case 'view': if((m.m === 'bike' || m.m === 'row') && CAMS.includes(m.v)){ state.view[m.m] = m.v; save(); } break;
       case 'demo': $('b-demo').click(); break;
       case 'cast': swapCast(); break;

@@ -11,13 +11,13 @@ export function makeEden({T,frame,beside,centre,radius,NOISE,END,glowTex}){
   function shell(size,side,fragment){
     const material = new T.ShaderMaterial({
       side, transparent: side === T.BackSide, depthWrite: side === T.FrontSide,
-      uniforms:{time,air,shadows:{value:shadows}},
+      uniforms:{time,air,centre:{value:centre},shadows:{value:shadows}},
       vertexShader:`varying vec3 wp;
         void main(){ wp=(modelMatrix*vec4(position,1.)).xyz;
           gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); }`,
       fragmentShader:NOISE+`varying vec3 wp; uniform float time,air;
         const vec3 sunDir=vec3(.907,.26,-.33);
-        uniform vec3 shadows[17];
+        uniform vec3 shadows[17],centre;
         const vec3 haze=vec3(.38,.74,.85);
         void main(){vec3 ray=normalize(wp-cameraPosition);`+fragment+END
     });
@@ -26,7 +26,7 @@ export function makeEden({T,frame,beside,centre,radius,NOISE,END,glowTex}){
     return m;
   }
   const ocean = shell(radius,T.FrontSide,`
-    vec3 normal=normalize(wp-vec3(305.,-407.,292.));
+    vec3 normal=normalize(wp-centre);
     float reef=fbm(wp*.065);
     float ripple=noise(vec3(wp.x*.65+time*.52,wp.z*1.8,time*.26));
     float foam=1.-smoothstep(.01,.06,abs(ripple-.57));

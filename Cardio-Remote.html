@@ -402,7 +402,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
   $('p1').addEventListener('click', () => send('players', {n: 1})); $('p2').addEventListener('click', () => send('players', {n: 2}));
   document.querySelectorAll('[data-lvl]').forEach(b => b.addEventListener('click', () => send('lvl', {m: b.dataset.lvl, d: Number(b.dataset.d)})));
   document.querySelectorAll('[data-fork]').forEach(b=>b.addEventListener('click',()=>{
-    if(st?.circ?.fork) send('bikeFork',{lap:st.circ.fork.lap,side:b.dataset.fork});
+    if(st?.circ?.fork) send('bikeFork',{lap:st.circ.fork.lap,fork:st.circ.fork.id,side:b.dataset.fork});
   }));
   document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => send('view', {m: b.dataset.view, v: b.dataset.v})));
   document.querySelectorAll('[data-ui]').forEach(b => b.addEventListener('click', () => send('ui', {v: b.dataset.ui})));
