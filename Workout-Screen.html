@@ -811,7 +811,7 @@ const SESS = {
       M('Plank up-downs', 'Forearms to hands and back. Hips steady.', 'Knees down'),
       M('Squat pulses', 'Stay low, small bounces, no standing up.', 'Higher squat')
     ]},
-  U: {type:'w', title:'Upper Body', sub:'Push, pull and arms', tag:'Upper body', gear:'Dumbbells, bench, TRX, a band, stability ball, jump rope, rower or air bike',
+  U: {type:'w', title:'Upper Body', sub:'Push, pull and arms', tag:'Upper body', gear:'Dumbbells, a light kettlebell each, bench, TRX, a band, stability ball, the BOSU, jump rope, rower or air bike',
     b1: [
       M('Dumbbell bench press', 'Elbows at 45 degrees. Press up and squeeze.', 'Lighter weight', 'Slow 3-second lower', {alt:{n:'Floor press', a:'On the bench', b:'On the floor'}}),
       M('TRX rows', 'Lean back, body straight. Pull your chest to your hands.', 'Stand more upright', 'Walk your feet forward', {alt:{n:'Bent-over rows', a:'TRX rows', b:'Dumbbell rows'}}),
@@ -821,15 +821,15 @@ const SESS = {
     b2: [
       M('Biceps curls', 'Elbows pinned to your ribs. Curl up, lower slowly.', 'Lighter weight', 'Slow 3-second lower'),
       M('Overhead triceps extensions', 'One dumbbell in both hands. Elbows point up, lower it behind your head.', 'Lighter weight', 'Slow 3-second lower'),
-      M('Lateral raises', 'Soft elbows. Lift to shoulder height, lower slowly.', 'Lighter weight', 'Pause at the top'),
+      M('Kettlebell halos', 'Hold a light bell upside down by the horns at your chest. Circle it slowly around your head. Change direction halfway.', 'The 10 lb bell, smaller circles', 'The 20 lb bell'),
       M('Stability ball rollouts', 'Kneel, forearms on the ball. Roll out long, ribs tucked, pull back.', 'Shorter roll', 'Roll out further')
     ],
     fin: [
       M('Row or bike', 'Hard, steady effort. Long strokes, legs first.', 'Easier pace', '', {alt:{n:'Air bike', a:'Rower', b:'Air bike'}}),
-      M('Push-ups', 'Body in one line. Elbows about 45 degrees from your ribs.', 'Hands on the bench, or knees down', 'Feet up on the bench'),
+      M('BOSU push-ups', 'Hands on the edges of the dome, body in one line. Chest to the ball, press up.', 'Knees down', 'Pause at the bottom', {alt:{n:'Push-ups', a:'BOSU push-ups', b:'Push-ups'}}),
       M('Jump rope', 'Small bounces, quick wrists, stay on your toes.', 'Heel raises, no rope')
     ]},
-  L: {type:'w', title:'Lower Body', sub:'Legs and glutes', tag:'Lower body', gear:'Dumbbells, a kettlebell, stability ball, loop band, a wall, rower or air bike',
+  L: {type:'w', title:'Lower Body', sub:'Legs and glutes', tag:'Lower body', gear:'Dumbbells, a kettlebell, stability ball, loop band, the BOSU, a wall, rower or air bike',
     b1: [
       M('Goblet squats', 'Dumbbell at your chest. Sit back and down, drive through your heels.', 'Sit to the bench and stand', 'Pause 2 seconds at the bottom'),
       M('Kettlebell swings', 'Hinge, hike the bell back, snap your hips. Arms stay loose.', 'Lighter bell', 'Heavier bell'),
@@ -845,9 +845,9 @@ const SESS = {
     fin: [
       M('Row or bike', 'Hard, steady effort. Long strokes, legs first.', 'Easier pace', '', {alt:{n:'Air bike', a:'Rower', b:'Air bike'}}),
       M('Squat jumps', 'Land soft, straight into the next one.', 'Fast air squats, no jump'),
-      M('Wall sit', 'Back flat on the wall, thighs parallel, knees over ankles.', 'Sit higher', 'Hold a dumbbell on your thighs')
+      M('BOSU squats', 'Stand on the dome, feet hip-width. Sit back and down, stay balanced, drive up.', 'Shallower squat, a hand on the wall', 'Pause 2 seconds at the bottom', {alt:{n:'Wall sit', a:'BOSU squats', b:'Wall sit'}})
     ]},
-  G: {type:'w', title:'Leg Day', sub:'Squats, single-leg strength and calves', tag:'Legs', gear:'Dumbbells, a kettlebell, bench, stability ball, a wall, jump rope, rower or air bike',
+  G: {type:'w', title:'Leg Day', sub:'Squats, single-leg strength and calves', tag:'Legs', gear:'Dumbbells, a kettlebell, bench, stability ball, the BOSU, a wall, jump rope, rower or air bike',
     b1: [
       M('Bulgarian split squats', 'Back foot on the bench. Drop straight down, front heel heavy. Switch legs halfway.', 'No weights, or back foot on the floor', 'Slow 3-second lower', {sw:true, alt:{n:'Dumbbell split squats', a:'Back foot on the bench', b:'Split squats on the floor'}}),
       M('Dumbbell front squats', 'Weights on your shoulders, elbows up. Sit down between your heels.', 'Lighter weight', 'Pause 2 seconds at the bottom'),
@@ -857,7 +857,7 @@ const SESS = {
     b2: [
       M('Kettlebell deadlifts', 'Bell between your feet. Hips back, flat back, stand tall and squeeze.', 'Lighter bell', 'Heavier bell, slow lower'),
       M('Single-leg glute bridges', 'One foot down, other knee to chest. Switch legs halfway.', 'Both feet down', 'Shoulders up on the bench', {sw:true}),
-      M('Goblet curtsy lunges', 'Dumbbell at your chest. Step back and across, hips square.', 'No weight, hold a chair', 'Add a side kick as you stand'),
+      M('BOSU reverse lunges', 'Front foot on the dome. Step back into a lunge, back knee toward the floor, then drive up. Switch legs halfway.', 'A hand on the wall', 'Hold a kettlebell at your chest', {sw:true, alt:{n:'Goblet curtsy lunges', a:'BOSU lunges', b:'Curtsy lunges'}}),
       M('Stability ball wall squats', 'Ball between your low back and the wall. Roll down to parallel, drive up.', 'Shallower squat', 'Hold dumbbells at your sides')
     ],
     fin: [
@@ -865,16 +865,16 @@ const SESS = {
       M('Jump lunges', 'Switch legs in the air, land soft.', 'Fast alternating reverse lunges'),
       M('Jump rope', 'Small bounces, quick wrists, stay on your toes.', 'Heel raises, no rope')
     ]},
-  PS: {type:'w', title:'Push Day', sub:'Chest, shoulders and triceps', tag:'Push', gear:'Dumbbells, bench, TRX, jump rope, rower or air bike',
+  PS: {type:'w', title:'Push Day', sub:'Chest, shoulders and triceps', tag:'Push', gear:'Dumbbells, a kettlebell each, bench, TRX, the clubs, jump rope, rower or air bike',
     b1: [
       M('Dumbbell bench press', 'Elbows at 45 degrees. Press up and squeeze.', 'Lighter weight', 'Slow 3-second lower', {alt:{n:'Floor press', a:'On the bench', b:'On the floor'}}),
-      M('Overhead press', 'Brace your core. Press straight up, biceps by your ears.', 'Lighter weight', 'Slow 3-second lower'),
+      M('Kettlebell overhead press', 'Bell in the rack, resting on your forearm. Brace and press straight up, biceps by your ear. Switch arms halfway.', 'Lighter bell', 'Slow 3-second lower', {sw:true}),
       M('Dumbbell chest flys', 'On your back, soft elbows. Open your arms wide, then hug the weights back together.', 'Lighter weight', 'Slow 3-second lower'),
       M('Bench dips', 'Hands on the bench edge. Shoulders down, bend elbows to 90.', 'Feet closer, knees bent', 'Legs straight')
     ],
     b2: [
       M('TRX chest press', 'Face away from the anchor, body straight. Lower your chest between your hands, press back.', 'Stand more upright', 'Walk your feet back'),
-      M('Lateral raises', 'Soft elbows. Lift to shoulder height, lower slowly.', 'Lighter weight', 'Pause at the top'),
+      M('Club arm circles', 'A light club in each hand. Big, smooth circles at your sides with long arms. Change direction halfway.', 'Smaller circles', 'Faster, arms opposite each other', {alt:{n:'Heavy club mill', a:'Light clubs', b:'Heavy club'}}),
       M('Overhead triceps extensions', 'One dumbbell in both hands. Elbows point up, lower it behind your head.', 'Lighter weight', 'Slow 3-second lower'),
       M('Triceps kickbacks', 'Hinged over, elbows high and still. Straighten your arms back and squeeze.', 'Lighter weight', 'Pause 1 second at the top')
     ],
@@ -883,7 +883,7 @@ const SESS = {
       M('Hand-release push-ups', 'Chest to floor, lift your hands, press up as one piece.', 'Knees down', 'Feet up on the bench'),
       M('Jump rope', 'Small bounces, quick wrists, stay on your toes.', 'Heel raises, no rope')
     ]},
-  PL: {type:'w', title:'Pull Day', sub:'Back, biceps and rear delts', tag:'Pull', gear:'Dumbbells, a kettlebell, bench, TRX, a band, stability ball, rower or air bike',
+  PL: {type:'w', title:'Pull Day', sub:'Back, biceps and rear delts', tag:'Pull', gear:'Dumbbells, a kettlebell each, bench, TRX, the clubs, stability ball, rower or air bike',
     b1: [
       M('TRX rows', 'Lean back, body straight. Pull your chest to your hands.', 'Stand more upright', 'Walk your feet forward', {alt:{n:'Bent-over rows', a:'TRX rows', b:'Dumbbell rows'}}),
       M('Dumbbell pullovers', 'On the bench, one dumbbell over your chest. Lower it behind your head, pull it back over.', 'Lighter weight', 'Slow 3-second lower'),
@@ -892,8 +892,8 @@ const SESS = {
     ],
     b2: [
       M('Biceps curls', 'Elbows pinned to your ribs. Curl up, lower slowly.', 'Lighter weight', 'Slow 3-second lower'),
-      M('Band pull-aparts', 'Arms straight out front. Pull the band apart and squeeze your shoulder blades.', 'Lighter band', 'Pause 2 seconds each rep'),
-      M('Hammer curls', 'Palms face each other, elbows pinned. Curl one side, then the other.', 'Lighter weight', 'Slow 3-second lower'),
+      M('Heavy club mill', 'The heavy club in both hands. Drop it behind your back, circle it round your head and back to the front. Change direction halfway.', 'Choke up on the handle', 'Slower, bigger circle', {alt:{n:'Club arm circles', a:'Heavy club', b:'Light clubs'}}),
+      M('Kettlebell high pulls', 'Bell between your feet. Hinge, then snap your hips and pull the bell to your chest, elbows high.', 'Lighter bell', 'The 1 pood bell'),
       M('Stability ball back extensions', 'Hips on the ball, feet wide. Lift your chest until your body is one line, lower slowly.', 'Smaller range', 'Hold the top 2 seconds')
     ],
     fin: [
@@ -1436,7 +1436,8 @@ function paintProps(ctx, an, ext){
   ctx.strokeStyle = COL.floor; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(ext.wx0, 0); ctx.lineTo(ext.wx1, 0); ctx.stroke();
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse((ext.x0+ext.x1)/2, -2.6, Math.max(26, (ext.x1-ext.x0)*0.44), 3, 0, 0, 7); ctx.fill();
   (an.props || []).forEach(p => {
-    if(p[0] === 'box'){ rect(p[1], 0, p[2], p[3], 5, COL.prop); rect(p[1], p[3]-5, p[2], p[3], 2.5, COL.propHi); }
+    if(p[0] === 'bosu'){ const r = p[2], h = r*.74; rect(p[1]-r, 0, p[1]+r, 3.6, 1.5, COL.prop); ctx.beginPath(); ctx.ellipse(p[1], 3, r, h, 0, 0, Math.PI, h < 0); ctx.closePath(); ctx.lineWidth = 2.4; ctx.strokeStyle = COL.ink; ctx.fillStyle = COL.propHi; ctx.fill(); ctx.stroke(); }
+    else if(p[0] === 'box'){ rect(p[1], 0, p[2], p[3], 5, COL.prop); rect(p[1], p[3]-5, p[2], p[3], 2.5, COL.propHi); }
     else if(p[0] === 'chair'){ const xb = p[1], xf = p[2], h = p[3], w = xb < xf ? 4 : -4; rect(xb, 0, xb+w, h+44, 2, COL.prop); rect(xf, 0, xf-w, h, 2, COL.prop); rect(xb, h-4.5, xf, h, 2, COL.propHi); }
     else if(p[0] === 'wall'){ rect(p[1], 0, p[1]+(p[1] > 0 ? 7 : -7), 196, 0, COL.prop); }
     else if(p[0] === 'door' || p[0] === 'doorS'){
@@ -1454,10 +1455,11 @@ function paintDyn(ctx, items, front){
   const line = (x0, y0, x1, y1, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
   const disc = (x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
   items.forEach(d => {
-    if((d[0] === 'band' || d[0] === 'kb' || d[0] === 'stick' || d[0] === 'tool' || d[0] === 'cane' || (d[0] === 'ball' && !!d[4])) !== front) return;
+    if((d[0] === 'band' || d[0] === 'kb' || d[0] === 'stick' || d[0] === 'tool' || d[0] === 'club' || d[0] === 'cane' || (d[0] === 'ball' && !!d[4])) !== front) return;
     if(d[0] === 'ball'){ disc(d[1], d[2], d[3]+1.6, COL.ink); disc(d[1], d[2], d[3], COL.propHi); disc(d[1]-d[3]*0.32, d[2]+d[3]*0.36, d[3]*0.26, 'rgba(255,255,255,.13)'); }
     else if(d[0] === 'roller'){ disc(d[1], d[2], d[3]+1.6, COL.ink); disc(d[1], d[2], d[3], COL.propHi); disc(d[1], d[2], d[3]*0.4, COL.prop); }
     else if(d[0] === 'stick'){ disc(d[1], d[2], d[3]+1.5, COL.ink); disc(d[1], d[2], d[3], COL.steel); }
+    else if(d[0] === 'club'){ const m = [d[1]+(d[3]-d[1])*.72, d[2]+(d[4]-d[2])*.72]; line(d[1], d[2], d[3], d[4], 6.4, COL.ink); line(m[0], m[1], d[3], d[4], 11, COL.ink); line(d[1], d[2], d[3], d[4], 3.6, COL.steel); line(m[0], m[1], d[3], d[4], 8, COL.steel); }
     else if(d[0] === 'tool'){ line(d[1], d[2], d[3], d[4], 5.2, COL.ink); line(d[1], d[2], d[3], d[4], 2.6, COL.steel); }
     else if(d[0] === 'cane'){ [[5.4, COL.ink], [2.8, '#e0b34d']].forEach(w => { ctx.strokeStyle = w[1]; ctx.lineWidth = w[0]; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(d[1]+2, d[2]-12); ctx.lineTo(d[3]+13, d[4]+10); ctx.quadraticCurveTo(d[3]+4, d[4]+24, d[3], d[4]); ctx.stroke(); }); }
     else if(d[0] === 'pso'){ ctx.beginPath(); ctx.moveTo(d[1]-10, 0); ctx.lineTo(d[1]-4, d[2]-2); ctx.quadraticCurveTo(d[1], d[2]+2, d[1]+4, d[2]-2); ctx.lineTo(d[1]+10, 0); ctx.closePath(); ctx.fillStyle = COL.propHi; ctx.fill(); ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.6; ctx.stroke(); }
@@ -1725,6 +1727,15 @@ const LIB = {
   'Band rows': Object.assign({hot:'back arm', props:[['wall',104]], dyn:J => [['band', J.AA.H[0], J.AA.H[1], 104, 126]]}, two(st({aa:[52,128], ab:[52,128]}), st({aa:[6,120], ab:[6,120]}), [.9,.5,1.1,.3])),
   'Broomstick hip hinge': Object.assign({hot:'thigh glute', dyn:J => { const v = [J.head[0]-J.hip[0], J.head[1]-J.hip[1]], l = Math.hypot(v[0], v[1]), u = [v[0]/l, v[1]/l], p = [-u[1]*13, u[0]*13]; return [['tool', J.hip[0]+p[0]-u[0]*14, J.hip[1]+p[1]-u[1]*14, J.head[0]+p[0]+u[0]*10, J.head[1]+p[1]+u[1]*10]]; }},
     two(st({aa:[-12,150], ab:[-14,98]}), {hip:[-16,90], t:70, la:[0,8], hd:-6, aa:[24,124], ab:[-12,104]}, [1.5,.3,1.2,.3])),
+  // Kettlebells, the BOSU and the clubs. club = [hand x, hand y, tip x, tip y]; the BOSU prop = [centre x, radius].
+  'Kettlebell halos': {hot:'delt core', period:3.2, fn:u => { const a = u*2*Math.PI, h = [3 + 20*Math.cos(a), 159 + 5*Math.sin(a)]; return {hip:[0,94], t:2, la:[0,8], aa:h, ab:h, ea:1, eb:1}; }, dyn:J => [['kb', J.AA.H[0], J.AA.H[1], 0]]},
+  'Kettlebell overhead press': Object.assign({hot:'delt arm', dyn:J => [['kb', J.AA.H[0], J.AA.H[1], 200]]}, two(st({aa:[14,140], abw:[178,174]}), st({aaw:[4,2], abw:[178,174]}), [.9,.3,1.0,.3])),
+  'Kettlebell high pulls': {hot:'back glute delt', g:'spine', dyn:J => [['kb', J.AA.H[0], J.AA.H[1], 180]], keys:[{hip:[-18,84], t:62, la:[0,8], aaw:[184,184], hd:-12}, st({aa:[16,134], ab:[16,134], ea:1, eb:1})], seq:[[1,.55,.25],[0,.8,.15]]},
+  'Club arm circles': {v:'f', hot:'delt', period:2.8, fn:u => { const a = 180 + 360*u; return Object.assign(fstand({aaf:[a, a], abf:[a+180, a+180]})); }, dyn:J => [J.AA, J.AB].map(A => { const d = dir(Math.atan2(A.H[0]-A.E[0], A.H[1]-A.E[1])/R); return ['club', A.H[0], A.H[1], A.H[0]+d[0]*40, A.H[1]+d[1]*40]; })},
+  'Heavy club mill': {hot:'delt back core', period:3.4, fn:u => { const c = Math.cos(u*2*Math.PI); return {hip:[0,94], t:2, la:[0,8], aa:[4 + 15*c, 161 - 11*c], ab:[4 + 15*c, 161 - 11*c], ea:1, eb:1}; }, dyn:(J, u) => { const d = dir(360*u); return [['club', J.AA.H[0], J.AA.H[1], J.AA.H[0]+d[0]*56, J.AA.H[1]+d[1]*56]]; }},
+  'BOSU push-ups': Object.assign({hot:'chest arm core', g:'line', props:[['bosu',57,30]]}, two(plank(80,-66,{aa:[57,26]}), plank(50,-66,{aa:[57,26]}), [1.1,.15,.9,.25])),
+  'BOSU squats': Object.assign({hot:'thigh glute core', g:'spine', props:[['bosu',0,30]]}, two(st({hip:[0,111], la:[0,25], aaw:[172,165]}), sq({hip:[-22,67], la:[0,25], aaw:[85,75]}), [1.4,.3,1.1,.3])),
+  'BOSU reverse lunges': Object.assign({hot:'thigh glute', props:[['bosu',14,30]]}, two(st(Object.assign({hip:[14,111], la:[14,25], lb:[14,25]}, HIPS)), Object.assign({hip:[-18,68], t:5, la:[14,25], lb:[-66,20], fb:172}, HIPS), [1.0,.3,1.0,.3])),
   '__done': {v:'f', hot:'', keys:[fstand({aaf:[328,340]})]}
 };
 /* Anatomy marks for the myofascial sessions: tp = trigger points (pulsing targets), ch = the fascial chain (dotted line).
@@ -1810,7 +1821,7 @@ Object.keys(LIB).forEach(name => {
     (an.dyn ? an.dyn(J, i/40, B) : []).forEach(d => { if(d[0] === 'ball' || d[0] === 'roller' || d[0] === 'stick') see([d[1], d[2]], d[3]+2); else if(d[0] === 'pso') see([d[1], d[2]/2], 11); else if(d[0] === 'cane'){ see([d[1], d[2]-12], 4); see([d[3], d[4]+22], 6); } else if(d[0] === 'kb') see([d[1], d[2]], 22); else if(d[0] === 'loop') see([d[3], d[4]], 4); else if(d[0] === 'seat') see([d[1], d[2]], 10); else { see([d[1], d[2]], 4); see([d[3], d[4]], 4); } });
   }
   (an.props || []).forEach(p => { if(p[0] === 'pl'){ see([p[1],p[2]],2); see([p[3],p[4]],2); } else if(p[0] === 'pd') see([p[1],p[2]], p[3]+2); });
-  (an.props || []).forEach(p => { if(p[0] === 'box'){ see([p[1],0],0); see([p[2],p[3]],0); } else if(p[0] === 'chair'){ see([p[1],p[3]+44],3); see([p[2],0],3); } else if(p[0] === 'wall'){ see([p[1]+(p[1] > 0 ? 7 : -7), 150], 0); } else if(p[0] === 'door'){ see([-p[1]-9, 0], 0); see([p[1]+9, p[2]+32], 0); } else if(p[0] === 'doorS'){ see([p[1]-9, 0], 0); see([p[1]+9, p[2]+42], 0); } });
+  (an.props || []).forEach(p => { if(p[0] === 'bosu'){ see([p[1]-p[2],0],0); see([p[1]+p[2],p[2]*.74+4],0); } else if(p[0] === 'box'){ see([p[1],0],0); see([p[2],p[3]],0); } else if(p[0] === 'chair'){ see([p[1],p[3]+44],3); see([p[2],0],3); } else if(p[0] === 'wall'){ see([p[1]+(p[1] > 0 ? 7 : -7), 150], 0); } else if(p[0] === 'door'){ see([-p[1]-9, 0], 0); see([p[1]+9, p[2]+32], 0); } else if(p[0] === 'doorS'){ see([p[1]-9, 0], 0); see([p[1]+9, p[2]+42], 0); } });
   if(!an.top) y0 = Math.min(y0, 0);
   an.ext = {x0, x1, y0, y1}; an.over = over;
 });
