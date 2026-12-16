@@ -100,6 +100,8 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 }
 .go{margin-top:6px;height:66px;border-radius:16px;background:var(--ph);color:var(--ink);font:800 1.55rem/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
 .go:disabled{background:var(--raise);color:var(--muted);cursor:not-allowed}
+.go[data-here="1"]::after{content:' on this phone'}
+#solo-back{position:fixed;left:12px;bottom:12px;z-index:30;padding:9px 15px;border-radius:999px;background:var(--raise);color:var(--text);border:1px solid var(--line);font:600 .9rem/1 system-ui,sans-serif;text-decoration:none}
 .go:active:not(:disabled){transform:translateY(2px)}
 .sets{display:grid;gap:12px;padding:18px 20px;border-radius:20px;border:1px solid var(--line)}
 .sets h3{margin:0;font:700 1rem var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
@@ -3413,6 +3415,16 @@ if(typeof module !== 'undefined') module.exports = FORMCHECK;
 (() => {
 'use strict';
 const ROLE = document.body.dataset.role === 'remote' ? 'remote' : 'screen';
+/* Any device can be the big screen. A phone with no big screen around plays the session itself: Start opens the Screen page on this
+   phone with the session queued (#play=), and one tap there starts it. A TV or projector is optional. */
+let playNext = (() => { const m = ROLE === 'screen' && /[#&]play=([^&]+)/.exec(location.hash || ''); if(!m) return ''; try{ return decodeURIComponent(m[1]); }catch(e){ return ''; } })();
+if(playNext) try{ history.replaceState(null, '', location.pathname + location.search + location.hash.replace(/[#&]play=[^&]+/, '').replace(/^&/, '#')); }catch(e){}   // a reload doesn't start it again
+const SOLO = ROLE === 'screen' && (/[#&]solo=1/.test(location.hash || '') || (() => { try{ return sessionStorage.getItem('pw.solo') === '1'; }catch(e){ return false; } })());
+if(SOLO) try{ sessionStorage.setItem('pw.solo', '1'); }catch(e){}
+function playHere(key, page){ try{ sessionStorage.setItem('pw.solo', '1'); }catch(e){} try{ saveData(false); }catch(e){}
+  location.href = (page || 'Workout-Screen.html') + '#room=' + encodeURIComponent(ROOM) + (key ? '&play=' + encodeURIComponent(key) : '') + '&solo=1'; }
+let soloEl = null;
+const soloBtn = () => soloEl || (soloEl = Object.assign(document.body.appendChild(document.createElement('a')), {id: 'solo-back', href: 'Workout-Remote.html#room=' + encodeURIComponent(ROOM), textContent: '‹ Phone view'}));
 // Coach mode: the Remote page opened with #coach=<room>. It follows that room without joining it as a remote; it keeps nothing and sends no commands.
 const COACH = ROLE === 'remote' && /[#&]coach=[a-z0-9-]{4,}/i.test(location.hash || '');
 const $ = s => document.querySelector(s);
@@ -4959,7 +4971,7 @@ function paintLink(){
     if(remoteLinked()){ s = 'on'; t = 'Remote linked'; } else if(!Link.online()){ s = 'warn'; t = 'Offline. Works by tap or keys'; } else t = 'Waiting for the remote';
     setT(E['st-link'], Music.line() || (hearOn ? 'Voice commands on' : remoteLinked() ? 'Remote linked' : 'Tap screen to pause'));
   } else {
-    if(screenLinked()){ s = 'on'; t = 'Big screen linked'; } else if(!Link.online()){ s = 'warn'; t = 'No connection'; } else t = 'Looking for the big screen';
+    if(screenLinked()){ s = 'on'; t = 'Big screen linked'; } else if(!Link.online()){ s = 'warn'; t = 'No connection'; } else t = 'No big screen: plays here';
     E['pd-link'].dataset.s = s; setT(E['pd-link'], s === 'off' ? 'Reconnecting to the big screen' : t);
   }
   E['hm-link'].dataset.s = s; setT(E['hm-link'], t);
@@ -5228,7 +5240,8 @@ function renderHome(){
   if(document.activeElement !== E['pair-code']) E['pair-code'].value = ROOM;
   { const ri = document.getElementById('relay-in'); if(ri && document.activeElement !== ri) ri.value = cfg.relay ? cfg.relay.replace(/apiKey=(.{4}).*/, 'apiKey=$1…') : ''; }
   if(document.activeElement !== E['nm-1']) E['nm-1'].value = cfg.p1; if(document.activeElement !== E['nm-2']) E['nm-2'].value = cfg.p2;
-  E['pv-go'].disabled = ROLE === 'remote' && !screenLinked();
+  E['pv-go'].disabled = ROLE === 'remote' && COACH && !screenLinked();   // only a visiting coach needs their screen
+  E['pv-go'].dataset.here = ROLE === 'remote' && !COACH && !screenLinked() ? '1' : '';
   renderCal(); paintLink(); paintNote(); fitHome(); Music.paint();
 }
 function thumbFrame(ts){
@@ -5244,7 +5257,7 @@ function paintNote(){
     if(!armed) t = 'Tap once to arm sound and full screen.';
     else t = 'Sound is on. ' + (awake === 'on' ? 'The display will stay awake.' : awake === 'maybe' ? 'The display should stay awake. If it dims mid-session, raise the screen timeout.' : 'This browser can’t hold the display awake, so set the screen timeout to 30 minutes.') + ' Start here or from the remote. A clicker, keyboard or TV remote works too: OK or space pauses, arrows skip and go back.';
   } else if(!Link.online()) t = 'This phone can’t reach the relay. Check that it’s online.';
-  else if(!screenLinked()) t = 'Open the Screen page on the projector phone or TV. The Start buttons unlock when it shows up. If it never does, scan the code under Settings on the big screen with this phone, or copy its pairing code into Settings here.';
+  else if(!screenLinked()) t = 'No big screen on, so Start plays the session right here on this phone. Want it bigger? Open the Screen page on a TV, projector, tablet or another phone and this one becomes the remote.';
   else if(!scr.st.armed) t = 'Big screen found. Tap it once to arm sound and full screen.';
   else t = 'Start a session and it plays on the big screen. Pause, skip and back stay on this phone.';
   setT(E['hm-note'], t);
@@ -5765,7 +5778,7 @@ let toCardio = 0;
 function goCardio(){
   if(ROLE === 'remote'){
     if(COACH) return;
-    if(!screenLinked()){ toast('Open the big screen first. The remote follows it into cardio.'); return; }
+    if(!screenLinked()){ playHere('', 'Cardio-Test.html'); return; }   // no big screen: this phone is the screen
     if(scr.st && scr.st.on){ toast('End the session on the big screen first.'); return; }
     send('cardio'); return;
   }
@@ -5839,6 +5852,9 @@ function showView(){
     try{ window.scrollTo(0, 0); }catch(e){}
   }
   E.arm.hidden = !(ROLE === 'screen' && !armed);
+  if(ROLE === 'screen' && playNext && !armed && !E.arm.dataset.play){ E.arm.dataset.play = '1'; const S = own(SESS, playNext) ? SESS[playNext] : null, b = document.getElementById('arm-go').children;
+    if(S && b.length >= 3){ b[0].textContent = 'This phone is the big screen'; b[1].textContent = 'Tap to start ' + S.title; b[2].textContent = 'Sound on, full screen and the display kept awake. Prop it up where you can see it, upright or sideways. A TV or projector is optional.'; } else playNext = ''; }
+  if(SOLO) soloBtn().hidden = v !== 'home' || !armed;
   Music.place();
 }
 function arm(){
@@ -5847,9 +5863,10 @@ function arm(){
   const el = document.documentElement;
   try{
     const p = el.requestFullscreen ? el.requestFullscreen({navigationUI:'hide'}) : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
-    if(p && p.then) p.then(() => { try{ const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(o && o.catch) o.catch(() => {}); }catch(e){} }).catch(() => {});
+    if(p && p.then) p.then(() => { if(SOLO) return; try{ const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(o && o.catch) o.catch(() => {}); }catch(e){} }).catch(() => {});
   }catch(e){}
   keepAwake(true).then(paintNote);
+  if(playNext && !run && own(SESS, playNext)){ const k = playNext; playNext = ''; startRun(k); pushState(); showView(); paintNote(); return; }
   const sv = LS.get('pw.run', null);
   if(!run && sv && typeof sv.key === 'string' && own(SESS, sv.key) && Date.now() - sv.at < 7200000){
     startRun(sv.key, sv.cfg, sv.idx | 0, true); if(typeof sv.at0 === 'number'){ run.at0 = sv.at0; saveRun(); paintDuel(); } toast('Picked up where you left off. Paused.');
@@ -6379,7 +6396,7 @@ const Hear = (() => {
 $('#arm-go').addEventListener('click', arm);
 E['pv-go'].addEventListener('click', () => {
   const key = curKey();
-  if(ROLE === 'remote') send('start', {key, cfg: Object.assign({}, cfg)});
+  if(ROLE === 'remote'){ if(screenLinked()) send('start', {key, cfg: Object.assign({}, cfg)}); else if(COACH){ toast('Their big screen isn’t on.'); return; } else { playHere(key); return; } }
   else { if(!armed) arm(); startRun(key); }
   sel = null;
 });
