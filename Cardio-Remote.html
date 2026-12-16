@@ -134,6 +134,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
         <button data-mode="duo">Bike + rower</button>
         <button data-mode="bike">Bike circuit</button>
         <button data-mode="row">Rower circuit</button>
+        <button data-mode="hyper">Hyperdrive</button>
       </div>
       <section id="fork" hidden aria-label="Choose your route">
         <h2 id="fork-distance"></h2>
@@ -288,7 +289,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
     if(!on){ if(!wait) wait = setTimeout(() => { if(!live()){ $('pair').hidden = false; setT($('pair-p'), 'No big screen answering on code ' + room + '. Open Cardio-Test.html on the projector phone, tap Remote, and check the code matches.'); $('pair-in').value = room; } }, 9000); return; }
     clearTimeout(wait); wait = null; $('pair').hidden = true;
     const s = st, circ = s.mode && s.mode !== 'duo';
-    document.body.classList.toggle('circ', !!circ); document.body.classList.toggle('c-bike', s.mode === 'bike'); document.body.classList.toggle('c-row', s.mode === 'row');
+    document.body.classList.toggle('circ', !!circ); const hl = s.mode === 'hyper' ? (s.b && s.b.who ? 'bike' : 'row') : s.mode; document.body.classList.toggle('c-bike', hl === 'bike'); document.body.classList.toggle('c-row', hl === 'row');
     document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === (s.mode || 'duo'))));
     $('lanes').classList.toggle('one', !!circ);
     if(circ) paintCirc(s);
