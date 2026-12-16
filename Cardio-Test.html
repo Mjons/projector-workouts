@@ -963,7 +963,7 @@ const CARDIO = (() => {
     else if(R0 && c.count > 0){ setT($('seg-name'), String(Math.ceil(c.count))); setT($('seg-sub'), 'Get ready · ' + c.name); }
     else if(!R0 && res){ setT($('seg-name'), 'Finish'); setT($('seg-sub'), res.text); }
     else { setT($('seg-name'), c.sec.name + (c.seg ? ' · ' + c.seg.n : ''));
-      setT($('seg-sub'), R0 ? (c.sec.say || (Math.max(0, Math.round(c.sec.left)) + ' m to go')) + ' · next: ' + c.next : (state.mode === 'bike' ? 'Free riding' : 'Free rowing') + ' · press Start for a timed ride'); }
+      setT($('seg-sub'), c.fork ? `Fork in ${c.fork.metres} m · ${c.fork.side==='left'?'←':'→'} ${c.fork[c.fork.side]} · choose on remote` : R0 ? (c.sec.say || (Math.max(0, Math.round(c.sec.left)) + ' m to go')) + ' · next: ' + c.next : (state.mode === 'bike' ? 'Free riding' : 'Free rowing') + ' · press Start for a timed ride'); }
     setT($('lp-name'), c.name); setT($('lp-lap'), 'Lap ' + c.lap); setT($('lp-t'), clock(c.lapT)); setT($('lp-best'), c.best ? clock(c.best) : '–'); setT($('lp-sub'), c.last ? 'Last ' + clock(c.last) : R0 ? 'First lap' : 'Not timing');
   }
   function setMode(m){
@@ -1160,7 +1160,7 @@ const CARDIO = (() => {
   // a circuit, for the remote: lap, sector and where you are on the map (the map's shape goes along every few seconds)
   let mapSent = 0;
   function circSnap(){ const c = state.circ; if(state.mode === 'duo' || !c) return null; const now = Date.now(), withMap = now - mapSent > 5000; if(withMap) mapSent = now;
-    return {id: c.id, name: c.name, lap: c.lap, lt: Math.floor(c.lapT), best: Math.floor(c.best || 0), last: Math.floor(c.last || 0), sec: c.sec.name, eff: c.seg ? c.seg.n : '', left: Math.round(c.sec.left), next: c.next, count: Math.ceil(c.count || 0), pos: Math.round(c.s), L: c.L, map: withMap ? c.map : null}; }
+    return {id: c.id, fork:c.fork, name: c.name, lap: c.lap, lt: Math.floor(c.lapT), best: Math.floor(c.best || 0), last: Math.floor(c.last || 0), sec: c.sec.name, eff: c.seg ? c.seg.n : '', left: Math.round(c.sec.left), next: c.next, count: Math.ceil(c.count || 0), pos: Math.round(c.s), L: c.L, map: withMap ? c.map : null}; }
   LINK.setSnap(() => {
     const B = state.bike, R = state.row, s = state.seg, now = performance.now(), res = state.result && now < state.result.until ? state.result.text : '';
     const ev = $('evt'), showEv = ev.classList.contains('show');
@@ -1184,6 +1184,7 @@ const CARDIO = (() => {
       case 'rival': if(RIVAL[m.v]){ state.rival = m.v; save(); } break;
       case 'lvl': if((m.m === 'bike' || m.m === 'row') && (m.d === 1 || m.d === -1)) lvl(m.m, m.d); break;
       case 'ui': if(UIS.includes(m.v)){ state.ui = m.v; save(); log('Screen info: ' + UIN[state.ui]); } break;
+      case 'bikeFork': if(state.mode==='bike') CARDIO.world?.circ.cur?.api.chooseFork?.(m.lap,m.side); break;
       case 'view': if((m.m === 'bike' || m.m === 'row') && CAMS.includes(m.v)){ state.view[m.m] = m.v; save(); } break;
       case 'demo': $('b-demo').click(); break;
       case 'cast': swapCast(); break;

@@ -93,6 +93,10 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
 .tabs button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
 body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no-row{display:none!important} body:not(.circ) .circ-only{display:none!important} body.circ .seats{grid-template-columns:1fr}
 /* the circuit: lap, sector, map */
+#fork{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94vw,530px);box-sizing:border-box;z-index:15;box-shadow:0 8px 36px #000b;border-color:var(--amber)}
+#fork button{min-height:76px;padding:6px;font-size:.94rem}
+#fork button[aria-pressed=true]{background:var(--amber);color:#131120}
+#fork strong{display:block;font-size:1.2rem}
 #circ{display:grid;grid-template-columns:1fr 132px;gap:10px;align-items:center}
 #circ .lap{display:grid;gap:3px;min-width:0}
 #cc-name{font:800 1.15rem/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ember)}
@@ -125,6 +129,13 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
         <button data-mode="bike">Bike circuit</button>
         <button data-mode="row">Rower circuit</button>
       </div>
+      <section id="fork" hidden aria-label="Choose your route">
+        <h2 id="fork-distance"></h2>
+        <div class="row">
+          <button data-fork="left"><strong>← Left</strong><span></span></button>
+          <button data-fork="right"><strong>Right →</strong><span></span></button>
+        </div>
+      </section>
       <section id="circ" class="circ-only">
         <div class="lap"><div id="cc-name">Circuit</div><div id="cc-t">0:00</div><div id="cc-sub"></div></div>
         <canvas id="cc-map" aria-label="Map of the circuit"></canvas>
@@ -269,6 +280,15 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
     document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === (s.mode || 'duo'))));
     $('lanes').classList.toggle('one', !!circ);
     if(circ) paintCirc(s);
+    const fork = s.mode==='bike' && s.circ?.fork;
+    $('fork').hidden=!fork;
+    if(fork){
+      setT($('fork-distance'), 'Choose a route · '+fork.metres+' m');
+      document.querySelectorAll('[data-fork]').forEach(b=>{
+        b.setAttribute('aria-pressed',String(b.dataset.fork===fork.side));
+        setT(b.lastElementChild,fork[b.dataset.fork]);
+      });
+    }
     // now
     if(circ && s.circ){ const c = s.circ;
       if(c.count > 0){ setT($('seg'), String(c.count)); setT($('nx'), 'Get ready'); }
@@ -360,6 +380,9 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
   $('swap').addEventListener('click', () => { const b = $('swap'); b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin'); send('swap'); });
   $('p1').addEventListener('click', () => send('players', {n: 1})); $('p2').addEventListener('click', () => send('players', {n: 2}));
   document.querySelectorAll('[data-lvl]').forEach(b => b.addEventListener('click', () => send('lvl', {m: b.dataset.lvl, d: Number(b.dataset.d)})));
+  document.querySelectorAll('[data-fork]').forEach(b=>b.addEventListener('click',()=>{
+    if(st?.circ?.fork) send('bikeFork',{lap:st.circ.fork.lap,side:b.dataset.fork});
+  }));
   document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => send('view', {m: b.dataset.view, v: b.dataset.v})));
   document.querySelectorAll('[data-ui]').forEach(b => b.addEventListener('click', () => send('ui', {v: b.dataset.ui})));
   document.querySelectorAll('[data-mu]').forEach(b => b.addEventListener('click', () => send('mu', b.dataset.d ? {a: b.dataset.mu, d: Number(b.dataset.d)} : {a: b.dataset.mu})));

@@ -1,0 +1,59 @@
+import {smooth, lerp} from './circuit.js';
+import {makeEden} from './eden-prime.js';
+import {makeCity} from './neon-city.js';
+
+// Both surface routes use the same distance markers and curved planet.
+export function makeDive({T, scene, orbitalFrame, road, NOISE, END, glowTex}){
+  const start = 1616, end = 1932, radius = 360, centre = new T.Vector3(305, -407, 292);
+  const sea = (x,z) => centre.y + Math.sqrt(radius ** 2 - (x-centre.x)**2 - (z-centre.z)**2);
+  const world = new T.Group();
+  scene.add(world);
+  const depth = s => smooth(start,1709,s) * smooth(end,1850,s);
+  function point(s){
+    const q = orbitalFrame(s), k = depth(s);
+    const offset = (31 + 8*Math.sin((s-1690)*0.048)) * smooth(start,1695,s) * smooth(end,1854,s);
+    const x = q.x + q.rx*offset, z = q.z + q.rz*offset;
+    return new T.Vector3(x, lerp(q.y, sea(x,z)+1.85, k), z);
+  }
+  const up = new T.Vector3(0,1,0);
+  function frame(s, q = {}){
+    if(s <= start || s >= end) return orbitalFrame(s,q);
+    const p = point(s), f = point(s+0.25).sub(point(s-0.25)).normalize();
+    const bank = 0.19 * Math.sin((s-1690)*0.048) * depth(s);
+    const r = f.clone().cross(up).normalize().applyAxisAngle(f,bank);
+    const u = r.clone().cross(f);
+    return Object.assign(q,{s,x:p.x,y:p.y,z:p.z,fx:f.x,fy:f.y,fz:f.z,rx:r.x,ry:r.y,rz:r.z,ux:u.x,uy:u.y,uz:u.z});
+  }
+  function beside(s,off){
+    const q = frame(s), x = q.x+q.rx*off, z = q.z+q.rz*off;
+    return new T.Vector3(x,sea(x,z),z);
+  }
+  const pos = [], distance = [], side = [], index = [];
+  for(let s=start;s<=end;s++){
+    const q = frame(s), i = distance.length;
+    for(const k of [-1,1]){
+      const width = k*(4.2-1.3*depth(s));
+      pos.push(q.x+q.rx*width,q.y+q.ry*width,q.z+q.rz*width);
+      distance.push(s); side.push(k);
+    }
+    if(s<end) index.push(i,i+1,i+2,i+1,i+3,i+2);
+  }
+  const ribbon = new T.BufferGeometry();
+  ribbon.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  ribbon.setAttribute('aS',new T.Float32BufferAttribute(distance,1));
+  ribbon.setAttribute('aU',new T.Float32BufferAttribute(side,1));
+  ribbon.setIndex(index);
+  const laneMat=road.material.clone();
+  laneMat.uniforms={...road.material.uniforms,uFork:{value:0}};
+  const lane = new T.Mesh(ribbon, laneMat);
+  lane.renderOrder = 2;
+  world.add(lane);
+  const kit={T,frame,beside,centre,radius,NOISE,END,glowTex};
+  const planets=[makeEden(kit),makeCity(kit)];
+  planets.forEach(p=>world.add(p.world));
+  return {start,end,frame,active:false,index:0,update(s,t,cam){
+    laneMat.uniforms.uFork.value=this.active ? 0 : 1;
+    planets.forEach((p,i)=>{p.world.visible=i===this.index;});
+    planets[this.index].update(s,t,cam,this.active);
+  }};
+}
