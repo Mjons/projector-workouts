@@ -384,6 +384,7 @@ body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)
 .cal-it.done::before{content:"✓ ";color:var(--ok)}
 .cal-it.lift{opacity:.3}
 .cal-x{position:absolute;top:0;right:0;width:28px;height:100%;border-radius:0 10px 10px 0;color:var(--muted);font:500 1.15rem/1 var(--body)}
+.cal-by{grid-column:1/-1;margin:-3px 0 0;font:600 .75rem/1.2 var(--body);color:var(--amber)}
 .cal-slot.over>.cal-add,.cal-slot.over>.cal-it{outline:2px solid var(--amber);outline-offset:1px}
 .cal-ghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;padding:10px 14px;border-radius:12px;background:var(--ph);color:var(--ink);font:800 1rem/1 var(--display);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.55)}
 body.cal-drag,body.cal-drag *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
@@ -647,7 +648,7 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
     <div class="set"><span>Players</span><div class="seg" role="group" aria-label="Players" data-k="pl"><button id="set-pl-2" data-v="2">Two</button><button id="set-pl-1" data-v="1">One</button></div></div>
     <div class="set"><span>Voice commands</span><div class="hseg" id="hear-seg" role="group" aria-label="Voice commands"><button data-h="0">Off</button><button data-h="1">On</button></div></div>
     <p class="note" id="hear-note" role="status"></p>
-    <div class="set"><label for="nm-1">Your names</label><div class="pair names"><input id="nm-1" autocomplete="off" maxlength="14" aria-label="First name"><input id="nm-2" autocomplete="off" maxlength="14" aria-label="Second name"><button id="nm-save">Save</button></div></div>
+    <div class="set"><label for="nm-1">Your names</label><div class="pair names"><input id="nm-1" autocomplete="off" maxlength="14" aria-label="First name" placeholder="Player 1"><input id="nm-2" autocomplete="off" maxlength="14" aria-label="Second name" placeholder="Player 2"><button id="nm-save">Save</button></div></div>
     <div class="set"><label for="relay-in">Coach video relay</label><div class="pair"><input id="relay-in" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="Paste the Metered TURN address" aria-label="Coach video relay address"><button id="relay-save">Save</button></div></div>
     <p class="note" id="relay-note">Lets a coach’s video get through any network (phone data, guest Wi-Fi). Free at metered.ca: sign up, open TURN Server, copy the credentials address and paste it here.</p>
     <div class="set"><label for="pair-code">Pairing code</label><div class="pair"><input id="pair-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24"><button id="pair-save">Save</button></div></div>
@@ -1221,7 +1222,8 @@ const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
 const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','S1','S2','S3','Y','MF','MF2','BK1','BK2','BK3'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
-const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', pl:'2', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0.0.0', rk:'0', l1:'', l2:'', look:'0'};
+const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', pl:'2', p1:'', p2:'', k1:'0.2.0.0.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0.0.0', rk:'0', l1:'', l2:'', look:'0'};
+const pNm = (c, i) => (c && c['p' + i]) || 'Player ' + i;   // a name left blank shows as Player 1 or Player 2
 
 /* Spoken lines. Every string here exists as a recorded clip; {c:...} is a form cue, read only in coach mode. */
 const PH = {ready:'Get ready.', warm:'Warm-up.', rest:'Rest.', go:'Go!', last:'Last round.', sw:'Switch sides.', L:'Left side.', R:'Right side.',
@@ -1304,7 +1306,7 @@ function build(key, c){
         add('hold', H, lab + ' · ' + a2.b, second, ctx, '', []);
       } else if(p[2] === 2){
         // with your partner: one receives (or takes the first station), swap, then the other
-        const st2 = !!(p[4] && p[4].alt), who = [c.p1 || DEF.p1, c.p2 || DEF.p2];
+        const st2 = !!(p[4] && p[4].alt), who = [pNm(c, 1), pNm(c, 2)];
         add('hold', H, st2 ? lab : lab + ' ' + who[0], pm(p), ctx, '', [nm(p[0]), {c:p[1]}], {rnd:1, who:1});
         add('switch', 12, 'Swap places', Object.assign(pm(p), {cue:st2 ? 'Trade stations.' : 'Same move, other partner.'}), ctx, '', [PH.swap], {rnd:2, who:2});
         add('hold', H, st2 ? lab : lab + ' ' + who[1], pm(p), ctx, '', [], {rnd:2, who:2});
@@ -3580,7 +3582,7 @@ function cleanCfg(o){
   if(o.rk === '0' || o.rk === '1') c.rk = o.rk;
   if(o.look === '0' || o.look === '1') c.look = o.look;   // the coach may ask to look in during a session (off unless they turn it on)
   if(o.fh === '0' || o.fh === '1') c.fh = o.fh;   // form duel: raw scores, or beat your own average   // a surprise outfit at every finish, or not
-  ['p1','p2'].forEach(k => { if(typeof o[k] === 'string'){ const v = o[k].replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 14); if(v && !/^Player [12]$/.test(v)) c[k] = v; } });   // the old default names give way to the new ones
+  ['p1','p2'].forEach(k => { if(typeof o[k] === 'string'){ const v = o[k].replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 14); c[k] = /^Player [12]$/.test(v) ? '' : v; } });   // blank is a name too: it shows as Player 1 or 2
   ['k1','k2'].forEach(k => { const v = typeof o[k] === 'string' ? FIGURE.kit(o[k]) : ''; if(v) c[k] = v; });   // an outfit, filled out to every slot
   // The slots locked against Surprise me: their numbers joined by dots, in order, each one once.
   // The coach-call relay: a Metered TURN credentials address, pasted from its dashboard, or empty for none.
@@ -4605,7 +4607,7 @@ const Coach = (() => {
   const okC = f => (allow.get(f) || 0) > Date.now();   // the Film form camera's track, and what it is doing, for the coach
   const trOf = (pc, k) => pc && pc.getTransceivers().find(t => t.receiver && t.receiver.track && t.receiver.track.kind === k);
   let cc = null, mic = null, sending = false, sentAt = 0, hearYou = 0;   // cc: the coach on the line {id, nm, at, talk, pc, mk, joinAt}
-  const names = () => [cfg.p1, cfg.p2].map(nm).filter(Boolean).join(' & ');
+  const names = () => [cfg.p1, cfg.p2].map(nm).filter(Boolean).join(' & ') || nm(String(LS.get('pw.myName', '') || ''));
   function onLive(m){
     const t = Date.now();
     if(cc && cc.id !== m.f && t - cc.at < 8000) return;   // one coach at a time
@@ -5139,12 +5141,14 @@ const CoachJoin = (() => {
     if(ws.length && setCW(ws) && screenLinked() && !pending) send('cw', {cw: ws});
     const s0 = LS.get('pw.cpd', {}), sn = s0 && typeof s0 === 'object' && !Array.isArray(s0) ? s0 : {}, today = dayKey(new Date()), p = Object.assign({}, plan);
     let n = 0;
+    const c0 = LS.get('pw.cpk', {}), ck = c0 && typeof c0 === 'object' && !Array.isArray(c0) ? c0 : {};   // what the coach put on each day
     Object.keys(a.d).slice(0, 60).forEach(d => {
       if(!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < today || (Number(sn[d]) || 0) >= at) return;
       const v = Array.isArray(a.d[d]) ? a.d[d] : [], k = [0, 1].map(i => typeof v[i] === 'string' && own(SESS, v[i]) && !SESS[v[i]].gone ? v[i] : '');
-      sn[d] = at; n++; if(k[0] || k[1]) p[d] = k; else delete p[d];
+      sn[d] = at; n++; if(k[0] || k[1]){ p[d] = k; ck[d] = k; } else { delete p[d]; delete ck[d]; }
     });
     Object.keys(sn).forEach(d => { if(d < today) delete sn[d]; }); LS.set('pw.cpd', sn);
+    const old = dayKey(new Date(Date.now() - 15 * 86400000)); Object.keys(ck).forEach(d => { if(d < old) delete ck[d]; }); LS.set('pw.cpk', ck);
     if(n){ commitPlan(p); toast(cn + ' planned ' + n + (n === 1 ? ' day' : ' days') + ' for you. See Plan on the home screen.'); }
   }
   // no coach: the meal key changes, so photos from now on can't be opened by the old one, and anything still waiting for them is taken back
@@ -5186,7 +5190,16 @@ const CoachJoin = (() => {
     following = true; join({id: h.id, ck: h.ck, cn: h.cn}, true).catch(() => {}).finally(() => { following = false; });
   }
   // what the coach calls them: what they typed last time, else the household's names unless they are still the app's defaults
-  function defName(){ const names = [cfg.p1, cfg.p2].filter(Boolean); if(cfg.p1 === DEF.p1 && cfg.p2 === DEF.p2) return ''; return (cfg.pl === '1' ? names.slice(0, 1) : names).join(' & '); }
+  function defName(){ const names = [cfg.p1, cfg.p2].filter(Boolean); if(!cfg.p1 || oldPair()) return ''; return (cfg.pl === '1' ? names.slice(0, 1) : names).join(' & '); }
+  const oldPair = () => cfg.p1 === 'Michael' && cfg.p2 === 'Jenn';   // the names every household once started with
+  // a household still on the starting names (blank, or the old Michael and Jenn) takes the name they just gave their coach
+  function nameHome(who){
+    const old = oldPair(); if(cfg.p1 && !old) return;
+    const parts = who.split(/\s*(?:&|,|\+|\band\b)\s*/i).map(x => x.trim()).filter(Boolean);
+    if(!parts.length || (old && /^(michael|jenn)$/i.test(parts[0]) && !parts[1])) return;
+    const o = {p1: parts[0]}; if(parts[1]) o.p2 = parts[1]; else if(old) o.p2 = '';
+    if(applyCfg(o)){ saveData(true); if(screenLinked() && !pending) send('cfg', {cfg: Object.assign({}, cfg)}); }
+  }
   function offer(inv){
     const v = el('cj'); if(!v) return;
     if(st && st.id === inv.id && st.st !== 'no'){ toast(st.st === 'on' ? 'You’re already with ' + inv.cn + '.' : 'Still waiting for ' + inv.cn + ' to accept.'); return; }
@@ -5206,7 +5219,7 @@ const CoachJoin = (() => {
     el('cj-go').addEventListener('click', async () => {
       const who = el('cj-nm').value.replace(/[\s|]+/g, ' ').trim().slice(0, 30);
       if(!who){ toast('Type your name, so your coach knows who’s asking.'); el('cj-nm').focus(); return; }
-      LS.set('pw.myName', who);
+      LS.set('pw.myName', who); nameHome(who);
       const inv = ask; ask = null; el('cj').hidden = true; if(inv){ try{ await join(inv, false, who); }catch(e){ toast('Couldn’t join: ' + e.message); } } });
     el('cj-nm').addEventListener('keydown', e => { if(e.key === 'Enter') el('cj-go').click(); });
     el('cj-no').addEventListener('click', () => { ask = null; el('cj').hidden = true; });
@@ -5533,7 +5546,7 @@ function elapsed(){
 function shareOf(s){
   if(!s.alt) return null;
   const flip = ((s.rnd || 1) + (s.fl || 0)) % 2 === 0;
-  return {a: flip ? cfg.p2 : cfg.p1, b: flip ? cfg.p1 : cfg.p2};
+  return {a: pNm(cfg, flip ? 2 : 1), b: pNm(cfg, flip ? 1 : 2)};
 }
 function pushState(){
   if(ROLE !== 'screen') return;
@@ -5573,7 +5586,7 @@ const KIT_ACTS = ['idle'].concat(FIGURE.acts('w'), FIGURE.acts('s'));
 let kitAct = 0, kitT0 = 0, kitMin = !!LS.get('pw.kitmin', false);   // folded away or not: each phone's own choice, never sent across
 // Hand the saved outfits to the figure and bring the buttons up to date.
 function dressKit(){
-  FIGURE.names(cfg.p1, cfg.p2); FIGURE.dress(0, cfg.k1); FIGURE.dress(1, cfg.k2);
+  FIGURE.names(pNm(cfg, 1), pNm(cfg, 2)); FIGURE.dress(0, cfg.k1); FIGURE.dress(1, cfg.k2);
   const host = E['kit-cols'];
   // Each column: the name, a button for a whole random look right under the preview, then a row for each slot:
   // a small arrow back to the one before, the big button on to the next, and a lock that keeps the slot through Surprise me.
@@ -5745,7 +5758,9 @@ function renderCal(){
     : 'Drag a routine onto a day, two a day at most, or tap one and then tap the days. Drag a planned one to move it, or back up to the list to take it off. Today’s plan comes up first in the preview.');
   const today = dayKey(new Date()), w0 = dayAt(weekStart(), 7 * calW);
   setT(E['cal-range'], dShort(w0) + ' – ' + dShort(dayAt(w0, 13)));
-  const sig = [JSON.stringify(plan), calW, today, calArm, logs.length, logs[0] ? logs[0].at : 0].join('|');
+  let cs = null; try{ cs = CoachJoin.state(); }catch(e){}
+  const cby = cs && cs.st === 'on' ? cs.cn : '', cpk = cby ? LS.get('pw.cpk', {}) || {} : {};   // days the coach set, still as they set them
+  const sig = [JSON.stringify(plan), calW, today, calArm, logs.length, logs[0] ? logs[0].at : 0, cby, JSON.stringify(cpk)].join('|');
   if(calDrag || sig === calSig) return;   // never pull the grid out from under a drag
   calSig = sig;
   const did = {}; logs.forEach(l => { const d = dayKey(new Date(l.at)); (did[d] = did[d] || []).push(l.key); });
@@ -5777,7 +5792,9 @@ function renderCal(){
         }
         slots.appendChild(s);
       });
-      cell.append(dh, slots); days.appendChild(cell);
+      cell.append(dh, slots);
+      if(Array.isArray(cpk[d]) && v.some((k, si) => k && cpk[d][si] === k)){ const by = document.createElement('p'); by.className = 'cal-by'; by.textContent = 'Set by ' + cby; cell.appendChild(by); }
+      days.appendChild(cell);
     }
     wk.append(h, days); frag.appendChild(wk);
   }
@@ -6339,7 +6356,7 @@ function hardOf(name){
   return '';
 }
 /* ---------- form duel: the two of you take turns on camera; the better average this session wears the crown at the finish ---------- */
-const pName = w => w === 1 ? cfg.p1 : cfg.p2;
+const pName = w => pNm(cfg, w === 1 ? 1 : 2);
 const runForms = () => run ? forms.filter(f => f.rs === run.at0) : [];
 // Each partner's average over the scored sets (general checks left out), and who leads: 1, 2, or 0 for nobody yet or a tie.
 function duelOf(list, hc){
@@ -6375,7 +6392,7 @@ function uncrown(){ if(!crowned) return; crowned = false; FIGURE.dress(0, cfg.k1
 // A score from the remote: kept with this session, passed on with the history, and called out when the lead changes hands.
 function takeForm(f){
   if(ROLE !== 'screen' || !f || typeof f !== 'object') return;
-  const w = f.w === 1 || f.w === 2 ? f.w : (str(f.who) === cfg.p1 ? 1 : 2);
+  const w = f.w === 1 || f.w === 2 ? f.w : (str(f.who) === pNm(cfg, 1) ? 1 : 2);
   const rec = cleanForms([{at: typeof f.at === 'number' ? f.at : Date.now(), w, nm: str(f.nm), sc: Number(f.sc) || 0, rs: run ? run.at0 : 0, g: f.g}])[0];
   if(!rec) return;
   const before = duelOf(runForms()), calls = [];   // what the card calls out: a new best, a streak, the lead
@@ -6414,7 +6431,7 @@ const FormCam = (() => {
   let who = LS.get('pw.fcwho', 2) === 1 ? 1 : 2, pick = String(LS.get('pw.fcpick', 'Squats'));
   if(!FORMCHECK.PICK.some(p => p[0] === pick)) pick = 'Squats';
   let mode = 'free', st = 'off', clip = null, report = null, lastPose = null, err = '', handoff = false, turns = LS.get('pw.fcturns', 1) !== 0;
-  const name = () => who === 1 ? cfg.p1 : cfg.p2;
+  const name = () => pNm(cfg, who === 1 ? 1 : 2);
   const msg = t => setT(G('fc-msg'), t || '');
 
   function loadPose(){
@@ -6576,7 +6593,7 @@ const FormCam = (() => {
     if(st === 'off') return;
     const hint = hintNow;
     const t = target(), plan = t.nm ? FORMCHECK.plan(t.nm, t.hold) : null;
-    setT(G('fc-w1'), cfg.p1); setT(G('fc-w2'), cfg.p2);
+    setT(G('fc-w1'), pNm(cfg, 1)); setT(G('fc-w2'), pNm(cfg, 2));
     G('fc-w1').setAttribute('aria-pressed', String(who === 1)); G('fc-w2').setAttribute('aria-pressed', String(who === 2));
     const nm = clip ? clip.nm : t.nm;
     setT(G('fc-lab'), mode === 'session' ? (t.active || clip ? 'Filming ' + (clip ? clip.who : name()) : 'Up next · film ' + name()) : 'Form check · ' + name());

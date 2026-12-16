@@ -871,7 +871,7 @@ const CARDIO = (() => {
   let CAST = null;
   function readCast(){ if(state.ward && CAST) return; let c = {}; try{ c = JSON.parse(localStorage.getItem('pw.cfg') || '{}') || {}; }catch(e){}
     const nm = (v, d) => typeof v === 'string' && v.trim() ? v.trim().slice(0, 14) : d;
-    CAST = [{n: nm(c.p1, 'Michael'), k: kitOf(c.k1, '0.2.0.0.0.0.0.0.0.0.0.0')}, {n: nm(c.p2, 'Jenn'), k: kitOf(c.k2, '1.2.0.0.0.0.0.0.0.0.0.0')}]; }
+    CAST = [{n: nm(c.p1, 'Player 1'), k: kitOf(c.k1, '0.2.0.0.0.0.0.0.0.0.0.0')}, {n: nm(c.p2, 'Player 2'), k: kitOf(c.k2, '1.2.0.0.0.0.0.0.0.0.0.0')}]; }
   readCast(); addEventListener('storage', e => { if(e.key === 'pw.cfg') readCast(); });
   // which of the two is on a lane: in a race of two, the bike goes to one and the rower to the other; riding alone against the AI, it is the solo rider
   function castOf(l){ const L = state[l], O = state[l === 'bike' ? 'row' : 'bike']; if(!L.who || L.who === 'ai') return -1;

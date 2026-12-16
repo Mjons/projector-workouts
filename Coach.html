@@ -31,6 +31,7 @@ h1{margin:0;font:800 1.5rem/1 var(--display);letter-spacing:.14em;text-transform
 h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transform:none;color:var(--muted);margin-top:4px}
 .me{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .me input{width:9.5em}
+#busy[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
 #net{font:600 .82rem var(--body);color:var(--muted)} #net[data-s="on"]{color:var(--ok)} #net[data-s="off"]{color:var(--bad)}
 /* the call */
 #call{position:sticky;top:0;z-index:3;background:var(--card);border:1px solid var(--amber);border-radius:18px;padding:10px;display:grid;gap:8px;box-shadow:0 10px 30px #000a}
@@ -116,7 +117,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 <main>
   <header>
     <h1>Coach board<small>Everyone you coach, live. Ask to look in while they work out.</small></h1>
-    <div class="me"><input id="me" maxlength="20" placeholder="Your name" aria-label="Your name, as their screens show it"><button id="inv" class="pri">Invite clients</button><button id="wk-open">Workouts</button><button id="edit">Edit</button></div>
+    <div class="me"><input id="me" maxlength="20" placeholder="Your name" aria-label="Your name, as their screens show it"><button id="inv" class="pri">Invite clients</button><button id="wk-open">Workouts</button><button id="edit">Edit</button><button id="busy" aria-pressed="false" title="Hide every Ask to look in button">Busy</button></div>
   </header>
   <p id="net" data-s="wait">Connecting…</p>
   <section id="take" hidden aria-label="Move a board here">
@@ -459,6 +460,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   }
   let rmAsk = '', rmAt = 0;
   function confirmRm(c){ if(rmAsk === c.room && Date.now() - rmAt < 4000){ rmAsk = ''; return true; } rmAsk = c.room; rmAt = Date.now(); toast('Tap Remove again to take ' + nameOf(c) + ' off your board.'); return false; }
+  let busyOn = LS.get('pw.coachBusy', false) === true;   // Busy: no Ask to look in buttons until it's turned off
   function paint(){
     const now = Date.now(), list = $('list');
     paintJoins();
@@ -499,6 +501,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       // Looking in: only while they work out, and only if they turned look-ins on. Their phone asks them; nothing happens without their Yes.
       const lookOk = !!(d && d.look === '1'), busyNow = s === 'work' || s === 'pause', go = el.querySelector('.go');
       go.disabled = calling !== c.room && (!busyNow || !lookOk);
+      go.hidden = busyOn && calling !== c.room;
       setT(go, calling === c.room ? 'Looking in' : s === 'cardio' ? 'In cardio' : !lookOk ? 'Look-in off' : busyNow ? 'Ask to look in' : 'Not working out');
     }
     const up = conns.some(c => c.connected), n = clients.filter(c => ['work', 'pause', 'cardio'].includes(statusOf(c.room))).length;
@@ -904,6 +907,9 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   /* ---- wiring ---- */
   $('me').value = (() => { try{ return localStorage.getItem('pw.coachName') || ''; }catch(e){ return ''; } })();
   $('me').addEventListener('change', e => { try{ localStorage.setItem('pw.coachName', e.target.value.replace(/\s+/g, ' ').trim().slice(0, 40)); }catch(x){} toast('Saved. Their screens show you by this name.'); });
+  $('busy').setAttribute('aria-pressed', String(busyOn));
+  $('busy').addEventListener('click', () => { busyOn = !busyOn; LS.set('pw.coachBusy', busyOn); $('busy').setAttribute('aria-pressed', String(busyOn)); paint();
+    toast(busyOn ? 'Busy: the Ask to look in buttons are hidden. You still see who’s working out.' : 'Ask to look in is back on the cards.'); });
   $('edit').addEventListener('click', () => { const on = document.body.classList.toggle('edit'); setT($('edit'), on ? 'Done' : 'Edit'); });
   $('add-go').addEventListener('click', () => { if(add($('add-link').value, $('add-name').value.trim())){ $('add-link').value = ''; $('add-name').value = ''; } });
   $('inv').addEventListener('click', () => { showInvite().catch(e => toast('Couldn’t make your invite link: ' + e.message)); });
