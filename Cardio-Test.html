@@ -1424,7 +1424,8 @@ function world(T){
   /* ---------- the riders ---------- */
   const UP = new T.Vector3(0, 1, 0), va = new T.Vector3(), vb = new T.Vector3(), vd = new T.Vector3();
   const limb = (parent, c, th, o) => { const m = new T.Mesh(CYL, M(c, Object.assign({flatShading: false, roughness: 0.6}, o))); m.userData.th = th; m.castShadow = true; parent.add(m); return m; };
-  function put(m, ax, ay, az, bx, by, bz){ va.set(ax, ay, az); vb.set(bx, by, bz); vd.subVectors(vb, va); const len = vd.length() || 0.001; m.position.addVectors(va, vb).multiplyScalar(0.5); m.scale.set(m.userData.th, len, m.userData.th); m.quaternion.setFromUnitVectors(UP, vd.divideScalar(len)); }
+  let KS = 1;   // body size while a rider is being posed: limbs come out this much thicker
+  function put(m, ax, ay, az, bx, by, bz){ va.set(ax, ay, az); vb.set(bx, by, bz); vd.subVectors(vb, va); const len = vd.length() || 0.001; m.position.addVectors(va, vb).multiplyScalar(0.5); m.scale.set(m.userData.th * KS, len, m.userData.th * KS); m.quaternion.setFromUnitVectors(UP, vd.divideScalar(len)); }
   function knee(hy, hz, fy, fz, l1, l2, dir){ let dy = fy - hy, dz = fz - hz; const d = Math.hypot(dy, dz) || 0.001, dd = Math.min(d, l1 + l2 - 0.001), a = (l1 * l1 - l2 * l2 + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, l1 * l1 - a * a)); dy /= d; dz /= d; return [hy + dy * a + dz * h * dir, hz + dz * a - dy * h * dir]; }
   const SKIN = 0xf1c7a0, smoothM = (c, o) => M(c, Object.assign({flatShading: false, roughness: 0.55}, o));
   const HELM = new T.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -1449,45 +1450,114 @@ function world(T){
   const bArms = [-1, 1].map(() => limb(bike, SKIN, 0.07)), bHands = [-1, 1].map(() => mesh(SPH, smoothM(0x222222), bike, 0, 0, 0, 0.05));
   const bLegs = [-1, 1].map(() => [limb(bike, 0x232b3d, 0.12), limb(bike, SKIN, 0.09), mesh(BOX, smoothM(0x222222), bike, 0, 0, 0, 0.09, 0.07, 0.22)]);
   const bOwn = [bTorso, bHips, bHead, bHelm, bGlass];   // hidden in your own first-person view
-  function poseBike(ang, lean){
-    const hy = 1.0, hz = 0.28, sy = 1.48 - lean * 0.07, sz = -0.06 - lean * 0.12;
-    put(bTorso, 0, hy + 0.05, hz, 0, sy, sz);
-    const hdy = sy + 0.2, hdz = sz - 0.08; bHead.position.set(0, hdy, hdz); bHelm.position.set(0, hdy + 0.03, hdz + 0.01); bGlass.position.set(0, hdy + 0.01, hdz - 0.11);
+  /* Riders are drawn a size up from their machines when seen from outside (k = 1.2); your own first-person view keeps them life-size.
+     The saddle, pedals, bars, seat, footplates and handle stay where the machine has them: only the body grows. */
+  function poseBike(ang, lean, k = 1){
+    KS = k;
+    const hy = 1.0 + (k - 1) * 0.05, hz = 0.28, sy = hy + 0.05 * k + (0.43 - lean * 0.07) * k, sz = hz + (-0.34 - lean * 0.12) * k;
+    put(bTorso, 0, hy + 0.05 * k, hz, 0, sy, sz); bHips.position.set(0, hy, hz); bHips.scale.set(0.17 * k, 0.13 * k, 0.18 * k);
+    const hdy = sy + 0.2 * k, hdz = sz - 0.08 * k; bHead.position.set(0, hdy, hdz); bHead.scale.setScalar(0.12 * k);
+    bHelm.position.set(0, hdy + 0.03 * k, hdz + 0.01 * k); bHelm.scale.set(0.145 * k, 0.13 * k, 0.17 * k); bGlass.position.set(0, hdy + 0.01 * k, hdz - 0.11 * k); bGlass.scale.set(0.2 * k, 0.045 * k, 0.04 * k);
     [-1, 1].forEach((s, i) => {
-      put(bArms[i], s * 0.17, sy - 0.04, sz, s * 0.22, 1.08, -0.42); bHands[i].position.set(s * 0.22, 1.08, -0.42);
-      const a = ang + (i ? Math.PI : 0), fy = 0.36 + Math.sin(a) * 0.17, fz = 0.04 + Math.cos(a) * 0.17, k = knee(hy, hz, fy, fz, 0.46, 0.48, -1);
-      put(bLegs[i][0], s * 0.1, hy, hz, s * 0.12, k[0], k[1]); put(bLegs[i][1], s * 0.12, k[0], k[1], s * 0.12, fy, fz); bLegs[i][2].position.set(s * 0.12, fy - 0.03, fz - 0.04);
+      put(bArms[i], s * 0.17 * k, sy - 0.04 * k, sz, s * 0.22, 1.08, -0.42); bHands[i].position.set(s * 0.22, 1.08, -0.42); bHands[i].scale.setScalar(0.05 * k);
+      const a = ang + (i ? Math.PI : 0), fy = 0.36 + Math.sin(a) * 0.17, fz = 0.04 + Math.cos(a) * 0.17, kn = knee(hy, hz, fy, fz, 0.46 * k, 0.48 * k, -1);
+      put(bLegs[i][0], s * 0.1 * k, hy, hz, s * 0.12, kn[0], kn[1]); put(bLegs[i][1], s * 0.12, kn[0], kn[1], s * 0.12, fy, fz); bLegs[i][2].position.set(s * 0.12, fy - 0.03, fz - 0.04 * k); bLegs[i][2].scale.set(0.09 * k, 0.07 * k, 0.22 * k);
     });
     wheels.forEach(w => { w.rotation.x = -ang * 1.6; }); ring.rotation.x = -ang;
     anchorRig(RB, bHead, [0, sy, sz], [0, hy, hz], bTorso.quaternion, bHands.map(m => m.position));
+    KS = 1;
   }
 
+  /* ---------- the rower: a gym air rower on two floats. You face the way you're going; the handle pulls a chain out of the
+     fan housing, the fan spins up with every stroke and a little stern wheel does the splashing. No brand on it anywhere. ---------- */
   const boat = new T.Group(); scene.add(boat);
-  const hull = new T.Mesh(new T.CapsuleGeometry(0.3, 5.4, 6, 14), smoothM(0xf3efe6, {roughness: 0.35})); hull.rotation.x = Math.PI / 2; hull.scale.set(1, 1, 0.55); hull.position.y = 0.12; hull.castShadow = true; boat.add(hull);
-  mesh(BOX, smoothM(0xff6b3d), boat, 0, 0.29, 0, 0.1, 0.02, 5.2);
-  mesh(BOX, smoothM(0x2a2a2a), boat, 0, 0.3, 0.5, 0.32, 0.04, 0.6);
-  const rigM = smoothM(0xc9d1dc, {metalness: 0.8, roughness: 0.3});
-  for(const s of [-1, 1]){ put(limb(boat, 0xc9d1dc, 0.035, {metalness: 0.8, roughness: 0.3}), s * 0.22, 0.28, 0.25, s * 0.85, 0.5, -0.05); put(limb(boat, 0xc9d1dc, 0.035, {metalness: 0.8, roughness: 0.3}), s * 0.22, 0.28, -0.35, s * 0.85, 0.5, -0.05); }
+  const alu = smoothM(0xc9d1dc, {metalness: 0.8, roughness: 0.3}), ergDark = smoothM(0x262a33, {roughness: 0.5}), ergBlk = smoothM(0x14161b, {roughness: 0.75}), ergOra = smoothM(0xff6b3d);
+  { const floatG = new T.CapsuleGeometry(0.2, 3.5, 6, 14), floatM = smoothM(0xf3efe6, {roughness: 0.35});
+    for(const s of [-1, 1]){ const f = new T.Mesh(floatG, floatM); f.rotation.x = Math.PI / 2; f.scale.set(1, 1, 0.75); f.position.set(s * 0.6, 0.1, 0.15); f.castShadow = true; boat.add(f); mesh(BOX, ergOra, boat, s * 0.6, 0.252, 0.15, 0.07, 0.012, 3.3); }
+    [-1.35, -0.62, 0.5, 1.5].forEach(z => mesh(BOX, alu, boat, 0, 0.27, z, 1.2, 0.045, 0.09)); }
+  mesh(BOX, alu, boat, 0, 0.415, 0.42, 0.09, 0.07, 2.25); mesh(BOX, smoothM(0xeef2f6, {metalness: 0.9, roughness: 0.15}), boat, 0, 0.453, 0.42, 0.05, 0.006, 2.2);   // the rail the seat rolls on
+  [0.5, 1.5].forEach(z => mesh(BOX, alu, boat, 0, 0.335, z, 0.07, 0.1, 0.07));
+  mesh(BOX, ergDark, boat, 0, 0.41, -1.02, 0.1, 0.1, 0.78); mesh(BOX, ergDark, boat, 0, 0.33, -1.35, 0.1, 0.1, 0.12);
+  const FAN = [0.72, -1.35], EXIT = [0.86, -0.97];
+  { const wire = smoothM(0x3a3f4b, {metalness: 0.6, roughness: 0.4});
+    for(let i = 0; i < 26; i++){ const a = i / 26 * Math.PI * 2; mesh(BOX, wire, boat, 0, FAN[0] + Math.cos(a) * 0.3, FAN[1] + Math.sin(a) * 0.3, 0.24, 0.012, 0.012).rotation.x = a; }   // an open cage: you can watch the vanes go round
+    for(const s of [-1, 1]){ const g = new T.Group(); g.position.set(s * 0.12, FAN[0], FAN[1]); boat.add(g);
+      [[0.3, 0.013], [0.2, 0.006], [0.11, 0.006]].forEach(([r, t]) => { const o = new T.Mesh(new T.TorusGeometry(r, t, 6, 30), wire); o.rotation.y = Math.PI / 2; g.add(o); });
+      for(let i = 0; i < 6; i++){ const bar = mesh(BOX, wire, g, 0, 0, 0, 0.007, 0.6, 0.007); bar.rotation.x = i * Math.PI / 6; bar.castShadow = false; }
+      mesh(SPH, ergBlk, g, s * 0.012, 0, 0, 0.03, 0.06, 0.06); }
+    mesh(BOX, ergOra, boat, 0.135, FAN[0] + 0.1, FAN[1] + 0.2, 0.02, 0.03, 0.09);   // the damper lever
+    mesh(BOX, ergDark, boat, 0, EXIT[0] - 0.02, -1.1, 0.07, 0.1, 0.28); }
+  const fan = new T.Group(); fan.position.set(0, FAN[0], FAN[1]); boat.add(fan);
+  { const disc = mesh(CYL, smoothM(0x8d96a5, {metalness: 0.7, roughness: 0.35}), fan, 0, 0, 0, 0.5, 0.012, 0.5); disc.rotation.z = Math.PI / 2;
+    const vane = smoothM(0xe9edf2, {roughness: 0.4});
+    for(let i = 0; i < 10; i++){ const pv = new T.Group(); pv.rotation.x = i * Math.PI / 5; fan.add(pv); const bl = mesh(BOX, i % 5 ? vane : ergOra, pv, 0, 0.2, 0, 0.19, 0.14, 0.014); bl.castShadow = false; } }
+  // the monitor on its arm, showing your real numbers
+  put(limb(boat, 0x262a33, 0.04), 0, 0.98, -1.3, 0, 1.12, -1.03);
+  const pmCv = document.createElement('canvas'); pmCv.width = 256; pmCv.height = 168; const pmTex = new T.CanvasTexture(pmCv); pmTex.colorSpace = T.SRGBColorSpace;
+  { const g = new T.Group(); g.position.set(0, 1.13, -0.99); g.rotation.x = -0.32; boat.add(g);
+    mesh(BOX, ergDark, g, 0, 0, 0, 0.25, 0.21, 0.05);
+    const scr = new T.Mesh(new T.PlaneGeometry(0.21, 0.138), new T.MeshBasicMaterial({map: pmTex})); scr.position.set(0, 0.022, 0.0262); g.add(scr);
+    for(let i = 0; i < 5; i++) mesh(BOX, smoothM(0x8d96a5), g, (i - 2) * 0.042, -0.078, 0.026, 0.028, 0.02, 0.006).castShadow = false; }
+  let pmAt = -1, pmSig = '';
+  function pmDraw(){   // four times a second is plenty for an LCD
+    if(clock - pmAt < 0.25) return; pmAt = clock;
+    const W = S.row, on = !!W.who, v = W.v || 0, mm = n => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0');
+    const el = S.ride ? ((S.ride.pAt || performance.now()) - S.ride.t0 - (S.ride.pz || 0)) / 1000 : 0, pace = W.pace > 0 && W.pace < 600 ? mm(W.pace) : v > 0.4 ? mm(500 / v) : '-:--';
+    const a = [S.ride ? mm(Math.max(0, el)) : mm(0), on ? String(Math.round(W.spm || 0)) : '0', pace, Math.round(S.ride ? W.d || 0 : 0) + ' m', Math.round(W.watts || W.w || 0) + ' W'], sig = a.join('|'); if(sig === pmSig) return; pmSig = sig;
+    const c = pmCv.getContext('2d'); c.fillStyle = '#b9c7a6'; c.fillRect(0, 0, 256, 168); c.fillStyle = '#1b2417'; c.textBaseline = 'alphabetic';
+    c.font = '700 40px ui-monospace, Menlo, Consolas, monospace'; c.textAlign = 'left'; c.fillText(a[0], 12, 44); c.textAlign = 'right'; c.fillText(a[1], 204, 44); c.font = '700 15px ui-monospace, Menlo, Consolas, monospace'; c.fillText('s/m', 246, 44);
+    c.fillRect(8, 54, 240, 2); c.font = '700 62px ui-monospace, Menlo, Consolas, monospace'; c.textAlign = 'left'; c.fillText(a[2], 12, 114); c.font = '700 17px ui-monospace, Menlo, Consolas, monospace'; c.textAlign = 'right'; c.fillText('/500m', 246, 112);
+    c.fillRect(8, 124, 240, 2); c.font = '700 26px ui-monospace, Menlo, Consolas, monospace'; c.textAlign = 'left'; c.fillText(a[3], 12, 156); c.textAlign = 'right'; c.fillText(a[4], 246, 156);
+    pmTex.needsUpdate = true;
+  }
+  // footplates, the sliding seat, the handle on its chain, and the stern wheel
+  const PLATE = [0.5, -0.66], PD = [0, 0.70, -0.72], PN = [0, 0.72, 0.70];
+  const rShoes = [-1, 1].map(s => { const pl = mesh(BOX, ergDark, boat, s * 0.15, PLATE[0], PLATE[1], 0.13, 0.34, 0.025); pl.rotation.x = -0.8;
+    const st = mesh(BOX, ergOra, boat, s * 0.15, PLATE[0] + 0.06, PLATE[1] + 0.012, 0.14, 0.03, 0.13); st.rotation.x = -0.8; st.castShadow = false;
+    const sh = mesh(BOX, ergBlk, boat, 0, 0, 0, 0.09, 0.07, 0.24); sh.rotation.x = 0.78; return sh; });
+  const seat = new T.Group(); boat.add(seat); mesh(BOX, ergBlk, seat, 0, 0.5, 0, 0.3, 0.05, 0.26); mesh(BOX, ergDark, seat, 0, 0.468, 0, 0.15, 0.03, 0.2);
+  const handle = new T.Group(); boat.add(handle);
+  { const bar = mesh(CYL, ergBlk, handle, 0, 0, 0, 0.036, 0.46, 0.036); bar.rotation.z = Math.PI / 2; mesh(BOX, ergDark, handle, 0, 0, -0.02, 0.06, 0.04, 0.06); }
+  const chain = limb(boat, 0x555c68, 0.014, {metalness: 0.8, roughness: 0.35}); chain.castShadow = false;
+  const sternWheel = new T.Group(); sternWheel.position.set(0, 0.25, 1.86); boat.add(sternWheel);
+  { for(const s of [-1, 1]){ const o = new T.Mesh(new T.TorusGeometry(0.3, 0.018, 6, 26), ergOra); o.rotation.y = Math.PI / 2; o.position.x = s * 0.3; o.castShadow = true; sternWheel.add(o); mesh(BOX, alu, boat, s * 0.36, 0.26, 1.68, 0.04, 0.05, 0.42); }
+    const ax = mesh(CYL, alu, sternWheel, 0, 0, 0, 0.05, 0.76, 0.05); ax.rotation.z = Math.PI / 2;
+    for(let i = 0; i < 8; i++){ const pv = new T.Group(); pv.rotation.x = i * Math.PI / 4; sternWheel.add(pv); mesh(BOX, smoothM(0xf3efe6, {roughness: 0.4}), pv, 0, 0.2, 0, 0.58, 0.2, 0.014); } }
   const rJersey = smoothM(0x56d2e2);
   const rTorso = new T.Mesh(CYL, rJersey); rTorso.userData.th = 0.3; rTorso.castShadow = true; boat.add(rTorso);
   const rHead = mesh(SPH, smoothM(SKIN), boat, 0, 0, 0, 0.12), rCap = mesh(HELM, smoothM(0x1d2a44), boat, 0, 0, 0, 0.13, 0.1, 0.13);
-  const rArms = [-1, 1].map(() => limb(boat, SKIN, 0.07)), rLegs = [-1, 1].map(() => [limb(boat, 0x232b3d, 0.11), limb(boat, SKIN, 0.09)]);
-  const oars = [-1, 1].map(() => { const sh = limb(boat, 0xe9e2cf, 0.045); const bl = mesh(BOX, smoothM(0xff6b3d), boat, 0, 0, 0, 0.05, 0.24, 0.55); return {sh, bl}; });
-  const ease = x => x * x * (3 - 2 * x);
-  function poseBoat(p){
+  const rUp = [-1, 1].map(() => limb(boat, SKIN, 0.075)), rFore = [-1, 1].map(() => limb(boat, SKIN, 0.065)), rArms = rUp.concat(rFore), rLegs = [-1, 1].map(() => [limb(boat, 0x232b3d, 0.11), limb(boat, SKIN, 0.09)]);
+  const ease = x => x * x * (3 - 2 * x), boatEye = {y: 1.33, z: -0.1};
+  const eS = new T.Vector3(), eH = new T.Vector3(), eD = new T.Vector3(), eP = new T.Vector3();
+  function elbow(sx, sy, sz, hx, hy, hz, a, b, px, py, pz){   // where the elbow sits between a shoulder and a hand, bent toward (px, py, pz)
+    eS.set(sx, sy, sz); eH.set(hx, hy, hz); eD.subVectors(eH, eS); const d = eD.length() || 0.001, dd = Math.min(d, a + b - 0.001), a0 = (a * a - b * b + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, a * a - a0 * a0));
+    eD.divideScalar(d); eP.set(px, py, pz); eP.addScaledVector(eD, -eP.dot(eD)).normalize(); return eS.addScaledVector(eD, a0).addScaledVector(eP, h);
+  }
+  function poseBoat(p, k = 1){
+    KS = k;
+    // one stroke: legs push first, then the back swings, then the arms draw; the way back is the same in reverse
     const drive = p < 0.38, u = drive ? ease(p / 0.38) : 1 - ease((p - 0.38) / 0.62);
-    const seatZ = 0.25 - u * 0.62, lean = 0.36 - u * 0.66, hy = 0.42, sy = hy + Math.cos(lean) * 0.56, sz = seatZ + Math.sin(lean) * 0.56;
-    put(rTorso, 0, hy, seatZ, 0, sy, sz); rHead.position.set(0, sy + 0.2, sz + 0.03); rCap.position.set(0, sy + 0.25, sz + 0.02);
-    const th = -0.9 + u * 1.5, lift = drive ? -0.1 : 0.07;
+    const uL = ease(clamp(u / 0.7, 0, 1)), uB = ease(clamp((u - 0.2) / 0.6, 0, 1)), uA = ease(clamp((u - 0.5) / 0.5, 0, 1));
+    const l1 = 0.46 * k, l2 = 0.48 * k, tl = 0.56 * k, hy = 0.5 + 0.09 * k;
+    const shy = PLATE[0] + PN[1] * 0.05 * k, shz = PLATE[1] + PN[2] * 0.05 * k, fy = shy - PD[1] * 0.07 * k + PN[1] * 0.05 * k, fz = shz - PD[2] * 0.07 * k + PN[2] * 0.05 * k;   // the shoe on its plate, and the ankle above its heel
+    const zC = fz + 0.5 * k, zF = fz + Math.sqrt(Math.max(0.01, Math.pow(0.97 * (l1 + l2), 2) - (hy - fy) * (hy - fy))), seatZ = lerp(zC, zF, uL);
+    const lean = lerp(-0.4, 0.3, uB), sy = hy + Math.cos(lean) * tl, sz = seatZ + Math.sin(lean) * tl;
+    seat.position.z = seatZ; put(rTorso, 0, hy, seatZ, 0, sy, sz);
+    rHead.position.set(0, sy + 0.2 * k, sz - 0.04 * k); rHead.scale.setScalar(0.12 * k); rCap.position.set(0, sy + 0.25 * k, sz - 0.03 * k); rCap.scale.set(0.13 * k, 0.1 * k, 0.13 * k);
+    // the handle: at arm's length until the arms draw it in to the ribs
+    const A = 0.3 * k, F = 0.29 * k, shY = sy - 0.06 * k, y0 = 0.9, zStraight = Math.max(-0.9, sz - Math.sqrt(Math.max(0.01, Math.pow(0.97 * (A + F), 2) - (shY - y0) * (shY - y0))));
+    const hyh = lerp(y0, hy + 0.27 * k, uA), hzh = lerp(zStraight, seatZ + Math.sin(lean) * 0.27 * k - 0.17 * k, uA);
+    handle.position.set(0, hyh, hzh); put(chain, 0, EXIT[0], EXIT[1], 0, hyh, hzh - 0.03);
     [-1, 1].forEach((s, i) => {
-      const k = knee(hy, seatZ, 0.3, 0.92, 0.46, 0.48, -1);
-      put(rLegs[i][0], s * 0.1, hy, seatZ, s * 0.12, k[0], k[1]); put(rLegs[i][1], s * 0.12, k[0], k[1], s * 0.12, 0.3, 0.92);
-      const dx = s * Math.cos(th), dz = Math.sin(th), ox = s * 0.85, oy = 0.5, oz = -0.05;
-      const hx = ox - dx * 0.8, hyy = oy - lift * 0.8, hz = oz - dz * 0.8, tx = ox + dx * 2.3, ty = oy + lift * 2.3, tz = oz + dz * 2.3;
-      put(oars[i].sh, hx, hyy, hz, tx, ty, tz); oars[i].bl.position.set(tx, ty, tz); oars[i].bl.rotation.y = -s * th;
-      put(rArms[i], s * 0.17, sy - 0.05, sz, hx, hyy, hz); rHands[i].position.set(hx, hyy, hz);
+      const kn = knee(hy, seatZ, fy, fz, l1, l2, -1);
+      put(rLegs[i][0], s * 0.1 * k, hy, seatZ, s * 0.13, kn[0], kn[1]); put(rLegs[i][1], s * 0.13, kn[0], kn[1], s * 0.15, fy, fz);
+      rShoes[i].position.set(s * 0.15, shy, shz); rShoes[i].scale.set(0.09 * k, 0.07 * k, 0.24 * k);
+      const hx = s * 0.17, e = elbow(s * 0.18 * k, shY, sz, hx, hyh, hzh, A, F, s * 0.8, -0.5, 0.45);
+      put(rUp[i], s * 0.18 * k, shY, sz, e.x, e.y, e.z); put(rFore[i], e.x, e.y, e.z, hx, hyh, hzh); rHands[i].position.set(hx, hyh, hzh); rHands[i].scale.setScalar(0.048 * k);
     });
+    boatEye.y = sy + 0.22 * k; boatEye.z = sz - 0.05 * k;
     anchorRig(RW, rHead, [0, sy, sz], [0, hy, seatZ], rTorso.quaternion, rHands.map(m => m.position));
+    KS = 1;
   }
 
 
@@ -1747,9 +1817,9 @@ function world(T){
   }
   // after each pose: the anchors follow the body
   function anchorRig(r, head, spineTop, hip, q, hands){
-    r.hd.position.copy(head.position); r.nk.position.set(...spineTop); r.nk.quaternion.copy(q); r.hp.position.set(...hip); r.hp.quaternion.copy(q);
-    r.hn.forEach((Hn, i) => Hn.position.copy(hands[i])); r.hipPt = r.hipPt || new T.Vector3(); r.hipPt.set(...hip); r.shoulder = r.shoulder || new T.Vector3(); r.shoulder.set(spineTop[0], spineTop[1] - 0.02, spineTop[2] + 0.12);
-    r.tag.position.set(head.position.x, head.position.y + (r.who >= 0 ? 0.62 : 0.5), head.position.z);
+    r.hd.position.copy(head.position); r.hd.scale.setScalar(0.12 * KS); r.nk.scale.setScalar(KS); r.hp.scale.setScalar(KS); r.hn.forEach(Hn => Hn.scale.setScalar(KS)); r.nk.position.set(...spineTop); r.nk.quaternion.copy(q); r.hp.position.set(...hip); r.hp.quaternion.copy(q);
+    r.hn.forEach((Hn, i) => Hn.position.copy(hands[i])); r.hipPt = r.hipPt || new T.Vector3(); r.hipPt.set(...hip); r.shoulder = r.shoulder || new T.Vector3(); r.shoulder.set(spineTop[0], spineTop[1] - 0.02 * KS, spineTop[2] + 0.12 * KS);
+    r.tag.position.set(head.position.x, head.position.y + (r.who >= 0 ? 0.62 : 0.5) * KS, head.position.z);
   }
   const hv = [new T.Vector3(), new T.Vector3()];
   function dressTick(t){
@@ -2592,6 +2662,8 @@ function world(T){
     return riders.map(l => fp(l) ? {kind: 'fp', lane: l} : {kind: 'chase', lanes: [l]});
   }
   const gapEl = $('gap'), api = {EV, A, lanes, actors, running, freeEvent, rent, actor, spy: null, get quality(){ return quality; }, banner, say: (l, t) => CHAT.say(l, t)};
+  const BIG = 1.2; let fanW = 0, kBike = 0, kBoat = 0, surgeNow = 0;
+  function poseAll(kb, kr){ if(kb !== kBike){ kBike = kb; poseBike(ang, Math.min(1, S.bike.rpm / 90), kb); } if(kr !== kBoat){ kBoat = kr; poseBoat(phase, kr); } }
   let leadSide = 0, ang = 0, phase = 0.9, lastCatch = 0, last = performance.now(), slow = 0, quality = 2, tAll = 0;
 
   function frame(now){
@@ -2618,14 +2690,16 @@ function world(T){
     const prevPhase = phase;
     if(W.who === 'you' && W.catchAt && W.catchAt !== lastCatch){ lastCatch = W.catchAt; phase = 0; }
     else if(W.spm > 0) phase = (phase + W.spm / 60 * dt) % 1;
-    poseBike(ang, Math.min(1, B.rpm / 90)); poseBoat(phase);
+    kBike = kBoat = 0; poseAll(BIG, BIG);
+    fanW = lerp(fanW, W.who ? (4 + W.v * 1.7) * (phase < 0.38 ? 1.3 : 0.9) : 0, Math.min(1, dt * 3)); fan.rotation.x -= fanW * dt; sternWheel.rotation.x -= W.v / 0.3 * dt; pmDraw();
     dressTick(clock);
     blades.rotation.z += dt * 0.8;
     props.forEach(p => { if(p.g.userData.piv) p.g.userData.piv.rotation.y += dt * 0.9; }); beam.material.opacity = night() * 0.16;
 
     // splashes at the catch, dust off the back wheel
     if(W.who && W.v > 0.5 && phase < prevPhase) sfx.play('stroke', {pan: 0.35, vol: W.who === 'ai' ? 0.35 : 1});
-    if(W.who && W.v > 0.5 && phase < prevPhase) for(const o of oars) for(let k = 0; k < 7; k++) splash.add(RIVX + o.bl.position.x, 0.1, lanes.row.p - o.bl.position.z, rr(-0.8, 0.8), rr(1.2, 2.8), rr(-0.6, 0.6), 0.7);
+    if(W.who && W.v > 0.5){ const n = (phase < prevPhase ? 8 : 0) + (rnd() < dt * W.v * 7 ? 1 : 0);   // the stern wheel churns all the time, with a burst as each stroke bites
+      for(let k = 0; k < n; k++) splash.add(RIVX + rr(-0.3, 0.3), 0.1, lanes.row.p - 1.9 + surgeNow, rr(-0.6, 0.6), rr(0.8, 2.2), rr(-1.4, -0.2), 0.6); }
     if(B.who && B.v > 5 && rnd() < (B.v - 5) * 0.12) dust.add(ROADX + rr(-0.15, 0.15), 0.08, lanes.bike.p - 0.6, rr(-0.4, 0.4), rr(0.4, 1.2), rr(-0.5, 0.3), 0.9);
     // weather and night life
     const P0 = mid();
@@ -2675,7 +2749,8 @@ function world(T){
       const P = own ? lanes[own].p : (v.lanes.length ? v.lanes.reduce((s, l) => s + lanes[l].p, 0) / v.lanes.length : lanes.bike.p);
       const relOf = l => lanes[l].p - P;   // where each rider really is: the gap on screen is the real gap
       bike.visible = !!B.who && Math.abs(relOf('bike')) < 600; boat.visible = !!W.who && Math.abs(relOf('row')) < 600;
-      const surge = phase < 0.38 ? Math.sin(phase / 0.38 * Math.PI) * 0.22 : 0;
+      const surge = phase < 0.38 ? Math.sin(phase / 0.38 * Math.PI) * 0.22 : 0; surgeNow = surge;
+      poseAll(v.kind === 'fp' && v.lane === 'bike' ? 1 : BIG, v.kind === 'fp' && v.lane === 'row' ? 1 : BIG);
       bike.position.set(ROADX, 0, RZ - relOf('bike')); boat.position.set(RIVX, Math.sin(phase * Math.PI * 2) * 0.015, RZ - relOf('row') - surge);
       const spd = own ? S[own].v : both ? (B.v + W.v) / 2 : B.who ? B.v : W.v;
       layoutKinds(P); layoutProps(P, clock); layoutClouds(P, clock); layoutActors(P); layoutStreaks(P, spd); pools.forEach(p => p.place(P));
@@ -2688,10 +2763,10 @@ function world(T){
         cam.position.set(ROADX, 1.95 + bob, bike.position.z + 0.4); cam.lookAt(ROADX, -1.15, bike.position.z - 12); cam.rotation.z += Math.sin(ang) * 0.008;
         fovs[i] = lerp(fovs[i], 72 + k2 * 16, dt * 2);
       } else if(v.kind === 'fp'){
-        cam.position.set(RIVX, 1.42, boat.position.z + 0.12); cam.lookAt(RIVX, 0.05, boat.position.z - 14); cam.rotation.z += Math.sin(phase * Math.PI * 2) * 0.006;
+        const ez = lerp(0.05, boatEye.z, 0.7) + 0.06; cam.position.set(RIVX, boat.position.y + boatEye.y, boat.position.z + ez); cam.lookAt(RIVX, -0.3, boat.position.z + ez - 6);   // your eyes: you slide and swing with the stroke
         fovs[i] = lerp(fovs[i], 74 + k2 * 14, dt * 2);
       } else {
-        const solo = v.lanes.length === 1, cx = !v.lanes.length || both && !solo ? 1.6 : (solo ? v.lanes[0] : B.who ? 'bike' : 'row') === 'bike' ? ROADX + (both ? 2.4 : 0.9) : RIVX - (both ? 2.9 : 1.4);   // with a rival on the other lane, lean toward the middle so both fit
+        const solo = v.lanes.length === 1, cx = !v.lanes.length || both && !solo ? 1.6 : (solo ? v.lanes[0] : B.who ? 'bike' : 'row') === 'bike' ? ROADX + (both && !solo ? 2.4 : 0.9) : RIVX - (both && !solo ? 2.9 : 1.4);   // with a rival on the other lane, lean toward the middle so both fit
         const fz = solo ? (v.lanes[0] === 'bike' ? bike : boat).position.z : RZ;
         const tgtX = cam.userData.x == null ? cx : lerp(cam.userData.x, cx, Math.min(1, dt * 2)); cam.userData.x = tgtX;
         const spread = v.lanes.length > 1 ? Math.abs(lanes.bike.p - lanes.row.p) : 0;   // both in one picture: step back far enough to fit the one behind
