@@ -5,7 +5,7 @@
 import {EFFORT, clamp, lerp, smooth, monotone, linear, makeTrack, trackField, particles, makeLaps, miniMap, chaseCam, fmt, director} from './circuit.js';
 
 export default function emberRiver(kit){
-  const {T, R, S, CARDIO, sculpt, ball, tube, barrel, spike, dot, coat, shade, tint, eyePair, hide, membrane, glowM, quad, sfx} = kit;
+  const {T, R, S, CARDIO, sculpt, ball, tube, barrel, spike, dot, coat, shade, tint, eyePair, hide: sharedHide, membrane: sharedWing, glowM, quad, sfx} = kit;
   const TAU = Math.PI * 2, $ = id => document.getElementById(id);
   const rnd = (() => { let s = 23; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   const rr = (a, b) => a + rnd() * (b - a), pick = a => a[Math.floor(rnd() * a.length)];
@@ -21,7 +21,7 @@ export default function emberRiver(kit){
     {name: 'The Tube', from: 690, effort: 'Steady', color: '#9a5cff'},
     {name: 'Rex Run', from: 874, effort: 'Sprint', color: '#ff3b3b'},
     {name: 'Geyser Basin', from: 1036, effort: 'Easy', color: '#ffd24d', say: 'Every stroke pumps the geyser'},
-    {name: 'The Lift', from: 1142, effort: '', color: '#ffffff', dash: true, say: 'Hold on!'}
+    {name: 'Sky Ride', from: 1142, effort: '', color: '#ffffff', dash: true, say: 'Hold on!'}
   ];
   const LAP = 1220, LIFT0 = 1142, VENT = 1142;
   const HEIGHT = monotone([[0, 40], [128, 40], [150, 39.2], [276, 33], [503, 27], [672, 22.6], [686, 13], [700, 12.4], [874, 8], [1036, 3], [1140, 2.6], [1150, 7], [1166, 36], [1186, 58], [1204, 52], [1220, 40]]);
@@ -39,48 +39,125 @@ export default function emberRiver(kit){
   const scene = new T.Scene();
   scene.fog = new T.Fog(0xd9c4a8, 140, 1100);
   const skyU = {top: {value: new T.Color()}, hor: {value: new T.Color()}, sunDir: {value: new T.Vector3(0, 1, 0)}, sunCol: {value: new T.Color()}, stars: {value: 0}, haze: {value: 0}, time: {value: 0}, glow: {value: new T.Color(0)}, vdir: {value: new T.Vector3(VX, 0, VZ)}};
-  const sky = new T.Mesh(new T.SphereGeometry(2000, 32, 16), new T.ShaderMaterial({
+  // Keep the strike fixed on the horizon even when the chase camera turns.
+  skyU.squall = {value:0};
+  skyU.strike = {value:0};
+  skyU.boltDir = {value:new T.Vector2(1,0)};
+  skyU.boltSeed = {value:0};
+  const skyDome = new T.Mesh(new T.SphereGeometry(2000, 32, 16), new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
       uniform vec3 top, hor, sunDir, sunCol, glow, vdir; uniform float stars, haze, time; varying vec3 vD;
       float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+      uniform float squall, strike, boltSeed;
+      uniform vec2 boltDir;
+      float zig(float h){
+        float i = floor(h);
+        return mix(hash(vec3(i,boltSeed,1.0)),hash(vec3(i+1.0,boltSeed,1.0)),fract(h))-0.5;
+      }
+      float arc(float x,float h){
+        float centre = 0.088*zig(h*18.0)+0.036*zig(h*57.0)+0.013*zig(h*193.0);
+        float fork = max(0.0,0.26-h);
+        float trunk = abs(x-centre);
+        float branch = abs(x-centre+fork*(0.62+0.45*zig(h*32.0)));
+        float core = exp(-trunk*480.0)+0.54*exp(-branch*750.0)*smoothstep(0.1,0.22,h);
+        return (core+0.11*exp(-trunk*58.0))*smoothstep(0.02,0.12,h)*(1.0-smoothstep(0.27,0.4,h));
+      }
+      float billow(vec2 p){
+        vec2 i = floor(p), u = fract(p);
+        u = u*u*(3.0-2.0*u);
+        return mix(mix(hash(vec3(i,1)), hash(vec3(i+vec2(1,0),1)), u.x),
+                   mix(hash(vec3(i+vec2(0,1),1)), hash(vec3(i+1.0,1)), u.x), u.y);
+      }
       void main(){
         vec3 d = normalize(vD); float h = d.y;
-        vec3 col = mix(hor, top, smoothstep(-0.02, 0.5 + haze * 0.3, h));
+        vec3 col = mix(hor, top, smoothstep(-0.02, 0.28 + haze * 0.24, h));
         col = mix(col, hor * 0.5, 1.0 - smoothstep(-0.25, 0.0, h));
         float sd = max(dot(d, normalize(sunDir)), 0.0);
         col += sunCol * (pow(sd, 6.0) * 0.25 + pow(sd, 80.0) * 0.5) * (1.0 - haze * 0.6);
         col = mix(col, sunCol * 3.0, smoothstep(0.9988, 0.9994, sd) * (1.0 - haze * 0.7));
         vec2 vd2 = normalize(vdir.xz); float tv = max(dot(normalize(d.xz + 1e-4), vd2), 0.0);
         col += glow * pow(tv, 6.0) * exp(-max(h, 0.0) * 4.0);   // the volcano lights the sky above it
-        if(stars > 0.01 && h > 0.0){ float st = hash(floor(d * 260.0)); col += vec3(step(0.997, st) * (0.6 + 0.4 * sin(time * 3.0 + st * 60.0)) * stars * smoothstep(0.0, 0.3, h)); }
+        if(h > 0.0){
+          float rise = smoothstep(0.0,0.16,h);
+          if(stars > 0.01){
+            float st = hash(floor(d * 260.0));
+            col += vec3(step(0.997, st) * (0.7 + 0.3 * sin(time * 2.0 + st * 5000.0)) * stars * rise);
+            // Folded curtains of green and violet behind the ash.
+            float a = atan(d.z,d.x);
+            float band = h-0.19-0.055*sin(3.0*a+time*0.14)-0.035*sin(8.0*a-time*0.22);
+            float rays = billow(d.xz*65.0+time*0.18);
+            col += mix(vec3(0.02,0.93,0.72),vec3(0.46,0.12,0.94),smoothstep(0.0,0.17,band))
+              * stars * rise * smoothstep(-0.04,0.02,band) * exp(-abs(band)*8.0) * (0.4+rays);
+          }
+          vec2 p = d.xz / (h+0.09) * vec2(0.95,1.5) + time*vec2(0.018,0.006);
+          float n = 0.54*billow(p) + 0.27*billow(p*2.13+4.0) + 0.13*billow(p*4.3) + 0.06*billow(p*9.0);
+          float cover = smoothstep(0.47,0.62,n+haze*0.075);
+          vec3 underside = mix(top*0.58,hor*0.7,0.52) + glow*0.34;
+          vec3 rim = sunCol*(0.85+pow(sd,8.0)*1.6)*(1.0-stars);
+          col = mix(col,mix(rim,underside,smoothstep(0.48,0.73,n)),cover*rise*0.88);
+          if(squall>0.001){
+            // A low blue-grey shelf rolls over the last band of amber light.
+            vec2 front = d.xz*5.0/(h+0.42)+time*vec2(0.095,-0.028);
+            float fold = billow(front)*0.64+billow(front*2.8)*0.24+n*0.12;
+            float lip = h+0.19*(fold-0.5)+squall*0.11;
+            float density = smoothstep(0.18,0.31,lip)*smoothstep(0.0,0.42,squall);
+            vec3 slate = mix(vec3(0.023,0.026,0.066),vec3(0.21,0.24,0.35),smoothstep(0.22,0.85,fold));
+            slate += vec3(0.72,0.26,0.06)*exp(-abs(lip-0.215)*21.0);
+            col = mix(col,slate,density);
+            if(strike>0.001 && dot(d.xz,boltDir)>0.76){
+              float x = dot(d.xz,vec2(-boltDir.y,boltDir.x));
+              float halo = exp(-x*x*48.0-(h-0.29)*(h-0.29)*34.0);
+              col += strike*smoothstep(0.76,0.86,dot(d.xz,boltDir))*vec3(0.56,0.78,1.0)*(halo*(0.28+fold)+arc(x,h)*5.0);
+            }
+          }
+        }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   }));
-  sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
+  skyDome.frustumCulled = false; skyDome.renderOrder = -1; scene.add(skyDome);
   const hemi = new T.HemisphereLight(0xfff0dd, 0x4a3324, 1); scene.add(hemi);
   const sun = new T.DirectionalLight(0xffffff, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, {left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 220}); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
+  // A broad opposing light keeps the shaded side of the animals readable.
+  const rim = new T.DirectionalLight(0xb3eaff, 1);
+  scene.add(rim);
   const lavaLight = new T.PointLight(0xff6a20, 0, 34, 1.4); scene.add(lavaLight);   // the glow of the lava on the banks and the boat
   const ringLight = new T.PointLight(0x9ff0ff, 0, 30, 1.6); scene.add(ringLight);    // the light of your stroke in the tunnel
   const C = h => new T.Color(h);
   const MOODS = {
     quiet: {top: C(0x3f86d8), hor: C(0xffd6a8), sun: C(0xffe2b8), dir: new T.Vector3(-0.4, 0.62, -0.5), sunI: 2.6, hs: C(0xe6efff), hg: C(0x5a4030), hi: 1.0, fog: C(0xd7c7b0), near: 160, far: 1250, stars: 0, haze: 0.05, glow: C(0x220800), exp: 1.0, smoke: 0.25, ash: 0},
     rumble: {top: C(0x5b6178), hor: C(0xe09058), sun: C(0xff9a58), dir: new T.Vector3(0.5, 0.2, -0.75), sunI: 1.9, hs: C(0xffc49a), hg: C(0x4a2a20), hi: 0.85, fog: C(0xb07a58), near: 110, far: 900, stars: 0, haze: 0.45, glow: C(0x5a1a04), exp: 1.05, smoke: 0.7, ash: 0},
+    storm: {top: C(0x251a3d), hor: C(0xd14232), sun: C(0xff6141), dir: new T.Vector3(0.3, 0.32, -0.9), sunI: 1.8, hs: C(0xb5a2e6), hg: C(0xa43225), hi: 1.05, fog: C(0x963f49), near: 55, far: 710, stars: 0, haze: 0.73, glow: C(0xc62208), exp: 1.14, smoke: 0.9, ash: 0.24},
     erupt: {top: C(0x140808), hor: C(0x8a2a10), sun: C(0xff5a24), dir: new T.Vector3(0.3, 0.25, -0.9), sunI: 1.1, hs: C(0xff7a4a), hg: C(0x2a0a06), hi: 0.75, fog: C(0x3a140c), near: 60, far: 620, stars: 0, haze: 0.9, glow: C(0xff3a08), exp: 1.25, smoke: 1, ash: 1},
-    after: {top: C(0x04050c), hor: C(0x2a1a24), sun: C(0x9fb0ff), dir: new T.Vector3(-0.45, 0.5, -0.7), sunI: 0.9, hs: C(0x7080c8), hg: C(0x2a1410), hi: 0.8, fog: C(0x1c1420), near: 90, far: 820, stars: 0.6, haze: 0.4, glow: C(0x8a2008), exp: 1.35, smoke: 0.55, ash: 0.6},
+    after: {top: C(0x060625), hor: C(0x213267), sun: C(0x9fb0ff), dir: new T.Vector3(-0.45, 0.5, -0.7), sunI: 1.2, hs: C(0x8096ec), hg: C(0x2a1410), hi: 0.88, fog: C(0x22346a), near: 90, far: 820, stars: 0.72, haze: 0.28, glow: C(0x8a2008), exp: 1.35, smoke: 0.55, ash: 0.6},
     dawn: {top: C(0x4a6fb0), hor: C(0xffb07a), sun: C(0xffb880), dir: new T.Vector3(-0.6, 0.18, -0.75), sunI: 2.1, hs: C(0xffd8c0), hg: C(0x4a3028), hi: 0.95, fog: C(0xe0b498), near: 130, far: 1100, stars: 0.05, haze: 0.2, glow: C(0x3a1004), exp: 1.05, smoke: 0.3, ash: 0}
   };
   const cur = {}; for(const k in MOODS.quiet){ const v = MOODS.quiet[k]; cur[k] = v.clone ? v.clone() : v; }
   function moodStep(tg, k){ for(const key in cur){ const a = cur[key], b = tg[key]; if(a.isColor) a.lerp(b, k); else if(a.isVector3) a.lerp(b, k).normalize(); else cur[key] = lerp(a, b, k); } }
-  function moodApply(){
+  const moonlight = C(0x75cdff), skylight = C(0x97dfff), emberLight = C(0xff6a30);
+  const afterglow = {value:0}, paradise = {value:1};
+  const burnSites = [], burnLevel = {value:0};
+  function moodApply(s){
+    const cave = smooth(TUBE0-6,TUBE0+12,s)*(1-smooth(TUBE1-12,TUBE1+5,s));
     skyU.top.value.copy(cur.top); skyU.hor.value.copy(cur.hor); skyU.sunDir.value.copy(cur.dir); skyU.sunCol.value.copy(cur.sun); skyU.stars.value = cur.stars; skyU.haze.value = cur.haze; skyU.glow.value.copy(cur.glow);
-    hemi.color.copy(cur.hs); hemi.groundColor.copy(cur.hg); hemi.intensity = cur.hi; sun.color.copy(cur.sun); sun.intensity = cur.sunI;
-    scene.fog.color.copy(cur.fog); scene.fog.near = cur.near; scene.fog.far = cur.far;
+    hemi.color.copy(cur.hs).lerp(moonlight,cave*0.55);
+    hemi.groundColor.copy(cur.hg).lerp(emberLight,0.36*LAVA(s));
+    hemi.intensity = (cur.hi+0.24+cur.stars*0.5)*(1-cave*0.58);
+    const cloudShade = skyU.squall.value;
+    sun.color.copy(cur.sun); sun.intensity = cur.sunI*(1.18-cave)*(1-0.34*cloudShade);
+    hemi.color.lerp(skylight,0.24*cloudShade);
+    rim.position.set(-cur.dir.x,0.32,-cur.dir.z);
+    rim.color.copy(skylight).lerp(emberLight,cur.haze*0.62).lerp(moonlight,Math.max(cave,cur.stars));
+    rim.intensity = 0.72+cur.stars*0.76+cave*0.36;
+    scene.fog.color.copy(cur.fog).lerp(cur.hor,0.26);
+    scene.fog.near = cur.near*0.24; scene.fog.far = cur.far*(0.74-0.16*cloudShade);
+    airU.strength.value = (1-cave)*(1-0.36*cloudShade);
+    airU.mist.value.copy(cur.fog).lerp(cur.hs,0.38).lerp(moonlight,cur.stars*0.65);
     waterU.uSky.value.copy(cur.hor).lerp(cur.top, 0.4); waterU.uSun.value.copy(cur.dir); waterU.uSunCol.value.copy(cur.sun); waterU.uNight.value = clamp(cur.stars * 1.4 + (cur.exp - 1) * 1.5, 0, 1);
   }
 
@@ -150,6 +227,10 @@ export default function emberRiver(kit){
 
   /* ---------- water and lava: one shader for the sea, the lake and the river ---------- */
   const waterU = {uTime: {value: 0}, uSky: {value: new T.Color()}, uSun: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: new T.Color()}, uNight: {value: 0}, uPulseS: {value: -99}, uPulseT: {value: -99}, uHeat: {value: 1}, uBoat: {value: new T.Vector3()}, uWake: {value: 0}};
+  waterU.uAfter = afterglow;
+  waterU.uParadise = paradise;
+  waterU.uStrokeOrigin = {value:new T.Vector2()};
+  waterU.uHeading = {value:new T.Vector2()};
   const waterMat = new T.ShaderMaterial({
     fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), waterU),   // waterU itself, not a copy, so the frame's updates reach the shader
     vertexShader: `
@@ -160,25 +241,50 @@ export default function emberRiver(kit){
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform float uTime, uNight, uPulseS, uPulseT, uHeat, uWake; uniform vec3 uSky, uSun, uSunCol, uBoat;
+      uniform float uTime, uNight, uPulseS, uPulseT, uHeat, uWake, uAfter; uniform vec3 uSky, uSun, uSunCol, uBoat;
+      uniform vec2 uStrokeOrigin, uHeading;
+      uniform float uParadise;
       varying float vS, vU, vLava, vCrust, vHalf; varying vec3 vTint, vW;
       #include <fog_pars_fragment>
       float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
-      float fbm(vec2 p){ float a = 0.5, s = 0.0; for(int i = 0; i < 4; i++){ s += a * vn(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
+      // Difference between the two closest seeds leaves a hot seam around each raft.
+      vec2 plates(vec2 p){
+        vec2 cell = floor(p), f = fract(p);
+        float nearest = 8.0, second = 8.0, cooling = 0.0;
+        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+          vec2 offset = vec2(float(x),float(y)), id = cell+offset;
+          vec2 seed = vec2(h21(id),h21(id+31.7));
+          vec2 d = offset+0.15+0.7*seed-f;
+          float r = dot(d,d);
+          if(r<nearest){second=nearest; nearest=r; cooling=seed.x;}
+          else second=min(second,r);
+        }
+        return vec2(sqrt(second)-sqrt(nearest),cooling);
+      }
       void main(){
         vec3 col;
         if(vLava > 0.01){
-          // lava: plates of crust riding on it, glowing cracks, and a brighter flow down the middle
-          vec2 p = vec2(vU * 0.42, vS * 0.42 - uTime * 0.55);
-          float n = fbm(p), n2 = fbm(p * 1.9 + vec2(3.1, -uTime * 0.25));
-          float vein = 1.0 - smoothstep(0.0, 0.07, abs(n2 - 0.5));
-          float edge = smoothstep(0.5, 1.0, abs(vU) / max(vHalf, 1.0));
-          float crust = clamp(vCrust + edge * 0.7 + (n - 0.5) * 1.2, 0.0, 1.0);
-          crust = smoothstep(0.35, 0.65, crust);
-          vec3 hot = mix(vec3(0.9, 0.16, 0.02), vec3(1.0, 0.5, 0.08), smoothstep(0.4, 0.85, n)) * (1.25 + 0.15 * sin(uTime * 1.7 + vS * 0.13)) * uHeat;
-          vec3 cold = vec3(0.06, 0.045, 0.04) + vec3(1.0, 0.22, 0.03) * vein * 0.8 * uHeat;
-          vec3 lava = mix(hot, cold, crust);
+          vec2 p = vec2(vU*0.55,(vS-uTime*1.45)*0.37);
+          float swirl = vn(p*0.78+vec2(0.0,-uTime*0.23));
+          float grain = vn(p*6.5);
+          float eddy = vn(p*2.6+vec2(4.1,-uTime*0.12));
+          p += vec2(swirl, vn(p+5.3))*0.72 + (grain-0.5)*0.13 + vec2(0.19,-0.12)*(eddy-0.5);
+          vec2 rock = plates(p);
+          float edge = smoothstep(0.32,0.96,abs(vU)/max(vHalf,1.0));
+          float cooling = vCrust + edge*0.44 + (swirl-0.5)*0.86 + rock.y*0.48 + (eddy-0.5)*0.38;
+          float gap = mix(0.4,0.024,smoothstep(0.16,1.08,cooling));
+          float aa = clamp(fwidth(rock.x),0.012,0.12);
+          float crust = smoothstep(gap-aa,gap+aa,rock.x);
+          float seam = 1.0-smoothstep(0.0,gap+0.04,rock.x);
+          float core = clamp(seam*0.6+swirl*0.68+grain*0.12-edge*0.24,0.0,1.0);
+          vec3 hot = mix(vec3(1.1,0.045,0.003),vec3(2.8,0.86,0.11),core*core)*uHeat;
+          vec3 cold = vec3(0.054,0.034,0.046)*(0.28+grain*0.85+rock.y*0.5);
+          float fracture = 1.0-smoothstep(0.0,0.045,abs(eddy+0.12*grain-0.55));
+          cold += vec3(0.82,0.095,0.006)*fracture*(1.0-smoothstep(0.04,0.32,rock.x));
+          cold += vec3(0.62,0.044,0.003)*exp(-max(rock.x-gap,0.0)*18.0);
+          cold += uAfter*vec3(0.004,0.019,0.081)*(0.12+swirl*swirl+edge);
+          vec3 lava = mix(hot,cold,crust*(1.0-0.48*smoothstep(0.12,0.42,gap)));
           float front = uPulseS + (uTime - uPulseT) * 14.0, fade = exp(-(uTime - uPulseT) * 1.2);
           lava += vec3(1.0, 0.45, 0.1) * exp(-abs(vS - front) * 0.35) * fade * 0.9 * (1.0 - crust * 0.5);   // the glow of your stroke running ahead
           col = lava;
@@ -197,6 +303,24 @@ export default function emberRiver(kit){
           col = mix(vTint * (1.0 - uNight * 0.7), uSky * 0.85, clamp(0.04 + fr * 0.42, 0.0, 1.0));
           col += uSunCol * pow(max(dot(reflect(-v, nn), normalize(uSun)), 0.0), 120.0) * 1.4 * (1.0 - uNight);
           vec2 w = vW.xz - uBoat.xz; float bd = length(w);
+          if(uParadise>0.0 && vW.y>0.5){
+            vec2 pool = q*1.42+vec2(dx,dz)*3.1;
+            float light = sin(pool.x+t*0.36)+sin(pool.y*1.3-t*0.42)+sin(dot(pool,vec2(0.8,1.1))+t*0.31);
+            float caustic = 1.0-smoothstep(0.0,0.22,abs(light));
+            vec3 shallows = vec3(0.005,0.37,0.44)+vec3(0.04,0.23,0.16)*caustic*exp(-bd*0.085);
+            col = mix(col,shallows,uParadise*0.84*(1.0-fr));
+          }
+          if(uAfter>0.0){
+            float age = max(0.0,t-uPulseT);
+            float ring = abs(length(q-uStrokeOrigin)-age*3.5+dx*1.4);
+            float behind = -dot(w,uHeading);
+            float across = abs(dot(w,vec2(-uHeading.y,uHeading.x)));
+            float wake = exp(-abs(across-0.55-0.32*behind+dz*2.0)*2.9)
+              * smoothstep(-1.5,0.7,behind)*exp(-bd*0.18);
+            float flecks = vn(q*4.0+vec2(dx,dz)*5.0);
+            col += vec3(0.01,0.92,0.8)*uAfter*uWake*
+              (wake*(0.3+flecks*flecks*1.8)+exp(-ring*4.0-age*1.3)+0.13*exp(-bd*0.6));
+          }
           col += vec3(0.8) * uWake * exp(-bd * 0.5) * (0.5 + 0.5 * sin(bd * 3.0 - t * 6.0)) * 0.12 * (1.0 - uNight * 0.6);
         }
         gl_FragColor = vec4(col, 1.0);
@@ -252,12 +376,48 @@ export default function emberRiver(kit){
   const cloud = particles(T, scene, {n: 1500, color: 0x806660, soft: 0.95, drag: 0.3, order: 1});   // the eruption's column and the ash cloud that chases you
   const spray = particles(T, scene, {n: 700, color: 0xe8fbff, soft: 0.7, gravity: 14});
   const worms = particles(T, scene, {n: 360, color: 0x7affc8, add: true, soft: 0.6});
-  const pools = [steam, smoke, ash, sparks, fire, spray, cloud];
+  const cinders = particles(T, scene, {n: 160, color: 0xffb438, add: true, soft: 0.65, drag: 0.25});
+  const pools = [steam, smoke, ash, sparks, fire, spray, cloud, cinders];
   const per = (rate, dt) => { const x = rate * dt; return Math.floor(x) + (Math.random() < x % 1 ? 1 : 0); };   // how many to add this frame for so many a second
 
   /* ---------- plants and rocks: built once, placed once ---------- */
   const leafy = new T.MeshStandardMaterial({vertexColors: true, roughness: 0.9, flatShading: true});
   const dm = new T.Object3D();
+  // Small domes ride the current, then collapse into a short spray of sparks.
+  const boils = new T.InstancedMesh(new T.SphereGeometry(1,12,8),
+    new T.MeshStandardMaterial({color:0x9a2406,emissive:0xff4606,roughness:0.26}),32);
+  boils.frustumCulled = false;
+  scene.add(boils);
+  let boilTime = 0;
+  function updateLava(s,dt){
+    boils.count = 0;
+    if(s<175 || s>1060) return;
+    boilTime += dt;
+    for(let i=Math.floor((s-10)/2);i<=(s+44)/2;i++){
+      const period = 1.4+0.55*Math.sin(i*37);
+      const phase = (boilTime/period+i*0.618)%1;
+      const at = 2*i+phase*1.45*period;
+      if(at<228 || at>1040 || (at>670 && at<692)) continue;
+      const side = (i%2 ? 1 : -1)*(0.52+0.26*Math.sin(i*13.8));
+      const q = track.side(at,side*HALF(at),0,P2);
+      const size = (0.32+0.16*Math.sin(i*2.74))*smooth(0,0.44,phase)*(1-smooth(0.44,0.52,phase));
+      if(size>0.01){
+        dm.position.set(q.x,q.y-0.025,q.z);
+        dm.rotation.set(0,0,0);
+        dm.scale.set(size,size*0.73,size*1.15);
+        dm.updateMatrix();
+        boils.setMatrixAt(boils.count++,dm.matrix);
+      }
+      if(phase>=0.46 && phase-dt/period<0.46){
+        for(let j=0;j<6;j++){
+          const a = i+j*2.4;
+          sparks.add(q.x,q.y+0.14,q.z,Math.sin(a)*0.9,1.7+j*0.54,Math.cos(a)*0.9,0.8,0.17,0.025,1);
+        }
+        cinders.add(q.x,q.y+0.12,q.z,0.6,1.9,0.25,2.7,0.12,0.03,0.95);
+      }
+    }
+    boils.instanceMatrix.needsUpdate = true;
+  }
   function scatter(geo, mat, list){ const m = new T.InstancedMesh(geo, mat, list.length); m.castShadow = true; m.receiveShadow = true;
     list.forEach((it, i) => { dm.position.set(it.x, it.y, it.z); dm.rotation.set(it.tx || 0, it.rot, it.tz || 0); dm.scale.setScalar(it.sc); dm.updateMatrix(); m.setMatrixAt(i, dm.matrix); }); m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); scene.add(m); return m; }
   const GL = new T.SphereGeometry(1, 6, 4), lb = (x, y, z, sx, sy, sz, col, rot) => ({geo: GL, pos: [x, y, z], scl: [sx, sy, sz], rot, col});   // a 48-triangle leaf piece
@@ -281,22 +441,600 @@ export default function emberRiver(kit){
       const m = scatter(geo, leafy, list); if(geo === FERN || geo === HORSETAIL || geo === BOULDER) m.castShadow = false; }
   }
 
+  // Broken volcanic skyline beyond the island. Keep the shore and peaks in separate fog layers.
+  for(let layer=0;layer<2;layer++){
+    const verts = [], colors = [], faces = [];
+    const low = C(layer ? 0x554968 : 0x235061), high = C(layer ? 0xb69498 : 0x718394);
+    for(let i=0;i<=384;i++){
+      const a = TAU*i/384, phase = a+layer*1.76;
+      const h = 34+layer*32+65*Math.pow(0.5+0.5*Math.sin(phase*13),3)
+        +15*Math.cos(phase*23)+8*Math.sin(phase*83);
+      for(let j=0;j<=4;j++){
+        const u = j/4, r = 455+layer*188+u*88+29*Math.sin(phase*11+u)+9*Math.sin(phase*57);
+        verts.push(Math.cos(a)*r,-8+u*h,Math.sin(a)*r);
+        colors.push(...low.clone().lerp(high,u*u).toArray());
+        const k = i*5+j;
+        if(i && j) faces.push(k-6,k-1,k,k-6,k,k-5);
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    g.setIndex(faces);
+    scene.add(new T.Mesh(g,new T.MeshLambertMaterial({flatShading:true,vertexColors:true,side:T.DoubleSide})));
+  }
+  {
+    const pillars = [], palms = [], ferns = [];
+    for(let i=0;i<220;i++){
+      const s = 12+i*4.7, p = track.at(s,P0), side = i%2 ? 1 : -1;
+      const basalt = (s>148 && s<270) || (s>510 && s<675);
+      if(s>675 && s<875) continue;
+      for(let j=0;j<5;j++){
+        const offset = side*(p.half+(basalt ? 3 : 13)+j*1.55+2*Math.sin(i*2.1));
+        const drift = basalt ? j : 5*Math.sin(i*14.23+j*3.71);
+        const x = p.x+p.rx*offset+p.tx*drift, z = p.z+p.rz*offset+p.tz*drift, y = groundAt(x,z);
+        if(y<1 || lakeQ(x,z)<1.04 || nearAt(x,z).e<2.5) continue;
+        const wave = Math.sin(i*1.35+j*2.7);
+        if(basalt) pillars.push({x,y:y-1,z,rot:i,sc:0.8+0.32*wave+j*0.19,tx:0.09*wave});
+        else if(y<53 && Math.cos(i*0.83+j*2.3)>-0.55){
+          const tall = j===4 || (j===2 && wave>0.6);
+          (tall ? palms : ferns).push({x,y:y-0.2,z,rot:i+j,sc:(tall ? 1.4 : 0.92)+0.4*wave,tz:0.18*wave});
+        }
+      }
+    }
+    const columnGeo = sculpt([{geo:new T.CylinderGeometry(0.91,1.16,7,6),pos:[0,1,0],scl:[1,1,1],
+      col:(p,n)=>n.y>0.8 ? 0x877473 : shade(0x262238,0x524257,(p.y+2)/7)}],leafy).geometry;
+    scatter(columnGeo,leafy,pillars);
+    const breeze = leafy.clone();
+    breeze.onBeforeCompile = shader => {
+      shader.uniforms.windTime = skyU.time;
+      shader.uniforms.squall = skyU.squall;
+      shader.uniforms.burnLevel = burnLevel;
+      shader.uniforms.uAfter = afterglow;
+      shader.vertexShader = 'uniform float windTime, uAfter, squall, burnLevel; varying vec3 leafGlow;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec2 anchor = instanceMatrix[3].xz;
+        float gust = sin(dot(anchor,vec2(0.12,0.06))-windTime*1.6);
+        float flutter = sin(windTime*3.6+position.z*1.4+anchor.y);
+        float bend = max(position.y,0.0);
+        gust += squall*(1.1+0.85*sin(dot(anchor,vec2(0.18,0.09))-windTime*3.4));
+        flutter *= 1.0+squall;
+        transformed.x += bend*(0.055*gust+0.012*flutter);
+        transformed.z += bend*0.025*sin(windTime+anchor.x*0.2);
+        transformed.y += length(position.xz)*0.055*flutter;
+        // The painted red petals, light leaf ribs and cooler fronds each fluoresce differently.
+        float pulse = 0.77+0.23*sin(dot(anchor,vec2(0.19,0.13))-windTime*1.45+position.y);
+        float petal = smoothstep(0.44,0.85,color.r);
+        float rib = smoothstep(0.09,0.52,color.g)*smoothstep(0.35,1.8,position.y);
+        float variant = 0.5+0.5*sin(anchor.x*0.37+anchor.y*0.12);
+        vec3 foliage = mix(vec3(0.01,0.94,0.64),vec3(0.18,0.09,1.0),variant);
+        leafGlow = uAfter*pulse*(foliage*rib*rib*0.93 + petal*vec3(1.8,0.045,0.64));
+        float heat = burnLevel*smoothstep(0.1,0.92,sin(anchor.x*0.27+anchor.y*0.33));
+        vColor.rgb *= mix(vec3(1.0),vec3(0.42,0.16,0.1),heat);
+        leafGlow += heat*vec3(0.92,0.085,0.004)*rib*(0.7+0.3*sin(windTime*7.0+anchor.y));
+      `);
+      shader.fragmentShader = 'varying vec3 leafGlow;\n'+shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += leafGlow;');
+    };
+    const vines = [];
+    for(let i=0;i<3;i++){
+      const x = 0.65+i*0.34, z = i*0.44-0.55;
+      for(let j=0;j<5+i;j++){
+        const knot = k=>[x+0.14*Math.sin(k+i),6.85-k*0.56,z+0.17*Math.cos(k)];
+        const a = knot(j), b = knot(j+1);
+        vines.push(tube(a,b,0.042,0.036,0x45642a,0),
+          lb(...b,0.18,0.34,0.09,j%2 ? 0x72b831 : 0x298849,[0,i,j%2 ? 0.64 : -0.64]));
+      }
+    }
+    const vinePalm = sculpt([{geo:PALM,pos:[0,0,0],scl:[1,1,1],col:0x489934},vines],leafy).geometry;
+    // Preserve the original palm's painted trunk and fronds.
+    vinePalm.attributes.color.array.set(PALM.attributes.color.array);
+    scatter(vinePalm,breeze,palms).castShadow = false;
+    scatter(CYCAD,breeze,ferns).castShadow = false;
+
+    // Folded leaves with a raised central rib and drooping tips.
+    const xyz = [], colors = [], faces = [];
+    for(let i=0;i<10;i++){
+      const angle = i*2.4, length = 1.8+0.62*Math.cos(i*3.1);
+      const green = C([0x1a9951,0x60ba2f,0x098563,0x93cf37][i%4]);
+      for(let j=0;j<=7;j++){
+        const u = j/7, r = length*u, width = 0.46*Math.sin(Math.PI*u)**0.68;
+        for(let k=-1;k<=1;k++){
+          const h = (1.55+0.47*Math.sin(i*3.7))*Math.sin(u*2.25)+u*0.25-Math.abs(k)*width*0.44;
+          const n = xyz.length/3;
+          xyz.push(r*Math.sin(angle)+k*width*Math.cos(angle),h,r*Math.cos(angle)-k*width*Math.sin(angle));
+          colors.push(...green.clone().multiplyScalar((0.24+u*0.86)*(k===0?1.3:0.72)).toArray());
+          if(j && k>-1) faces.push(n-4,n-1,n,n-4,n,n-3);
+        }
+      }
+    }
+    const leaves = new T.BufferGeometry();
+    leaves.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    leaves.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    leaves.setIndex(faces);
+    leaves.computeVertexNormals();
+    const broad = breeze.clone();
+    broad.onBeforeCompile = breeze.onBeforeCompile;
+    broad.side = T.DoubleSide;
+    const flowers = sculpt([-1,1].map(side=>{
+      const top = [side*0.48,2.15+side*0.26,side*0.33];
+      return [tube([0,0,0],top,0.055,0.032,0x75a32e,0),
+        Array.from({length:7},(_,j)=>lb(top[0]+0.17*(j%2?1:-1),top[1]+j*0.12,top[2],
+          0.15,0.35-j*0.022,0.115,j>4 ? 0xffc22e : j%2 ? 0xff4225 : 0xe81441,[0,0,j%2?-0.83:0.83]))];
+    }),leafy).geometry;
+    const clumps = [], blooms = [];
+    for(let i=0;i<480;i++){
+      const s = 5+i*2.36, side = i%2 ? 1 : -1;
+      if((s>505 && s<875) || s>1035 || Math.sin(i*0.39)<-0.65) continue;
+      const busy = s>275;
+      const off = HALF(s)+(busy ? 5.5 : 2.4)+3.8*(1+Math.sin(i*7.7));
+      const q = track.side(s,side*off,0,P0), y = groundAt(q.x,q.z);
+      if(y<1.2 || lakeQ(q.x,q.z)<1.01 || nearAt(q.x,q.z).e<2.4) continue;
+      const plant = {x:q.x,y:y-0.14,z:q.z,rot:i*2.4,sc:(busy ? 0.89 : 1.28)+0.36*Math.sin(i*5.1)};
+      clumps.push(plant);
+      if(s>92 && Math.sin(q.x*0.27+q.z*0.33)>0.35) burnSites.push({...plant,s});
+      if(i%3===0) blooms.push(plant);
+      // Low satellites fill out the bank without hiding the crossing animals.
+      for(let j=0;j<4;j++){
+        const a = i*1.37+j*2.4, r = 1.6+j*0.65;
+        const x = plant.x+r*Math.cos(a), z = plant.z+r*Math.sin(a), h = groundAt(x,z);
+        if(h<1.2 || lakeQ(x,z)<1.01 || nearAt(x,z).e<2) continue;
+        clumps.push({x,y:h-0.13,z,rot:a,sc:0.6+0.24*Math.sin(a*4)});
+      }
+    }
+    // Share the trunk transform and wind deformation so the crown stays attached.
+    const crowns = leaves.clone().scale(1.12,0.72,1.12).translate(0.79,5.9,0);
+    scatter(crowns,broad,palms).castShadow = false;
+    scatter(leaves,broad,clumps).castShadow = false;
+    scatter(flowers,breeze,blooms).castShadow = false;
+  }
+
+  // Apocalypse. The fire grows from the actual plant positions. Fade it at a
+  // distance and keep it out of the camera's immediate foreground.
+  const bankFire = new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+    uniforms:{time:skyU.time,level:burnLevel},transparent:true,depthWrite:false,
+    vertexShader:`
+      varying vec2 vUv;
+      varying float phase, strength;
+      uniform float level;
+      void main(){
+        vec4 centre = modelViewMatrix*instanceMatrix[3];
+        float d = -centre.z;
+        phase = instanceMatrix[3].x*1.42;
+        vUv = uv;
+        strength = level*smoothstep(3.0,10.0,d)*(1.0-smoothstep(50.0,105.0,d));
+        centre.xy += vec2(position.x*5.6+uv.y*0.86,uv.y*5.4)*instanceMatrix[0].x;
+        gl_Position = projectionMatrix*centre;
+      }`,
+    fragmentShader:`
+      uniform float time;
+      varying vec2 vUv;
+      varying float phase, strength;
+      void main(){
+        float y = vUv.y, t = time*4.3+phase-y*9.0;
+        float x = vUv.x*2.0-1.0 + y*(0.14*sin(t)+0.065*sin(2.1*t));
+        float tongues = 0.23*sin(14.0*x+t)+0.1*sin(29.0*x-t*1.6)+0.05*sin(52.0*x+t*2.2);
+        float heat = 0.83-abs(x)-y*1.27+tongues*(0.4+y);
+        float alpha = smoothstep(-0.08,0.09,heat)*smoothstep(0.0,0.09,y)*(1.0-smoothstep(0.68,0.98,y));
+        vec3 flame = mix(vec3(1.65,0.045,0.002),vec3(3.8,1.34,0.08),smoothstep(0.0,0.58,heat));
+        gl_FragColor = vec4(flame,alpha*strength);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }),burnSites.length);
+  burnSites.forEach((p,i)=>{
+    dm.position.set(p.x,p.y,p.z);
+    dm.rotation.set(0,0,0);
+    dm.scale.setScalar(0.72+p.sc*0.66);
+    dm.updateMatrix();
+    bankFire.setMatrixAt(i,dm.matrix);
+  });
+  bankFire.frustumCulled = false;
+  scene.add(bankFire);
+
+  // Fireflies drift around fixed roosts. Keep their layout independent of the encounter RNG.
+  const flyScale = {value:1};
+  function makeFireflies(){
+    const xyz = [], phases = [];
+    let seed = 371;
+    const rand = () => (seed=seed*16807%2147483647)/2147483647;
+    for(let i=0;i<240;i++){
+      const s = 4+i*4.7;
+      if((s>510 && s<885) || (s>146 && s<264)) continue;
+      const bank = (i%2 ? 1 : -1)*HALF(s)*(0.63+rand()*0.85);
+      for(let j=0;j<16;j++){
+        const p = track.side(s+rand()*8,bank+rand()*5-2.5,0,P0);
+        xyz.push(p.x,Math.max(p.y,groundAt(p.x,p.z))+0.8+rand()**2*4.8,p.z);
+        phases.push(rand()*TAU,rand());
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    g.setAttribute('phase',new T.Float32BufferAttribute(phases,2));
+    const m = new T.ShaderMaterial({
+      uniforms:{time:skyU.time, power:afterglow, size:flyScale},
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:`
+        attribute vec2 phase;
+        uniform float time, power, size;
+        varying float intensity, hue;
+        void main(){
+          float t = time*(0.62+phase.y*0.52)+phase.x;
+          vec3 p = position + vec3(sin(t)*1.16,0.49*sin(1.7*t),cos(t*0.86));
+          vec4 eye = modelViewMatrix*vec4(p,1.0);
+          float d = -eye.z;
+          intensity = power*smoothstep(2.0,6.0,d)*(1.0-smoothstep(26.0,56.0,d))
+            *(0.14+0.86*pow(0.5+0.5*sin(t*2.7),2.0));
+          hue = phase.y;
+          gl_Position = projectionMatrix*eye;
+          gl_PointSize = clamp(size*(0.34+phase.y*0.23)/max(1.0,d),4.0,26.0);
+        }`,
+      fragmentShader:`
+        varying float intensity, hue;
+        void main(){
+          vec2 p = gl_PointCoord*2.0-1.0;
+          float r = dot(p,p);
+          vec3 light = mix(vec3(0.15,1.0,0.84),vec3(1.0,0.87,0.22),smoothstep(0.4,0.6,hue));
+          gl_FragColor = vec4(light,intensity*(exp(-r*6.0)*0.47+exp(-r*65.0)*1.6));
+        }`
+    });
+    return new T.Points(g,m);
+  }
+  const fireflies = makeFireflies();
+  scene.add(fireflies);
+
+  // Paradise: falling water follows a parabolic arc from the cliff to the pool.
+  // The vertical texture coordinate is flight time, so the streams stretch as they fall.
+  const cascades = new T.Group(), plungePools = [];
+  scene.add(cascades);
+  const waterfall = new T.ShaderMaterial({
+    transparent:true, depthWrite:false, side:T.DoubleSide,
+    uniforms:{time:skyU.time, power:paradise},
+    vertexShader:`
+      varying vec2 flow;
+      void main(){
+        flow = uv;
+        gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);
+      }`,
+    fragmentShader:`
+      uniform float time, power;
+      varying vec2 flow;
+      void main(){
+        float v = flow.y-time;
+        float x = flow.x+0.012*sin(v*13.0+flow.x*18.0);
+        float strands = sin(x*42.0+sin(v*5.0))+0.5*sin(x*93.0+v*11.0);
+        float froth = 0.5+0.5*sin(v*21.0+sin(x*34.0+v*4.0)*2.0);
+        float white = smoothstep(-0.48,1.52,strands*0.61+froth*0.75);
+        float edge = 1.0-smoothstep(0.36,0.5,abs(x-0.5));
+        gl_FragColor = vec4(mix(vec3(0.035,0.52,0.72),vec3(1.36,1.63,1.65),white),
+          power*edge*(0.56+0.44*white));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  waterfall.forceSinglePass = true;
+  function cascade(top,base,width){
+    const g = new T.PlaneGeometry(1,1,12,22), {position,uv} = g.attributes;
+    const dx = base.x-top.x, dz = base.z-top.z, span = Math.hypot(dx,dz);
+    const duration = Math.sqrt(2*(top.y-base.y)/9.81);
+    for(let i=0;i<position.count;i++){
+      const u = uv.getX(i), t = 1-uv.getY(i);
+      const across = (u-0.5)*width*(0.88+0.33*t*t);
+      const run = t*(1+0.045*Math.sin(u*27)+0.08*Math.cos(u*6.28));
+      position.setXYZ(i,top.x+dx*run-dz*across/span,lerp(top.y,base.y-0.24,t*t),top.z+dz*run+dx*across/span);
+      uv.setY(i,t*duration);
+    }
+    cascades.add(new T.Mesh(g,waterfall));
+    plungePools.push({...base,width,nx:-dz/span,nz:dx/span});
+  }
+  for(const [s,side,width] of [[162,-1,6],[181,1,7],[198,-1,4.2]]){
+    const lip = track.side(s,side*(HALF(s)+10),0,{});
+    lip.y = groundAt(lip.x,lip.z)+0.1;
+    cascade(lip,track.side(s-4,side*(HALF(s)-0.3),0,{}),width);
+  }
+  for(const a of [-0.47,0.66]){
+    const shore = k=>({x:LK.x+LK.rx*k*Math.cos(a),z:LK.z+LK.rz*k*Math.sin(a),y:40.03});
+    const lip = shore(1.12);
+    lip.y = groundAt(lip.x,lip.z)+0.1;
+    cascade(lip,shore(0.94),a<0 ? 8 : 5);
+  }
+
+  // A single butterfly mesh with hinged, patterned wings. The body stays level in flight.
+  function makeButterflies(){
+    const xyz = [], colors = [], indices = [];
+    for(const side of [-1,1]){
+      for(const [z,span,radius] of [[-0.14,0.38,0.21],[0.13,0.28,0.15]]){
+        const start = xyz.length/3;
+        for(const k of [0,0.78,1]){
+          for(let i=0;i<12;i++){
+            const a = TAU*i/12;
+            xyz.push(side*span*(0.52+0.48*k*Math.cos(a)),0,z+radius*k*Math.sin(a));
+            const c = k===1 ? 0.045 : k===0 ? 1.6 : 0.8;
+            colors.push(c,c,c);
+            if(k>0){
+              const n = start+(k===1 ? 12 : 0), b = n+i, d = n+(i+1)%12;
+              indices.push(b,b+12,d,d,b+12,d+12);
+            }
+          }
+        }
+      }
+    }
+    const body = xyz.length/3;
+    xyz.push(-0.027,0,-0.24,0.027,0,-0.24,-0.015,0,0.28,0.015,0,0.28);
+    colors.push(...Array(12).fill(0.035));
+    indices.push(body,body+1,body+2,body+1,body+2,body+3);
+    const g = new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    g.setIndex(indices);
+    const mat = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true});
+    mat.forceSinglePass = true;
+    mat.onBeforeCompile = shader=>{
+      shader.uniforms.time = skyU.time;
+      shader.vertexShader = 'uniform float time;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        float phase = instanceMatrix[3].x*0.47+instanceMatrix[3].z;
+        float beat = 0.29+0.99*sin(time*(24.0+3.0*sin(phase))+phase);
+        transformed.x *= cos(beat);
+        transformed.y += abs(position.x)*sin(beat);
+        transformed += vec3(1.6*sin(time+phase),0.52*sin(time*2.3+phase),1.3*cos(time*1.35+phase));
+      `);
+    };
+    const sites = [];
+    for(let i=0;i<94;i++){
+      const s = i*11.8;
+      if((s>137 && s<268) || (s>501 && s<882)) continue;
+      for(let j=0;j<6;j++){
+        const off = (i%2 ? 1 : -1)*HALF(s)*(0.84+0.39*Math.cos(i+j*1.6));
+        const p = track.side(s+1.3*j,off,0,{});
+        sites.push({x:p.x,y:Math.max(p.y,groundAt(p.x,p.z))+2.2+Math.sin(i+j),z:p.z,
+          sc:0.81+0.21*Math.cos(i*7+j),rot:i+j*2.4,tx:0.45,tz:Math.sin(i+j)*0.6});
+      }
+    }
+    const m = scatter(g,mat,sites);
+    m.castShadow = m.receiveShadow = false;
+    sites.forEach((_,i)=>m.setColorAt(i,C([0x13deff,0xffa210,0xff508e,0x32a4ff][i%4])));
+    return m;
+  }
+  const butterflies = makeButterflies();
+  const fish = sculpt([
+    ball(0,0,0,0.15,0.21,0.53,coat(0x009fb8,0xffdd80)),
+    [-1,1].map(side=>[
+      lb(0,side*0.12,0.52,0.045,0.08,0.24,0xff8821,[-side*0.64,0,0]),
+      lb(side*0.14,0,0,0.07,0.04,0.19,0xffac25,[0,side*0.56,0]),
+      dot(side*0.113,0.044,-0.28,0.046,0x101530)
+    ]),
+    lb(0,0.19,0.06,0.032,0.1,0.17,0xff8c26,[0.6,0,0])
+  ],leafy);
+  const school = new T.InstancedMesh(fish.geometry,leafy,7);
+  school.frustumCulled = false;
+  scene.add(school);
+  function fishJump(s,dt){
+    school.count = 0;
+    if(s>115 || ph!==0) return;
+    // Stagger each school by distance. Every fish completes its arc even if the rower stops.
+    for(const jump of jumps){
+      if(s<jump.at || s>jump.at+45 || jump.age>3.5) continue;
+      jump.age += dt;
+      for(let i=0;i<7;i++){
+        const age = jump.age-i*0.23, duration = 1.24+0.15*Math.sin(i*2);
+        if(age<0 || age>=duration+dt) continue;
+        const u = Math.min(1,age/duration), side = jump.side;
+        const p = track.side(jump.at+14+i*1.65+u*2,side*(5-10*u),0,P2);
+        if(age<dt || age>=duration){
+          ringAt(p.x,40.08,p.z,1.5);
+          for(let k=0;k<9;k++) spray.add(p.x,40.1,p.z,1.2*Math.cos(k),2+k*0.42,1.2*Math.sin(k),0.8,0.14,0.04,0.9);
+        }
+        if(age>=duration) continue;
+        dm.position.set(p.x,39.85+4.905*age*(duration-age),p.z);
+        dm.rotation.set(Math.atan2(4.905*duration*(duration-2*age),Math.hypot(10,2)),
+          track.yawOf(2*p.tx-side*10*p.rx,2*p.tz-side*10*p.rz),0.24*Math.sin(i+u*8),'YXZ');
+        dm.scale.setScalar(1.08+0.24*Math.cos(i));
+        dm.updateMatrix();
+        school.setMatrixAt(school.count++,dm.matrix);
+      }
+    }
+    school.instanceMatrix.needsUpdate = true;
+  }
+  const jumps = [{at:20,side:1,age:0},{at:72,side:-1,age:0}];
+  function paradiseStep(s,dt){
+    paradise.value = lerp(paradise.value,ph===0 ? 1 : 0,1-Math.exp(-dt*1.75));
+    butterflies.visible = paradise.value>0.01 && (s<530 || s>800);
+    butterflies.material.opacity = paradise.value;
+    cascades.visible = paradise.value>0.01 && (s<245 || s>VENT);
+    fishJump(s,dt);
+    if(!cascades.visible || !dt) return;
+    for(const q of plungePools){
+      if(Math.hypot(q.x-boat.position.x,q.z-boat.position.z)>65) continue;
+      for(let i=per(65*paradise.value,dt);i>0;i--){
+        const d = (Math.random()-0.5)*q.width;
+        spray.add(q.x+q.nx*d,q.y+0.1,q.z+q.nz*d,Math.sin(i+s),3+Math.random()*4,Math.cos(i+s),0.94,0.72,0.32,0.82);
+      }
+      for(let i=per(13*paradise.value,dt);i>0;i--){
+        const d = (Math.random()-0.5)*q.width;
+        steam.add(q.x+q.nx*d,q.y+0.24,q.z+q.nz*d,0.45,1.3,0.2,1.8,1.5,3.8,0.22);
+      }
+    }
+  }
+
+  // Depth-tested ribbons of river mist and shafts of light, anchored to the banks.
+  // One batch, with the near fade measured from the actual camera for flyovers.
+  const airU = {time:skyU.time, sunDir:skyU.sunDir, sunCol:skyU.sunCol, haze:skyU.haze,
+    stars:skyU.stars, mist:{value:C(0xffffff)}, strength:{value:1}};
+  {
+    const anchors = [], shapes = [];
+    for(let i=0;i<92;i++){
+      const s = 6+i*12.3;
+      if(s>663 && s<882) continue;
+      const side = i%2 ? 1 : -1;
+      const p = track.side(s,side*(HALF(s)+2+3*Math.sin(i*3.8)),0,P0);
+      anchors.push(p.x,p.y+1.65,p.z);
+      shapes.push(34+8*Math.sin(i),5+1.8*Math.cos(i*2),i,0);
+      if(i%3===0 || (s>504 && s<663)) continue;
+      anchors.push(p.x,Math.max(groundAt(p.x,p.z),p.y)-2,p.z);
+      shapes.push(6+3*Math.cos(i*4),24+6*Math.sin(i),i,1);
+    }
+    const g = new T.InstancedBufferGeometry();
+    const plane = new T.PlaneGeometry();
+    g.setIndex(plane.index);
+    g.setAttribute('position',plane.attributes.position);
+    g.setAttribute('anchor',new T.InstancedBufferAttribute(new Float32Array(anchors),3));
+    g.setAttribute('shape',new T.InstancedBufferAttribute(new Float32Array(shapes),4));
+    g.instanceCount = anchors.length/3;
+    const mat = new T.ShaderMaterial({
+      uniforms:airU, transparent:true, depthWrite:false, side:T.DoubleSide,
+      vertexShader:`
+        attribute vec3 anchor;
+        attribute vec4 shape;
+        uniform float time, strength;
+        uniform vec3 sunDir;
+        varying vec4 beam;
+        varying float fade;
+        void main(){
+          vec3 centre = (viewMatrix*vec4(anchor,1.0)).xyz;
+          float range = -centre.z;
+          fade = strength*smoothstep(7.0,26.0,range)*(1.0-smoothstep(68.0,145.0,range));
+          beam = vec4(position.xy,shape.zw);
+          if(shape.w>0.5){
+            float y = position.y+0.5;
+            centre += mat3(viewMatrix)*sunDir*y*shape.y;
+            centre.x += position.x*shape.x*(1.0-0.45*y);
+          }else{
+            centre.xy += position.xy*shape.xy;
+            centre.x += 3.5*sin(time*0.19+shape.z);
+          }
+          gl_Position = projectionMatrix*vec4(centre,1.0);
+        }`,
+      fragmentShader:`
+        uniform vec3 mist, sunCol;
+        uniform float time, haze, stars;
+        varying vec4 beam;
+        varying float fade;
+        void main(){
+          float x = beam.x, y = beam.y, phase = beam.z+time*0.22;
+          float opacity;
+          vec3 tint;
+          if(beam.w>0.5){
+            float strands = 0.64+0.25*sin(x*26.0+phase)+0.11*sin(x*63.0-phase);
+            opacity = strands*exp(-18.0*x*x)*(1.0-smoothstep(0.18,0.5,abs(y)));
+            opacity *= (0.26-0.18*haze)*(0.8+0.2*sin(phase));
+            tint = sunCol*1.6;
+          }else{
+            y += 0.08*sin(x*8.0+phase)+0.04*sin(x*21.0-phase);
+            opacity = (1.0-smoothstep(0.0,0.24,x*x+y*y))*(0.15+0.16*haze+0.09*stars);
+            opacity *= 0.78+0.22*sin(phase*2.0);
+            tint = mist;
+          }
+          gl_FragColor = vec4(tint,opacity*fade);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    });
+    mat.forceSinglePass = true;
+    const air = new T.Mesh(g,mat);
+    air.frustumCulled = false;
+    scene.add(air);
+  }
+
   /* ---------- the gorge, the falls, the tube, the basin, the geyser ---------- */
   // the lava tube: an arch of rock over the river, lit by the lava, glow-worms on the roof and crystals in the walls
   const TUBE0 = 690, TUBE1 = 874, tubeArch = (s, a, k, out) => { const p = track.at(s, out), w = (p.half + 1.2) * k, hgt = 7.6 * k; return {x: p.x + p.rx * Math.cos(a) * w, y: p.y - 0.5 + Math.sin(a) * hgt, z: p.z + p.rz * Math.cos(a) * w}; };
+  const gemPower = {value: 1}, wallSegments = 18;
+  const wallGlow = new Float32Array((TUBE1-TUBE0+1)*(wallSegments+1)*3);
   {
-    const seg = 18, rows = TUBE1 - TUBE0 + 1, pos = new Float32Array(rows * (seg + 1) * 3), colA = new Float32Array(rows * (seg + 1) * 3), idx = [];
+    const seg = wallSegments, rows = TUBE1 - TUBE0 + 1, pos = new Float32Array(rows * (seg + 1) * 3), colA = new Float32Array(rows * (seg + 1) * 3), idx = [];
     for(let r = 0; r < rows; r++){ const s = TUBE0 + r; for(let k = 0; k <= seg; k++){ const a = k / seg * Math.PI, wob = 1 + 0.06 * Math.sin(s * 0.7 + k * 1.3) + 0.04 * Math.sin(s * 0.23 + k), q = tubeArch(s, a, wob, P0), j = r * (seg + 1) + k;
       pos[j * 3] = q.x; pos[j * 3 + 1] = q.y; pos[j * 3 + 2] = q.z; const v = 0.13 + 0.05 * Math.sin(s * 1.3 + k * 2.1); colA[j * 3] = v * 1.1; colA[j * 3 + 1] = v * 0.85; colA[j * 3 + 2] = v * 0.8; }
       if(r < rows - 1) for(let k = 0; k < seg; k++){ const a = r * (seg + 1) + k, b = a + seg + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(colA, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new T.Mesh(g, new T.MeshStandardMaterial({vertexColors: true, roughness: 0.9, flatShading: true, side: T.DoubleSide})); m.receiveShadow = true; m.castShadow = true; scene.add(m);
+    // Store the light cast by each cluster in the rock rather than adding 110 point lights.
+    g.setAttribute('gemBounce',new T.BufferAttribute(wallGlow,3));
+    const wall = new T.MeshStandardMaterial({vertexColors:true,roughness:0.9,flatShading:true,side:T.DoubleSide});
+    wall.onBeforeCompile = shader => {
+      shader.uniforms.gemPower = gemPower;
+      shader.vertexShader = 'attribute vec3 gemBounce; varying vec3 spill;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nspill = gemBounce;');
+      shader.fragmentShader = 'uniform float gemPower; varying vec3 spill;\n'+shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += spill*gemPower;');
+    };
+    const m = new T.Mesh(g,wall); m.receiveShadow = true; m.castShadow = true; scene.add(m);
     // rocky lips at both mouths
     for(const s of [TUBE0, TUBE1]){ const p = track.at(s, P0); const ring = new T.Mesh(new T.TorusGeometry(1, 0.16, 6, 20, Math.PI), new T.MeshStandardMaterial({color: 0x2a2220, roughness: 1, flatShading: true})); ring.scale.set(p.half + 1.6, 8.4, 6); ring.position.set(p.x, p.y - 0.5, p.z); ring.rotation.y = track.yawOf(p.tx, p.tz); scene.add(ring); }
   }
-  const crystalMat = new T.MeshStandardMaterial({color: 0x2a1a4a, emissive: 0x8a4aff, emissiveIntensity: 0.6, roughness: 0.2, metalness: 0.3, flatShading: true});
-  { const list = []; for(let k = 0; k < 110; k++){ const s = rr(TUBE0 + 6, TUBE1 - 6), a = rnd() < 0.5 ? rr(0.15, 0.7) : rr(2.45, 3.0), q = tubeArch(s, a, 0.97, P0); list.push({x: q.x, y: q.y, z: q.z, sc: rr(0.25, 0.75), rot: rr(0, TAU), tx: rr(-0.6, 0.6), tz: rr(-0.6, 0.6)}); }
-    const m = scatter(new T.OctahedronGeometry(1, 0).scale(0.5, 1.5, 0.5), crystalMat, list); m.castShadow = false; }
+  {
+    // One instanced fan. Each flat face has a different brightness, with icy tips.
+    const xyz = [], rgb = [], distances = [], list = [];
+    for(const [tilt, yaw, size] of [[0,0,1],[0.57,0,0.72],[0.74,2,0.5],[0.48,3.7,0.81],[0.86,5.1,0.44]]){
+      const rot = new T.Euler(tilt,yaw,0,'YXZ');
+      function vertex(i,h,r,v){
+        const a = i*TAU/6;
+        xyz.push(...new T.Vector3(r*Math.cos(a),h,r*Math.sin(a)).multiplyScalar(size).applyEuler(rot).toArray());
+        rgb.push(v,h/2.8,r === 0 ? 1 : 0);
+      }
+      for(let i=0;i<6;i++){
+        const v = [0.32,0.88,0.48,1,0.26,0.65][i];
+        const base = j => vertex(j,-0.5,0.38,v);
+        const shoulder = j => vertex(j,2,0.31,v);
+        base(i); base(i+1); shoulder(i);
+        shoulder(i); base(i+1); shoulder(i+1);
+        shoulder(i); shoulder(i+1); vertex(i,2.8,0,v);
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    g.setAttribute('facet',new T.Float32BufferAttribute(rgb,3));
+    for(let k=0;k<110;k++){
+      const s = rr(TUBE0+6,TUBE1-6), a = rnd()<0.5 ? rr(0.15,0.7) : rr(2.45,3.0);
+      const q = tubeArch(s,a,0.97,P0), side = Math.sign(Math.cos(a));
+      const sc = rr(0.4,1.03), roll = rr(0,TAU), lean = rr(-0.24,0.24), pitch = rr(-0.28,0.28);
+      const axis = new T.Vector3(-side*P0.rx+lean*P0.tx,0.84-Math.sin(a)*0.15+pitch,-side*P0.rz+lean*P0.tz).normalize();
+      const rotation = new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis);
+      rotation.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),roll));
+      const e = new T.Euler().setFromQuaternion(rotation);
+      list.push({...q,sc,rot:e.y,tx:e.x,tz:e.z});
+      distances.push(s);
+      const hue = 0.5+0.5*Math.sin(s*0.16);
+      const light = C(0x32ecff).lerp(C(0xb642ff),hue).lerp(C(0xff469e),smooth(0.85,1,hue));
+      for(let r=Math.floor(s)-5;r<=Math.ceil(s)+5;r++){
+        for(let j=0;j<=wallSegments;j++){
+          const d2 = (r-s)**2 + (7*(j*Math.PI/wallSegments-a))**2;
+          const intensity = sc*0.21*Math.exp(-d2/5);
+          const index = ((r-TUBE0)*(wallSegments+1)+j)*3;
+          wallGlow[index] += light.r*intensity;
+          wallGlow[index+1] += light.g*intensity;
+          wallGlow[index+2] += light.b*intensity;
+        }
+      }
+    }
+    g.setAttribute('along',new T.InstancedBufferAttribute(new Float32Array(distances),1));
+    const mat = new T.ShaderMaterial({
+      side:T.DoubleSide, uniforms:{time:skyU.time, pulseS:waterU.uPulseS, pulseT:waterU.uPulseT, power:gemPower},
+      vertexShader:`
+        attribute vec3 facet;
+        attribute float along;
+        uniform float time, pulseS, pulseT, power;
+        varying vec3 light;
+        void main(){
+          float age = time-pulseT;
+          float wave = max(0.0,1.0-age/1.6)*exp(-abs(along-pulseS-age*16.0)*0.6);
+          float hue = 0.5+0.5*sin(along*0.16);
+          vec3 gem = mix(vec3(0.04,0.96,1.0),vec3(0.52,0.07,1.0),hue);
+          gem = mix(gem,vec3(1.0,0.14,0.52),smoothstep(0.85,1.0,hue));
+          float sheen = pow(max(0.0,sin(time*1.7+along-facet.y*4.0)),16.0);
+          light = mix(gem,vec3(1.0),facet.z*0.95) * (0.22+facet.y) *
+            (facet.x*power+wave*3.0+sheen*0.48) + facet.z*0.55;
+          gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0);
+        }`,
+      fragmentShader:`
+        varying vec3 light;
+        void main(){
+          gl_FragColor = vec4(light,1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    });
+    scatter(g,mat,list).castShadow = false;
+  }
   const wormPts = []; for(let k = 0; k < 360; k++){ const s = rr(TUBE0 + 8, TUBE1 - 8), q = tubeArch(s, Math.PI / 2 + rr(-0.85, 0.85), 0.95, P0); wormPts.push([q.x, q.y, q.z, rr(0, TAU)]); }
   // cave paintings on the wall, lit by your strokes: what they show depends on the lap
   const paintTex = (kind) => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
@@ -319,7 +1057,18 @@ export default function emberRiver(kit){
     const m = new T.Mesh(new T.PlaneGeometry(5.2, 2.6), paintMat); m.position.set(q.x, q.y, q.z); m.lookAt(p.x, q.y - 0.8, p.z); m.visible = false; scene.add(m); paintings.push(m); }
   // the geyser's vent, the column of water, and the little geysers and mud pots of the basin
   const ventP = track.at(VENT, {}); const vent = new T.Mesh(new T.CylinderGeometry(4.2, 6, 1.6, 18), new T.MeshStandardMaterial({color: 0xe8dcc0, roughness: 0.8, flatShading: true})); vent.position.set(ventP.x, ventP.y - 0.9, ventP.z); scene.add(vent);
-  const liftPath = new T.CatmullRomCurve3(Array.from({length: 25}, (_, k) => { const p = track.at(VENT - 2 + k * (L - VENT + 2) / 24); return new T.Vector3(p.x, p.y - 1.2, p.z); }));
+  // the Sky Ride: the column goes straight up, higher than every ridge round the basin, and the flight home is kept clear of the ground
+  const HOME = track.at(0, {}), APEX = (() => { let m = 0; for(let a = 0; a < TAU; a += 0.2) for(let r = 0; r <= 90; r += 10) m = Math.max(m, groundAt(ventP.x + Math.cos(a) * r, ventP.z + Math.sin(a) * r)); return Math.max(ventP.y + 80, m + 36); })();
+  const liftPath = new T.CatmullRomCurve3([0, 0.5, 1].map(k => new T.Vector3(ventP.x, lerp(ventP.y - 1.2, APEX - 0.4, k), ventP.z)));
+  const REL = new T.Vector3(HOME.x - HOME.tx * 30, HOME.y + 18, HOME.z - HOME.tz * 30);   // where the pterosaur lets go: the boat falls the last few metres into the lake
+  const flyPath = (() => {
+    // out over the coast, a long banking turn with the volcano in view, then home along the lake facing the way the river runs
+    const way = [[ventP.x, APEX, ventP.z], [-140, APEX + 3, -95], [-192, APEX + 6, -110], [-210, APEX + 2, -158], [-168, APEX - 8, -192], [-114, APEX - 20, -186], [REL.x, REL.y, REL.z]];
+    const raw = new T.CatmullRomCurve3(way.map(p => new T.Vector3(p[0], p[1], p[2])), false, 'centripetal'), n = 160, need = [], pts = [];
+    for(let i = 0; i <= n; i++){ const q = raw.getPointAt(i / n); let g = groundAt(q.x, q.z); for(let a = 0; a < TAU; a += TAU / 8) g = Math.max(g, groundAt(q.x + Math.cos(a) * 12, q.z + Math.sin(a) * 12)); need.push(Math.max(0, g + 18 - q.y)); pts.push(q); }
+    // a ridge lifts the path well before it gets there, not in a jump
+    return new T.CatmullRomCurve3(pts.map((q, i) => { let m = 0; for(let j = Math.max(0, i - 24); j <= Math.min(n, i + 24); j++) m = Math.max(m, need[j] * (1 - Math.abs(i - j) / 25)); return q.clone().setY(q.y + m); }));
+  })();
   const colMat = new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, fog: true,
     uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, {uTime: {value: 0}, uUpTo: {value: 0}, uFade: {value: 0}}]),
     vertexShader: `varying vec2 vUv;
@@ -334,7 +1083,9 @@ export default function emberRiver(kit){
         float a = (0.55 + 0.35 * n) * uFade * (1.0 - smoothstep(uUpTo - 0.06, uUpTo, vUv.x)); gl_FragColor = vec4(mix(vec3(0.75, 0.92, 1.0), vec3(1.0), n), a);
         #include <fog_fragment>
       }`});
-  const column = new T.Mesh(new T.TubeGeometry(liftPath, 120, 2.1, 12, false), colMat); column.frustumCulled = false; column.renderOrder = 3; scene.add(column);
+  const column = new T.Mesh((() => { const g = new T.TubeGeometry(liftPath, 90, 2.2, 16, false), p = g.attributes.position;   // wide and roiling at the foot, narrowing as it climbs
+    for(let j = 0; j < p.count; j++){ const k = clamp((p.getY(j) - ventP.y) / (APEX - ventP.y), 0, 1), w = lerp(1.6, 0.85, Math.sqrt(k)) * (1 + 0.08 * Math.sin(p.getY(j) * 0.7 + j)); p.setX(j, ventP.x + (p.getX(j) - ventP.x) * w); p.setZ(j, ventP.z + (p.getZ(j) - ventP.z) * w); }
+    g.computeVertexNormals(); return g; })(), colMat); column.frustumCulled = false; column.renderOrder = 3; scene.add(column);
   const vents = []; for(let k = 0; k < 9; k++){ const s = 1050 + k * 10 + rr(-3, 3), sd = k % 2 ? 1 : -1, p = track.side(s, sd * (HALF(s) + rr(3, 9)), 0, {}); p.y = groundAt(p.x, p.z); vents.push(p);
     const m = new T.Mesh(new T.CylinderGeometry(0.6, 1.1, 0.5, 10), new T.MeshStandardMaterial({color: 0xd8c8a0, roughness: 0.9})); m.position.set(p.x, p.y, p.z); scene.add(m); }
 
@@ -345,9 +1096,37 @@ export default function emberRiver(kit){
 
   /* ---------- creatures ---------- */
   // pterosaurs: a long beak, a crest, and wings of skin from the arm to a single long finger
+  // Local coordinates keep the markings attached to the moving neck, tail and wing segments.
+  // Only Ember River's copies receive the shader, leaving the shared ride materials alone.
+  function luminousSkin(material){
+    material.onBeforeCompile = shader => {
+      shader.uniforms.uAfter = afterglow;
+      shader.uniforms.uClock = skyU.time;
+      shader.vertexShader = 'varying vec3 patternPos;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\npatternPos = position;');
+      shader.fragmentShader = 'uniform float uAfter, uClock; varying vec3 patternPos;\n'+shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        if(uAfter>0.0){
+          vec3 p = patternPos;
+          float wave = 0.78+0.22*sin(uClock*1.9-5.0*(p.y+p.z));
+          float flank = smoothstep(0.13,0.23,abs(p.x));
+          vec2 cell = vec2(p.z*6.0,(p.y-0.11-0.055*sin(p.z*8.0))*8.0);
+          float spots = 1.0-smoothstep(0.17,0.32,length(vec2(fract(cell.x+0.5)-0.5,cell.y)));
+          float crest = 0.0;
+          #ifdef USE_COLOR
+            crest = smoothstep(0.51,0.92,vColor.r)*(1.0-smoothstep(0.12,0.34,vColor.b));
+          #endif
+          totalEmissiveRadiance += uAfter*wave*(flank*spots*vec3(0.13,1.48,1.05)
+            + crest*vec3(0.42,0.41,1.85));
+        }`);
+    };
+    return material;
+  }
+  const hide = luminousSkin(sharedHide.clone()), membrane = luminousSkin(sharedWing.clone());
   function ptero(big){
     const g = new T.Group(), b = new T.Group(); g.add(b); g.rotation.order = 'YXZ';
-    const BR = big ? 0x7a4a2e : 0x5a5f6a, BEL = 0xe0d0b0, M1 = big ? 0xc0602e : 0x8a7a9a, M2 = big ? 0x6a2a18 : 0x4a3a5a, skin = coat(BR, BEL);
+    const BR = big ? 0xa43625 : 0x255774, BEL = 0xffdf9a, M1 = big ? 0xff8424 : 0x31d8d2, M2 = big ? 0x471735 : 0x24204d, skin = coat(BR, BEL);
     b.add(sculpt([ball(0, 0, 0, 0.13, 0.12, 0.34, skin), ball(0, 0.03, -0.3, 0.1, 0.1, 0.14, skin), tube([0, 0.06, -0.38], [0, 0.17, -0.6], 0.055, 0.04, skin), ball(0, 0.19, -0.66, 0.07, 0.065, 0.11, skin),
       spike(0, 0.17, -1.0, 0.035, 0.38, 0.028, 0xe8d8b0, [-Math.PI / 2, 0, 0]), spike(0, 0.28, -0.5, 0.02, 0.36, 0.08, 0xd23a2a, [1.0, 0, 0]), eyePair(0.05, 0.22, -0.7, 0.016),
       tube([0, 0, 0.3], [0, -0.02, 0.6], 0.03, 0.008, skin), [-1, 1].map(s => tube([s * 0.06, -0.08, 0.2], [s * 0.09, -0.12, 0.46], 0.03, 0.02, skin))], hide));
@@ -355,6 +1134,13 @@ export default function emberRiver(kit){
     const wings = [-1, 1].map(s => { const inr = new T.Group(), out = new T.Group(); inr.position.set(s * 0.1, 0.06, -0.24); b.add(inr); out.position.set(s * 1.05, 0, -0.06); inr.add(out);
       inr.add(sculpt([flatW(s, [[0, 0.12], [1.05, 0.1], [1.1, -0.2], [0.6, -0.6], [0, -0.78]]), tube([0, 0.02, -0.08], [s * 1.05, 0.02, -0.08], 0.05, 0.035, M2)], membrane));
       out.add(sculpt([flatW(s, [[0, 0.1], [1.55, -0.12], [1.75, -0.38], [1.0, -0.5], [0, -0.42]]), tube([0, 0.02, -0.02], [s * 1.7, 0.02, 0.25], 0.035, 0.012, M2)], membrane));
+      // Contrasting wing bars and an eyespot on each folding outer panel.
+      out.add(sculpt([
+        ball(0.84*s,0,0.23,0.27,0.013,0.17,0xffce55),
+        ball(0.86*s,0,0.23,0.18,0.018,0.12,M2),
+        ball(0.88*s,0,0.23,0.085,0.022,0.063,M1),
+        [0.18,0.37].map(x=>tube([s*x,0,0],[s*(x+0.14),0,0.42],0.033,0.01,0xffde8a,0))
+      ],membrane));
       return {inr, out, s}; });
     g.traverse(o => { o.castShadow = true; });
     const st = {f: rr(0, 6)};
@@ -362,9 +1148,23 @@ export default function emberRiver(kit){
       wings.forEach(w => { w.inr.rotation.z = w.s * ((0.12 + 0.62 * sn) * flap + 0.06 * (1 - flap)); w.out.rotation.z = w.s * (0.45 * Math.sin(st.f - 0.9) * flap - 0.05 * (1 - flap)); });
       b.position.y = -0.09 * sn * flap; g.rotation.z = bank || 0; }};
   }
+  // the giant that flies you home: the same pterosaur, with legs that reach down and talons that close on the boat's frame
+  function giant(){
+    const c = ptero(true), b = c.g.children[0], LEG = 0x3b1d24, CLAW = 0xf2e6cc, legs = [];
+    for(const s of [-1, 1]){ const hip = new T.Group(); hip.position.set(s * 0.07, -0.08, 0.14); b.add(hip);
+      hip.add(sculpt([tube([0, 0, 0], [s * 0.05, -0.27, -0.05], 0.05, 0.032, LEG), tube([s * 0.05, -0.27, -0.05], [s * 0.11, -0.52, 0], 0.032, 0.022, LEG, 2), ball(s * 0.11, -0.53, -0.01, 0.045, 0.026, 0.07, LEG),
+        [-0.045, 0, 0.045].map(dx => spike(s * 0.11 + dx, -0.56, -0.06, 0.013, 0.09, 0.013, CLAW, [-2.3, 0, 0])), spike(s * 0.11, -0.55, 0.05, 0.012, 0.07, 0.012, CLAW, [2.4, 0, 0])], hide));
+      legs.push(hip); }
+    c.g.traverse(o => { o.castShadow = true; });
+    // reach: 0 tucked back for flight, 1 hanging straight down to grip
+    c.reach = k => legs.forEach(h => { h.rotation.x = lerp(-1.25, 0, k); });
+    c.reach(0); return c;
+  }
   // longnecks, on the same legs and gaits as the animals of the Duo ride
   function longneck(){
-    const BACK = 0x6b7a5a, BELLY = 0xcfc8a4, SPOT = 0x4a573c, body = coat(BACK, BELLY, (c, p, n) => { if(n.y > 0.15 && Math.sin(p.x * 9 + 1) * Math.sin(p.z * 7 + p.y * 5) > 0.5) tint(c, SPOT, 0.7); });
+    const BACK = 0x168584, BELLY = 0xfce19f, SPOT = 0x113c59, body = coat(BACK, BELLY, (c, p, n) => {
+      if(n.y > -0.2 && Math.sin(p.x * 9 + 1) * Math.sin(p.z * 7 + p.y * 5) > 0.35) tint(c, SPOT, 0.8);
+    });
     const tail = []; for(let i = 0; i < 5; i++){ const r0 = lerp(0.2, 0.04, i / 5), r1 = lerp(0.2, 0.04, (i + 1) / 5); tail.push({at: i ? [0, 0.48] : [0.04, 0.95], pieces: [tube([0, 0, 0], [0, -0.03, 0.5], r0, r1, body, i ? 2 : 3)]}); }
     const q = quad({coat: body, mat: hide, poseRate: 1.6, reach: 0.02,
       foot: (sp, col) => ({geo: new T.CylinderGeometry(sp.r[3] * 1.25, sp.r[3] * 1.5, sp.fh, 10), pos: [0, -(sp.c - sp.fh / 2), 0], scl: [1, 1, 1.1], col: 0x4a4436}),
@@ -373,7 +1173,12 @@ export default function emberRiver(kit){
       front: {x: 0.2, y: -0.22, z: -0.56, u: 0.46, m: 0.42, c: 0.32, fh: 0.06, r: [0.15, 0.12, 0.11, 0.11]},
       hind: {x: 0.22, y: -0.18, z: 0.6, u: 0.48, m: 0.4, c: 0.32, fh: 0.06, r: [0.2, 0.14, 0.12, 0.12], muscle: [0.15, 0.22, 0.02]},
       neckAt: [0.22, -0.72], neckLen: 2.3, neckTilt: 0.5,
-      neck: [tube([0, 0, 0], [0, 2.3, 0], 0.22, 0.085, body), ball(0, 0.05, 0.02, 0.27, 0.3, 0.26, body)],
+      neck: [tube([0, 0, 0], [0, 2.3, 0], 0.22, 0.085, body), ball(0, 0.05, 0.02, 0.27, 0.3, 0.26, body),
+        Array.from({length:13},(_,i)=>{
+          const y = 0.22+i*0.16, r = 0.22-y*0.058;
+          return [spike(0,y,r+0.045,0.04,0.22+0.12*Math.sin(i*0.25),0.094,i%3 ? 0xffab36 : 0xe95928,[1.04,0,0]),
+            [-1,1].map(s=>dot(s*r*0.94,y,0.02,r*0.22,0xffda71))];
+        })],
       head: [ball(0, 0.03, -0.08, 0.1, 0.1, 0.15, body), ball(0, -0.01, -0.2, 0.07, 0.06, 0.1, body), eyePair(0.078, 0.06, -0.07, 0.022)],
       tail, tailFn(q, dt, t){ q.tail.forEach((sg, i) => sg.rotation.set(0.05 + i * 0.03, Math.sin(t * 0.9 - i * 0.6) * 0.12, 0)); }});
     return q;
@@ -383,11 +1188,17 @@ export default function emberRiver(kit){
     const g = new T.Group(), b = new T.Group(); g.add(b); const sk = o.skin, rap = !!o.raptor;
     b.add(sculpt([ball(0, 0.05, -0.2, 0.3, 0.34, 0.62, sk), ball(0, 0, 0.22, 0.26, 0.3, 0.36, sk), ball(0, -0.04, -0.62, 0.27, 0.3, 0.3, sk),
       [-1, 1].map(s => [tube([s * 0.2, -0.12, -0.74], [s * 0.24, rap ? -0.38 : -0.3, rap ? -0.98 : -0.88], 0.05, 0.03, sk), spike(s * 0.24, rap ? -0.42 : -0.33, rap ? -1.02 : -0.9, 0.015, 0.08, 0.015, 0xe8e0c8, [2.2, 0, 0])]),
-      rap ? Array.from({length: 6}, (_, i) => spike(0, 0.34, -0.5 + i * 0.16, 0.02, 0.18, 0.06, o.crest || 0x2a4a8a, [0.6, 0, 0])) : null], hide));
+      Array.from({length: 8}, (_, i) => spike(0, 0.39-0.007*(i-3)**2, -0.59+i*0.14, 0.045,
+        (rap ? 0.34 : 0.22)-0.013*i,0.09,rap ? o.crest : i%2 ? 0xff7c27 : 0xb72d1f,[0.68,0,0]))], hide));
     const neck = new T.Group(); neck.position.set(0, 0.12, -0.84); b.add(neck);
     neck.add(sculpt([tube([0, 0, 0], [0, 0.14, -0.3], 0.2, 0.17, sk)], hide));
     const head = new T.Group(), jaw = new T.Group(); head.position.set(0, 0.15, -0.32); neck.add(head); head.add(jaw); head.rotation.order = 'YXZ';
     const hl = rap ? 0.8 : 1;
+    head.add(sculpt([-1,1].map(s=>[
+      tube([s*0.14*hl,0.16,-0.36*hl],[s*0.19*hl,0.23,-0.13*hl],0.042,0.067,rap ? 0x2bced1 : 0xe85425),
+      spike(s*0.19*hl,0.26,-0.075*hl,0.046,rap ? 0.32 : 0.19,0.079,rap ? o.crest : 0xffb436,[0.88,0,-s*0.28]),
+      dot(s*0.088*hl,0.064,-0.65*hl,0.023,0x281624)
+    ]),hide));
     head.add(sculpt([ball(0, 0.05, -0.22 * hl, 0.19 * (rap ? 0.75 : 1), 0.19, 0.36 * hl, sk), ball(0, 0, -0.52 * hl, 0.14 * (rap ? 0.7 : 1), 0.13, 0.24 * hl, sk), [-1, 1].map(s => ball(s * 0.1, 0.17, -0.3 * hl, 0.06, 0.04, 0.12, sk)),
       eyePair(0.15 * (rap ? 0.75 : 1), 0.12, -0.32 * hl, 0.03), Array.from({length: 7}, (_, i) => [-1, 1].map(s => spike(s * (0.12 - i * 0.008) * (rap ? 0.7 : 1), -0.08, (-0.3 - i * 0.07) * hl, 0.018, 0.07, 0.018, 0xf4ecd8, [Math.PI, 0, 0])))], hide));
     const lid = new T.Mesh(kit.GS, new T.MeshStandardMaterial({color: o.lid || 0x3a4a28, roughness: 0.8})); lid.scale.set(0.05, 0.04, 0.05); [-1, 1].forEach(s => { const m = lid.clone(); m.position.set(s * 0.15 * (rap ? 0.75 : 1), 0.12, -0.32 * hl); m.userData.lid = 1; head.add(m); });
@@ -431,13 +1242,13 @@ export default function emberRiver(kit){
         });
       }};
   }
-  const ashHide = new T.MeshStandardMaterial({color: 0x8a8682, roughness: 1});
-  const REX = {skin: coat(0x4c5a2c, 0xcbb98a, (c, p, n) => { if(n.y > 0.1 && Math.sin(p.z * 14 + p.x * 3) > 0.55) tint(c, 0x2e3a1c, 0.7); }), back: 0x4c5a2c, belly: 0xcbb98a};
+  const ashHide = luminousSkin(new T.MeshStandardMaterial({color: 0x8a8682, roughness: 1}));
+  const REX = {skin: coat(0x9a3825, 0xf3bb76, (c, p, n) => { if(n.y > -0.22 && Math.sin(p.z * 18 + p.y * 5) > 0.34) tint(c, 0x241c32, 0.93); }), back: 0x9a3825, belly: 0xf3bb76, lid:0x75231a};
   const RAPTOR = {raptor: true, skin: coat(0x8a5a32, 0xe0cfa8, (c, p, n) => { if(n.y > 0.1 && Math.sin(p.z * 18) > 0.4) tint(c, 0x2a4a8a, 0.6); }), back: 0x8a5a32, belly: 0xe0cfa8, crest: 0x2a5aaa, lid: 0x6a4a2a};
 
   // creatures are built a few at a time after the course opens, so nothing stutters
-  const stock = {ptero: [], pterS: [], neck: [], rex: [], raptor: [], serpent: []};
-  const want = [['ptero', () => ptero(true), 5], ['pterS', () => ptero(false), 14], ['neck', longneck, 4], ['rex', () => biped(REX), 1], ['raptor', () => biped(RAPTOR), 3], ['serpent', () => kit.A.serpent(), 1]];
+  const stock = {ptero: [], pterS: [], neck: [], rex: [], raptor: [], serpent: [], giant: []};
+  const want = [['giant', giant, 1], ['ptero', () => ptero(true), 5], ['pterS', () => ptero(false), 14], ['neck', longneck, 4], ['rex', () => biped(REX), 1], ['raptor', () => biped(RAPTOR), 3], ['serpent', () => kit.A.serpent(), 1]];
   const queue = []; want.forEach(([k, mk, n]) => { for(let i = 0; i < n; i++) queue.push([k, mk]); });
   const inUse = new Map(), temp = new Set();   // creatures out on the course, and things a scene added (rolling rocks)
   const grab = k => { if(!stock[k].length){ const w = want.find(x => x[0] === k); stock[k].push(w[1]()); } const c = stock[k].pop(); inUse.set(c, k); scene.add(c.g); return c; };
@@ -445,7 +1256,7 @@ export default function emberRiver(kit){
   // a new ride starts with an empty stage: every scene stops, every creature goes back
   function clearScenes(){
     actors.length = 0; timers.length = 0; spots.length = 0; cineDir.reset(); inUse.forEach((k, c) => { scene.remove(c.g); stock[k].push(c); }); inUse.clear(); circlers.length = 0;
-    temp.forEach(m => scene.remove(m)); temp.clear(); bombs.forEach(b => { b.live = false; b.m.visible = false; }); snatch = null;
+    temp.forEach(m => scene.remove(m)); temp.clear(); bombs.forEach(b => { b.live = false; b.m.visible = false; }); sky.on = false;
     threat.hidden = true; heartLevel = 0; lookBack = null; rainbow.visible = false; lavafall.visible = false; craterLight.intensity = 0; [...pools, worms].forEach(q => q.clear());
   }
 
@@ -456,6 +1267,9 @@ export default function emberRiver(kit){
   sfx.add('geyser', (p, tone, hiss) => { hiss({f: 400, f2: 2600, q: 0.6, dur: 3, vol: 0.4 * p.vol, a: 0.3}); hiss({type: 'lowpass', f: 320, dur: 2.4, vol: 0.25 * p.vol, a: 0.1}); });
   sfx.add('thud', (p, tone, hiss) => { tone({f: 62, f2: 34, dur: 0.32, vol: 0.32 * p.vol, pan: p.pan}); hiss({type: 'lowpass', f: 220, dur: 0.22, vol: 0.18 * p.vol, pan: p.pan}); });
   sfx.add('screech', (p, tone) => { tone({f: 1500, f2: 900, type: 'sawtooth', lp: 2600, dur: 0.5, vib: 18, vol: 0.07 * p.vol, pan: p.pan}); tone({f: 1900, f2: 1100, type: 'sawtooth', lp: 2600, dur: 0.4, vol: 0.05 * p.vol, at: 0.14, pan: p.pan}); });
+  sfx.add('cry', (p, tone) => { tone({f: 520, f2: 300, type: 'sawtooth', lp: 1400, dur: 0.9, vib: 9, vol: 0.12 * p.vol, a: 0.05, pan: p.pan}); tone({f: 260, f2: 170, type: 'square', lp: 700, dur: 1.0, vol: 0.08 * p.vol, a: 0.08, at: 0.05, pan: p.pan}); });   // the giant: low and hoarse
+  sfx.add('wingbeat', (p, tone, hiss) => { hiss({type: 'lowpass', f: 380, f2: 140, dur: 0.38, vol: 0.32 * p.vol, a: 0.06, pan: p.pan}); tone({f: 55, f2: 40, dur: 0.3, vol: 0.12 * p.vol, a: 0.05, pan: p.pan}); });
+  sfx.add('wind', (p, tone, hiss) => { hiss({f: 700, f2: 1500, q: 0.5, dur: 3.2, vol: 0.14 * p.vol, a: 0.8}); });
   sfx.add('sizzle', (p, tone, hiss) => { hiss({type: 'highpass', f: 3800, dur: 0.9, vol: 0.16 * p.vol, a: 0.02, pan: p.pan}); });
   sfx.add('snort', (p, tone, hiss) => { hiss({f: 280, q: 2, dur: 0.4, vol: 0.3 * p.vol, a: 0.03, pan: p.pan}); });
   sfx.add('crack', (p, tone, hiss) => { hiss({type: 'highpass', f: 1500, dur: 0.14, vol: 0.32 * p.vol}); tone({f: 200, f2: 60, dur: 0.25, vol: 0.22 * p.vol}); });
@@ -484,6 +1298,9 @@ export default function emberRiver(kit){
     sorry: ['Aww. Ashy rexy.', 'Rough day, big guy?'],
     geyser: ['Pump it up!', 'Every stroke counts!', 'Here comes the big one…'],
     lift: ['I’m flyyyyying!', 'Best. Ride. Ever.', 'Wheeeeeee!'],
+    catch: ['Nice catch, big bird!', 'Taxi! To the lake, please.', 'Talons! TALONS!'],
+    rival: ['Hey! Get your own boat!', 'I’m spoken for!', 'Not the face!'],
+    drop: ['Gently! GENTLY!', 'Wait, not from up here!', 'Cannonbaaaall!'],
     splash: ['Splashdown!', 'Again! Again!'],
     after: ['Is it over?', 'So… quiet.', 'Everything glows now.'],
     raptor: ['Little ones! Bitey little ones!', 'Raptors! Keep rowing!']
@@ -494,7 +1311,7 @@ export default function emberRiver(kit){
   /* ---------- the ride: laps, the camera, the map ---------- */
   const MARKS = [{s: 60}, {s: 215}, {s: 420}, {s: 680}, {s: 780}, {s: 940}, {s: VENT}];
   const map = miniMap(track, SECTORS, MARKS, $('mmap'));
-  const laps = makeLaps(kit, {id: 'ember', name: 'Ember River', track, sectors: SECTORS, mapInfo: map.info, onStart: () => { planLap(laps.st.lap); prevS = laps.st.s; started = true; clearScenes(); }});
+  const laps = makeLaps(kit, {id: 'ember', name: 'Ember River', track, sectors: SECTORS, mapInfo: map.info, onStart: () => { planLap(laps.st.lap); paradise.value = ph===0 ? 1 : 0; prevS = laps.st.s; started = true; clearScenes(); }});
   const cc = chaseCam(T), cam = cc.cam, cineDir = director(T, Math.random);
   const threat = $('threat'), gaugeEl = $('gauge'), gaugeL = $('gauge-l');
   const flashEl = document.createElement('div'); flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#fff4d0 0%,#ff7a20cc 55%,#6a1000ee 100%);z-index:2;mix-blend-mode:screen';
@@ -502,7 +1319,7 @@ export default function emberRiver(kit){
 
   /* ---------- the director: what happens where, lap by lap ---------- */
   // phase of the volcano: 0 quiet, 1 rumbling, 2 eruption, 3 aftermath; laps 5 on start the cycle again, and the sectors pick their versions afresh
-  let ph = 0, lapNo = 1, vers = {}, lastVers = {}, cues = [], actors = [], timers = [], clock = 0, erupted = false, gauge = 0, pulseT = -99, prevS = 0, liftOn = 0, liftFade = 0, snatch = null;
+  let ph = 0, lapNo = 1, vers = {}, lastVers = {}, cues = [], actors = [], timers = [], clock = 0, erupted = false, gauge = 0, pulseT = -99, prevS = 0, liftOn = 0, liftFade = 0, sky = {on: false};
   const later = (sec, fn) => timers.push({at: clock + sec, fn});
   const act = fn => actors.push(fn);
   const boatS = () => laps.st.s;
@@ -510,13 +1327,17 @@ export default function emberRiver(kit){
   const hear = (name, x, z, o) => { const d = Math.hypot(x - boat.position.x, z - boat.position.z); sfx.play(name, Object.assign({vol: clamp(1.6 / (1 + d / 14), 0.05, 1), pan: clamp(((x - boat.position.x) * -F.tz + (z - boat.position.z) * F.tx) / 20, -1, 1)}, o || {})); };
   const F = {tx: 0, tz: -1};   // which way the boat faces
   function planLap(n){
-    lapNo = n; ph = (n - 1) % 4; erupted = false; snatch = null;
+    lapNo = n; ph = (n - 1) % 4; erupted = false;
+    weather.age = Infinity;
+    weather.next = 0;
+    skyU.strike.value = 0;
+    for(const jump of jumps) jump.age = 0;
     // from lap 5 each sector picks a version of its own, never the same as last time; the volcano's own moments stay with its phase
     vers = {}; for(const k of ['lake', 'gorge', 'ford', 'falls', 'tube']){ let v = ph; if(n >= 5){ do v = Math.floor(rnd() * 4); while(v === lastVers[k]); } vers[k] = v; lastVers[k] = v; }
-    vers.rex = ph; vers.raptors = n >= 3 && rnd() < 0.25; vers.snatch = n >= 5 && rnd() < 0.18;
+    vers.rex = ph; vers.raptors = n >= 3 && rnd() < 0.25; vers.rival = n >= 2 && rnd() < 0.25;
     SECTORS[5].say = ph === 1 ? 'Sprint: outrun the rex' : ph === 2 ? 'Sprint: outrun the ash' : null;
     for(const p of paintings){ p.visible = vers.tube === 1 || vers.tube === 2; } paintMat.map = vers.tube === 2 ? paintTexs.erupt : paintTexs.rex; paintMat.needsUpdate = true;
-    crystalMat.emissiveIntensity = vers.tube === 3 ? 2.6 : 0.6;
+    gemPower.value = vers.tube === 3 ? 2.4 : 1.25;
     lavafall.visible = false; craterLight.intensity = 0;
     cues = [
       {s: 4, fn: lakeScene}, {s: 150, fn: gorgeScene}, {s: 200, fn: steamOut}, {s: 300, fn: fordScene}, {s: 520, fn: fallsScene}, {s: 700, fn: tubeScene}, {s: 840, fn: rexScene},
@@ -538,7 +1359,7 @@ export default function emberRiver(kit){
         p.g.position.set(q.x, q.y, q.z); p.g.rotation.y = track.yawOf(F.tx, F.tz) + (u < 1 ? 0.4 * (1 - u) : 0); p.g.rotation.x = -0.4 * (1 - u) + out * 0.5; p.g.scale.setScalar(2.4); p.update(dt, u < 1 ? 0.3 : out > 0 ? 1 : 0.05, 0.25 * u * (1 - out));
         if(t > 4 && t < 11 && Math.random() < 0.6) spray.add(q.x - F.tz * 4.5 - F.tx * 1, q.y - 1.3, q.z + F.tx * 4.5 - F.tz * 1, rr(-1, 1), rr(1, 3), rr(-1, 1), 0.8, 0.25, 0.6, 0.8);   // the wingtip in the water
         if(t > 17){ give('ptero', p); return false; } }); }
-    if(v === 1){ quake(0.8); say('quake', 1.5); for(let k = 0; k < 6; k++) later(k * 0.4, () => { const q = track.side(boatS() + rr(10, 50), rr(-30, 30), 0, P1); ringAt(q.x, 40.08, q.z, rr(6, 12)); }); }
+    if(v === 1){ quake(0.48); say('quake', 1.5); for(let k = 0; k < 6; k++) later(k * 0.4, () => { const q = track.side(boatS() + rr(10, 50), rr(-30, 30), 0, P1); ringAt(q.x, 40.08, q.z, rr(6, 12)); }); }
     if(v === 2){ kit.banner('Ash on the water', 'The volcano is waking up', 'scary'); }
     if(v === 3){ const sp = grab('serpent'), at = track.side(95, 11, 0, {}), t0 = {t: 0}; kit.banner('Something in the lake…', '', 'scary'); say('after', 2); spot(sp.g, 5, 30);
       act(dt => { t0.t += dt; const d = track.ahead(boatS(), 95), raise = clamp(1 - Math.abs(d > 600 ? d - L : d) / 60, 0, 1), sink = smooth(0, 6, track.ahead(95, boatS()) < 400 ? track.ahead(95, boatS()) : 0);
@@ -595,13 +1416,22 @@ export default function emberRiver(kit){
         } else { x = h.x; z = h.z; y = groundAt(x, z); yaw = h.yaw;
           const near = Math.hypot(x - boat.position.x, z - boat.position.z) < 40;
           if(h.watch && near){ q.pose({neck: -0.15, head: 0.1}); q.look = {x: boat.position.x, s: -boat.position.z}; } else if(h.graze){ q.pose({neck: 1.25, head: 0.3}); q.look = null; } else { q.pose({neck: 0.1}); q.look = null; } }
+        // The bank herd stops grazing and looks toward the strike in staggered beats.
+        // Keep the crossing animal's neck pose so the boat still passes beneath it.
+        if(ph===1 && !h.run && h.cross==null){
+          const age = weather.age-0.4-0.45*Math.sin(h.sc*13);
+          if(age>0 && age<5){
+            q.pose({neck:-0.32+0.09*Math.sin(age*4),head:-0.21+0.12*Math.cos(age*3)});
+            q.look = weather.target;
+          }
+        }
         q.g.position.set(x, y, z); q.g.rotation.y = yaw; q.g.scale.setScalar(h.sc); q.sc = h.sc; q.update(dt, clock, spd, {x, s: -z, yaw});
       }
       stepT -= dt; if(stepT < 0 && herd.length){ stepT = v === 2 ? 0.35 : 0.9; const h = pick(herd); hear('thud', h.q.g.position.x, h.q.g.position.z, {vol: v === 2 ? 1 : 0.6}); if(v === 2) cc.shake(0.25); }
       if(track.ahead(503, s) < 300 && track.ahead(503, s) > 40){ herd.forEach(h => give('neck', h.q)); return false; }
     });
   }
-  function raptors(from, to){ const pack = []; for(let k = 0; k < 3; k++){ const r = grab('raptor'); pack.push({r, ds: rr(-6, 10), off: (k % 2 ? 1 : -1) * (HALF(from + 30) + rr(5, 9)), wob: rr(0, 6)}); } say('raptor', 2.5); spot(pack[0].r.g, 3, 30);
+  function raptors(from, to){ const pack = []; for(let k = 0; k < 3; k++){ const r = grab('raptor'); pack.push({r, ds: ph===2 ? 15+k*4 : rr(-6, 10), off: (k % 2 ? 1 : -1) * (HALF(from + 30) + rr(5, 9)), wob: rr(0, 6)}); } say('raptor', 2.5); spot(pack[0].r.g, 3, 30);
     act(dt => { const s = boatS(); for(const k of pack){ k.sp = k.sp ?? s + k.ds; const want = (S.row.v || 4) + Math.sin(clock * 0.9 + k.wob) * 1.2; k.sp += want * dt; const c = track.side(k.sp, k.off + Math.sin(clock * 1.3 + k.wob) * 1.2, 0, P1);
       k.r.g.position.set(c.x, groundAt(c.x, c.z), c.z); k.r.g.rotation.y = track.yawOf(c.tx, c.tz); k.r.g.scale.setScalar(1.15); k.r.update(dt, clock, want, {roar: Math.sin(clock * 2 + k.wob) > 0.9 ? 1 : 0, look: Math.sin(clock + k.wob) * 0.5}); }
       if(track.ahead(to, s) < 300){ pack.forEach(k => give('raptor', k.r)); return false; } }); }
@@ -626,6 +1456,7 @@ export default function emberRiver(kit){
   }
   // 6 · Rex Run
   function rexScene(){
+    let escapeS;
     const v = vers.rex, rex = grab('rex'); rex.setAsh(v === 3); if(v !== 1) spot(rex.g, 9, 80);
     const at = 962, off = HALF(at) + 6, runOff = -(HALF(at) + 7); let t = 0, gap = 26, chomp = 0, done = false, roared = false, nextLook = 0;
     if(v === 0){ kit.banner('Shh…', 'Something big is asleep', 'cute'); }
@@ -652,19 +1483,125 @@ export default function emberRiver(kit){
           if(Math.random() < dt * 3) hear('thud', x, z);
         } }
       if(v === 2){   // the volcano blew: it runs with you this time
-        const want = (S.row.v || 4) * 1.05 + 0.6; t > 0 && (rex.sp = (rex.sp ?? s - 10) + want * dt); const c = track.side(rex.sp, runOff, 0, P1); x = c.x; z = c.z; yaw = track.yawOf(c.tx, c.tz); spd = want; pose = {look: Math.sin(clock * 1.5) * 0.4};
+        // Start each escape just outside the tube. Keep the animal in sight through the bends.
+        const want = (S.row.v || 0)*1.03+0.45;
+        escapeS = clamp((escapeS ?? 892)+want*dt,Math.max(892,s+10),Math.max(892,s+26));
+        const c = track.side(escapeS, runOff, 0, P1); x = c.x; z = c.z; yaw = track.yawOf(c.tx, c.tz); spd = want; pose = {look: Math.sin(clock * 1.5) * 0.4};
         if(!roared && track.ahead(880, s) < 200){ roared = true; later(4, () => say('friends')); } if(s > 1040) done = true; }
       rex.g.position.set(x, groundAt(x, z), z); rex.g.rotation.y = yaw; rex.g.scale.setScalar(3.6); rex.update(dt, clock, spd, pose);
       if(done && (track.ahead(1060, s) < 300 || v !== 1)){ if(track.ahead(at + 80, s) < 300 || v === 1){ give('rex', rex); threat.hidden = true; heartLevel = 0; return false; } }
     });
-    if(vers.raptors && v !== 1) raptors(890, 1030);
+    if(vers.raptors && v !== 1 && v !== 2) raptors(890, 1030);
   }
   let heartLevel = 0, lookBack = null, started = false;
+  // Ballistic streams break into smaller pieces at the crest. Reuse two batches
+  // for the entire route, leaving the channel between the banks open.
+  const ventsOfLava = [238,262,326,396,465,528,548,574,595,613,636,654,673,886,907,929,958,978,1004,1024]
+    .map((at,i)=>track.side(at,(i%2 ? -1 : 1)*HALF(at)*0.86,0,{}));
+  const molten = new T.InstancedMesh(new T.IcosahedronGeometry(1,1),
+    new T.ShaderMaterial({
+      vertexShader:`
+        varying vec3 heat;
+        void main(){
+          vec3 n = normalize(normalMatrix*mat3(instanceMatrix)*normal);
+          float facing = max(0.0,n.z);
+          heat = mix(vec3(0.49,0.014,0.001),instanceColor,facing*facing);
+          gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0);
+        }`,
+      fragmentShader:`
+        varying vec3 heat;
+        void main(){
+          gl_FragColor = vec4(heat,1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    }),512);
+  molten.instanceColor = new T.InstancedBufferAttribute(new Float32Array(512*3),3);
+  const debris = new T.InstancedMesh(new T.DodecahedronGeometry(1,0),
+    new T.MeshStandardMaterial({color:0x37232b,flatShading:true,emissive:0x731607}),80);
+  for(const batch of [molten,debris]){
+    batch.frustumCulled = false;
+    batch.count = 0;
+    scene.add(batch);
+  }
+  const jetColor = C(0), coreColor = C(0xffa521), crustColor = C(0xeb2706);
+  function apocalypseStep(s,t,dt){
+    const active = ph===2;
+    burnLevel.value = active ? 0.68+0.32*smooth(250,890,s) : 0;
+    bankFire.visible = active;
+    molten.count = debris.count = 0;
+    if(!active || s>1070) return;
+    for(const p of burnSites){
+      if(p.s<s-14 || p.s>s+65) continue;
+      for(let k=per(6,dt);k>0;k--){
+        smoke.add(p.x,p.y+1.9,p.z,1.2,2.8,0.6,3.8,1.6,5.4,0.52);
+        cinders.add(p.x,p.y+1.3,p.z,0.7+Math.random(),3+Math.random()*2,0.4,2,0.19,0.03,0.96);
+      }
+    }
+    for(let i=0;i<ventsOfLava.length;i++){
+      const p = ventsOfLava[i], ahead = p.s-s;
+      if(ahead < -18 || ahead>83) continue;
+      const side = i%2 ? -1 : 1;
+      const pulse = 0.5+0.5*Math.sin(2.2*t+i*3.45);
+      const maxHeight = p.s<510 ? 4.6 : 8.4;
+      const period = Math.sqrt(8*maxHeight/18);
+      for(let j=0;j<64;j++){
+        const age = (j*period/64+t)%period;
+        const launchPower = 0.5+0.5*Math.sin(2.2*(t-age)+i*3.45);
+        const height = maxHeight*(0.26+0.74*launchPower);
+        const u = age/Math.sqrt(8*height/18);
+        if(u>=1) continue;
+        const reach = 2.4+1.6*launchPower;
+        const spread = u*(0.32+0.9*launchPower);
+        const lateral = side*reach*u+Math.sin(j*17)*spread;
+        const along = 1.1*u+Math.cos(j*7.3)*spread;
+        const size = (0.38+0.065*Math.sin(j*3.1))*(1-0.82*u);
+        dm.position.set(p.x+p.rx*lateral+p.tx*along,p.y+4*height*u*(1-u)+spread*Math.sin(j*2.4),p.z+p.rz*lateral+p.tz*along);
+        dm.scale.set(size,size*(1.15+Math.abs(1-2*u)*1.6),size);
+        dm.rotation.set(side*p.rz*0.2,t+j,-side*p.rx*0.2,'ZXY');
+        dm.updateMatrix();
+        jetColor.copy(coreColor).lerp(crustColor,clamp(u+0.24*Math.sin(j*7),0,1)).multiplyScalar(1.55);
+        molten.setColorAt(molten.count,jetColor);
+        molten.setMatrixAt(molten.count++,dm.matrix);
+      }
+      for(let k=per(23*pulse,dt);k>0;k--){
+        sparks.add(p.x,p.y+0.2,p.z,Math.sin(k+t)*1.6,6+Math.random()*8,Math.cos(k+t)*1.6,2.4,0.22,0.04,1);
+      }
+      if(p.s<510) continue;
+      // Tumbling fragments land beyond the edge of the rowing line.
+      for(let j=0;j<7;j++){
+        const period = 2.5+0.24*j, age = (t+i*1.63+j*1.18)%period;
+        const off = side*(p.half+2+j*0.83), along = (j-3)*2.7;
+        const x = p.x+p.rx*off+p.tx*along, z = p.z+p.rz*off+p.tz*along;
+        const floor = Math.max(p.y,groundAt(x,z)), size = 0.18+0.07*j;
+        if(age<dt) sparks.add(x,floor+0.2,z,0.4,3.6,0.2,0.8,0.68,0.08,1);
+        const y = floor+4.905*(period*period-age*age);
+        dm.position.set(x+side*(period-age)*2.8,y,z+period-age);
+        dm.scale.set(size,size*1.45,size*0.84);
+        dm.rotation.set(age*4,j+age*3,age*2);
+        dm.updateMatrix();
+        debris.setMatrixAt(debris.count++,dm.matrix);
+        if(Math.random()<dt*17) cinders.add(dm.position.x,y,dm.position.z,0,0.8,0,0.55,size,0.05,0.85);
+      }
+    }
+    if(molten.count){
+      molten.instanceMatrix.needsUpdate = true;
+      molten.instanceColor.needsUpdate = true;
+    }
+    if(debris.count) debris.instanceMatrix.needsUpdate = true;
+  }
+
   // the eruption: at the far end of the tube, on lap 3 of each cycle
   function eruption(){
+    // The chase camera faces the crater for the first five seconds.
+    later(S.view.row==='fp' ? 0.3 : 4.5,()=>{
+      if(ph===2 && boatS()<1000) scatterFlock(boatS(),-1);
+    });
+    raptors(890,1030);
     erupted = true; kit.banner('ERUPTION!', 'Outrun the ash', 'scary'); sfx.play('boom'); sfx.play('rumble'); glare = 1; cc.shake(1.4); say('erupt', 0.8); takeT = clock;
     let t = 0, gap = 32, bombT = 0, singe = 0;
     act(dt => {
+      if(ph!==2){ craterLight.intensity = 0; threat.hidden = true; heartLevel = 0; return false; }
       t += dt; const s = boatS();
       const blast = t < 8 ? 1 : 0.45;   // the first seconds are the biggest
       for(let k = per(380 * blast, dt); k > 0; k--) fire.add(craterTop.x + rr(-8, 8), craterTop.y + 2, craterTop.z + rr(-8, 8), rr(-16, 16), rr(35, 75) * blast + 10, rr(-16, 16), rr(2.5, 4.5), rr(12, 22), 4, 1);
@@ -693,17 +1630,93 @@ export default function emberRiver(kit){
       hear('sizzle', p.x, p.z); const d = Math.hypot(p.x - boat.position.x, p.z - boat.position.z); if(d < 14) cc.shake(0.4 * (1 - d / 14)); hear('thud', p.x, p.z); } } }
   // 7 · Geyser Basin
   function basinScene(){ kit.banner('Geyser Basin', 'Every stroke pumps the geyser', 'cute'); say('geyser', 3); gauge = 0.08; }
-  // 8 · The Lift
+  // 8 · The Sky Ride: the geyser throws you straight up, a giant pterosaur takes the boat at the top and flies you home to the lake
+  // shares of the ride: the top of the column, the catch, letting go; the course runs at SKY_V so the splash lands on the lap line
+  const RIDE = {up: 0.17, dive: 0.12, grab: 0.27, rel: 0.89, dur: 22}, SKY_V = (L - VENT) / RIDE.dur, GRIP = 3.05;
+  const rideU = s => clamp((s - VENT) / (L - VENT), 0, 1), easeIO = x => x * x * (3 - 2 * x), carryW = x => x * x * (2 - x);
+  const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), tanAt = (w, out) => flyPath.getTangentAt(clamp(w, 0, 1), out);
+  const sV = new T.Vector3(), sW = new T.Vector3(), sX = new T.Vector3(), sY = new T.Vector3(), UPV = new T.Vector3(0, 1, 0);
+  const homeYaw = track.yawOf(HOME.tx, HOME.tz);
+  const DROPCAM = (() => { const c = [-1, 1].map(sd => ({x: HOME.x - HOME.tz * sd * 18 + HOME.tx * 12, z: HOME.z + HOME.tx * sd * 18 + HOME.tz * 12})); return lakeQ(c[0].x, c[0].z) < lakeQ(c[1].x, c[1].z) ? c[0] : c[1]; })();   // on the water, on the lake's side of the landing
   function launch(){
-    if(vers.snatch){ snatch = {p: grab('ptero'), t: 0}; kit.banner('Taxi!', 'A pterosaur grabbed the boat', 'gold'); say('lift', 1); sfx.play('screech'); }
-    else { const full = gauge > 0.85; kit.banner(full ? 'Full power!' : 'Geyser launch!', '', 'gold'); sfx.play('geyser', {vol: full ? 1.2 : 0.9}); say('lift', 1.2); liftOn = clock; liftFade = 1; cc.shake(full ? 0.7 : 0.45);
-      for(let k = 0; k < (full ? 260 : 160); k++) spray.add(ventP.x + rr(-2, 2), ventP.y + rr(0, 3), ventP.z + rr(-2, 2), rr(-5, 5), rr(14, full ? 34 : 26), rr(-5, 5), rr(1.5, 3), rr(0.4, 0.9), 0.2, 0.9); }
-    // two pterosaurs fly up alongside
-    const pair = [grab('ptero'), grab('ptero')]; let t = 0;
-    act(dt => { t += dt; const s = boatS(), on = s > VENT - 5 || s < 30; pair.forEach((p, i) => { const sd = i ? 1 : -1, q = track.side(on && s > VENT - 5 ? s + 4 : L + 4, sd * (9 + i * 3), 2 + Math.sin(clock * 1.5 + i) * 1.5, P1);
-      p.g.position.set(q.x, q.y + (s < VENT ? 0 : 0), q.z); p.g.rotation.y = track.yawOf(F.tx, F.tz); p.g.rotation.x = -Math.atan(track.at(s, P2).slope) * 0.6; p.g.scale.setScalar(2.2); p.update(dt, 0.8, sd * 0.15); });
-      if(t > 1 && t < 2 && Math.random() < 0.05) sfx.play('screech', {vol: 0.5});
-      if(t > 9 || (s > 25 && s < 600)){ pair.forEach(p => give('ptero', p)); return false; } });
+    if(sky.on) return;
+    const full = gauge > 0.85; kit.banner(full ? 'Full power!' : 'Geyser launch!', 'Hold on!', 'gold'); sfx.play('geyser', {vol: full ? 1.25 : 0.95}); say('lift', 1.4); liftOn = clock; liftFade = 1; cc.shake(full ? 0.75 : 0.5);
+    for(let k = 0; k < (full ? 300 : 200); k++) spray.add(ventP.x + rr(-2.5, 2.5), ventP.y + rr(0, 3), ventP.z + rr(-2.5, 2.5), rr(-6, 6), rr(16, full ? 38 : 30), rr(-6, 6), rr(1.5, 3), rr(0.5, 1), 0.2, 0.9);
+    const g = grab('giant'); g.g.scale.setScalar(4.6); g.reach(0);
+    const t0 = tanAt(0, sV); Object.assign(sky, {on: true, g, full, yaw0: track.yawOf(ventP.tx, ventP.tz), yawF: track.yawOf(t0.x, t0.z), caught: false, cried: false, let: false, after: -1, bank: 0, yawPrev: null, beat: 0, u: 0,
+      escorts: [grab('ptero'), grab('ptero')], rival: vers.rival ? grab('ptero') : null, snapped: false, relPos: new T.Vector3(), relVel: new T.Vector3(), relYaw: 0});
+    sky.escorts.forEach(p => { p.g.scale.setScalar(2.3); p.g.position.set(0, -500, 0); }); if(sky.rival){ sky.rival.g.scale.setScalar(3.4); sky.rival.g.position.set(0, -500, 0); }
+    later(1.2, () => { hear('cry', ventP.x, ventP.z, {vol: 0.5}); });
+  }
+  function endSky(){ if(!sky.on) return; give('giant', sky.g); sky.escorts.forEach(p => give('ptero', p)); if(sky.rival) give('ptero', sky.rival); sky.on = false; }
+  // where the giant is tt seconds after letting go: on along its heading, climbing (leaves its heading in sX)
+  const away = (tt, out) => { sX.copy(sky.relVel).setY(0).normalize(); return out.copy(sky.relPos).addScaledVector(sX, 24 * tt).add(UPV.set(0, GRIP + 3 * tt * tt, 0)); };
+  // puts a flyer at p facing along d, banked
+  function flyer(c, p, d, bank, flap, dt){ c.g.position.copy(p); c.g.rotation.y = track.yawOf(d.x, d.z); c.g.rotation.x = Math.atan2(d.y, Math.hypot(d.x, d.z)) * 0.7; c.update(dt, flap, bank); }
+  // every frame of the ride: where the boat is, the giant, its escorts, and the camera's cue
+  function skyStep(dt, s, t){
+    const g = sky.g, inAir = s >= VENT - 1.5 && s < L;
+    if(!inAir){   // after the splash the giant climbs away over the lake, then everyone goes home
+      if(!sky.let){ sky.let = true; flyPath.getPointAt(1, sky.relPos); sky.relVel.copy(tanAt(1, sV)).multiplyScalar(26); }   // a slow frame skipped the drop
+      if(sky.after < 0) sky.after = 0; sky.after += dt; const tt = (1 - RIDE.rel) * RIDE.dur + sky.after;
+      flyer(g, away(tt, sW), sV.copy(sX).setY(0.3), -0.35, 1, dt);
+      sky.escorts.forEach((p, i) => { const sd = i ? 1 : -1, sp = 26 + i * 4 + 6 * tt; flyer(p, sY.set(sW.x - sX.z * sd * sp, sW.y + 2 + 3 * tt, sW.z + sX.x * sd * sp), sV.copy(sX).setY(0.3), sd * 0.35, 0.9, dt); });
+      if(sky.after > 6) endSky(); return; }
+    const u = rideU(s); sky.u = u;
+    let yaw, pitch = 0, roll = 0;
+    const P = sW;   // the boat
+    if(u < RIDE.grab){
+      // up the column, then held at its top while the giant comes down out of the sky
+      const k = clamp(u / RIDE.up, 0, 1); P.set(ventP.x, lerp(ventP.y, APEX, 1 - Math.pow(1 - k, 2.4)) + (k >= 1 ? Math.sin(t * 2.6) * 0.35 : 0), ventP.z);
+      P.x += Math.sin(t * 3.1) * 0.25 * k; P.z += Math.cos(t * 2.7) * 0.25 * k;
+      yaw = sky.yaw0 + angTo(sky.yaw0, sky.yawF) * easeIO(clamp(u / RIDE.grab, 0, 1)); roll = Math.sin(t * 2.3) * 0.06 * k; pitch = Math.sin(t * 1.7) * 0.05 * k;
+      const fw = sV.set(-Math.sin(sky.yawF), 0, -Math.cos(sky.yawF)), d0 = RIDE.grab - RIDE.dive;
+      if(u < d0){   // circling high over the column, waiting
+        const a = Math.atan2(-fw.z, -fw.x) - (d0 - u) * RIDE.dur * 0.5, q = sX.set(ventP.x + Math.cos(a) * 42, APEX + 34, ventP.z + Math.sin(a) * 42);
+        flyer(g, q, sY.set(-Math.sin(a), 0, Math.cos(a)), 0.42, 0.55, dt); g.reach(0);
+      } else {   // the dive, flaring at the bottom with the legs down
+        const x = (u - d0) / RIDE.dive, e = easeIO(x), a0 = sX.set(ventP.x - fw.x * 42, APEX + 34, ventP.z - fw.z * 42), c1 = sY.set(ventP.x - fw.x * 10, APEX + 14, ventP.z - fw.z * 10), end = new T.Vector3(P.x, P.y + GRIP, P.z);
+        const q = new T.Vector3().copy(a0).multiplyScalar((1 - e) * (1 - e)).addScaledVector(c1, 2 * (1 - e) * e).addScaledVector(end, e * e);
+        const d = new T.Vector3().copy(c1).sub(a0).multiplyScalar(2 * (1 - e)).addScaledVector(end.clone().sub(c1), 2 * e);
+        if(x > 0.85) d.y = Math.max(d.y, 0.6 * d.length());   // pull up to brake
+        flyer(g, q, d.lengthSq() > 1e-4 ? d.normalize() : fw, 0, x < 0.55 ? 0.1 : 1, dt); g.reach(smooth(0.45, 0.9, x));
+        if(!sky.cried && x > 0.15){ sky.cried = true; hear('cry', q.x, q.z, {vol: 1}); sfx.play('wind', {vol: 0.6}); }
+      }
+    } else if(u < RIDE.rel){
+      // carried home: the boat hangs from the talons and leans with the giant through the turns
+      if(!sky.caught){ sky.caught = true; sfx.play('screech', {vol: 1}); sfx.play('thud', {vol: 1}); cc.shake(0.6); kit.banner('Got you!', 'Pterosaur taxi to the lake', 'gold'); say('catch', 0.8); g.reach(1); }
+      const w = carryW((u - RIDE.grab) / (RIDE.rel - RIDE.grab)); flyPath.getPointAt(w, P); const d = tanAt(w, sV);
+      yaw = track.yawOf(d.x, d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)) * 0.7;
+      if(sky.yawPrev !== null && dt > 0) sky.bank = lerp(sky.bank, clamp(angTo(sky.yawPrev, yaw) / dt * 0.9, -0.7, 0.7), Math.min(1, dt * 2));
+      let extra = 0;
+      if(sky.rival){   // a rival comes in from the side, snaps at the boat and gets shaken off
+        const r = clamp((w - 0.34) / 0.3, 0, 1), bell = Math.sin(r * Math.PI), sd = 1, sx = Math.cos(yaw), sz = -Math.sin(yaw), bx = -Math.sin(yaw), bz = -Math.cos(yaw);
+        const q = sX.set(P.x + sx * sd * (5 + 40 * (1 - bell)) - bx * (3 + 10 * (1 - bell)), P.y + 2 + 18 * (1 - bell) * (r > 0.5 ? 1.6 : 1), P.z + sz * sd * (5 + 40 * (1 - bell)) - bz * (3 + 10 * (1 - bell)));
+        flyer(sky.rival, r > 0 && r < 1 ? q : sX.set(0, -500, 0), sY.set(bx, r > 0.5 ? 0.4 : -0.2, bz), -sd * 0.5 * bell, 1, dt);
+        if(!sky.snapped && r > 0.5){ sky.snapped = true; sfx.play('screech', {vol: 1}); later(0.15, () => sfx.play('screech', {vol: 0.8})); cc.shake(0.7); kit.banner('Hands off!', 'Another one wants you', 'scary'); say('rival', 0.5); }
+        extra = -sd * 0.5 * bell;
+      }
+      roll = sky.bank + extra + Math.sin(t * 1.6) * 0.04; sky.yawPrev = yaw;
+      if((sky.beat -= dt) < 0 && d.y > -0.08){ sky.beat = 0.8; hear('wingbeat', P.x, P.z, {vol: 0.7}); }
+      if(u >= RIDE.rel - 0.005 && !sky.let){ sky.relPos.copy(P); sky.relVel.copy(d).multiplyScalar(flyPath.getLength() / ((RIDE.rel - RIDE.grab) * RIDE.dur)); sky.relYaw = yaw; }
+    } else {
+      // let go: the boat falls the last few metres into the lake, turning to face down the river
+      if(!sky.let){ sky.let = true; if(!sky.relVel.lengthSq()){ flyPath.getPointAt(1, sky.relPos); sky.relVel.copy(tanAt(1, sV)).multiplyScalar(26); sky.relYaw = track.yawOf(sky.relVel.x, sky.relVel.z); }
+        hear('cry', sky.relPos.x, sky.relPos.z, {vol: 0.9}); kit.banner('Bombs away!', '', 'cute'); say('drop', 0.2); }
+      const x = (u - RIDE.rel) / (1 - RIDE.rel), T0 = (1 - RIDE.rel) * RIDE.dur, tt = x * T0, vy0 = 0.6, gg = 2 * (sky.relPos.y - HOME.y + vy0 * T0) / (T0 * T0);
+      P.copy(sky.relPos).lerp(HOME, 1 - (1 - x) * (1 - x)); P.y = sky.relPos.y + vy0 * tt - 0.5 * gg * tt * tt;
+      yaw = sky.relYaw + angTo(sky.relYaw, homeYaw) * easeIO(x); pitch = -0.12 * Math.sin(x * Math.PI); roll = sky.bank * (1 - x);
+      // the giant climbs away
+      flyer(g, away(tt, sY), sV.copy(sX).setY(0.25), -0.35 * x, 1, dt); g.reach(1 - smooth(0, 0.5, x));
+    }
+    // the boat: placed, and the giant above it holding on
+    boat.position.copy(P); boat.rotation.order = 'YXZ'; boat.rotation.set(pitch, yaw, roll); F.tx = -Math.sin(yaw); F.tz = -Math.cos(yaw);
+    if(u >= RIDE.grab && u < RIDE.rel){ boat.updateMatrixWorld(); boat.localToWorld(sX.set(0, GRIP, 0.1)); g.g.position.copy(sX); g.g.rotation.set(pitch, yaw, roll); g.update(dt, clamp(0.6 + tanAt(carryW((u - RIDE.grab) / (RIDE.rel - RIDE.grab)), sY).y * 3, 0.3, 1), roll); g.g.rotation.z = roll; }
+    // two escorts join after the catch and peel off when it lets go
+    if(u >= RIDE.grab){ const k = smooth(RIDE.grab, RIDE.grab + 0.1, u), off = u > RIDE.rel ? (u - RIDE.rel) / (1 - RIDE.rel) : 0;
+      const A = u > RIDE.rel ? g.g.position : P, ay = u > RIDE.rel ? track.yawOf(sky.relVel.x, sky.relVel.z) : yaw;   // in formation off the giant's wingtips, well clear of the camera
+      sky.escorts.forEach((p, i) => { const sd = i ? 1 : -1, sx = Math.cos(ay), sz = -Math.sin(ay), bx = -Math.sin(ay), bz = -Math.cos(ay), side = 25 + i * 5 + off * 20, back = lerp(70, i * 6 - 4, k);
+        flyer(p, sX.set(A.x + sx * sd * side - bx * back, A.y + 4 + Math.sin(t * 1.3 + i * 2) * 1.2 + off * 10, A.z + sz * sd * side - bz * back), sY.set(bx, 0.05 + off * 0.4, bz), roll * 0.8 + sd * off * 0.4, 0.8, dt); }); }
   }
   function splashdown(){ const p = track.at(0.5, {}); for(let k = 0; k < 220; k++) spray.add(p.x + rr(-2, 2), 40.2, p.z + rr(-2, 2), rr(-7, 7), rr(4, 15), rr(-7, 7), rr(1, 2.2), rr(0.4, 0.8), 0.2, 0.9);
     for(let k = 0; k < 4; k++) later(k * 0.25, () => ringAt(p.x, 40.08, p.z, 8 + k * 6)); sfx.play('splash', {vol: 1}); cc.shake(0.5); say('splash', 0.8); kit.banner('Splashdown!', 'Lap ' + laps.st.lap, 'cute'); }
@@ -711,6 +1724,105 @@ export default function emberRiver(kit){
   const rings = []; for(let k = 0; k < 12; k++){ const m = new T.Mesh(new T.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({color: 0xe0fbff, transparent: true, opacity: 0, depthWrite: false})); m.visible = false; scene.add(m); rings.push({m, age: 9, life: 2, r: 1}); }
   function ringAt(x, y, z, r){ let o = rings[0]; for(const k of rings) if(k.age / k.life > o.age / o.life) o = k; o.m.position.set(x, y, z); o.r = r; o.age = 0; o.life = 2.4; }
   function quake(v){ cc.shake(v); sfx.play('rumble', {vol: v}); for(let k = 0; k < 10; k++){ const q = track.side(boatS() + rr(-10, 60), rr(-20, 20), 0, P1); smoke.add(q.x, groundAt(q.x, q.z) + 1, q.z, 0, rr(0.5, 1.5), 0, 3, 2, 5, 0.25); } }
+
+  // A gust scatters a flock across the lake or ford before it climbs away.
+  function scatterFlock(s,side){
+    const phase = ph;
+    const flock = Array.from({length:7},(_,i)=>{
+      const c = grab('pterS');
+      c.g.scale.setScalar(0.69+0.08*(i%4));
+      return c;
+    });
+    const origin = track.at(s+28,{}), pos = new T.Vector3(), dir = new T.Vector3();
+    let elapsed = 0;
+    act(dt=>{
+      elapsed += dt;
+      if(elapsed>8 || ph!==phase){
+        flock.forEach(c=>give('pterS',c));
+        return false;
+      }
+      flock.forEach((c,i)=>{
+        const t = elapsed-i*0.17;
+        const off = side*(17-t*(9+i%3)), ahead = i*2+t*2;
+        const loft = Math.max(0,t-1.6);
+        const x = origin.x+origin.rx*off+origin.tx*ahead, z = origin.z+origin.rz*off+origin.tz*ahead;
+        const y = origin.y+3.6+i%3+0.85*loft*loft+Math.sin(t*2+i);
+        pos.set(x,Math.max(groundAt(x,z)+2,y),z);
+        dir.set(2*origin.tx-side*origin.rx*(9+i%3),1.7*loft+2*Math.cos(t*2+i),2*origin.tz-side*origin.rz*(9+i%3)).normalize();
+        flyer(c,pos,dir,side*(0.4*Math.sin(t+i)-0.18),t<3 ? 1 : 0.48,dt);
+      });
+      return true;
+    });
+  }
+  const weather = {age:Infinity,next:0,target:{x:0,s:0},origin:{},side:1};
+  const leafGust = new T.InstancedMesh(GL,new T.MeshLambertMaterial({side:T.DoubleSide}),40);
+  leafGust.visible = false;
+  leafGust.frustumCulled = false;
+  scene.add(leafGust);
+  for(let i=0;i<leafGust.count;i++) leafGust.setColorAt(i,C([0xc6da4f,0xffb130,0x6eb039,0xea6922][i%4]));
+  function blowLeaves(age){
+    const p = weather.origin;
+    leafGust.visible = ph===1 && age<6 && (p.s<145 || (p.s>270 && p.s<520) || p.s>885);
+    if(!leafGust.visible) return;
+    for(let i=0;i<leafGust.count;i++){
+      const u = clamp((age-0.045*i)/4.2,0,1), a = i*2.41+u*10;
+      const off = weather.side*(p.half+5)*(1-2*u)+1.7*Math.sin(a);
+      const along = i%8*3+u*6+Math.cos(a)*2;
+      const y = 1.1+0.74*(i%6)+0.8*Math.sin(a*1.6)+2*(1-u);
+      dm.position.set(p.x+p.rx*off+p.tx*along,p.y+y,p.z+p.rz*off+p.tz*along);
+      dm.rotation.set(a,i+u*7,a*1.7);
+      dm.scale.set(0.09,0.014,0.21).multiplyScalar(smooth(0,0.15,u)*(1-smooth(0.74,1,u)));
+      dm.updateMatrix();
+      leafGust.setMatrixAt(i,dm.matrix);
+    }
+    leafGust.instanceMatrix.needsUpdate = true;
+  }
+  const strikes = [38,122,304,384,478,570,645,908,1006,1080];
+  function awakeningStep(s,dt){
+    const active = ph===1;
+    const power = active ? 0.32+0.68*smooth(0,1036,s) : 0;
+    skyU.squall.value = lerp(skyU.squall.value,power,1-Math.exp(-dt*0.95));
+    if(!active){ leafGust.visible = false; return; }
+    if(!dt) return;
+    const prev = weather.age;
+    weather.age += dt;
+    // Skip missed cues on a mid-lap start. Never replay a backlog or flash in the cave.
+    while(weather.next<strikes.length && s>=strikes[weather.next]){
+      const i = weather.next++, at = strikes[i];
+      if(s-at>10 || weather.age<6) continue;
+      const p = track.at(s+8,weather.origin), side = i%2 ? -1 : 1;
+      weather.side = side;
+      const offset = at===38 ? -0.44 : side*(0.41+0.075*Math.sin(i*4));
+      const dir = skyU.boltDir.value.set(p.tx+p.rx*offset,p.tz+p.rz*offset).normalize();
+      skyU.boltSeed.value = i+0.25;
+      weather.target.x = p.x+dir.x*400;
+      weather.target.s = -p.z-dir.y*400;
+      weather.age = 0;
+      if(at===38 || at===304) scatterFlock(s,side);
+    }
+    const age = weather.age;
+    blowLeaves(age);
+    skyU.strike.value = smooth(0,0.12,age)*(1-smooth(0.15,1.12,age));
+    if(prev<1.4 && age>=1.4){
+      quake(0.24+0.18*power);
+      if(LAVA(s)>0.9){
+        for(let i=0;i<4;i++){
+          const at = s+10+i*6, side = i%2 ? 1 : -1;
+          const q = track.side(at,side*HALF(at)*0.76,0.12,P1);
+          for(let j=0;j<11;j++){
+            sparks.add(q.x,q.y,q.z,Math.cos(j*2.4)*1.7,3+power*(j%6),Math.sin(j*2.4)*1.7,1.5,0.22,0.03,1);
+          }
+        }
+      }
+      // A short series of ripples marks the pressure wave in the open pools.
+      if(s<110 || (s>1068 && s<1120)){
+        for(const side of [-1,1]){
+          const q = track.side(s+10,side*4,0,P1);
+          ringAt(q.x,q.y+0.09,q.z,6);
+        }
+      }
+    }
+  }
   // light in the tunnel: a ring of light runs ahead with each stroke
   const lightRings = []; for(let k = 0; k < 4; k++){ const m = new T.Mesh(new T.TorusGeometry(1, 0.05, 6, 40), new T.MeshBasicMaterial({color: 0xa8f4ff, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false})); m.visible = false; scene.add(m); lightRings.push({m, s: 0, t: 9}); }
   let ringI = 0, tubeLight = 0;
@@ -747,6 +1859,7 @@ export default function emberRiver(kit){
     const fpNow = !!(S.view && S.view.row === 'fp'), rs = kit.rowStep(paused ? 0 : dt, fpNow ? 1 : undefined), sNow = laps.st.s, inLift = sNow >= VENT - 0.5;
     kit.dressTick(t);
     if(rs.caught && W.v > 0.5 && !paused){ catches++; pulseT = t; waterU.uPulseS.value = sNow; waterU.uPulseT.value = t;
+      waterU.uStrokeOrigin.value.set(boat.position.x,boat.position.z);
       const lava = LAVA(sNow) > 0.5 && !inLift;
       for(const x of [-0.3, 0.3]){ kit.sternWheel.localToWorld(P2v.set(x, -0.2, 0)); for(let k = 0; k < 9; k++) (lava ? sparks : spray).add(P2v.x, P2v.y, P2v.z, rr(-1.2, 1.2), rr(2, 5), rr(-1.2, 1.2), rr(0.5, 1), lava ? 0.22 : 0.2, 0.05, 1); }
       sfx.play(lava ? 'spark' : 'stroke', {vol: 0.8});
@@ -755,12 +1868,12 @@ export default function emberRiver(kit){
       if(sNow > TUBE0 && sNow < TUBE1){ const r = lightRings[ringI++ % lightRings.length]; r.s = sNow + 2; r.t = 0; sfx.play('chime', {n: 1 + (catches % 4) * 0.125}); }
     }
     // speed: your effort, except in the countdown, and the geyser carries you up whatever you do
-    let v = W.who ? W.v : 0; if(inLift) v = 13 + (gauge > 0.85 ? 1.5 : 0);
-    if(snatch && sNow > VENT - 12 && sNow < VENT) v = Math.max(v, 6);
+    let v = W.who ? W.v : 0; if(inLift) v = SKY_V;   // the Sky Ride runs to its own clock, whatever you do
     let before = prevS; laps.frame(dt, v, W.w); const s = laps.st.s; if(started){ started = false; before = s; }   // where the boat was last frame, so a jump still passes the moments on the way
     if(S.ride && laps.st.count > 0) { cc.reset(); }
     // the moments that belong to places on the lap
     passCues(before, s);
+    awakeningStep(s,paused ? 0 : dt);
     for(let i = timers.length - 1; i >= 0; i--) if(t >= timers[i].at){ const f = timers[i].fn; timers.splice(i, 1); try{ f(); }catch(e){ log('Timer error: ' + e.message); } }
     for(let i = actors.length - 1; i >= 0; i--){ let keep; try{ keep = actors[i](paused ? 0 : dt); }catch(e){ keep = false; log('Scene error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } if(keep === false) actors.splice(i, 1); }
     bombStep(paused ? 0 : dt);
@@ -769,20 +1882,28 @@ export default function emberRiver(kit){
     let bob = Math.sin(t * 1.3) * 0.03, roll = Math.sin(t * 0.9) * 0.015, pitch = -Math.atan(p.slope);
     if(s > 520 && s < 672){ bob += Math.sin(t * 5 + s * 0.6) * 0.09; roll += Math.sin(t * 3.7 + s * 0.3) * 0.05; }   // the rapids
     if(inLift){ roll = Math.sin(t * 2) * 0.05; pitch *= 0.5; }
-    if(snatch){ snatch.t += dt; const q = snatch.p; const up = sNow > VENT - 10 || sNow < 5; q.g.position.set(p.x, p.y + (up ? 3.4 : 30), p.z); q.g.rotation.y = track.yawOf(p.tx, p.tz); q.g.scale.setScalar(2.6); q.update(dt, 1, 0); if(sNow < VENT - 12 && sNow > 30){ give('ptero', q); snatch = null; } }
     boat.position.set(p.x, p.y + bob, p.z); boat.rotation.order = 'YXZ'; boat.rotation.set(-pitch, track.yawOf(p.tx, p.tz), roll);
+    if(s >= VENT - 0.5 && s < L && !sky.on) launch();   // a jump straight into the ride still gets the whole of it
+    if(sky.on) skyStep(paused ? 0 : dt, s, t);
     glowLine.visible = LAVA(s) > 0.3 && !inLift; glowLine.material.opacity = 0.6 + 0.3 * Math.sin(t * 4);
     // the geyser's column
-    const lp = inLift ? clamp((s - (VENT - 2)) / (L - VENT + 2), 0, 1) : liftOn > 0 && s < 40 ? 1 : 0;
-    if(!inLift && liftFade > 0 && s < 200) liftFade = Math.max(0, liftFade - dt * 0.6); if(snatch) liftFade = 0;
-    colMat.uniforms.uUpTo.value = Math.max(0.02, lp + 0.02); colMat.uniforms.uFade.value = liftFade; colMat.uniforms.uTime.value = t; column.visible = liftFade > 0.01;
-    if(inLift && !snatch) for(let k = per(220, dt); k > 0; k--){ const q = liftPath.getPointAt(clamp(lp * rnd(), 0, 1)); spray.add(q.x + rr(-1.5, 1.5), q.y + rr(-1, 1), q.z + rr(-1.5, 1.5), rr(-3, 3), rr(-2, 4), rr(-3, 3), rr(1, 2), rr(0.5, 1), 0.2, 0.7); }
+    // the column: it climbs under the boat and holds it at the top, then falls away once the giant has you
+    const uR = inLift ? rideU(s) : 1, lp = !inLift || !sky.on ? 0 : uR < RIDE.grab ? clamp((boat.position.y - ventP.y - 0.6) / (APEX - ventP.y), 0, 1) : clamp(1 - (uR - RIDE.grab) / 0.13, 0, 1);
+    if(liftFade > 0 && (!inLift || uR > RIDE.grab + 0.08)) liftFade = Math.max(0, liftFade - dt * 0.7);
+    colMat.uniforms.uUpTo.value = Math.max(0.02, lp + 0.02); colMat.uniforms.uFade.value = liftFade; colMat.uniforms.uTime.value = t; column.visible = liftFade > 0.01 && lp > 0.005;
+    if(lp > 0.01 && !paused){
+      for(let k = per(260, dt); k > 0; k--){ const q = liftPath.getPointAt(clamp(lp * rnd(), 0, 1)); spray.add(q.x + rr(-2, 2), q.y + rr(-1, 1), q.z + rr(-2, 2), rr(-4, 4), rr(-2, 6), rr(-4, 4), rr(1, 2.2), rr(0.5, 1), 0.2, 0.7); }
+      const top = liftPath.getPointAt(lp);   // the crown: water bursting out round the hull, then raining down once the column falls
+      const fpC = S.view && S.view.row === 'fp', r0 = fpC ? 3.2 : 2;   // in your own eyes the crown starts clear of the hull, so it doesn't cover the lens
+      for(let k = per((uR < RIDE.grab ? 160 : 90) * (fpC ? 0.45 : 1), dt); k > 0; k--){ const a = rr(0, TAU), sp = rr(3, 9); spray.add(top.x + Math.cos(a) * r0,top.y + rr(0, 1.5), top.z + Math.sin(a) * 2, Math.cos(a) * sp, uR < RIDE.grab ? rr(2, 9) : rr(-6, 0), Math.sin(a) * sp, rr(1.2, 2.6), rr(0.6, 1.2), 0.35, 0.8); } }
     // the volcano: smoke always, thicker as it wakes, and the pressure gauge in the basin
-    const moodNow = ph === 0 ? (lapNo > 4 && s < 300 ? 'dawn' : 'quiet') : ph === 1 ? 'rumble' : ph === 2 ? (erupted || s > TUBE1 ? 'erupt' : 'rumble') : 'after';
-    moodStep(MOODS[moodNow], Math.min(1, dt * (moodNow === 'erupt' ? 0.8 : 0.15))); moodApply();
+    const moodNow = ph === 0 ? (lapNo > 4 && s < 300 ? 'dawn' : 'quiet') : ph === 1 ? 'rumble' : ph === 2 ? (erupted || s > TUBE1 ? 'erupt' : 'storm') : 'after';
+    paradiseStep(s,paused ? 0 : dt);
+    afterglow.value = smooth(0.09,0.6,cur.stars);
+    fireflies.visible = afterglow.value>0.001 && !inLift;
+    moodStep(MOODS[moodNow], 1-Math.exp(-dt*(moodNow === 'erupt' ? 0.8 : 0.38))); moodApply(s);
     if(Math.random() < dt * (3 + cur.smoke * 10)) smoke.add(craterTop.x + rr(-6, 6), craterTop.y + 2, craterTop.z + rr(-6, 6), rr(-1, 1) + 1.5, rr(4, 7), rr(-1, 1), rr(16, 26), rr(10, 16), rr(40, 70), 0.35 + cur.smoke * 0.5);
     if(cur.ash > 0.05) for(let k = per(cur.ash * 160, dt); k > 0; k--){ const q = cam.position; ash.add(q.x + rr(-30, 30), q.y + rr(4, 18), q.z + rr(-30, 30), rr(-0.4, 0.4), -rr(0.8, 1.6), rr(-0.4, 0.4), rr(6, 10), 0.14, 0.12, 0.8); }
-    if(ph === 1 && Math.random() < dt / 16) quake(0.35);
     if(s > 1036 && s < VENT){ gauge = Math.max(0.08, gauge - dt * 0.015); } else if(!inLift) gauge = Math.max(0, gauge - dt * 0.4);
     const gOn = s > 1036 && s < VENT + 5; gaugeEl.classList.toggle('on', gOn); gaugeL.classList.toggle('on', gOn); gaugeEl.firstChild.style.height = Math.round(gauge * 100) + '%';
     // the lake's pterosaurs, circling high over the crater
@@ -797,6 +1918,8 @@ export default function emberRiver(kit){
     if(paintings[0].visible){ let near = 0; for(const r of lightRings) if(r.t < 1.6) for(const m of paintings){ const q = track.at(r.s + r.t * 16, P1); near = Math.max(near, (1 - r.t / 1.6) * smooth(12, 2, Math.hypot(m.position.x - q.x, m.position.z - q.z))); }
       paintMat.opacity = lerp(paintMat.opacity, 0.3 + 0.65 * near, Math.min(1, dt * 8)); }
     // particles and glow-worms
+    updateLava(s,paused ? 0 : dt);
+    apocalypseStep(s,t,paused ? 0 : dt);
     pools.forEach(q => q.step(paused ? 0 : dt));
     if(inTube || track.ahead(s, TUBE0) < 120){ worms.clear(); for(const w of wormPts){ const d = track.ahead(s - 20, 0); worms.add(w[0], w[1], w[2], 0, 0, 0, 1, 0.16, 0.16, 0.55 + 0.45 * Math.sin(t * 2 + w[3])); } worms.ps.forEach(q => { q.age = 0.5; }); } else worms.clear();
     worms.step(0);
@@ -805,12 +1928,17 @@ export default function emberRiver(kit){
     const fp = fpNow;
     (kit.rOwn || []).forEach(m => { m.visible = !fp && !m.userData.off; });   // your own head and back stay out of your first-person view; the hands stay
     let take = null;
-    const kLift = inLift ? smooth(VENT - 2, VENT + 10, s) : s < 14 && liftFade > 0 ? 1 - smooth(4, 14, s) : 0;
-    // the lift: first from the basin floor beside the vent, watching the column throw the boat up; then from high behind, as the lake opens below
-    if(kLift > 0.001 && !fp){ const v0 = track.at(VENT, P1), up = s < 600 ? 1 : smooth(1149, 1160, s);
-      const lx = v0.x - v0.tx * 24 - v0.rx * 16, lz = v0.z - v0.tz * 24 - v0.rz * 16, ly = Math.max(v0.y + 3, groundAt(lx, lz) + 2);
-      const m = track.at(s, P2), hx = boat.position.x - m.tx * 15, hz = boat.position.z - m.tz * 15, hy = boat.position.y + 7;
-      take = {pos: P3v.set(lerp(lx, hx, up), lerp(ly, hy, up), lerp(lz, hz, up)), look: P4v.set(boat.position.x + m.tx * 12 * up, boat.position.y + 1 - 5 * up, boat.position.z + m.tz * 12 * up), fov: lerp(50, 64, up), k: kLift}; }
+    // the Sky Ride: from the basin floor as the column fires; beside the top for the catch; behind and above for the flight,
+    // swinging out to the side as the volcano comes round; and from the lake for the drop, until the boat is rowing again
+    const kSky = sky.on && !fp ? (inLift ? 1 : sky.let ? 1 - smooth(1.4, 3.4, sky.after) : 0) : 0;
+    if(kSky > 0.001){ const u = inLift ? rideU(s) : 1, bp = boat.position, sx = -F.tz, sz = F.tx; let fv = 64;
+      if(u < RIDE.up - 0.02){ P3v.set(ventP.x - ventP.tx * 26 - ventP.rx * 18, 0, ventP.z - ventP.tz * 26 - ventP.rz * 18); P3v.y = Math.max(ventP.y + 2, groundAt(P3v.x, P3v.z) + 1.8); P4v.set(bp.x, bp.y + 1, bp.z); fv = 62; }
+      else if(u < RIDE.grab + 0.05){ P3v.set(ventP.x + sx * 19 + F.tx * 7, APEX - 1, ventP.z + sz * 19 + F.tz * 7); P4v.set(bp.x - F.tx * 3, bp.y + 4.5, bp.z - F.tz * 3); fv = 60; }
+      else if(u < RIDE.rel){ const w = carryW((u - RIDE.grab) / (RIDE.rel - RIDE.grab)), kS = smooth(0.5, 0.6, w) * (1 - smooth(0.78, 0.88, w));
+        P3v.set(bp.x - F.tx * 26 + sx * 6, bp.y + 11, bp.z - F.tz * 26 + sz * 6).lerp(P5v.set(bp.x - sx * 46 - F.tx * 12, bp.y + 7, bp.z - sz * 46 - F.tz * 12), kS);
+        P4v.set(bp.x + F.tx * 16, bp.y - 5, bp.z + F.tz * 16).lerp(P5v.set(bp.x + F.tx * 4, bp.y + 1.5, bp.z + F.tz * 4), kS); fv = lerp(64, 56, kS); }
+      else { P3v.set(DROPCAM.x, HOME.y + 1.4, DROPCAM.z); P4v.set(bp.x, bp.y + 1, bp.z); fv = 58; }
+      take = {pos: P3v, look: P4v, fov: fv, k: kSky}; }
     const kFall = !fp ? smooth(650, 662, s) * (1 - smooth(688, 694, s)) : 0;
     if(kFall > 0.001){ const m = track.at(704, P1); take = {pos: P3v.set(m.x, m.y + 2.6, m.z), look: P4v.set(boat.position.x, boat.position.y + 1, boat.position.z), fov: 58, k: kFall}; }
     const kErupt = !fp && erupted ? smooth(0, 0.6, t - takeT) * (1 - smooth(3.6, 5, t - takeT)) : 0;
@@ -830,11 +1958,14 @@ export default function emberRiver(kit){
       base = cineDir.step({clock: t, dt, s, v, at: track.side, ahead: track.ahead, scale: 1.3, sprint: SECTORS[laps.secOf(s)].effort === 'Sprint', narrow: inTube || under || track.at(s, halfQ).half < 7,
         spots, orbit: t - lapAt < 5 && s < 300, chaser: t - chaserT < 0.4 ? chaserAt : null}); cut = base.cut; }
     const be = kit.boatEye, eye = fp && be ? (boat.updateMatrixWorld(), boat.localToWorld(P5v.set(0, be.y, lerp(0.05, be.z, 0.7) + 0.06))) : null;   // the rower's eyes, as in the duo ride
-    cc.update(dt, {x: boat.position.x, y: boat.position.y, z: boat.position.z, tx: F.tx, tz: F.tz, fp, eye, back: under ? 7 : inTube ? 7.5 : chaseBack, high: under ? 1.9 : inTube ? 2.6 : 3.4, lookY: under ? 2.2 : 0, fov: fp ? 74 + clamp((v - 5) / 13, 0, 1) * 14 : inLift ? 60 : 55 + clamp(v - 6, 0, 8), take, base, snap: cut, minY: boat.position.y + 0.8});
+    cc.update(dt, {x: boat.position.x, y: boat.position.y, z: boat.position.z, tx: F.tx, tz: F.tz, fp, eye, back: under ? 7 : inTube ? 7.5 : chaseBack, high: under ? 1.9 : inTube ? 2.6 : 3.4, lookY: under ? 2.2 : 0, fov: fp ? 74 + clamp((v - 5) / 13, 0, 1) * 14 : inLift ? 60 : 55 + clamp(v - 6, 0, 8), take, base, snap: cut, minY: kSky > 0.001 ? null : boat.position.y + 0.8});
     // keep the chase camera out of the tunnel's roof and the ground
     if(!fp && !take){ const gy = groundAt(cam.position.x, cam.position.z) + 1.2; if(cam.position.y < gy && !inTube) cam.position.y = gy; }
-    sky.position.copy(cam.position);
+    skyDome.position.copy(cam.position);
+    skyU.time.value = t;
+    skyU.vdir.value.subVectors(craterTop, cam.position);
     waterU.uTime.value = t; fallU.uTime.value = t; waterU.uBoat.value.copy(boat.position); waterU.uWake.value = clamp(v / 5, 0, 1); waterU.uHeat.value = 1 + cur.glow.r * 0.4;
+    waterU.uHeading.value.set(F.tx,F.tz);
     // the stroke's glow on the gauge of how fast the river moves past
     sfx.wind(inLift ? 14 : v); sfx.heartbeat(heartLevel, performance.now());
     glare = Math.max(0, glare - dt * 0.5); flashEl.style.opacity = (glare * glare).toFixed(3);
@@ -843,6 +1974,7 @@ export default function emberRiver(kit){
     if(R.domElement.width !== Math.round(w * R.getPixelRatio()) || R.domElement.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false);
     cam.aspect = w / h; cam.updateProjectionMatrix();
     const scale = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); [...pools, worms].forEach(q => { q.mat.uniforms.uScale.value = scale; });
+    flyScale.value = scale;
     R.setScissorTest(false); R.setViewport(0, 0, w, h); R.setClearColor(0x000000); R.clear(); R.render(scene, cam); R.setScissorTest(true);
     // speech bubbles, the mini map
     try{ kit.CHAT.tick(dt); kit.CHAT.mark({kind: fp ? 'fp' : 'chase', lane: 'row'}, cam, 0, 0, w, h, h); kit.CHAT.place(); }catch(e){}
@@ -857,5 +1989,5 @@ export default function emberRiver(kit){
     // forward jumps pass every moment on the way, a few metres at a time
     let from = prevS; const total = track.ahead(from, s); if(total < 600) for(let d = 0; d < total; d += 50){ const to = track.wrap(from + Math.min(50, total - d)); passCues(from, to); from = to; }
     laps.st.s = s; prevS = s; cc.reset(); cineDir.reset(); return 'at ' + s + ' lap ' + laps.st.lap; };
-  return {enter, leave, frame, scene, track, laps, api: {get ph(){ return ph; }, get vers(){ return vers; }, get shot(){ return cineDir.shot; }, spots, cam, cc, planLap, eruption, launch, stock, actors, groundAt, go}};
+  return {enter, leave, frame, scene, track, laps, api: {get ph(){ return ph; }, get vers(){ return vers; }, get shot(){ return cineDir.shot; }, spots, cam, cc, planLap, eruption, launch, get sky(){ return sky; }, flyPath, stock, actors, groundAt, go}};
 }
