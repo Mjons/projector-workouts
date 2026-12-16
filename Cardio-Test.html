@@ -543,20 +543,24 @@ const CARDIO = (() => {
   const pause = ms => new Promise(r => setTimeout(r, ms));
   function keeper(name, link, lost, isOn){
     const WAIT = [4, 8, 15, 30];   /* seconds before each automatic retry */
-    const k = {dev: null, busy: false, timer: 0, tries: 0, status: '', quietUntil: 0, gone: false, job: null};
+    const k = {dev: null, busy: false, timer: 0, tries: 0, status: '', quietUntil: 0, gone: false, job: null, gen: 0, old: null, picking: false};
     k.hangUp = () => { const d = k.dev; if(!d) return false; let was = false; try{ was = d.gatt.connected; k.quietUntil = Date.now() + 400; d.gatt.disconnect(); }catch(e){} return was; };   /* also calls off an attempt still in flight */
     k.stop = () => { clearTimeout(k.timer); k.timer = 0; };
     k.open = async () => {
-      if(k.busy) return false; k.busy = true; k.stop(); k.status = 'connecting';
+      if(k.busy) return false; k.busy = true; k.stop(); k.status = 'connecting'; const g = ++k.gen;
       try{
         if(k.dev.gatt.connected){ k.hangUp(); lost(); await pause(1500); }   /* a half-open link: hang up, give the machine a moment to let go */
         /* never a second request while one is still out: an attempt that outlives its 15 s is waited on again, not doubled */
-        const job = k.job || (k.job = link(k.dev).finally(() => { k.job = null; })); job.catch(() => {});
+        if(k.old){ const o = k.old; k.old = null; await Promise.race([o.catch(() => {}), pause(3000)]); if(g !== k.gen) return false; }   /* a called-off attempt finishes letting go first: never two requests at the machine */
+        let job = k.job; if(!job){ job = k.job = link(k.dev); job.finally(() => { if(k.job === job) k.job = null; }).catch(() => {}); } job.catch(() => {});
         await Promise.race([job, pause(15000).then(() => { throw new Error('no answer after 15 s'); })]);
+        if(g !== k.gen) return false;
         k.tries = 0; k.status = ''; return true;
-      }catch(e){ k.status = ''; k.hangUp(); lost(); throw e; }
-      finally{ k.busy = false; }
+      }catch(e){ if(g !== k.gen) return false; k.status = ''; k.hangUp(); lost(); throw e; }   /* called off by a tap: quietly stand down */
+      finally{ if(g === k.gen) k.busy = false; }
     };
+    /* a tap on Connect wins over anything automatic: calls off an attempt in flight and the retry timer, without touching a healthy link */
+    k.cancel = () => { k.stop(); if(k.busy || k.job){ k.gen++; k.quietUntil = Date.now() + 1500; k.old = k.job || k.old; try{ if(k.dev) k.dev.gatt.disconnect(); }catch(e){} k.job = null; k.busy = false; k.status = ''; lost(); } };
     k.again = () => {
       if(k.timer || k.busy || k.gone || !k.dev) return;
       if(k.tries >= WAIT.length){ k.tries = 0; k.status = ''; log(name + ': gave up reconnecting. Tap its Connect button to try again.'); if(!AUTO) note(name + ' did not come back. Wake it up, then tap its Connect button.'); return; }
@@ -574,17 +578,21 @@ const CARDIO = (() => {
   async function connect(k, label, opts, healthy, named){
     if(!navigator.bluetooth){ note(noBt()); return; }
     const brief = t => { note(t); setTimeout(() => { if($('note').textContent === t) note(''); }, 6000); };
-    if(k.busy){ brief(label + ': still connecting. Give it a few seconds.'); return; }
-    k.stop();   /* the chooser is opening: no automatic attempt underneath it */
+    const lane = k === rowK ? 'row' : 'bike';
+    if(k.picking) return;   /* its chooser is already open */
+    hold[lane] = Date.now() + 60000;   /* the chooser is opening: nothing automatic underneath it */
+    if(!healthy()) k.cancel(); else k.stop();
+    k.picking = true;
     try{
-      const dev = await navigator.bluetooth.requestDevice(opts);
-      if(k.busy) return;
-      if(k.dev && dev.id === k.dev.id && dev.gatt.connected && healthy()){ log(label + ': already connected'); brief(label + ' is already connected.'); return; }
-      named(dev); k.take(dev); remember(k === rowK ? 'row' : 'bike', dev);
-      await k.open(); keepAwake(); note('');
+      let dev; try{ dev = await navigator.bluetooth.requestDevice(opts); } finally { k.picking = false; }   /* first thing after the tap: phones only open the chooser straight from a tap */
+      if(k.dev && dev.id === k.dev.id && dev.gatt.connected && healthy()){ hold[lane] = 0; log(label + ': already connected'); brief(label + ' is already connected.'); return; }
+      k.cancel(); named(dev); k.take(dev); remember(lane, dev);
+      await k.open(); hold[lane] = 0; keepAwake(); note('');
     }catch(e){
+      hold[lane] = Date.now() + (e.name === 'NotFoundError' ? 8000 : 15000);
       log(label + ' connect failed: ' + e.message);
-      if(e.name !== 'NotFoundError') note(label + ': ' + e.message); else if(k.dev && !k.dev.gatt.connected && k.tries) k.again();   /* chooser closed: carry on with the retries */
+      if(e.name !== 'NotFoundError'){ note(label + ': ' + e.message); if(k.dev && !k.busy) k.again(); }   /* it didn't connect: keep trying by itself */
+      else if(k.dev && !k.dev.gatt.connected && !k.busy) k.again();   /* chooser closed: carry on with the retries */
     }
   }
 
@@ -631,12 +639,12 @@ const CARDIO = (() => {
   const AUTO = !!(navigator.bluetooth && typeof navigator.bluetooth.getDevices === 'function');
   const REM = (() => { try{ return JSON.parse(localStorage.getItem('cardio.bt') || '{}') || {}; }catch(e){ return {}; } })();
   function remember(lane, dev){ REM[lane] = dev.id; try{ localStorage.setItem('cardio.bt', JSON.stringify(REM)); }catch(e){} }
-  const lastTry = {bike: 0, row: 0};
+  const lastTry = {bike: 0, row: 0}, gap = {bike: 8000, row: 8000}, hold = {bike: 0, row: 0};
   function autoOpen(lane, why){
     const k = lane === 'row' ? rowK : bikeK, now = Date.now();
-    if(!k.dev || k.gone || k.busy || k.timer || (k.dev.gatt.connected && state[lane].on) || now - lastTry[lane] < 8000) return;
+    if(!k.dev || k.gone || k.busy || k.timer || now < hold[lane] || (k.dev.gatt.connected && state[lane].on) || now - lastTry[lane] < gap[lane]) return;
     lastTry[lane] = now; k.tries = 0; log((lane === 'row' ? 'Rower' : 'Bike') + ': ' + why + ', connecting by itself');
-    k.open().then(ok => { if(ok){ keepAwake(); note(''); } }).catch(e => { lastTry[lane] = Date.now() - 6000; log((lane === 'row' ? 'Rower' : 'Bike') + ' auto-connect: ' + e.message); });   /* asleep: the next broadcast may try again in 2 s */
+    k.open().then(ok => { if(ok){ gap[lane] = 8000; keepAwake(); note(''); } }).catch(e => { lastTry[lane] = Date.now(); gap[lane] = Math.min(60000, gap[lane] * 2); log((lane === 'row' ? 'Rower' : 'Bike') + ' auto-connect: ' + e.message + ' (next try in ' + Math.round(gap[lane] / 1000) + ' s)'); });   /* it wouldn't connect: wait longer each time */
   }
   async function autoConnect(){
     if(!AUTO) return;
@@ -649,9 +657,9 @@ const CARDIO = (() => {
       if(typeof dev.watchAdvertisements === 'function' && !dev.__watch){
         dev.__watch = true;
         dev.addEventListener('advertisementreceived', () => autoOpen(lane, 'woke up'));
-        dev.watchAdvertisements().catch(e => { dev.__watch = false; log('Watching ' + (dev.name || lane) + ': ' + e.message); });
+        dev.watchAdvertisements().catch(e => { dev.__watch = false; log('Watching ' + (dev.name || lane) + ': ' + e.message); autoOpen(lane, 'remembered'); });
       }
-      autoOpen(lane, 'remembered');   /* it may already be awake */
+      if(!dev.__watch) autoOpen(lane, 'remembered');   /* can't hear it wake: try once, it may already be awake */
     }
   }
   /* after a drop and the retries giving up, a machine that wakes again still comes back by itself */
