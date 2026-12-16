@@ -501,6 +501,41 @@ body.fc-on{overflow:hidden}
 .meal-list img,.meal-list i{width:40px;height:40px;border-radius:8px;object-fit:cover;flex:0 0 auto}
 .meal-list i{display:grid;place-items:center;background:var(--raise);color:var(--ok,#74e0a4);font-style:normal;font-weight:800}
 .meal-list li[data-s="wait"] span{color:var(--text)}
+/* Moves and workouts */
+body[data-role="screen"] #bd-home{display:none}
+.bd{position:fixed;inset:0;z-index:42;background:var(--ink);overflow:auto;padding:0 max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.bd-hd{position:sticky;top:0;z-index:2;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 0 10px;background:var(--ink);border-bottom:1px solid var(--line)}
+.bd-tabs{display:flex;gap:6px} .bd-tabs button,.bd-hd>button{min-height:44px;padding:0 16px;border-radius:12px;background:var(--raise);border:1px solid var(--line);color:var(--text);font:700 1rem var(--display);letter-spacing:.08em;text-transform:uppercase}
+.bd-tabs button[aria-selected="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
+.bd-pane{max-width:1000px;margin:12px auto 0;display:grid;gap:10px}
+.bd input,.bd textarea{min-height:46px;padding:0 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--text);font:500 1rem var(--body);min-width:0}
+.bd button{color:var(--text)}
+.bd-chips{display:flex;gap:6px;flex-wrap:wrap} .bd-chips button{min-height:36px;padding:0 12px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font:600 .85rem var(--body)}
+.bd-chips button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
+.bd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.bd-card{display:grid;grid-template-rows:110px auto auto;gap:2px;padding:6px 8px 8px;border-radius:14px;background:var(--panel);border:1px solid var(--line);text-align:left}
+.bd-card canvas{width:100%;height:110px} .bd-card b{font:700 1rem/1.1 var(--display);letter-spacing:.02em} .bd-card small{color:var(--muted);font-size:.78rem;line-height:1.2}
+.bd-card[data-in="1"]{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
+.bd-pick{position:sticky;top:66px;z-index:2;margin:8px auto 0;max-width:1000px;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:12px;background:#ffc44d22;border:1px solid var(--amber);color:var(--amber);font-weight:600}
+.bd-pick button{min-height:40px;padding:0 16px;border-radius:10px;background:var(--amber);color:var(--ink)!important;border:0;font:800 .95rem var(--display);letter-spacing:.08em;text-transform:uppercase}
+.bd-sheet{position:fixed;inset:0;z-index:44;background:#0b1220e8;display:grid;place-items:center;padding:16px}
+.bd-sheet-box{width:min(480px,100%);max-height:100%;overflow:auto;display:grid;gap:8px;padding:14px;border-radius:20px;background:var(--panel);border:1px solid var(--line)}
+.bd-sheet-box canvas{width:100%;height:240px} .bd-sheet-box h3{margin:0;font:800 1.5rem/1.1 var(--display)} .bd-sheet-box p{margin:0}
+.bd-sheet-box button,.bd-row button,.bd-ed button{min-height:44px;padding:0 14px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:700 .95rem var(--display);letter-spacing:.06em;text-transform:uppercase}
+.bd .pri{background:var(--amber);color:var(--ink)!important;border-color:transparent}
+.bd-list-h{margin:10px 0 0;font:700 .9rem var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.bd-row{display:grid;gap:6px;padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.bd-row b{font:700 1.15rem var(--display);letter-spacing:.02em} .bd-row small{color:var(--muted)} .bd-row .pair{display:flex;gap:6px;flex-wrap:wrap}
+.bd-ed,.bd-list{display:grid;gap:10px} .bd-list>.pri{justify-self:start}
+.bd-ed .tot{font:800 1.4rem var(--display);color:var(--amber)}
+.bd-ed label.tg{display:flex;gap:8px;align-items:center;font-weight:600} .bd-ed label.tg input{min-height:0;width:22px;height:22px}
+.bd-c{display:grid;gap:8px;padding:12px;border-radius:16px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--ember)}
+.bd-c h4{margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px;font:800 1.2rem var(--display);letter-spacing:.04em}
+.bd-nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.bd-nums label{display:grid;gap:2px;font:600 .78rem var(--body);color:var(--muted)} .bd-nums input{min-height:42px;font:700 1.05rem var(--body);color:var(--text)}
+.bd-ml{list-style:none;margin:0;padding:0;display:grid;gap:4px} .bd-ml li{display:flex;gap:6px;align-items:center;padding:4px 4px 4px 10px;border-radius:10px;background:var(--raise)}
+.bd-ml li span{flex:1;font-weight:600} .bd-ml li button{min-height:36px;min-width:36px;padding:0 8px}
+body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,body.bld-only #bd-x{display:none!important}
 .cj{position:fixed;inset:0;z-index:40;background:#0b1220e8;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
 .cj-box{width:min(440px,100%);display:grid;gap:12px;padding:22px 20px;border-radius:22px;border:1px solid var(--amber,#ffc44d);background:var(--panel)}
 .cj-box h3{margin:0;font:800 1.6rem/1.1 var(--display);letter-spacing:.04em}
@@ -539,6 +574,11 @@ body.fc-on{overflow:hidden}
       <button class="go" id="pv-go">Start</button>
     </section>
   </div>
+  <section class="sets bd-home" id="bd-home" aria-labelledby="bd-home-h">
+    <h3 id="bd-home-h">Build your own</h3>
+    <p class="note">Every move in the app, and workouts you put together from them: your own circuits, rounds, work and rest.</p>
+    <div class="pair"><button id="bd-open-m" type="button">Moves</button><button id="bd-open-b" type="button">Your workouts</button></div>
+  </section>
   <section class="sets meals" id="meals" hidden aria-labelledby="meals-h">
     <h3 id="meals-h">For your coach</h3>
     <p class="note">Snap your food or send your weight and it goes straight to your coach. Photos never land in your camera roll, and everything is deleted once they’ve seen it.</p>
@@ -699,6 +739,19 @@ body.fc-on{overflow:hidden}
 <div class="cj" id="lk" hidden role="dialog" aria-modal="true" aria-labelledby="lk-h">
   <div class="cj-box"><h3 id="lk-h"></h3><p id="lk-p"></p>
     <div class="pair"><button id="lk-yes" class="cj-go" type="button">Yes</button><button id="lk-no" type="button">Not now</button></div></div>
+</div>
+<div class="bd" id="bd" hidden role="dialog" aria-modal="true" aria-label="Moves and workouts">
+  <header class="bd-hd"><div class="bd-tabs" role="tablist"><button id="bd-t-moves" data-t="moves" role="tab">Moves</button><button id="bd-t-build" data-t="build" role="tab">Workouts</button></div><button id="bd-x" type="button">Close</button></header>
+  <p class="bd-pick" id="bd-pick" hidden><span id="bd-pick-t"></span><button id="bd-pick-done" type="button">Done</button></p>
+  <section id="bd-moves" class="bd-pane">
+    <input id="bd-q" type="search" placeholder="Search moves" autocomplete="off" aria-label="Search moves">
+    <div class="bd-chips" id="bd-chips" role="group" aria-label="Filter moves"></div>
+    <p class="note" id="bd-count"></p>
+    <div class="bd-grid" id="bd-grid"></div>
+  </section>
+  <section id="bd-build" class="bd-pane" hidden><div id="bd-list" class="bd-list"></div><div id="bd-ed" class="bd-ed" hidden></div></section>
+  <div class="bd-sheet" id="bd-mv" hidden><div class="bd-sheet-box"><canvas id="bd-mv-cv"></canvas><h3 id="bd-mv-h"></h3><p id="bd-mv-cue"></p><p class="note" id="bd-mv-more"></p>
+    <div class="pair" id="bd-mv-acts"></div><button id="bd-mv-x" type="button">Close</button></div></div>
 </div>
 <div id="arm" hidden><button id="arm-go" autofocus><span class="eyebrow">Big screen</span><b>Tap to arm</b><span>Turns on sound and full screen and keeps the display awake. Then put this down and drive from the remote, or just tap the screen to pause.</span></button></div>
 <div id="mu-yt" hidden><div id="mu-yt-el"></div></div>
@@ -1176,7 +1229,7 @@ const PH = {ready:'Get ready.', warm:'Warm-up.', rest:'Rest.', go:'Go!', last:'L
 const NUMW = ['zero','one','two','three','four'];
 const nextUp = n => 'Next up: ' + n + '.';
 const nm = n => n + '.';
-const intro = (name, rounds) => name + '. ' + NUMW[rounds][0].toUpperCase() + NUMW[rounds].slice(1) + ' rounds.';
+const intro = (name, rounds) => name + '. ' + (rounds === 1 ? 'One round.' : NUMW[rounds][0].toUpperCase() + NUMW[rounds].slice(1) + ' rounds.');
 const roundDone = r => 'Round ' + NUMW[r] + ' done.';
 
 /* One player: the buddy moves drop out; a two-station move stays, and you do one station after the other. */
@@ -1185,22 +1238,26 @@ function build(key, c){
   const S = SESS[key], st = [], solo = c.pl === '1';
   const pick = m => { const o = (c.equip === 'db' && m.db) ? Object.assign({}, m, m.db) : m; return {n:o.n, cue:o.cue, easy:o.easy||'', hard:o.hard||'', sw:!!o.sw, alt:solo ? null : (o.alt||null)}; };
   // fig = which move the figure demonstrates on this step; side = L/R for sided holds
-  const add = (k, d, lab, m, ctx, blk, say, x) => st.push(Object.assign({k, d, lab, name:m.n, cue:m.cue, easy:m.easy||'', hard:m.hard||'', alt:m.alt||null, sw:(k==='work'||k==='hold') && !!m.sw, ctx, blk, say:say.filter(Boolean), fig:m.fig||m.n}, (m.tg || m.ch) ? {tg:m.tg||'', ch:m.ch||''} : null, x||{}));
+  const add = (k, d, lab, m, ctx, blk, say, x) => d > 0 && st.push(Object.assign({k, d, lab, name:m.n, cue:m.cue, easy:m.easy||'', hard:m.hard||'', alt:m.alt||null, sw:(k==='work'||k==='hold') && !!m.sw, ctx, blk, say:say.filter(Boolean), fig:m.fig||m.n}, (m.tg || m.ch) ? {tg:m.tg||'', ch:m.ch||''} : null, x||{}));
   if(S.type === 'w'){
-    const P = S.pace || {}, L = P.len || LEN_W, R = L[c.wLen] || L.std, F = P.fin || [2,30,15];
+    const P = S.pace || {}, L = P.len || LEN_W, R = L[c.wLen] || L.std, F = P.fin || [2,30,15], CW = S.cw || null;
     const wu = WARMUP.map(pick), cd = COOL.map(pick);
-    add('ready', 10, 'Get ready', wu[0], 'First move', 'Warm-up', [PH.ready, PH.warm, nextUp(wu[0].n)]);
-    wu.forEach((m, i) => {
-      add('work', 40, 'Warm-up', m, 'Move ' + (i+1) + ' of ' + wu.length, 'Warm-up', [nm(m.n), {c:m.cue}]);
-      if(i < wu.length-1) add('rest', 8, 'Up next', wu[i+1], 'Move ' + (i+2) + ' of ' + wu.length, 'Warm-up', [nextUp(wu[i+1].n)]);
-    });
+    // a custom workout: its own circuits, each with its own timings, and the warm-up and cool-down only if wanted
+    const cs = CW ? CW.cs.map((x, i) => Object.assign({}, x, {name: x.f ? 'Finisher' : 'Circuit ' + (i + 1), ms: x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv)})).filter(x => x.ms.length) : null;
+    if(!CW || CW.wu || !cs.length){
+      add('ready', 10, 'Get ready', wu[0], 'First move', 'Warm-up', [PH.ready, PH.warm, nextUp(wu[0].n)]);
+      wu.forEach((m, i) => {
+        add('work', 40, 'Warm-up', m, 'Move ' + (i+1) + ' of ' + wu.length, 'Warm-up', [nm(m.n), {c:m.cue}]);
+        if(i < wu.length-1) add('rest', 8, 'Up next', wu[i+1], 'Move ' + (i+2) + ' of ' + wu.length, 'Warm-up', [nextUp(wu[i+1].n)]);
+      });
+    } else { const f0 = pick(cs[0].ms[0]); add('ready', 10, 'Get ready', f0, 'First move', cs[0].name, [PH.ready, nextUp(f0.n)]); }
     // fl: the partners start this circuit the other way round, so shared kit comes out even over the session
-    const circuit = (name, list, rounds, W, Rs, lead, rb, fl) => {
+    const circuit = (name, list, rounds, W, Rs, lead, rb, fl, su) => {
       const ms = list.map(pick), rx = r => fl ? {rnd:r, fl:1} : {rnd:r};
       // A rest, then 30 seconds to lay out every station, and the set-up goes straight into the first move. kit = the stations, in order.
       add('break', lead, 'Rest', {n:name, cue:'Catch your breath. Set-up is next.', fig:ms[0].n}, 'Get set', name, [PH.rest, PH.water]);
-      add('setup', 30, 'Set up', {n:name, cue:'Get every station ready.', fig:ms[0].n}, ms.length + ' stations', name, [intro(name, rounds), PH.setup, nextUp(ms[0].n), {c:ms[0].cue}],
-        Object.assign({kit:ms.map(m => m.alt ? {n:m.n, alt:m.alt} : {n:m.n}), note:rounds + ' rounds · ' + W + ' seconds on, ' + Rs + ' off'}, fl ? {fl:1} : null));
+      add('setup', su == null ? 30 : su, 'Set up', {n:name, cue:'Get every station ready.', fig:ms[0].n}, ms.length + ' stations', name, [intro(name, rounds), PH.setup, nextUp(ms[0].n), {c:ms[0].cue}],
+        Object.assign({kit:ms.map(m => m.alt ? {n:m.n, alt:m.alt} : {n:m.n}), note:rounds + (rounds === 1 ? ' round · ' : ' rounds · ') + W + ' seconds on, ' + Rs + ' off'}, fl ? {fl:1} : null));
       for(let r = 1; r <= rounds; r++){
         ms.forEach((m, i) => {
           const rc = 'Round ' + r + ' of ' + rounds;
@@ -1210,16 +1267,21 @@ function build(key, c){
         });
       }
     };
-    const W = P.on || 40, Rs = P.off || 20, rb = P.rb || 45;
-    circuit('Circuit 1', S.b1, R[0], W, Rs, 30, rb);
-    circuit('Circuit 2', S.b2, R[1], W, Rs, 60, rb, !!S.pace);
-    if(S.b3) circuit('Circuit 3', S.b3, R[2], W, Rs, 60, rb);
-    circuit('Finisher', S.fin, F[0], F[1], F[2], 60, 20);
-    add('break', 30, 'Rest', {n:'Cool-down', cue:'Slow your breathing. Five easy stretches.', fig:cd[0].n}, 'Almost done', 'Cool-down', [PH.cool, nextUp(cd[0].n)]);
-    cd.forEach((m, i) => {
-      add('hold', 45, 'Hold', m, 'Stretch ' + (i+1) + ' of ' + cd.length, 'Cool-down', [nm(m.n), {c:m.cue}]);
-      if(i < cd.length-1) add('rest', 6, 'Up next', cd[i+1], 'Stretch ' + (i+2) + ' of ' + cd.length, 'Cool-down', [nextUp(cd[i+1].n)]);
-    });
+    if(cs) cs.forEach(x => circuit(x.name, x.ms, x.r, x.on, x.off, x.br, x.rb, false, x.su));
+    else {
+      const W = P.on || 40, Rs = P.off || 20, rb = P.rb || 45;
+      circuit('Circuit 1', S.b1, R[0], W, Rs, 30, rb);
+      circuit('Circuit 2', S.b2, R[1], W, Rs, 60, rb, !!S.pace);
+      if(S.b3) circuit('Circuit 3', S.b3, R[2], W, Rs, 60, rb);
+      circuit('Finisher', S.fin, F[0], F[1], F[2], 60, 20);
+    }
+    if(!CW || CW.cd){
+      add('break', 30, 'Rest', {n:'Cool-down', cue:'Slow your breathing. Five easy stretches.', fig:cd[0].n}, 'Almost done', 'Cool-down', [PH.cool, nextUp(cd[0].n)]);
+      cd.forEach((m, i) => {
+        add('hold', 45, 'Hold', m, 'Stretch ' + (i+1) + ' of ' + cd.length, 'Cool-down', [nm(m.n), {c:m.cue}]);
+        if(i < cd.length-1) add('rest', 6, 'Up next', cd[i+1], 'Stretch ' + (i+2) + ' of ' + cd.length, 'Cool-down', [nextUp(cd[i+1].n)]);
+      });
+    }
   } else {
     const P = posesFor(S, c), target = (LEN_S[c.sLen] || 45) * 60;
     let holds = 0, over = 10;
@@ -1273,6 +1335,13 @@ function build(key, c){
 function outline(key, c){
   const S = SESS[key];
   const pick = m => { const o = (c.equip === 'db' && m.db) ? Object.assign({}, m, m.db) : m; return {n:o.n, share:c.pl !== '1' && !!o.alt}; };
+  if(S.type === 'w' && S.cw){
+    const w = S.cw, s = x => x === 1 ? '' : 's';
+    return [].concat(w.wu ? [{t:'Warm-up', note:WARMUP.length + ' moves, 40 seconds each', m:WARMUP.map(pick)}] : [],
+      w.cs.map((x, i) => ({t: x.f ? 'Finisher' : 'Circuit ' + (i + 1), note: x.r + ' round' + s(x.r) + ', ' + x.on + ' on and ' + x.off + ' off' + (x.r > 1 ? ', ' + x.rb + ' between rounds' : ''),
+        m: x.n.filter(n => MOVES.has(n)).map(n => pick(MOVES.get(n).mv))})),
+      w.cd ? [{t:'Cool-down', note:COOL.length + ' stretches, 45 seconds each', m:COOL.map(pick)}] : []);
+  }
   if(S.type === 'w'){
     const P = S.pace || {}, L = P.len || LEN_W, R = L[c.wLen] || L.std, F = P.fin || [2,30,15];
     const blk = (t, list, n, on, off) => ({t, note:n + ' rounds, ' + on + ' on and ' + off + ' off', m:list.map(pick)});
@@ -1290,7 +1359,46 @@ function outline(key, c){
   return [{t:S.unit ? S.unit + 's' : 'Poses', note:P.length + ' ' + u + 's' + (sided ? ', ' + sided + ' of them on both sides' : '') + (duo ? ', ' + duo + ' with your partner' : ''), m:P.map(p => ({n:p[0], share:c.pl !== '1' && !!(p[4] && p[4].alt)}))}];
 }
 const gearOf = (key, c) => { const g = SESS[key].gear; return typeof g === 'string' ? g : (g ? g[c.equip] || g.bw : ''); };
-if(typeof module !== 'undefined') module.exports = {SESS, ORDER, MENU, LEN_W, LEN_S, DEF, PH, WARMUP, COOL, build, outline, gearOf};
+/* ---------- Custom workouts ----------
+   Made from the moves above, by you or your coach. Each circuit sets its own moves, rounds, work, rest between moves, rest between rounds,
+   the break before it and its set-up time; the warm-up and the cool-down can each be left out. They join SESS under keys like 'u1a2b3c',
+   so Start, the Plan, history and the streak treat them like any other session. A deleted one stays behind as just a name, for history. */
+const MOVES = (() => {   // every workout move once, by its bodyweight name: the routines it's in and their categories
+  const m = new Map();
+  Object.keys(SESS).forEach(k => { const S = SESS[k]; if(S.type !== 'w') return;
+    ['b1', 'b2', 'b3', 'fin'].forEach(b => (S[b] || []).forEach(x => {
+      if(!m.has(x.n)) m.set(x.n, {mv: x, tags: [], ins: []});
+      const e = m.get(x.n); if(!e.tags.includes(S.tag)) e.tags.push(S.tag); if(!e.ins.includes(S.title)) e.ins.push(S.title);
+    })); });
+  return m;
+})();
+const CW_KEY = /^u[a-z0-9]{6}$/, CW_MAX = {cs: 6, n: 12, r: 4};
+function cleanCW(a){
+  const num = (x, lo, hi, d) => { x = Math.round(Number(x)); return Number.isFinite(x) && x >= lo && x <= hi ? x : d; };
+  const txt = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
+  const out = [];
+  (Array.isArray(a) ? a : []).forEach(w => {
+    if(!w || typeof w !== 'object' || !CW_KEY.test(w.id) || typeof w.at !== 'number' || out.some(o => o.id === w.id)) return;
+    const ti = txt(w.ti, 40) || 'My workout', by = txt(w.by, 30);
+    if(w.del){ out.push({id: w.id, at: w.at, ti, by, del: 1}); return; }
+    const cs = (Array.isArray(w.cs) ? w.cs : []).slice(0, CW_MAX.cs).map((c, i) => c && Array.isArray(c.n) ? {n: c.n.filter(x => typeof x === 'string' && MOVES.has(x)).slice(0, CW_MAX.n),
+      r: num(c.r, 1, CW_MAX.r, 3), on: num(c.on, 10, 120, 40), off: num(c.off, 0, 90, 20), rb: num(c.rb, 0, 180, 45), br: num(c.br, 0, 300, i ? 60 : 30), su: num(c.su, 0, 60, 30), f: c.f ? 1 : 0} : null)
+      .filter(c => c && c.n.length);
+    if(!cs.length) return;
+    out.push({id: w.id, at: w.at, ti, by, nt: txt(w.nt, 200), wu: w.wu === 0 ? 0 : 1, cd: w.cd === 0 ? 0 : 1, cs});
+  });
+  return out.slice(0, 60);
+}
+// newest copy of each wins; deleted ones are kept as a name
+function mergeCW(a, b){ const m = new Map(); cleanCW(a).concat(cleanCW(b)).forEach(w => { const o = m.get(w.id); if(!o || w.at > o.at) m.set(w.id, w); }); return Array.from(m.values()).sort((x, y) => y.at - x.at).slice(0, 60); }
+function regCW(list){
+  Object.keys(SESS).forEach(k => { if(CW_KEY.test(k)) delete SESS[k]; });
+  for(let i = MENU.length - 1; i >= 0; i--) if(CW_KEY.test(MENU[i])) MENU.splice(i, 1);
+  list.forEach(w => { SESS[w.id] = {type: 'w', title: w.ti, sub: w.del ? 'Deleted' : w.by ? 'From ' + w.by : 'Your own workout', tag: w.by ? 'From your coach' : 'Yours',
+    gear: 'A mat, and whatever the moves call for', notes: w.nt ? [w.nt] : undefined, cw: w, gone: !!w.del}; });
+  MENU.unshift(...list.filter(w => !w.del && w.by).map(w => w.id), ...list.filter(w => !w.del && !w.by).map(w => w.id));   // the coach's first, then yours
+}
+if(typeof module !== 'undefined') module.exports = {SESS, ORDER, MENU, LEN_W, LEN_S, DEF, PH, WARMUP, COOL, build, outline, gearOf, MOVES, cleanCW, mergeCW, regCW};
 </script>
 <script>/* Animated form figure: a small 2D rig (side view, front view, top-down) with IK limbs, drawn on canvas.
    Poses are in centimetres, y up, ground at 0. Angles are clock-style: 0 up, 90 forward/right, 180 down. */
@@ -3438,10 +3546,12 @@ let soloEl = null;
 const soloBtn = () => soloEl || (soloEl = Object.assign(document.body.appendChild(document.createElement('a')), {id: 'solo-back', href: 'Workout-Remote.html#room=' + encodeURIComponent(ROOM), textContent: '‹ Phone view'}));
 // Coach mode: the Remote page opened with #coach=<room>. It follows that room without joining it as a remote; it keeps nothing and sends no commands.
 const COACH = ROLE === 'remote' && /[#&]coach=[a-z0-9-]{4,}/i.test(location.hash || '');
+// The workout builder on its own, inside the coach board: it keeps nothing and talks to no relay; the board hands workouts in and out.
+const BUILDER = ROLE === 'remote' && !COACH && /[#&]builder=1/.test(location.hash || '');
 const $ = s => document.querySelector(s);
 const LS = {
-  get(k, d){ if(COACH) return d; try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
-  set(k, v){ if(COACH) return; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  get(k, d){ if(COACH || BUILDER) return d; try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ if(COACH || BUILDER) return; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 const setT = (el, t) => { if(el.textContent !== t) el.textContent = t; };
 const str = x => typeof x === 'string' ? x.slice(0, 140) : '';
@@ -3482,6 +3592,8 @@ function cleanCfg(o){
 const cleanLogs = a => (Array.isArray(a) ? a : []).filter(l => l && typeof l.at === 'number' && typeof l.key === 'string' && (own(SESS, l.key) && (l.type === 'w' || l.type === 's') || l.type === 'c' && /^c:[a-z0-9-]{1,30}$/.test(l.key))).slice(0, 60);
 let cfg = Object.assign({}, DEF, cleanCfg(LS.get('pw.cfg', {})));
 if(Number(LS.get('pw.cfgv', 0)) < 2){ cfg.equip = 'db'; LS.set('pw.cfgv', 2); LS.set('pw.cfg', cfg); }  // dumbbells are the default now
+// Custom workouts, yours and your coach's: registered before history and the plan are read, or their entries would be dropped.
+let cws = cleanCW(LS.get('pw.cw', [])); regCW(cws);
 let logs = cleanLogs(LS.get('pw.logs', [])), dataT = Number(LS.get('pw.dataT', 0)) || 0;
 // Form-check scores, newest first: when, who (1 or 2), the move, the score, the session it came from (its start stamp), and whether it was only a general check.
 const cleanForms = a => (Array.isArray(a) ? a : []).filter(f => f && typeof f.at === 'number' && (f.w === 1 || f.w === 2) && typeof f.nm === 'string' && typeof f.sc === 'number')
@@ -3588,6 +3700,22 @@ function todayPlan(){
 }
    // this phone has met its partner in this room at least once
 const minCache = new Map();
+// take in custom workouts (from the big screen, the remote, the coach); true if anything changed
+function setCW(list){
+  const s0 = JSON.stringify(cws), m = mergeCW(cws, list); if(JSON.stringify(m) === s0) return false;
+  cws = m; LS.set('pw.cw', cws); regCW(cws); minCache.clear(); pvSig = '';
+  if(sel && !MENU.includes(sel)) sel = null;
+  if(curView === 'home') renderHome(); try{ Build.paint(); }catch(e){}
+  return true;
+}
+// the remote's own edits the big screen hasn't got yet (made with it off) go across once it's there
+let cwScr = null, cwPushAt = 0;   // the big screen's list, as its last data message had it
+function cwPush(inc){
+  if(inc) cwScr = inc; inc = cwScr; cwPushAt = Date.now();
+  if(!inc || ROLE !== 'remote' || COACH || BUILDER || !screenLinked() || pending) return;
+  const have = new Map(cleanCW(inc).map(w => [w.id, w.at])), mine = cws.filter(w => !(have.get(w.id) >= w.at));
+  if(mine.length) send('cw', {cw: mine});
+}
 const mins = key => { const k = key + cfg.equip + cfg.wLen + cfg.sLen + cfg.pl; if(!minCache.has(k)) minCache.set(k, Math.round(build(key, cfg).total / 60)); return minCache.get(k); };
 const curKey = () => (sel && own(SESS, sel)) ? sel : (todayPlan()[0] || nextKey('w'));   // what's planned for today comes up first
 
@@ -4277,7 +4405,7 @@ function saveData(publish){
 }
 // For the coach board: the last ten sessions by name and category, so the board needs no copy of the session list.
 const histOut = () => logs.slice(0, 10).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null; return {at: l.at, ti: S ? S.title : str(l.ti), tg: S ? S.tag : str(l.tg), min: l.min || 0, full: l.full ? 1 : 0, ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : undefined, pc: typeof l.pc === 'number' ? l.pc : undefined}; });
-const pubData = () => Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), hist: histOut(), stk: stkSave(), music: Music.lib(), pls: Music.pls(), plan, forms: forms.slice(0, 60), fst}, true);
+const pubData = () => Link.pub('data', {t: dataT, cv: 2, cw: cws, cfg, logs: logs.slice(0, 40), hist: histOut(), stk: stkSave(), music: Music.lib(), pls: Music.pls(), plan, forms: forms.slice(0, 60), fst}, true);
 // The big screen sends its saved settings and history every time it connects. One that has none of its own waits first, so whatever the room
 // already holds reaches it before it speaks, and then speaks with the lowest stamp there is, so real data always wins over its blank slate.
 let helloT = 0;
@@ -4294,8 +4422,10 @@ function applyCfg(o){
 }
 let kitHold = 0, kitEcho = null, kitTimer = 0;   // remote: an outfit tap that is still on its way to the Screen
 function onData(m){
+  if(Array.isArray(m.cw)) cwPush(m.cw);
   if(typeof m.t !== 'number' || m.t <= dataT) return;
   dataT = m.t; LS.set('pw.dataT', dataT);
+  if(Array.isArray(m.cw)) setCW(m.cw);
   const c = cleanCfg(m.cfg); if(m.cv !== 2) delete c.equip;
   if(Date.now() < kitHold){ kitEcho = {k1: c.k1, k2: c.k2, l1: c.l1, l2: c.l2}; delete c.k1; delete c.k2; delete c.l1; delete c.l2; }   // an older echo must not undo a fresh tap
   applyCfg(c); logs = cleanLogs(m.logs); Music.setLib(m.music, m.pls); if(m.plan && typeof m.plan === 'object') gotPlan(m.plan); if(Array.isArray(m.forms)) forms = cleanForms(m.forms); if(m.fst) fst = cleanFst(m.fst); if(m.stk){ const s = Streak.clean(m.stk); if(s.day >= stk.day){ stk = s; LS.set('pw.stk', stk); } } saveData(false);
@@ -4779,7 +4909,7 @@ const Coach = (() => {
    then it is deleted from both. Unseen photos are deleted after 7 days. */
 const Meals = (() => {
   const off = {key: () => '', paint(){}};
-  if(ROLE !== 'remote' || COACH || !window.crypto || !crypto.subtle || typeof indexedDB === 'undefined') return off;
+  if(ROLE !== 'remote' || COACH || BUILDER || !window.crypto || !crypto.subtle || typeof indexedDB === 'undefined') return off;
   const B64 = {to: u8 => { let s = ''; for(let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); },
     from: s => Uint8Array.from(atob(s), c => c.charCodeAt(0))};
   const url64 = u8 => B64.to(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -4922,7 +5052,7 @@ $('#coach-share').addEventListener('click', async () => {
    on each open, in case a relay forgot) until the coach taps Accept or Decline. The answer comes back locked with the meal key. */
 const CoachJoin = (() => {
   const el = id => document.getElementById(id);
-  if(ROLE !== 'remote' || COACH || !window.crypto || !crypto.subtle) return {state: () => null, has: () => false};
+  if(ROLE !== 'remote' || COACH || BUILDER || !window.crypto || !crypto.subtle) return {state: () => null, has: () => false};
   const b64u = u8 => { let s = ''; for(let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
   const cat = (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
@@ -4956,16 +5086,19 @@ const CoachJoin = (() => {
   const urls = window.__BROKERS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
   let conns = [];
   const T = () => 'pwc1/' + st.id;
-  const need = () => outbox.length > 0 || !!st && (st.st === 'wait' || st.st === 'on' && !checked);
+  const need = () => outbox.length > 0 || !!st && (st.st === 'wait' || st.st === 'on');   // while with a coach: listen for what they send
+  // what's queued goes out on a live connection (a phone with a coach stays connected), or when one opens
+  const flushOut = c => outbox.slice().forEach(o => { try{ c.publish(o.t, o.p, {qos: 1, retain: true}, err => { if(!err){ outbox = outbox.filter(x => x !== o); saveOut(); later(); } }); }catch(e){} });
   function connect(){
-    if(conns.length || !need() || typeof mqtt === 'undefined' || !mqtt.connect) return;
+    if(conns.length){ conns.forEach(c => { if(c.connected) flushOut(c); }); return; }
+    if(!need() || typeof mqtt === 'undefined' || !mqtt.connect) return;
     conns = urls.map(u => { try{
       const c = mqtt.connect(u, {clientId: 'pwj' + rnd(8), keepalive: 30, reconnectPeriod: 4000, connectTimeout: 9000, clean: true});
       c.on('connect', () => {
-        outbox.slice().forEach(o => { try{ c.publish(o.t, o.p, {qos: 1, retain: true}, err => { if(!err){ outbox = outbox.filter(x => x !== o); saveOut(); later(); } }); }catch(e){} });
+        flushOut(c);
         if(!st) return;
-        if(st.st === 'wait'){ (st.clr || []).forEach(t => { try{ c.publish(t, '', {qos: 1, retain: true}); }catch(e){} }); c.subscribe(T() + '/out/' + st.rid, {qos: 1}); c.publish(T() + '/in/' + st.nid, st.note, {qos: 1, retain: true}); }
-        else if(st.st === 'on' && !checked){ c.subscribe(T() + '/out/' + st.rid, {qos: 1}); setTimeout(() => { checked = true; later(); }, 12000); }
+        if(st.st === 'wait'){ (st.clr || []).forEach(t => { try{ c.publish(t, '', {qos: 1, retain: true}); }catch(e){} }); c.subscribe(T() + '/out/' + st.rid + '/#', {qos: 1}); c.publish(T() + '/in/' + st.nid, st.note, {qos: 1, retain: true}); }
+        else if(st.st === 'on'){ c.subscribe(T() + '/out/' + st.rid + '/#', {qos: 1}); if(!checked) setTimeout(() => { checked = true; later(); }, 12000); }
       });
       c.on('message', (t, p) => onAnswer(t, String(p || '')));
       c.on('error', () => {}); return c; }catch(e){ return null; } }).filter(Boolean);
@@ -4974,10 +5107,16 @@ const CoachJoin = (() => {
   const later = () => { if(conns.length && !need()) drop(); };
   const unretain = t => conns.forEach(c => { if(c.connected){ try{ c.publish(t, '', {qos: 1, retain: true}); }catch(e){} } });
   async function onAnswer(t, p){
-    if(!st || !p || t !== T() + '/out/' + st.rid) return;
+    const mine = () => !!st && (t === T() + '/out/' + st.rid || t.indexOf(T() + '/out/' + st.rid + '/') === 0);
+    if(!p || !mine()) return;
     let a = null; try{ const o = JSON.parse(p), k = await crypto.subtle.importKey('raw', unb64u(st.mk), 'AES-GCM', false, ['decrypt']);
       a = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64u(o.iv)}, k, unb64u(o.ct)))); }catch(e){ return; }
-    if(!a || !st || t !== T() + '/out/' + st.rid) return;
+    if(!a || !mine()) return;
+    if(t !== T() + '/out/' + st.rid){   // something the coach sent: a workout
+      if(st.st === 'on' && a.t === 'cw' && a.w && typeof a.w === 'object'){ const w = Object.assign({}, a.w, {by: st.cn}), had = own(SESS, w.id) && !SESS[w.id].gone;
+        if(setCW([w])){ toast(st.cn + (had ? ' updated ' : ' sent you ') + (SESS[w.id] ? SESS[w.id].title : 'a workout') + '.'); if(screenLinked() && !pending) send('cw', {cw: [w]}); } }
+      unretain(t); return;
+    }
     if(st.st === 'wait' && (a.t === 'ok' || a.t === 'no')){
       unretain(t); const auto = !!st.auto;
       st = Object.assign({}, st, {st: a.t === 'ok' ? 'on' : 'no', note: '', clr: [], auto: 0}); save(); checked = true;
@@ -5064,6 +5203,178 @@ const CoachJoin = (() => {
   }
   setTimeout(wire, 0);
   return {state: () => st, has: () => !!st && st.st !== 'no'};
+})();
+/* ---------- Moves and workouts: the library of every move, and workouts made from them ----------
+   On the remote it opens from Build your own. On the coach board it opens alone (#builder=1) in a panel: the board keeps the coach's
+   workouts and passes them in and out by postMessage, and this page keeps nothing. */
+const Build = (() => {
+  const el = id => document.getElementById(id);
+  const mk = (t, cls, txt) => { const e = document.createElement(t); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; };
+  const off = {paint(){}, open(){}, state: () => null};
+  if(ROLE !== 'remote' || COACH || !el('bd')) return off;
+  let tab = 'moves', q = '', chip = 'All', pickC = -1, ed = null, delAsk = '', lib = [], open = false, raf = 0, me = '';
+  const CHIPS = ['All', 'Full body', 'Upper body', 'Lower body', 'Legs', 'Push', 'Pull', 'High intensity', 'Dumbbells'];
+  const obs = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { e.target.__vis = e.isIntersecting; }), {rootMargin: '120px'}) : null;
+  let figs = [];
+  const all = () => (BUILDER ? lib : cws).filter(w => !w.del);
+  const post = m => { try{ parent.postMessage(Object.assign({pw: 'build'}, m), location.origin); }catch(e){} };
+  const rid = () => { const r = new Uint8Array(6); crypto.getRandomValues(r); return 'u' + Array.from(r, b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); };
+  const minsOf = w => { const c = cleanCW([Object.assign({}, w, {id: 'utmp000', at: 1})])[0]; if(!c) return 0; SESS.__cw = {type: 'w', cw: c}; try{ return Math.round(build('__cw', cfg).total / 60); }finally{ delete SESS.__cw; } };
+  const NEW_C = i => ({n: [], r: 3, on: 40, off: 20, rb: 45, br: i ? 60 : 30, su: 30, f: 0});
+  function frame(t){
+    raf = 0; if(!open) return;
+    figs.forEach(f => { if(f.cv.__vis || !obs) FIGURE.draw(f.cv, f.n, t / 1000, {accent: '#ffc44d'}); });
+    const sh = el('bd-mv'); if(!sh.hidden && sh.dataset.n) FIGURE.draw(el('bd-mv-cv'), sh.dataset.n, t / 1000, {accent: '#ffc44d'});
+    raf = requestAnimationFrame(frame);
+  }
+  function show(t){ tab = t || tab; open = true; el('bd').hidden = false; document.body.classList.add('bd-on'); paint(); if(!raf) raf = requestAnimationFrame(frame); }
+  function close(){ if(BUILDER){ post({t: 'close'}); return; } open = false; el('bd').hidden = true; pickC = -1; document.body.classList.remove('bd-on'); }
+  // ---- the library
+  const dbN = e => e.mv.db && typeof e.mv.db.n === 'string' ? e.mv.db.n : '';   // its dumbbell version, if it has one by another name
+  function shown(){
+    const t = q.trim().toLowerCase();
+    return Array.from(MOVES.keys()).filter(n => { const e = MOVES.get(n);
+      if(t && !(n.toLowerCase().includes(t) || (dbN(e) && dbN(e).toLowerCase().includes(t)) || e.tags.some(g => String(g || '').toLowerCase().includes(t)))) return false;
+      return chip === 'All' || (chip === 'Dumbbells' ? !!dbN(e) : e.tags.includes(chip)); }).sort((a, b) => a.localeCompare(b));
+  }
+  function paintMoves(){
+    const ch = el('bd-chips'); if(!ch.firstChild) CHIPS.forEach(c => { const b = mk('button', '', c); b.type = 'button'; b.addEventListener('click', () => { chip = c; paintMoves(); }); ch.appendChild(b); });
+    ch.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === chip)));
+    const list = shown(), inC = pickC >= 0 && ed && ed.cs[pickC] ? ed.cs[pickC].n : [], sig = list.join('|') + '#' + inC.join('|');
+    setT(el('bd-count'), list.length + (list.length === 1 ? ' move' : ' moves') + (pickC >= 0 ? ' · tap to add' : ' · tap one to see it'));
+    const g = el('bd-grid'); if(g.dataset.sig === sig) return; g.dataset.sig = sig;
+    figs.forEach(f => { if(obs) obs.unobserve(f.cv); }); figs = []; g.replaceChildren();
+    list.forEach(n => { const e = MOVES.get(n), b = mk('button', 'bd-card'); b.type = 'button'; b.dataset.in = inC.includes(n) ? '1' : '0';
+      const cv = mk('canvas'); b.append(cv, mk('b', '', n), mk('small', '', dbN(e) ? 'Dumbbells: ' + dbN(e) : e.tags.filter(Boolean).join(' · ')));
+      if(FIGURE.has(n)){ figs.push({cv, n}); if(obs) obs.observe(cv); }
+      b.addEventListener('click', () => { if(pickC >= 0) addMove(n); else sheet(n); }); g.appendChild(b); });
+  }
+  function sheet(n){
+    const e = MOVES.get(n), sh = el('bd-mv'), m = e.mv; sh.dataset.n = FIGURE.has(n) ? n : ''; el('bd-mv-cv').hidden = !FIGURE.has(n);
+    setT(el('bd-mv-h'), n); setT(el('bd-mv-cue'), m.cue || '');
+    setT(el('bd-mv-more'), [m.easy ? 'Easier: ' + m.easy : '', m.hard ? 'Harder: ' + m.hard : '', dbN(e) ? 'With dumbbells: ' + dbN(e) : '', 'In ' + e.ins.join(', ')].filter(Boolean).join(' · '));
+    const acts = el('bd-mv-acts'); acts.replaceChildren();
+    if(ed) ed.cs.forEach((c, i) => { const b = mk('button', 'pri', 'Add to ' + cName(i)); b.type = 'button'; b.addEventListener('click', () => { pickC = i; addMove(n); sh.hidden = true; }); acts.appendChild(b); });
+    sh.hidden = false;
+  }
+  const cName = i => ed && ed.cs[i] && ed.cs[i].f ? 'Finisher' : 'Circuit ' + (i + 1);
+  function addMove(n){
+    const c = ed && ed.cs[pickC]; if(!c) return;
+    if(c.n.length >= CW_MAX.n){ toast(cName(pickC) + ' is full: ' + CW_MAX.n + ' moves at most.'); return; }
+    c.n.push(n); buzz(); toast(n + ' → ' + cName(pickC)); paintMoves(); paintPick();
+  }
+  function paintPick(){ const on = pickC >= 0 && !!ed && tab === 'moves'; el('bd-pick').hidden = !on; if(on) setT(el('bd-pick-t'), 'Adding to ' + cName(pickC) + ' · ' + ed.cs[pickC].n.length + ' moves'); }
+  // ---- the list
+  function paintList(){
+    const box = el('bd-list'); box.replaceChildren(); el('bd-list').hidden = !!ed; el('bd-ed').hidden = !ed; if(ed) return;
+    const nb = mk('button', 'pri', '+ New workout'); nb.type = 'button'; nb.addEventListener('click', () => edit(null)); box.appendChild(nb);
+    const coachW = BUILDER ? [] : all().filter(w => w.by), mine = BUILDER ? all() : all().filter(w => !w.by);
+    const group = (h, ws) => { if(!ws.length) return; box.appendChild(mk('h4', 'bd-list-h', h)); ws.forEach(w => box.appendChild(row(w))); };
+    group('From your coach', coachW); group(BUILDER ? 'Your workouts for clients' : 'Yours', mine);
+    if(!all().length) box.appendChild(mk('p', 'note', BUILDER ? 'No workouts yet. Tap New workout, add circuits, then pick moves for each.' : 'Nothing here yet. Tap New workout, or Copy one of the built-in sessions to start from it.'));
+    if(!BUILDER){ box.appendChild(mk('h4', 'bd-list-h', 'Start from a built-in session'));
+      const r = mk('div', 'bd-chips'); MENU.filter(k => !CW_KEY.test(k) && SESS[k] && SESS[k].type === 'w').forEach(k => { const b = mk('button', '', 'Copy ' + SESS[k].title); b.type = 'button'; b.addEventListener('click', () => edit(null, k)); r.appendChild(b); }); box.appendChild(r); }
+  }
+  function row(w){
+    const r = mk('div', 'bd-row'), circ = w.cs.length, mv = w.cs.reduce((a, c) => a + c.n.length, 0);
+    r.append(mk('b', '', w.ti), mk('small', '', circ + (circ === 1 ? ' circuit' : ' circuits') + ' · ' + mv + ' moves · about ' + minsOf(w) + ' min' + (w.nt ? ' · ' + w.nt : '')));
+    const p = mk('div', 'pair'), btn = (t, f, cls) => { const b = mk('button', cls || '', t); b.type = 'button'; b.addEventListener('click', f); p.appendChild(b); return b; };
+    if(!BUILDER) btn('Start', () => start(w.id), 'pri');
+    if(BUILDER) btn('Send to…', () => post({t: 'send', id: w.id}), 'pri');
+    if(BUILDER || !w.by) btn('Edit', () => edit(w)); else btn('See', () => edit(w));
+    btn('Copy', () => edit(Object.assign({}, w, {id: '', by: '', ti: (w.ti + ' (copy)').slice(0, 40)})));
+    const d = btn(delAsk === w.id ? 'Tap again' : 'Delete', () => { if(delAsk !== w.id){ delAsk = w.id; paint(); setTimeout(() => { if(delAsk === w.id){ delAsk = ''; paint(); } }, 4000); return; } delAsk = ''; del(w); });
+    r.appendChild(p); return r;
+  }
+  function start(id){
+    close(); sel = id; renderHome(); setTimeout(() => E['pv-go'].click(), 50);
+  }
+  function del(w){
+    const t = {id: w.id, at: Date.now(), ti: w.ti, by: w.by, del: 1};
+    if(BUILDER){ post({t: 'del', id: w.id}); lib = lib.filter(x => x.id !== w.id); paint(); return; }
+    setCW([t]); if(screenLinked() && !pending) send('cw', {cw: [t]}); toast('Deleted. Past sessions keep its name.'); paint();
+  }
+  // ---- the editor
+  function edit(w, fromKey){
+    if(fromKey){ const S = SESS[fromKey], P = S.pace || {}, L = P.len || LEN_W, R = L.std, F = P.fin || [2, 30, 15];
+      const c = (list, r, on, off, br, rb) => ({n: list.map(m => m.n).filter(n => MOVES.has(n)), r: Math.min(CW_MAX.r, r), on, off, rb, br, su: 30, f: 0});
+      w = {id: '', ti: (S.title + ' (mine)').slice(0, 40), by: '', nt: '', wu: 1, cd: 1, cs: [c(S.b1, R[0], P.on || 40, P.off || 20, 30, P.rb || 45), c(S.b2, R[1], P.on || 40, P.off || 20, 60, P.rb || 45)]
+        .concat(S.b3 ? [c(S.b3, R[2], P.on || 40, P.off || 20, 60, P.rb || 45)] : [], [Object.assign(c(S.fin, F[0], F[1], F[2], 60, 20), {f: 1})])}; }
+    ed = w ? JSON.parse(JSON.stringify(w)) : {id: '', ti: '', by: '', nt: '', wu: 1, cd: 1, cs: [NEW_C(0)]};
+    ed.ro = !BUILDER && !!w && !!w.by && !fromKey && !!w.id;
+    tab = 'build'; pickC = -1; paint(); try{ el('bd').scrollTo(0, 0); }catch(e){}
+  }
+  function paintEd(){
+    const box = el('bd-ed'); box.replaceChildren(); if(!ed) return; const ro = ed.ro;
+    const ti = mk('input'); ti.maxLength = 40; ti.placeholder = 'Workout name'; ti.value = ed.ti; ti.disabled = ro; ti.addEventListener('input', () => { ed.ti = ti.value; });
+    box.append(mk('p', 'tot', 'About ' + minsOf(ed) + ' min'), ti);
+    if(ed.nt || !ro){ const nt = mk('input'); nt.maxLength = 200; nt.placeholder = BUILDER ? 'A note for your client (optional)' : 'A note (optional)'; nt.value = ed.nt || ''; nt.disabled = ro; nt.addEventListener('input', () => { ed.nt = nt.value; }); box.appendChild(nt); }
+    const tg = (lab, k) => { const l = mk('label', 'tg'), c = mk('input'); c.type = 'checkbox'; c.checked = !!ed[k]; c.disabled = ro; c.addEventListener('change', () => { ed[k] = c.checked ? 1 : 0; paint(); }); l.append(c, lab); return l; };
+    box.append(tg('Warm-up (6 moves, about 5 minutes)', 'wu'));
+    ed.cs.forEach((c, i) => box.appendChild(circ(c, i, ro)));
+    if(!ro && ed.cs.length < CW_MAX.cs){ const b = mk('button', '', '+ Add a circuit'); b.type = 'button'; b.addEventListener('click', () => { ed.cs.push(NEW_C(ed.cs.length)); paint(); }); box.appendChild(b); }
+    box.append(tg('Cool-down (5 stretches, about 4 minutes)', 'cd'));
+    const p = mk('div', 'pair'), btn = (t, f, cls) => { const b = mk('button', cls || '', t); b.type = 'button'; b.addEventListener('click', f); p.appendChild(b); };
+    if(ro){ btn('Copy to change it', () => { ed = Object.assign(ed, {id: '', by: '', ro: false, ti: (ed.ti + ' (copy)').slice(0, 40)}); paint(); }, 'pri'); btn('Start', () => start(ed.id)); }
+    else { btn('Save', () => save(false), 'pri'); if(!BUILDER) btn('Save and start', () => save(true)); }
+    btn(ro ? 'Back' : 'Cancel', () => { ed = null; pickC = -1; paint(); });
+    box.appendChild(p);
+  }
+  function circ(c, i, ro){
+    const d = mk('div', 'bd-c'), h = mk('h4', '', cName(i));
+    if(!ro){ const x = mk('button', '', 'Remove'); x.type = 'button'; x.addEventListener('click', () => { if(ed.cs.length === 1) return; ed.cs.splice(i, 1); paint(); }); x.disabled = ed.cs.length === 1; h.appendChild(x); }
+    d.appendChild(h);
+    if(i === ed.cs.length - 1 && i > 0){ const l = mk('label', 'tg'), cb = mk('input'); cb.type = 'checkbox'; cb.checked = !!c.f; cb.disabled = ro; cb.addEventListener('change', () => { c.f = cb.checked ? 1 : 0; paint(); }); l.append(cb, 'Call it the Finisher'); d.appendChild(l); }
+    const nums = mk('div', 'bd-nums');
+    [['r', 'Rounds', 1, CW_MAX.r], ['on', 'Work, seconds', 10, 120], ['off', 'Rest between moves', 0, 90], ['rb', 'Rest between rounds', 0, 180], ['br', i ? 'Break before it' : 'Break before it (after warm-up)', 0, 300], ['su', 'Set-up time', 0, 60]].forEach(([k, lab, lo, hi]) => {
+      const l = mk('label', '', lab), n = mk('input'); n.type = 'number'; n.inputMode = 'numeric'; n.min = lo; n.max = hi; n.value = c[k]; n.disabled = ro;
+      n.addEventListener('change', () => { const v = Math.round(Number(n.value)); c[k] = Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : c[k]; n.value = c[k]; setT(el('bd-ed').querySelector('.tot'), 'About ' + minsOf(ed) + ' min'); });
+      l.appendChild(n); nums.appendChild(l); });
+    d.appendChild(nums);
+    const ul = mk('ol', 'bd-ml');
+    c.n.forEach((n, j) => { const li = mk('li'); li.appendChild(mk('span', '', n));
+      if(!ro) [['↑', () => { if(j){ c.n.splice(j - 1, 0, c.n.splice(j, 1)[0]); paint(); } }], ['↓', () => { if(j < c.n.length - 1){ c.n.splice(j + 1, 0, c.n.splice(j, 1)[0]); paint(); } }], ['✕', () => { c.n.splice(j, 1); paint(); }]]
+        .forEach(([t, f]) => { const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-label', t === '✕' ? 'Remove ' + n : 'Move ' + n + (t === '↑' ? ' up' : ' down')); b.addEventListener('click', f); li.appendChild(b); });
+      else { const b = mk('button', '', 'See'); b.type = 'button'; b.addEventListener('click', () => sheet(n)); li.appendChild(b); }
+      ul.appendChild(li); });
+    d.appendChild(ul);
+    if(!ro){ const b = mk('button', 'pri', c.n.length ? '+ Add moves' : '+ Pick moves'); b.type = 'button'; b.addEventListener('click', () => { pickC = i; tab = 'moves'; paint(); try{ el('bd').scrollTo(0, 0); }catch(e){} }); d.appendChild(b); }
+    return d;
+  }
+  function save(go){
+    const ti = String(ed.ti || '').trim(); if(!ti){ toast('Give it a name first.'); const i = el('bd-ed').querySelector('input'); if(i) i.focus(); return; }
+    if(!ed.cs.some(c => c.n.length)){ toast('Add at least one move: tap Pick moves on a circuit.'); return; }
+    const w = cleanCW([Object.assign({}, ed, {id: ed.id || rid(), at: Date.now(), ti, by: BUILDER ? me : ''})])[0];
+    if(!w){ toast('That workout didn’t save.'); return; }
+    if(BUILDER){ post({t: 'save', w}); lib = mergeCW(lib, [w]); ed = null; paint(); return; }
+    setCW([w]); if(screenLinked() && !pending && !go) send('cw', {cw: [w]});
+    toast('Saved. It’s with your sessions now.'); ed = null; paint(); if(go) start(w.id);
+  }
+  function paint(){
+    if(!open) return;
+    el('bd-t-moves').setAttribute('aria-selected', String(tab === 'moves')); el('bd-t-build').setAttribute('aria-selected', String(tab === 'build'));
+    el('bd-moves').hidden = tab !== 'moves'; el('bd-build').hidden = tab !== 'build';
+    if(tab === 'moves') paintMoves(); else { paintList(); paintEd(); }
+    paintPick();
+  }
+  function wire(){
+    el('bd-x').addEventListener('click', close);
+    el('bd-t-moves').addEventListener('click', () => { tab = 'moves'; paint(); });
+    el('bd-t-build').addEventListener('click', () => { tab = 'build'; pickC = -1; paint(); });
+    el('bd-q').addEventListener('input', e => { q = e.target.value; paintMoves(); });
+    el('bd-pick-done').addEventListener('click', () => { pickC = -1; tab = 'build'; paint(); });
+    el('bd-mv-x').addEventListener('click', () => { el('bd-mv').hidden = true; });
+    el('bd-mv').addEventListener('click', e => { if(e.target === el('bd-mv')) el('bd-mv').hidden = true; });
+    const om = el('bd-open-m'), ob = el('bd-open-b'); if(om) om.addEventListener('click', () => show('moves')); if(ob) ob.addEventListener('click', () => show('build'));
+    if(BUILDER){
+      document.body.classList.add('bld-only'); setT(el('bd-t-build'), 'Workouts'); show('build');
+      addEventListener('message', e => { const m = e.data; if(e.origin !== location.origin || e.source !== parent || !m || m.pw !== 'board') return;
+        if(m.t === 'lib'){ lib = cleanCW(m.list); me = String(m.me || '').slice(0, 30); paint(); } });
+      post({t: 'ready'});
+    }
+  }
+  setTimeout(wire, 0);
+  return {paint, open: show, state: () => ({open, tab, pickC, ed: ed && JSON.parse(JSON.stringify(ed)), lib: lib.length})};
 })();
 const screenLinked = () => scr.live && !!scr.st && Date.now() < scr.exp;
 // The pad stays up through a short gap in the link, so a missed heartbeat or a phone waking up doesn't bounce to the session list and back.
@@ -5293,7 +5604,7 @@ function renderHome(){
   const key = curKey(), S = SESS[key], nw = nextKey('w'), ns = nextKey('s'), tp = todayPlan();
   setT(E['hm-role'], ROLE === 'remote' ? 'Remote' : 'Big screen');
   const host = E['hm-tiles'];
-  if(!host.firstChild) MENU.forEach(k => {
+  if(host.dataset.sig !== MENU.join()){ host.dataset.sig = MENU.join(); host.replaceChildren(); } if(!host.firstChild) MENU.forEach(k => {
     const b = document.createElement('button'); b.className = 'tile'; b.id = 'tile-' + k; b.dataset.phase = SESS[k].type === 's' ? 'hold' : 'work';
     b.append(document.createElement('i'), document.createElement('b'), document.createElement('span'));
     b.addEventListener('click', () => pickSession(k)); host.appendChild(b);
@@ -5543,6 +5854,7 @@ function remoteTick(){
   if(remoteTick.at && now - remoteTick.at > 2000) padGrace();   // this phone was asleep: give the link a moment to come back
   remoteTick.at = now;
   if(planDirty && now - planSentAt > 4000) planSend();
+  if(now - cwPushAt > 6000) cwPush();
   if(pending){
     if(scr.st && scr.st.ack === pending.c.id) pending = null;
     else if(Date.now() - pending.at > 900){ if(pending.tries >= 3){ pending = null; toast('The big screen didn’t answer. Check that it’s open and online.'); } else flush(); }
@@ -5925,7 +6237,8 @@ function handleCmd(c){
   if(c.t === 'plan'){ remoteAt = Date.now(); takePlan(c); return; }   // sent in the background: it leaves the ack of the remote's last tap alone
   ack = c.id; remoteAt = Date.now();
   switch(c.t){
-    case 'start': if(typeof c.key === 'string' && own(SESS, c.key)){ if(applyCfg(c.cfg)) saveData(true); startRun(c.key); } break;
+    case 'cw': if(Array.isArray(c.cw) && setCW(c.cw)) saveData(true); break;
+    case 'start': if(Array.isArray(c.cw) && setCW(c.cw)) saveData(true); if(typeof c.key === 'string' && own(SESS, c.key) && !SESS[c.key].gone){ if(applyCfg(c.cfg)) saveData(true); startRun(c.key); } break;
     case 'pause': setPaused(!!c.p); break;
     case 'next': if(run && c.from === run.idx && !(c.v && Hear.dup('skip'))) gotoStep(run.idx + 1); break;   // v: said, not tapped
     case 'back': if(run && c.from === run.idx && !(c.v && Hear.dup('back'))) back(); break;
@@ -6515,7 +6828,7 @@ const Hear = (() => {
 $('#arm-go').addEventListener('click', arm);
 E['pv-go'].addEventListener('click', () => {
   const key = curKey();
-  if(ROLE === 'remote'){ if(screenLinked()) send('start', {key, cfg: Object.assign({}, cfg)}); else if(COACH){ toast('Their big screen isn’t on.'); return; } else { playHere(key); return; } }
+  if(ROLE === 'remote'){ if(screenLinked()) send('start', {key, cfg: Object.assign({}, cfg), cw: SESS[key] && SESS[key].cw ? [SESS[key].cw] : undefined}); else if(COACH){ toast('Their big screen isn’t on.'); return; } else { playHere(key); return; } }
   else { if(!armed) arm(); startRun(key); }
   sel = null;
 });
@@ -6597,7 +6910,7 @@ E['pd-end'].addEventListener('click', () => {
 });
 
 let hiFirst = true;
-Link.start(ROLE === 'screen' ? {
+if(!BUILDER) Link.start(ROLE === 'screen' ? {
   up: () => { pushState(); announce(); paintLink(); if(curView === 'home') paintNote(); },
   down: () => { paintLink(); },
   cmd: m => handleCmd(m),
