@@ -236,7 +236,7 @@ export function chaseCam(T){
   function update(dt, o){
     // o: {x, y, z (boat), tx, tz (forward), fp, back, high, ahead, fov, take: {pos, look, fov, k} }
     const back = o.back ?? 9.5, high = o.high ?? 3.4, ah = o.ahead ?? 6;
-    if(o.fp && o.eye){ want.copy(o.eye); wantL.set(o.eye.x + o.tx * 14, o.y + 0.05 + (o.lookY || 0), o.eye.z + o.tz * 14); }   // the rider's own eyes, sliding with the seat
+    if(o.fp && o.eye){ want.copy(o.eye); wantL.set(o.eye.x + o.tx * 6, o.y - 0.3 + (o.lookY || 0), o.eye.z + o.tz * 6); }   // the rider's own eyes, sliding with the seat, looking down past the hands and chain as in the duo ride
     else if(o.fp){ want.set(o.x + o.tx * 0.1, o.y + 1.42, o.z + o.tz * 0.1); wantL.set(o.x + o.tx * 14, o.y + 0.05 + (o.lookY || 0), o.z + o.tz * 14); }
     else if(o.base){ want.copy(o.base.pos); wantL.copy(o.base.look); }   // the cinematic director's shot
     else { want.set(o.x - o.tx * back, o.y + high, o.z - o.tz * back); wantL.set(o.x + o.tx * ah, o.y + 0.6 + (o.lookY || 0), o.z + o.tz * ah); }

@@ -670,7 +670,7 @@ export default function prismRun(kit){
     dt *= TS; clock += dt; const t = clock, B = S.bike, paused = !!(S.ride && S.ride.pAt), pdt = paused ? 0 : dt;
     if(queue.length && (warm -= dt) < 0){ warm = 0.3; const [k, mk] = queue.shift(); try{ stock[k].push(mk()); }catch(e){ log('Build failed (' + k + '): ' + e.message); } }
     // the rider: legs from the real cadence; a pulse of light runs ahead at each turn of the pedals
-    const bs = kit.bikeStep(paused ? 0 : dt); kit.dressTick(t);
+    const bs = kit.bikeStep(paused ? 0 : dt, S.view && S.view.bike === 'fp' ? 1 : undefined); kit.dressTick(t);
     if(bs.rev && B.v > 0.5){ pulseN++; roadU.uPulseS.value = laps.st.s; roadU.uPulseT.value = t; curtainU.uPulse.value = vers.aurora === 1 ? 1 : 0.35; }
     // speed: your effort, except in the countdown; the warp carries you
     const sNow = laps.st.s; let v = B.who ? B.v : 0;

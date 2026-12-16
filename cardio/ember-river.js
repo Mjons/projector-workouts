@@ -725,6 +725,7 @@ export default function emberRiver(kit){
   function leave(){
     inside = false; kit.scene.add(boat); kit.floats.forEach((f, i) => { f.material = floatMats[i]; }); boat.remove(glowLine); boat.rotation.set(0, 0, 0);
     if(tagHid && kit.tags){ kit.tags[1].visible = true; tagHid = false; }
+    (kit.rOwn || []).forEach(m => { m.visible = !m.userData.off; });
     threat.hidden = true; gaugeEl.classList.remove('on'); gaugeL.classList.remove('on'); flashEl.style.opacity = 0; S.circ = null;
   }
 
@@ -743,7 +744,7 @@ export default function emberRiver(kit){
     // build a creature now and then until all are made
     if(queue.length && (warm -= dt) < 0){ warm = 0.25; const [k, mk] = queue.shift(); try{ stock[k].push(mk()); }catch(e){ log('Creature build failed (' + k + '): ' + e.message); } }
     // the rower: pose from the real stroke; sparks and a glow on the lava at each catch
-    const rs = kit.rowStep(paused ? 0 : dt), sNow = laps.st.s, inLift = sNow >= VENT - 0.5;
+    const fpNow = !!(S.view && S.view.row === 'fp'), rs = kit.rowStep(paused ? 0 : dt, fpNow ? 1 : undefined), sNow = laps.st.s, inLift = sNow >= VENT - 0.5;
     kit.dressTick(t);
     if(rs.caught && W.v > 0.5 && !paused){ catches++; pulseT = t; waterU.uPulseS.value = sNow; waterU.uPulseT.value = t;
       const lava = LAVA(sNow) > 0.5 && !inLift;
@@ -801,7 +802,8 @@ export default function emberRiver(kit){
     worms.step(0);
     rings.forEach(o => { o.age += dt; const k = o.age / o.life; o.m.visible = k < 1; if(k < 1){ o.m.scale.setScalar(o.r * (0.2 + 0.8 * k)); o.m.material.opacity = 0.6 * (1 - k); } });
     // the camera: chase or first person, with a few moments of its own
-    const fp = S.view && S.view.row === 'fp';
+    const fp = fpNow;
+    (kit.rOwn || []).forEach(m => { m.visible = !fp && !m.userData.off; });   // your own head and back stay out of your first-person view; the hands stay
     let take = null;
     const kLift = inLift ? smooth(VENT - 2, VENT + 10, s) : s < 14 && liftFade > 0 ? 1 - smooth(4, 14, s) : 0;
     // the lift: first from the basin floor beside the vent, watching the column throw the boat up; then from high behind, as the lake opens below
@@ -828,7 +830,7 @@ export default function emberRiver(kit){
       base = cineDir.step({clock: t, dt, s, v, at: track.side, ahead: track.ahead, scale: 1.3, sprint: SECTORS[laps.secOf(s)].effort === 'Sprint', narrow: inTube || under || track.at(s, halfQ).half < 7,
         spots, orbit: t - lapAt < 5 && s < 300, chaser: t - chaserT < 0.4 ? chaserAt : null}); cut = base.cut; }
     const be = kit.boatEye, eye = fp && be ? (boat.updateMatrixWorld(), boat.localToWorld(P5v.set(0, be.y, lerp(0.05, be.z, 0.7) + 0.06))) : null;   // the rower's eyes, as in the duo ride
-    cc.update(dt, {x: boat.position.x, y: boat.position.y, z: boat.position.z, tx: F.tx, tz: F.tz, fp, eye, back: under ? 7 : inTube ? 7.5 : chaseBack, high: under ? 1.9 : inTube ? 2.6 : 3.4, lookY: under ? 2.2 : 0, fov: inLift ? 60 : 55 + clamp(v - 6, 0, 8), take, base, snap: cut, minY: boat.position.y + 0.8});
+    cc.update(dt, {x: boat.position.x, y: boat.position.y, z: boat.position.z, tx: F.tx, tz: F.tz, fp, eye, back: under ? 7 : inTube ? 7.5 : chaseBack, high: under ? 1.9 : inTube ? 2.6 : 3.4, lookY: under ? 2.2 : 0, fov: fp ? 74 + clamp((v - 5) / 13, 0, 1) * 14 : inLift ? 60 : 55 + clamp(v - 6, 0, 8), take, base, snap: cut, minY: boat.position.y + 0.8});
     // keep the chase camera out of the tunnel's roof and the ground
     if(!fp && !take){ const gy = groundAt(cam.position.x, cam.position.z) + 1.2; if(cam.position.y < gy && !inTube) cam.position.y = gy; }
     sky.position.copy(cam.position);

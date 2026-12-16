@@ -2840,11 +2840,12 @@ function world(T){
   let leadSide = 0, ang = 0, phase = 0.9, lastCatch = 0, last = performance.now(), slow = 0, quality = 2, tAll = 0;
 
   /* ---------- circuits: a course file builds its own world from the pieces here, and draws while its tab is open ---------- */
-  const rowStep = dt => { const W = S.row, prev = phase; if(W.who === 'you' && W.catchAt && W.catchAt !== lastCatch){ lastCatch = W.catchAt; phase = 0; } else if(W.spm > 0) phase = (phase + W.spm / 60 * dt) % 1;
-    poseBoat(phase); fanW = lerp(fanW, W.who ? (4 + W.v * 1.7) * (phase < 0.38 ? 1.3 : 0.9) : 0, Math.min(1, dt * 3)); fan.rotation.x -= fanW * dt; sternWheel.rotation.x -= W.v / 0.3 * dt; pmDraw();
+  // k: body size, as in the duo ride (BIG from outside, 1 in your own first-person view)
+  const rowStep = (dt, k = BIG) => { const W = S.row, prev = phase; if(W.who === 'you' && W.catchAt && W.catchAt !== lastCatch){ lastCatch = W.catchAt; phase = 0; } else if(W.spm > 0) phase = (phase + W.spm / 60 * dt) % 1;
+    poseBoat(phase, k); fanW = lerp(fanW, W.who ? (4 + W.v * 1.7) * (phase < 0.38 ? 1.3 : 0.9) : 0, Math.min(1, dt * 3)); fan.rotation.x -= fanW * dt; sternWheel.rotation.x -= W.v / 0.3 * dt; pmDraw();
     return {phase, caught: phase < prev, surge: phase < 0.38 ? Math.sin(phase / 0.38 * Math.PI) * 0.22 : 0}; };
   // the bike: legs from the cadence; rev says a turn of the pedals just finished
-  const bikeStep = dt => { const B = S.bike, prev = ang; ang += B.rpm / 60 * Math.PI * 2 * dt; poseBike(ang, Math.min(1, B.rpm / 90)); return {ang, rev: Math.floor(ang / (Math.PI * 2)) !== Math.floor(prev / (Math.PI * 2))}; };
+  const bikeStep = (dt, k = BIG) => { const B = S.bike, prev = ang; ang += B.rpm / 60 * Math.PI * 2 * dt; poseBike(ang, Math.min(1, B.rpm / 90), k); return {ang, rev: Math.floor(ang / (Math.PI * 2)) !== Math.floor(prev / (Math.PI * 2))}; };
   const kit = {T, R, S, CARDIO, scene, boat, floats: rFloats, sternWheel, boatEye, tags: [RB.tag, RW.tag], poseBoat, rowStep, bike, poseBike, bikeStep, bOwn, RW, rOwn, dressTick, CHAT, sfx, banner, A, quad, sculpt, ball, tube, barrel, spike, dot, coat, shade, tint, eyePair, hide, fur, membrane, glowM, knee, dotTex, mesh, M, part, SPH, CYL, BOX, GS,
     flash(v){ flashT = Math.max(flashT, v); }, get quality(){ return quality; }, get clock(){ return clock; }};
   const CIRC = (() => {
