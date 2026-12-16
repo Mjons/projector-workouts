@@ -1987,17 +1987,18 @@ function world(T){
     function mark(view, cam, vx, vy, vw, vh, H){
       for(const l of ['bike', 'row']){
         const s = st[l]; if(s.anchor || !S[l].who) continue; if(view.kind === 'fp' && view.lane === l) continue;
+        if(view.kind === 'chase' && view.lanes.length === 1 && view.lanes[0] !== l && !(S.view && S.view[l] === 'fp' && S[l].who !== 'ai')) continue;   // split screen: each rider talks in their own half
         const rig = l === 'bike' ? RB : RW; if(!rig.g.visible) continue;
         rig.hd.getWorldPosition(pv); pv.y += 0.85; pv.project(cam);
         if(pv.z > 1 || pv.x < -1.1 || pv.x > 1.1 || pv.y < -1.1 || pv.y > 1.2) continue;
-        s.anchor = [vx + (pv.x + 1) / 2 * vw, H - (vy + (pv.y + 1) / 2 * vh)];
+        s.anchor = [vx + (pv.x + 1) / 2 * vw, H - (vy + (pv.y + 1) / 2 * vh), vx, vx + vw];
       }
     }
     function place(){
       for(const l of ['bike', 'row']){
         const s = st[l], b = el[l]; if(!b) continue;
         const show = !!s.anchor && clock < s.until && live() && !!S[l].who;
-        if(show){ const [x, y] = s.anchor, w = innerWidth; b.style.left = Math.max(70, Math.min(w - 70, x)) + 'px'; b.style.top = Math.max(60, y) + 'px'; }
+        if(show){ const [x, y, x0, x1] = s.anchor, pad = Math.min((b.offsetWidth || 220) / 2 + 6, (x1 - x0) / 2); b.style.left = Math.max(x0 + pad, Math.min(x1 - pad, x)) + 'px'; b.style.top = Math.max(60, y) + 'px'; }
         if(show !== (b.dataset.vis === '1')){ b.dataset.vis = show ? '1' : '0'; if(!show) b.classList.remove('on'); else b.classList.add('on'); }
         s.anchor = null;
       }
@@ -2579,13 +2580,16 @@ function world(T){
   const sm01 = x => x * x * (3 - 2 * x);
   /* ---------- views: chase camera, first person, split screen ---------- */
   const cams = [new T.PerspectiveCamera(55, 1, 0.1, 1400), new T.PerspectiveCamera(55, 1, 0.1, 1400)], fovs = [55, 55];
+  /* One picture of both riders while they're close; a half each once one pulls ahead (with a little give, so it doesn't flicker
+     around the line) or as soon as either rides in first person. The AI rival gets a half like anyone else. */
+  let splitOn = false;
   function views(){
-    const act = active().filter(l => S[l].who !== 'ai'), fp = l => S.view && S.view[l] === 'fp';   // the AI rival never gets a view of its own
-    if(!act.length) return [{kind: 'chase', lanes: []}];
-    const fps = act.filter(fp);
-    if(!fps.length) return [{kind: 'chase', lanes: act}];
-    if(act.length === 1) return [{kind: 'fp', lane: act[0]}];
-    return act.map(l => fp(l) ? {kind: 'fp', lane: l} : {kind: 'chase', lanes: [l]});
+    const riders = ['bike', 'row'].filter(l => S[l].who), fp = l => S[l].who !== 'ai' && S.view && S.view[l] === 'fp';
+    if(!riders.length) return [{kind: 'chase', lanes: []}];
+    if(riders.length === 1) return [fp(riders[0]) ? {kind: 'fp', lane: riders[0]} : {kind: 'chase', lanes: riders}];
+    const g = Math.abs(lanes.bike.p - lanes.row.p); splitOn = splitOn ? g > 8 : g > 15;
+    if(!splitOn && !riders.some(fp)) return [{kind: 'chase', lanes: riders}];
+    return riders.map(l => fp(l) ? {kind: 'fp', lane: l} : {kind: 'chase', lanes: [l]});
   }
   const gapEl = $('gap'), api = {EV, A, lanes, actors, running, freeEvent, rent, actor, spy: null, get quality(){ return quality; }, banner, say: (l, t) => CHAT.say(l, t)};
   let leadSide = 0, ang = 0, phase = 0.9, lastCatch = 0, last = performance.now(), slow = 0, quality = 2, tAll = 0;
@@ -2603,6 +2607,7 @@ function world(T){
 
     // where each lane is along the route
     for(const l of ['bike', 'row']) if(S[l].who) lanes[l].p += S[l].v * dt;
+    if(S.ride && B.who && W.who){ const err = (lanes.bike.p - lanes.row.p) - (B.d - W.d); lanes.bike.p -= err * Math.min(1, dt * 3) / 2; lanes.row.p += err * Math.min(1, dt * 3) / 2; }   // in a race the picture follows the race's own distances, so the gap you see is the gap that counts
     if(!B.who) lanes.bike.p = W.who ? lanes.row.p : lanes.bike.p; if(!W.who) lanes.row.p = B.who ? lanes.bike.p : lanes.row.p;
     if(S.ride && S.ride.t0 !== lastT0){ if(lastT0 === null && performance.now() - S.ride.t0 < 3000) intro0 = clock; lastT0 = S.ride.t0; const m = Math.max(lanes.bike.p, lanes.row.p); lanes.bike.p = lanes.row.p = m; lastSeg = -1; }
     if(!S.ride) lastT0 = null;
@@ -2668,8 +2673,8 @@ function world(T){
       const cam = cams[i]; cam.aspect = vw / vh;
       const own = v.kind === 'fp' ? v.lane : v.lanes.length === 1 ? v.lanes[0] : null;
       const P = own ? lanes[own].p : (v.lanes.length ? v.lanes.reduce((s, l) => s + lanes[l].p, 0) / v.lanes.length : lanes.bike.p);
-      const relOf = l => { const r = lanes[l].p - P; return own ? (l === own ? r : clamp(r, -0.6, 9)) : clamp(r, -2.5, 2.5); };   // the other rider stays in the picture: a little behind or up ahead
-      bike.visible = !!B.who; boat.visible = !!W.who;
+      const relOf = l => lanes[l].p - P;   // where each rider really is: the gap on screen is the real gap
+      bike.visible = !!B.who && Math.abs(relOf('bike')) < 600; boat.visible = !!W.who && Math.abs(relOf('row')) < 600;
       const surge = phase < 0.38 ? Math.sin(phase / 0.38 * Math.PI) * 0.22 : 0;
       bike.position.set(ROADX, 0, RZ - relOf('bike')); boat.position.set(RIVX, Math.sin(phase * Math.PI * 2) * 0.015, RZ - relOf('row') - surge);
       const spd = own ? S[own].v : both ? (B.v + W.v) / 2 : B.who ? B.v : W.v;
@@ -2689,7 +2694,8 @@ function world(T){
         const solo = v.lanes.length === 1, cx = !v.lanes.length || both && !solo ? 1.6 : (solo ? v.lanes[0] : B.who ? 'bike' : 'row') === 'bike' ? ROADX + (both ? 2.4 : 0.9) : RIVX - (both ? 2.9 : 1.4);   // with a rival on the other lane, lean toward the middle so both fit
         const fz = solo ? (v.lanes[0] === 'bike' ? bike : boat).position.z : RZ;
         const tgtX = cam.userData.x == null ? cx : lerp(cam.userData.x, cx, Math.min(1, dt * 2)); cam.userData.x = tgtX;
-        const chasing = running.filter(r => r.chase && !r.over && (v.lanes.includes(r.lane))), want = chasing.length ? clamp(Math.max(...chasing.map(r => r.gap)) + 8, 9.5, 30) : 9.5;
+        const spread = v.lanes.length > 1 ? Math.abs(lanes.bike.p - lanes.row.p) : 0;   // both in one picture: step back far enough to fit the one behind
+        const chasing = running.filter(r => r.chase && !r.over && (v.lanes.includes(r.lane))), want = Math.max(chasing.length ? clamp(Math.max(...chasing.map(r => r.gap)) + 8, 9.5, 30) : 9.5, 9.5 + spread * 0.6);
         cam.userData.back = cam.userData.back == null ? want : lerp(cam.userData.back, want, Math.min(1, dt * 1.2)); const back = cam.userData.back;
         cam.position.set(tgtX + Math.sin(clock * 0.023 * 60) * 0.02 * k2, Math.min(6.9, (tall ? 6.6 : 3.2) + (back - 9.5) * 0.17) + Math.sin(clock * 1.9) * 0.03 * k2, fz + (tall ? 17 : back));   // stays below the gate's banner and the viaduct
         cam.lookAt(tgtX, tall ? -1.2 : 0.5, fz - 4);
