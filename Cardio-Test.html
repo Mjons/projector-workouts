@@ -564,7 +564,7 @@ const CARDIO = (() => {
     // w: effort in watts. v: world speed in m/s. d: metres covered in the world since the ride began.
     cast: {bike: 0, solo: 0}, ward: false,
     bike: {on: false, rpm: 0, watts: null, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Bike'},
-    row: {on: false, live: {rowing: false, spm: 0, speed: 0, pace: 0, at: -1e9}, spm: 0, speed: 0, pace: 0, watts: 0, dist: 0, strokeState: 0, catchAt: 0, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Rower'},
+    row: {on: false, live: {rowing: false, spm: 0, speed: 0, pace: 0, at: -1e9}, spm: 0, speed: 0, pace: 0, watts: 0, dist: 0, strokeState: 0, catchAt: 0, driveS: 0, gap: 0.25, pkAt: 0, pkN: 0, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Rower'},
     demo: false, ride: null, seg: null, result: null,
     players: 1, rival: 'even', level: {bike: 150, row: 150}, view: {bike: 'chase', row: 'chase'}, ui: 'full',
     // mode: 'duo' (bike and rower side by side) or a one-player circuit ('row': Ember River). circ: the circuit's lap and sector, filled by the course. tgt: show effort targets on a circuit
@@ -670,11 +670,18 @@ const CARDIO = (() => {
   /* ---- rower: Concept2 PM5 ---- */
   async function rowLink(dev){
     const server = await dev.gatt.connect(), svc = await server.getPrimaryService(BLE.PM.row);
-    // Ask for updates four times a second. Not every firmware allows it, and the default of twice a second is fine.
-    try{ const r = await svc.getCharacteristic(BLE.PM.rate), v = new Uint8Array([2]); await (r.writeValueWithResponse ? r.writeValueWithResponse(v) : r.writeValue(v)); }catch(e){ log('Rower: sample rate left at default (' + e.message + ')'); }
-    const R = state.row, M = R.live;
+    // Ask for updates ten times a second, or four if the monitor refuses: the quicker they come, the closer the figure can row in time with you.
+    // Not every firmware allows it, and the default of twice a second still works.
+    try{ const r = await svc.getCharacteristic(BLE.PM.rate); let err = null;
+      for(const n of [3, 2]){ try{ const v = new Uint8Array([n]); await (r.writeValueWithResponse ? r.writeValueWithResponse(v) : r.writeValue(v)); err = null; break; }catch(e){ err = e; } }
+      if(err) throw err; }catch(e){ log('Rower: sample rate left at default (' + e.message + ')'); }
+    const R = state.row, M = R.live; R.pkAt = 0; R.pkN = 0;
+    // Stroke timing for the figure: when each drive starts (catchAt), how long it lasts (driveS), and how far apart the updates come (gap, in seconds).
+    const strokeAt = p => { const now = performance.now();
+      if(R.pkAt && now - R.pkAt < 1500) R.gap += ((now - R.pkAt) / 1000 - R.gap) * 0.1; R.pkAt = now; if(++R.pkN === 40) log('Rower: status arrives every ' + Math.round(R.gap * 1000) + ' ms');
+      if(p.strokeState === 2 && R.strokeState !== 2) R.catchAt = now; else if(p.strokeState !== 2 && R.strokeState === 2 && now - R.catchAt < 2000) R.driveS = (now - R.catchAt) / 1000; };
     const sub = async (id, kind, fn) => { try{ const ch = await svc.getCharacteristic(id); ch.addEventListener('characteristicvaluechanged', e => { const p = fn(e.target.value); raw(kind, e.target.value, p); }); await ch.startNotifications(); return true; }catch(e){ log('Rower: ' + kind + ' not available (' + e.message + ')'); return false; } };
-    const a = await sub(BLE.PM.general, 'rower status', d => { const p = BLE.pmGeneral(d); if(p){ if(p.strokeState === 2 && R.strokeState !== 2) R.catchAt = performance.now(); R.strokeState = p.strokeState; M.rowing = p.rowingState === 1; } return p; });
+    const a = await sub(BLE.PM.general, 'rower status', d => { const p = BLE.pmGeneral(d); if(p){ strokeAt(p); R.strokeState = p.strokeState; M.rowing = p.rowingState === 1; } return p; });
     const b = await sub(BLE.PM.extra1, 'rower rate', d => { const p = BLE.pmExtra1(d); if(p){ M.spm = !M.rowing ? 0 : p.spm <= 60 ? p.spm : M.spm; M.speed = p.speed; M.pace = p.pace; M.at = performance.now(); }   /* the PM5 sometimes reports a junk rate on the first stroke after a pause */ return p; });
     if(!a && !b) throw new Error('The monitor did not offer its rowing data.');
     R.on = true; M.at = performance.now(); log('Rower connected: ' + R.name);
@@ -2858,9 +2865,30 @@ function world(T){
 
   /* ---------- circuits: a course file builds its own world from the pieces here, and draws while its tab is open ---------- */
   // k: body size, as in the duo ride (BIG from outside, 1 in your own first-person view)
-  const rowStep = (dt, k = BIG) => { const W = S.row, prev = phase; if(W.who === 'you' && W.catchAt && W.catchAt !== lastCatch){ lastCatch = W.catchAt; phase = 0; } else if(W.spm > 0) phase = (phase + W.spm / 60 * dt) % 1;
+  /* The figure rows when you row. The monitor tells us of each drive a little late (its updates come 0.1 to 0.5 s apart, then the radio and the
+     screen add more), so by the time we hear of a catch the stroke is already that old. The figure is steered to where your stroke really is, and
+     between reports it runs on at your stroke rate, so it reaches the next catch as you do instead of waiting to be told. Its drive takes the share
+     of the stroke that yours did. ?lead=<ms> sets the allowance for the monitor, radio and screen (150 by default; more makes the figure earlier);
+     it is remembered. Returns true on the frame a stroke starts. */
+  const LEAD = (() => { let ms = 150; try{ const u = new URLSearchParams(location.search).get('lead'); if(u && isFinite(u)) localStorage.setItem('cardio.lead', String(Number(u)));
+    const v = localStorage.getItem('cardio.lead'); if(v && isFinite(v)) ms = Number(v); }catch(e){} return clamp(ms, -300, 700) / 1000; })();
+  let dShare = 0.38, owe = 0;
+  const strokeTick = dt => { const W = S.row, now = performance.now(), mine = W.who === 'you' && !!W.catchAt; let hit = false;
+    const T = W.spm > 0 ? 60 / W.spm : mine && now - W.catchAt < 2000 ? 2.5 : 0;   // the first stroke after a rest has no rate yet
+    if(mine && W.catchAt !== lastCatch){ lastCatch = W.catchAt; const Tn = T || 2.5;
+      if(W.driveS) dShare += (clamp(W.driveS / Tn, 0.26, 0.5) - dShare) * 0.3;
+      const e = (now - W.catchAt) / 1000 + (W.gap || 0.25) / 2 + LEAD, dT = dShare * Tn;   // how old your stroke really is by now
+      const want = e < dT ? 0.38 * e / dT : Math.min(0.9, 0.38 + 0.62 * (e - dT) / (Tn - dT));
+      let err = want - phase; err -= Math.round(err);   // the short way round
+      if(Math.abs(err) > 0.2){ hit = err > 0 && phase + err >= 1; phase = want; owe = 0; }   // far out (the first stroke, a rest, a change of rhythm): jump
+      else owe = err * 0.7; }   // close: ease over to it, and only most of the way, so the jitter of the reports does not show
+    if(T){ const sh = mine ? dShare : 0.38, run = (phase < 0.38 ? 0.38 / (sh * T) : 0.62 / ((1 - sh) * T)) * dt;
+      const step = Math.max(run * 0.35, run + owe * Math.min(1, dt * 10)); owe -= step - run;   // never backwards: when ahead of you it slows down
+      const p = phase + step; if(p >= 1) hit = true; phase = p % 1; }
+    return hit; };
+  const rowStep = (dt, k = BIG) => { const W = S.row, caught = strokeTick(dt);
     poseBoat(phase, k); fanW = lerp(fanW, W.who ? (4 + W.v * 1.7) * (phase < 0.38 ? 1.3 : 0.9) : 0, Math.min(1, dt * 3)); fan.rotation.x -= fanW * dt; sternWheel.rotation.x -= W.v / 0.3 * dt; pmDraw();
-    return {phase, caught: phase < prev, surge: phase < 0.38 ? Math.sin(phase / 0.38 * Math.PI) * 0.22 : 0}; };
+    return {phase, caught, surge: phase < 0.38 ? Math.sin(phase / 0.38 * Math.PI) * 0.22 : 0}; };
   // the bike: legs from the cadence; rev says a turn of the pedals just finished
   const bikeStep = (dt, k = BIG) => { const B = S.bike, prev = ang; ang += B.rpm / 60 * Math.PI * 2 * dt; poseBike(ang, Math.min(1, B.rpm / 90), k); return {ang, rev: Math.floor(ang / (Math.PI * 2)) !== Math.floor(prev / (Math.PI * 2))}; };
   const kit = {T, R, S, CARDIO, scene, boat, floats: rFloats, sternWheel, boatEye, tags: [RB.tag, RW.tag], poseBoat, rowStep, bike, poseBike, bikeStep, bOwn, RW, rOwn, dressTick, CHAT, sfx, banner, A, quad, sculpt, ball, tube, barrel, spike, dot, coat, shade, tint, eyePair, hide, fur, membrane, glowM, knee, dotTex, mesh, M, part, SPH, CYL, BOX, GS,
@@ -2916,9 +2944,7 @@ function world(T){
 
     // animation of the two athletes
     ang += B.rpm / 60 * Math.PI * 2 * dt;
-    const prevPhase = phase;
-    if(W.who === 'you' && W.catchAt && W.catchAt !== lastCatch){ lastCatch = W.catchAt; phase = 0; }
-    else if(W.spm > 0) phase = (phase + W.spm / 60 * dt) % 1;
+    const caught = strokeTick(dt);
     kBike = kBoat = 0; poseAll(BIG, BIG);
     fanW = lerp(fanW, W.who ? (4 + W.v * 1.7) * (phase < 0.38 ? 1.3 : 0.9) : 0, Math.min(1, dt * 3)); fan.rotation.x -= fanW * dt; sternWheel.rotation.x -= W.v / 0.3 * dt; pmDraw();
     dressTick(clock);
@@ -2926,8 +2952,8 @@ function world(T){
     props.forEach(p => { if(p.g.userData.piv) p.g.userData.piv.rotation.y += dt * 0.9; }); beam.material.opacity = night() * 0.16;
 
     // splashes at the catch, dust off the back wheel
-    if(W.who && W.v > 0.5 && phase < prevPhase) sfx.play('stroke', {pan: 0.35, vol: W.who === 'ai' ? 0.35 : 1});
-    if(W.who && W.v > 0.5){ const n = (phase < prevPhase ? 8 : 0) + (rnd() < dt * W.v * 7 ? 1 : 0);   // the stern wheel churns all the time, with a burst as each stroke bites
+    if(W.who && W.v > 0.5 && caught) sfx.play('stroke', {pan: 0.35, vol: W.who === 'ai' ? 0.35 : 1});
+    if(W.who && W.v > 0.5){ const n = (caught ? 8 : 0) + (rnd() < dt * W.v * 7 ? 1 : 0);   // the stern wheel churns all the time, with a burst as each stroke bites
       for(let k = 0; k < n; k++) splash.add(RIVX + rr(-0.3, 0.3), 0.1, lanes.row.p - 1.9 + surgeNow, rr(-0.6, 0.6), rr(0.8, 2.2), rr(-1.4, -0.2), 0.6); }
     if(B.who && B.v > 5 && rnd() < (B.v - 5) * 0.12) dust.add(ROADX + rr(-0.15, 0.15), 0.08, lanes.bike.p - 0.6, rr(-0.4, 0.4), rr(0.4, 1.2), rr(-0.5, 0.3), 0.9);
     // weather and night life
