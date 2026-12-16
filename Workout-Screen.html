@@ -498,6 +498,11 @@ body.fc-on{overflow:hidden}
 .meal-list img,.meal-list i{width:40px;height:40px;border-radius:8px;object-fit:cover;flex:0 0 auto}
 .meal-list i{display:grid;place-items:center;background:var(--raise);color:var(--ok,#74e0a4);font-style:normal;font-weight:800}
 .meal-list li[data-s="wait"] span{color:var(--text)}
+.cj{position:fixed;inset:0;z-index:40;background:#0b1220e8;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
+.cj-box{width:min(440px,100%);display:grid;gap:12px;padding:22px 20px;border-radius:22px;border:1px solid var(--amber,#ffc44d);background:var(--panel)}
+.cj-box h3{margin:0;font:800 1.6rem/1.1 var(--display);letter-spacing:.04em}
+.cj-box p{margin:0} .cj-box .pair button{flex:1;min-height:52px}
+.cj-box .cj-go{background:var(--amber,#ffc44d);color:var(--ink,#0b1220);border:0}
 .cc-board{display:block;margin:10px auto 0;text-align:center;color:var(--amber, #ffc44d);font-weight:600;text-decoration:none}
 </style>
 </head>
@@ -602,10 +607,16 @@ body.fc-on{overflow:hidden}
     <div class="set"><label for="pair-code">Pairing code</label><div class="pair"><input id="pair-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24"><button id="pair-save">Save</button></div></div>
     <div class="set" id="set-qr" hidden><span>Scan to add a remote</span><div class="pr-qr sm" id="set-qr-el"></div></div>
     <div class="set"><span>Invite a coach</span><div class="pair"><button id="coach-share">Share coach link</button></div></div>
+    <div class="set"><label for="cj-in">Join a coach</label><div class="pair"><input id="cj-in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste their invite link" aria-label="Your coach's invite link"><button id="cj-paste">Join</button></div></div>
+    <p class="note" id="cj-note" role="status">Got an invite link from a coach? Tap it, or paste it here.</p>
     <p class="note" id="coach-note">Your coach opens the link to follow your session live, and can come on the big screen with camera and voice. Hold Talk on the remote to answer. Anyone with the link can do this, so only send it to your coach.</p>
   </section>
   <p class="note" id="hm-note"></p>
 </main>
+<div class="cj" id="cj" hidden role="dialog" aria-modal="true" aria-labelledby="cj-h">
+  <div class="cj-box"><h3 id="cj-h"></h3><p id="cj-p"></p><p class="note" id="cj-was" hidden></p>
+    <div class="pair"><button id="cj-go" class="cj-go" type="button">Join</button><button id="cj-no" type="button">Not now</button></div></div>
+</div>
 
 <section id="v-stage" hidden data-phase="ready" aria-label="Big screen">
   <header class="st-top"><span id="st-where"></span><span id="st-duel"></span><span id="st-total"></span></header>
@@ -4782,6 +4793,93 @@ $('#coach-share').addEventListener('click', async () => {
   try{ if(navigator.share){ await navigator.share({title: 'Coach my workout', text: 'Follow my workout live and come on my big screen:', url}); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
   try{ await navigator.clipboard.writeText(url); toast('Coach link copied. Send it to your coach.'); }catch(e){ toast('Copy the coach link under the button.'); }
 });
+/* ---------- Joining a coach from their invite link ----------
+   The link carries the coach board's id, its public key and the coach's name: nothing secret. Join leaves a note on the relays, locked so only
+   that board can open it, holding this household's pairing code, names and this phone's meal key. The note waits there (the app puts it back
+   on each open, in case a relay forgot) until the coach taps Accept or Decline. The answer comes back locked with the meal key. */
+const CoachJoin = (() => {
+  const el = id => document.getElementById(id);
+  if(ROLE !== 'remote' || COACH || !window.crypto || !crypto.subtle) return {state: () => null};
+  const b64u = u8 => { let s = ''; for(let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+  const cat = (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+  const EC = {name: 'ECDH', namedCurve: 'P-256'};
+  const ID = /^[a-z0-9]{8,16}$/, CK = /^[A-Za-z0-9_-]{87}$/, NID = /^[a-z0-9]{6,24}$/;
+  const rnd = n => { const r = new Uint8Array(n); crypto.getRandomValues(r); return Array.from(r, b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); };
+  function parse(s){
+    s = String(s || ''); const g = k => { const m = new RegExp('[#&?]' + k + '=([^&#]*)').exec(s); return m ? m[1] : ''; };
+    const id = g('join'), ck = g('ck'); let cn = ''; try{ cn = decodeURIComponent(g('cn')); }catch(e){}
+    return ID.test(id) && CK.test(ck) ? {id, ck, cn: cn.replace(/\s+/g, ' ').trim().slice(0, 30) || 'Your coach'} : null;
+  }
+  const cleanSt = s => s && typeof s === 'object' && ID.test(s.id) && CK.test(s.ck) && ['wait', 'on', 'no'].includes(s.st) ? s : null;
+  let st = cleanSt(LS.get('pw.coach', null)), ask = null;
+  const save = () => LS.set('pw.coach', st);
+  // a note only that coach's board can open: a one-time key pair here, agreed with the board's public key
+  async function lock(ck, obj){
+    const pub = await crypto.subtle.importKey('raw', unb64u(ck), EC, false, []), eph = await crypto.subtle.generateKey(EC, true, ['deriveBits']);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({name: 'ECDH', public: pub}, eph.privateKey, 256)), er = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+    const k = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', cat(bits, er)), 'AES-GCM', false, ['encrypt']), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, k, new TextEncoder().encode(JSON.stringify(obj))));
+    return JSON.stringify({v: 1, e: b64u(er), iv: b64u(iv), ct: b64u(ct)});
+  }
+  // the relays, only while waiting for an answer
+  const urls = window.__BROKERS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+  let conns = [];
+  const T = () => 'pwc1/' + st.id;
+  function connect(){
+    if(conns.length || !st || st.st !== 'wait' || typeof mqtt === 'undefined' || !mqtt.connect) return;
+    conns = urls.map(u => { try{
+      const c = mqtt.connect(u, {clientId: 'pwj' + rnd(8), keepalive: 30, reconnectPeriod: 4000, connectTimeout: 9000, clean: true});
+      c.on('connect', () => { if(!st || st.st !== 'wait') return;
+        (st.clr || []).forEach(t => { try{ c.publish(t, '', {qos: 1, retain: true}); }catch(e){} });   // a note left with a coach this phone no longer wants
+        c.subscribe(T() + '/out/' + st.rid, {qos: 1}); c.publish(T() + '/in/' + st.nid, st.note, {qos: 1, retain: true}); });
+      c.on('message', (t, p) => onAnswer(t, String(p || '')));
+      c.on('error', () => {}); return c; }catch(e){ return null; } }).filter(Boolean);
+  }
+  function drop(){ const c0 = conns; conns = []; setTimeout(() => c0.forEach(c => { try{ c.end(); }catch(e){} }), 1500); }
+  async function onAnswer(t, p){
+    if(!st || st.st !== 'wait' || !p || t !== T() + '/out/' + st.rid) return;
+    let a = null; try{ const o = JSON.parse(p), k = await crypto.subtle.importKey('raw', unb64u(st.mk), 'AES-GCM', false, ['decrypt']);
+      a = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64u(o.iv)}, k, unb64u(o.ct)))); }catch(e){ return; }
+    if(!a || (a.t !== 'ok' && a.t !== 'no') || !st || st.st !== 'wait') return;
+    conns.forEach(c => { if(c.connected) try{ c.publish(t, '', {qos: 1, retain: true}); }catch(e){} });
+    st = Object.assign({}, st, {st: a.t === 'ok' ? 'on' : 'no', note: '', clr: []}); save(); drop(); paint();
+    toast(a.t === 'ok' ? 'You’re with ' + st.cn + ' now.' : st.cn + ' didn’t add you this time.');
+  }
+  async function join(inv){
+    const mk = Meals.key(); if(!mk){ toast('This phone can’t join a coach.'); return; }
+    const names = [cfg.p1, cfg.p2].filter(Boolean), nm = (cfg.pl === '1' ? names.slice(0, 1) : names).join(' & ');
+    const nid = rnd(12), rid = rnd(12), note = await lock(inv.ck, {v: 1, t: 'join', room: ROOM, nm, mk, rid, at: Date.now()});
+    const clr = st && st.st === 'wait' && st.id !== inv.id && NID.test(st.nid || '') ? ['pwc1/' + st.id + '/in/' + st.nid] : [];
+    drop(); st = {id: inv.id, ck: inv.ck, cn: inv.cn, st: 'wait', nid, rid, mk, note, clr, at: Date.now()}; save();
+    Meals.markShared(); Meals.paint(); setTimeout(connect, 1600); paint();
+    toast('Sent to ' + inv.cn + '. It says here when they accept.');
+  }
+  function offer(inv){
+    const v = el('cj'); if(!v) return;
+    if(st && st.id === inv.id && st.st !== 'no'){ toast(st.st === 'on' ? 'You’re already with ' + inv.cn + '.' : 'Still waiting for ' + inv.cn + ' to accept.'); return; }
+    ask = inv; setT(el('cj-h'), inv.cn + ' invites you');
+    setT(el('cj-p'), 'Join to train with ' + inv.cn + '. Your coach sees your workouts, your streak and the meal photos you send, can follow your sessions live, and can come on your big screen with camera and voice.');
+    const was = st && st.st !== 'no' ? st : null; el('cj-was').hidden = !was; if(was) setT(el('cj-was'), 'This replaces ' + was.cn + ' as your coach.');
+    v.hidden = false; el('cj-go').focus();
+  }
+  function paint(){
+    const n = el('cj-note'); if(!n) return;
+    setT(n, !st ? 'Got an invite link from a coach? Tap it, or paste it here.' : st.st === 'wait' ? 'Waiting for ' + st.cn + ' to accept.' : st.st === 'on' ? 'You’re with ' + st.cn + '. They see your workouts, your streak and the meal photos you send.' : st.cn + ' didn’t add you. Ask them, or paste another invite link.');
+  }
+  function wire(){
+    if(!el('cj')) return;
+    el('cj-go').addEventListener('click', async () => { const inv = ask; ask = null; el('cj').hidden = true; if(inv){ try{ await join(inv); }catch(e){ toast('Couldn’t join: ' + e.message); } } });
+    el('cj-no').addEventListener('click', () => { ask = null; el('cj').hidden = true; });
+    el('cj-paste').addEventListener('click', () => { const inv = parse(el('cj-in').value); if(!inv){ toast('That isn’t an invite link. Ask your coach to send it again.'); return; } el('cj-in').value = ''; offer(inv); });
+    el('cj-in').addEventListener('keydown', e => { if(e.key === 'Enter') el('cj-paste').click(); });
+    const inv = parse(location.hash);
+    if(/[#&]join=/.test(location.hash)){ try{ const h = location.hash.replace(/^#/, '').split('&').filter(x => !/^(join|ck|cn)=/.test(x)).join('&'); history.replaceState(null, '', location.pathname + location.search + (h ? '#' + h : '')); }catch(e){} }
+    paint(); connect(); if(inv) offer(inv);
+  }
+  setTimeout(wire, 0);
+  return {state: () => st};
+})();
 const screenLinked = () => scr.live && !!scr.st && Date.now() < scr.exp;
 // The pad stays up through a short gap in the link, so a missed heartbeat or a phone waking up doesn't bounce to the session list and back.
 const padOn = () => scr.live && !!scr.st && !!scr.st.on && (screenLinked() || Date.now() < scr.hold);

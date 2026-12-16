@@ -29,7 +29,7 @@ main{max-width:1100px;margin:0 auto;display:grid;gap:12px}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 h1{margin:0;font:800 1.5rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase}
 h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transform:none;color:var(--muted);margin-top:4px}
-.me{display:flex;gap:8px;align-items:center}
+.me{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .me input{width:9.5em}
 #net{font:600 .82rem var(--body);color:var(--muted)} #net[data-s="on"]{color:var(--ok)} #net[data-s="off"]{color:var(--bad)}
 /* the call */
@@ -61,6 +61,11 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 #add{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
 #add .row{display:flex;gap:8px;flex-wrap:wrap} #add .row input{flex:1 1 10em}
 #add p,.empty{margin:0;color:var(--muted);font-size:.9rem}
+#inv-box,#joins .jn{background:var(--card);border:1px solid var(--amber);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
+#inv-box .row,#joins .row{display:flex;gap:8px;flex-wrap:wrap}
+#inv-box p,#joins p{margin:0} #inv-box p{color:var(--muted);font-size:.9rem}
+#inv-box .lnk{color:var(--text);font:500 .8rem/1.3 ui-monospace,Consolas,monospace;word-break:break-all;user-select:all;background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+#joins{display:grid;gap:8px} #joins b{font:800 1.2rem var(--display);letter-spacing:.03em}
 .food{background:#ffc44d22;color:var(--amber);border-color:#ffc44d66}
 #mv{position:fixed;inset:0;z-index:8;background:#0b1220ee;display:grid;place-items:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
 .mv-box{width:min(560px,100%);max-height:100%;overflow:auto;display:grid;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
@@ -75,9 +80,16 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 <main>
   <header>
     <h1>Coach board<small>Everyone you coach, live. Tap Go on screen to drop in.</small></h1>
-    <div class="me"><input id="me" maxlength="20" placeholder="Your name" aria-label="Your name, as their screens show it"><button id="edit">Edit</button></div>
+    <div class="me"><input id="me" maxlength="20" placeholder="Your name" aria-label="Your name, as their screens show it"><button id="inv" class="pri">Invite clients</button><button id="edit">Edit</button></div>
   </header>
   <p id="net" data-s="wait">Connecting…</p>
+  <section id="inv-box" hidden aria-label="Invite clients">
+    <b>Your invite link</b>
+    <p class="lnk" id="inv-url"></p>
+    <div class="row"><button class="pri" id="inv-share">Share</button><button id="inv-copy">Copy</button><button id="inv-x">Close</button></div>
+    <p>One link for all your clients, and it doesn’t run out. When someone taps it, an Accept card shows up here. The link only lets people ask to join, so it’s fine to post in a group chat.</p>
+  </section>
+  <section id="joins" hidden aria-label="Asking to join"></section>
 
   <section id="call" hidden aria-label="Your call">
     <header><b id="call-who">On their screen</b><button id="call-end">Leave</button></header>
@@ -85,7 +97,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   </section>
 
   <div id="list"></div>
-  <p class="empty" id="empty">No clients yet. Ask each one for their coach link (Settings → Share with your coach in their app) and paste it below.</p>
+  <p class="empty" id="empty">No clients yet. Tap Invite clients and send them the link.</p>
 
   <div id="mv" hidden role="dialog" aria-label="Meal photo">
     <div class="mv-box">
@@ -229,6 +241,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   const s40 = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
   const cleanHist = a => Array.isArray(a) ? a.filter(h => h && typeof h.at === 'number').slice(0, 10).map(h => ({at: h.at, ti: s40(h.ti, 40), tg: s40(h.tg, 24), min: Math.max(0, Math.round(Number(h.min) || 0)), full: !!h.full})) : null;
   function onMsg(topic, payload, pkt){
+    if(topic.startsWith('pwc1/')){ onJoin(topic, String(payload || '')); return; }
     const mm = MT.exec(topic); if(mm){ if(clients.some(c => c.room === mm[1])) onMeal(mm[1], mm[2], mm[3] === 'm' || mm[3] === 'ok' ? mm[3] : 'c', Number(mm[4]), String(payload || '')); return; }
     const m0 = /^pwk1\/([a-z0-9-]+)\/(state|data|cardio\/state)$/.exec(topic); if(!m0 || !clients.some(c => c.room === m0[1])) return;
     let m; try{ m = JSON.parse(String(payload)); }catch(e){ return; } if(!m || typeof m !== 'object') return;
@@ -244,9 +257,80 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     if(typeof mqtt === 'undefined' || !mqtt.connect){ setTimeout(connect, 400); return; }
     conns = urls.map(u => { try{
       const c = mqtt.connect(u, {clientId: 'pwb' + Math.random().toString(36).slice(2, 10), keepalive: 25, reconnectPeriod: 3000, connectTimeout: 9000, clean: true});
-      c.on('connect', () => { const t = clients.flatMap(cl => topics(cl.room)); if(t.length) c.subscribe(t, {qos: 0}); });
+      c.on('connect', () => { const t = clients.flatMap(cl => topics(cl.room)); if(t.length) c.subscribe(t, {qos: 0}); if(prof) c.subscribe(inTopic(), {qos: 1}); });
       c.on('message', onMsg); c.on('error', () => {}); return c; }catch(e){ return null; } }).filter(Boolean);
   }
+
+  /* ---- the coach's profile: a board id and a key pair, made on this phone. The invite link carries the id, the public key and the name;
+     a client's join note is locked with that key, so only this board opens it. The private key never leaves this phone. ---- */
+  const b64u = u8 => { let s = ''; for(let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+  const cat = (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+  const EC = {name: 'ECDH', namedCurve: 'P-256'};
+  const cleanProf = p => p && typeof p === 'object' && /^[a-z0-9]{8,16}$/.test(p.id) && /^[A-Za-z0-9_-]{87}$/.test(p.pub) && p.priv && typeof p.priv === 'object' ? p : null;
+  let prof = cleanProf(LS.get('pw.coachProf', null));
+  const inTopic = () => 'pwc1/' + prof.id + '/in/+';
+  async function makeProf(){
+    if(prof) return prof;
+    const kp = await crypto.subtle.generateKey(EC, true, ['deriveBits']), r = new Uint8Array(10); crypto.getRandomValues(r);
+    prof = {id: Array.from(r, b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join(''), pub: b64u(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey))), priv: await crypto.subtle.exportKey('jwk', kp.privateKey)};
+    LS.set('pw.coachProf', prof); conns.forEach(c => { if(c.connected) c.subscribe(inTopic(), {qos: 1}); }); return prof;
+  }
+  const myName = () => { try{ return (localStorage.getItem('pw.coachName') || '').replace(/\s+/g, ' ').trim(); }catch(e){ return ''; } };
+  const inviteUrl = () => { const u = new URL('Workout-Remote.html', location.href); u.search = ''; u.hash = 'join=' + prof.id + '&ck=' + prof.pub + '&cn=' + encodeURIComponent(myName().slice(0, 30)); return u.href; };
+  // join notes: opened here, then Accept or Decline. Someone already on the board (a second phone, or joining again) goes straight on.
+  const joins = new Map();   // note id -> {nid, room, nm, mk, rid, at}
+  const JT = /^pwc1\/([a-z0-9]{8,16})\/in\/([a-z0-9]{6,24})$/;
+  async function openNote(s){
+    const o = JSON.parse(s), er = unb64u(o.e);
+    const priv = await crypto.subtle.importKey('jwk', prof.priv, EC, false, ['deriveBits']), pub = await crypto.subtle.importKey('raw', er, EC, false, []);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({name: 'ECDH', public: pub}, priv, 256));
+    const k = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', cat(bits, er)), 'AES-GCM', false, ['decrypt']);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64u(o.iv)}, k, unb64u(o.ct))));
+  }
+  async function onJoin(topic, s){
+    const m = JT.exec(topic); if(!m || !prof || m[1] !== prof.id) return; const nid = m[2];
+    if(!s){ if(joins.delete(nid)) paint(); return; }
+    if(joins.has(nid) || joins.size >= 20) return;
+    let n = null; try{ n = await openNote(s); }catch(e){ return; }
+    if(!n || n.t !== 'join' || joins.has(nid)) return;
+    const room = roomOf(n.room), mk = typeof n.mk === 'string' && KEY.test(n.mk) ? n.mk : '', rid = typeof n.rid === 'string' && /^[a-z0-9]{6,24}$/.test(n.rid) ? n.rid : '';
+    if(room.length < 4 || !rid || !mk) return;
+    const j = {nid, room, mk, rid, nm: typeof n.nm === 'string' ? n.nm.replace(/\s+/g, ' ').trim().slice(0, 30) : '', at: Number(n.at) || Date.now()};
+    if(clients.some(c => c.room === room)){ answer(j, true, true); return; }
+    joins.set(nid, j); paint();
+  }
+  async function lockFor(mk, obj){
+    const k = await crypto.subtle.importKey('raw', unb64u(mk), 'AES-GCM', false, ['encrypt']), iv = crypto.getRandomValues(new Uint8Array(12));
+    return JSON.stringify({v: 1, iv: b64u(iv), ct: b64u(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, k, new TextEncoder().encode(JSON.stringify(obj)))))});
+  }
+  const pubAll = (t, s, retain) => conns.forEach(c => { if(c.connected){ try{ c.publish(t, s, {qos: 1, retain}); }catch(e){} } });
+  async function answer(j, yes, quiet){
+    joins.delete(j.nid);
+    if(yes){
+      const have = clients.find(c => c.room === j.room);
+      if(have){ if(!have.keys.includes(j.mk)){ have.keys.push(j.mk); have.keys = have.keys.slice(-6); } }
+      else { clients.push({room: j.room, nm: j.nm, keys: [j.mk]}); watch(j.room); }
+      save(); retry(j.room); if(!quiet) toast((j.nm || 'Your new client') + ' is on your board.');
+    }
+    try{ pubAll('pwc1/' + prof.id + '/out/' + j.rid, await lockFor(j.mk, {v: 1, t: yes ? 'ok' : 'no', at: Date.now()}), true); }catch(e){}
+    pubAll('pwc1/' + prof.id + '/in/' + j.nid, '', true);
+    paint();
+  }
+  function paintJoins(){
+    const jb = $('joins'), list = Array.from(joins.values()).sort((a, b) => a.at - b.at), sig = list.map(j => j.nid).join(',');
+    jb.hidden = !list.length; if(jb.dataset.sig === sig) return; jb.dataset.sig = sig;
+    jb.replaceChildren(...list.map(j => { const d = document.createElement('div'); d.className = 'jn';
+      d.innerHTML = '<p><b></b> <span></span></p><div class="row"><button class="pri">Accept</button><button>Decline</button></div>';
+      d.querySelector('b').textContent = j.nm || 'Someone new'; d.querySelector('span').textContent = /&/.test(j.nm) ? 'want to join your board.' : 'wants to join your board.';
+      const [ok, no] = d.querySelectorAll('button'); ok.addEventListener('click', () => answer(j, true)); no.addEventListener('click', () => answer(j, false)); return d; }));
+  }
+  async function showInvite(){
+    if(!myName()){ toast('Type your name first: clients see who invited them.'); $('me').focus(); return; }
+    if(!window.crypto || !crypto.subtle){ toast('This browser can’t make invite links. Open the board from its https address.'); return; }
+    await makeProf(); setT($('inv-url'), inviteUrl()); $('inv-box').hidden = false;
+  }
+  async function copyInvite(){ try{ await navigator.clipboard.writeText(inviteUrl()); toast('Invite link copied.'); }catch(e){ toast('Select the link above and copy it.'); } }
 
   /* ---- what each client is doing ---- */
   const DAY = 86400000;
@@ -277,6 +361,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   function confirmRm(c){ if(rmAsk === c.room && Date.now() - rmAt < 4000){ rmAsk = ''; return true; } rmAsk = c.room; rmAt = Date.now(); toast('Tap Remove again to take ' + nameOf(c) + ' off your board.'); return false; }
   function paint(){
     const now = Date.now(), list = $('list');
+    paintJoins();
     $('empty').hidden = clients.length > 0;
     const sorted = clients.slice().sort((a, b) => ORDER[statusOf(a.room)] - ORDER[statusOf(b.room)] || nameOf(a).localeCompare(nameOf(b)));
     sorted.forEach((c, i) => { const el = card(c); if(list.children[i] !== el) list.insertBefore(el, list.children[i] || null); });
@@ -312,7 +397,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     const up = conns.some(c => c.connected), n = clients.filter(c => ['work', 'pause', 'cardio'].includes(statusOf(c.room))).length;
     $('net').dataset.s = up ? 'on' : conns.length ? 'off' : 'wait';
     const allMeals = clients.reduce((a, c) => a + waitingMeals(c.room).length, 0);
-    setT($('net'), (allMeals ? '🍽 ' + allMeals + (allMeals === 1 ? ' meal' : ' meals') + ' to look at · ' : '') + (!up ? (conns.length ? 'No connection. Retrying…' : 'Connecting…') : !clients.length ? 'Connected' : n ? n + ' of ' + clients.length + ' working out now' : 'Nobody working out right now'));
+    setT($('net'), (joins.size ? joins.size + ' asking to join · ' : '') + (allMeals ? '🍽 ' + allMeals + (allMeals === 1 ? ' meal' : ' meals') + ' to look at · ' : '') + (!up ? (conns.length ? 'No connection. Retrying…' : 'Connecting…') : !clients.length ? 'Connected' : n ? n + ' of ' + clients.length + ' working out now' : 'Nobody working out right now'));
     if(calling){ const c = clients.find(k => k.room === calling); setT($('call-who'), 'On ' + (c ? nameOf(c) : 'their') + '’s screen'); }
   }
   // recent sessions on a card: three, or ten once More is tapped
@@ -345,6 +430,13 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   $('me').addEventListener('change', e => { try{ localStorage.setItem('pw.coachName', e.target.value.replace(/\s+/g, ' ').trim().slice(0, 40)); }catch(x){} toast('Saved. Their screens show you by this name.'); });
   $('edit').addEventListener('click', () => { const on = document.body.classList.toggle('edit'); setT($('edit'), on ? 'Done' : 'Edit'); });
   $('add-go').addEventListener('click', () => { if(add($('add-link').value, $('add-name').value.trim())){ $('add-link').value = ''; $('add-name').value = ''; } });
+  $('inv').addEventListener('click', () => { showInvite().catch(e => toast('Couldn’t make your invite link: ' + e.message)); });
+  $('inv-x').addEventListener('click', () => { $('inv-box').hidden = true; });
+  $('inv-copy').addEventListener('click', copyInvite);
+  $('inv-share').addEventListener('click', async () => { const url = inviteUrl();
+    try{ if(navigator.share){ await navigator.share({title: 'Train with me', text: myName() + ' invites you to train together in Projector Workouts:', url}); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
+    copyInvite(); });
+  $('me').addEventListener('change', () => { if(prof && !$('inv-box').hidden) setT($('inv-url'), inviteUrl()); });
   $('add-link').addEventListener('keydown', e => { if(e.key === 'Enter') $('add-go').click(); });
   window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end};
   // opened from a coach link's "Add to my coach board": the room arrives in the address
