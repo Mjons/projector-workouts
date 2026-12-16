@@ -56,7 +56,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .hist li{display:grid;grid-template-columns:5.6em 1fr;gap:8px} .hist li b{color:var(--text);font-weight:600} .hist li i{font-style:normal;color:var(--amber)}
 .hist .more{min-height:30px;padding:0 10px;justify-self:start;font-size:.78rem;border-radius:9px}
 .acts{display:flex;gap:8px;margin-top:4px} .acts .pri{flex:1}
-.cl .rm{display:none} body.edit .cl .rm{display:inline-block} body.edit .acts .pri{display:none}
+.cl .rm,.cl .rn{display:none} body.edit .cl .rm,body.edit .cl .rn{display:inline-block} body.edit .acts .pri{display:none}
 /* adding */
 #add{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
 #add .row{display:flex;gap:8px;flex-wrap:wrap} #add .row input{flex:1 1 10em}
@@ -79,7 +79,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 <body>
 <main>
   <header>
-    <h1>Coach board<small>Everyone you coach, live. Tap Go on screen to drop in.</small></h1>
+    <h1>Coach board<small>Everyone you coach, live. Ask to look in while they work out.</small></h1>
     <div class="me"><input id="me" maxlength="20" placeholder="Your name" aria-label="Your name, as their screens show it"><button id="inv" class="pri">Invite clients</button><button id="edit">Edit</button></div>
   </header>
   <p id="net" data-s="wait">Connecting…</p>
@@ -92,7 +92,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   <section id="joins" hidden aria-label="Asking to join"></section>
 
   <section id="call" hidden aria-label="Your call">
-    <header><b id="call-who">On their screen</b><button id="call-end">Leave</button></header>
+    <header><b id="call-who">Looking in</b><button id="call-end">Leave</button></header>
     <iframe id="call-f" title="Your call" allow="camera; microphone; autoplay; fullscreen; display-capture"></iframe>
   </section>
 
@@ -247,7 +247,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     const m0 = /^pwk1\/([a-z0-9-]+)\/(state|data|cardio\/state)$/.exec(topic); if(!m0 || !clients.some(c => c.room === m0[1])) return;
     let m; try{ m = JSON.parse(String(payload)); }catch(e){ return; } if(!m || typeof m !== 'object') return;
     const x = L(m0[1]), now = Date.now(), fresh = !(pkt && pkt.retain);
-    if(m0[2] === 'data'){ if(!x.data || (typeof m.t === 'number' && m.t >= (x.data.t || 0))) x.data = {t: m.t || 0, p1: m.cfg && m.cfg.p1, p2: m.cfg && m.cfg.p2, pl: m.cfg && m.cfg.pl, logs: Array.isArray(m.logs) ? m.logs.slice(0, 40) : [], hist: cleanHist(m.hist), plan: m.plan && typeof m.plan === 'object' && !Array.isArray(m.plan) ? m.plan : null, stk: m.stk && typeof m.stk === 'object' ? Streak.clean(m.stk) : null, fd: null}; return; }
+    if(m0[2] === 'data'){ if(!x.data || (typeof m.t === 'number' && m.t >= (x.data.t || 0))) x.data = {t: m.t || 0, p1: m.cfg && m.cfg.p1, p2: m.cfg && m.cfg.p2, pl: m.cfg && m.cfg.pl, look: m.cfg && m.cfg.look, logs: Array.isArray(m.logs) ? m.logs.slice(0, 40) : [], hist: cleanHist(m.hist), plan: m.plan && typeof m.plan === 'object' && !Array.isArray(m.plan) ? m.plan : null, stk: m.stk && typeof m.stk === 'object' ? Streak.clean(m.stk) : null, fd: null}; return; }
     if(m0[2] === 'cardio/state'){ if(fresh){ x.cd = m; x.cdAt = now; } return; }
     if(m.cardio){ if(fresh){ x.here = now; x.cdAt = Math.max(x.cdAt, now - 1); } return; }   // the big screen is in cardio
     if(m.gone){ if(fresh || !x.stAt){ x.st = null; x.stAt = 0; } return; }
@@ -359,10 +359,11 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     let el = cards[c.room]; if(el) return el;
     el = document.createElement('article'); el.className = 'cl';
     el.innerHTML = '<div class="top"><h2></h2><span class="chip"></span></div><div class="now"></div><div class="big" hidden></div><div class="bar" hidden><i></i></div><div class="meta"></div><div class="hist" hidden></div>'
-      + '<div class="acts"><button class="pri go">Go on screen</button><button class="food" hidden></button><button class="rm">Remove</button></div>';
+      + '<div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button><button class="rn">Rename</button><button class="rm">Remove</button></div>';
     el.querySelector('.go').addEventListener('click', () => call(c.room));
     el.querySelector('.food').addEventListener('click', () => { viewing = c.room; show(); });
     el.querySelector('.rm').addEventListener('click', () => { if(!confirmRm(c)) return; tellOff(c); drop1(c.room); });
+    el.querySelector('.rn').addEventListener('click', () => { const v = prompt('What do you call them?', nameOf(c)); if(v == null) return; c.nm = v.replace(/\s+/g, ' ').trim().slice(0, 30); save(); paint(); });
     return cards[c.room] = el;
   }
   let rmAsk = '', rmAt = 0;
@@ -400,13 +401,16 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       setT(nowEl, line); big.hidden = !bigT; setT(big, bigT); bar.hidden = pct < 0; if(pct >= 0) bar.firstChild.style.width = pct + '%';
       const html = m.join('<br>'); if(meta.dataset.h !== html){ meta.dataset.h = html; meta.innerHTML = html; }
       const nm = waitingMeals(c.room).length, fb = el.querySelector('.food'); fb.hidden = !nm; setT(fb, '🍽 ' + nm + (nm === 1 ? ' meal' : ' meals'));
-      const go = el.querySelector('.go'); go.disabled = s === 'off' || s === 'cardio'; setT(go, calling === c.room ? 'On their screen' : s === 'cardio' ? 'In cardio' : 'Go on screen');
+      // Looking in: only while they work out, and only if they turned look-ins on. Their phone asks them; nothing happens without their Yes.
+      const lookOk = !!(d && d.look === '1'), busyNow = s === 'work' || s === 'pause', go = el.querySelector('.go');
+      go.disabled = calling !== c.room && (!busyNow || !lookOk);
+      setT(go, calling === c.room ? 'Looking in' : s === 'cardio' ? 'In cardio' : !lookOk ? 'Look-in off' : busyNow ? 'Ask to look in' : 'Not working out');
     }
     const up = conns.some(c => c.connected), n = clients.filter(c => ['work', 'pause', 'cardio'].includes(statusOf(c.room))).length;
     $('net').dataset.s = up ? 'on' : conns.length ? 'off' : 'wait';
     const allMeals = clients.reduce((a, c) => a + waitingMeals(c.room).length, 0);
     setT($('net'), (joins.size ? joins.size + ' asking to join · ' : '') + (allMeals ? '🍽 ' + allMeals + (allMeals === 1 ? ' meal' : ' meals') + ' to look at · ' : '') + (!up ? (conns.length ? 'No connection. Retrying…' : 'Connecting…') : !clients.length ? 'Connected' : n ? n + ' of ' + clients.length + ' working out now' : 'Nobody working out right now'));
-    if(calling){ const c = clients.find(k => k.room === calling); setT($('call-who'), 'On ' + (c ? nameOf(c) : 'their') + '’s screen'); }
+    if(calling){ const c = clients.find(k => k.room === calling); setT($('call-who'), 'Looking in on ' + (c ? nameOf(c) : 'them')); }
   }
   // recent sessions on a card: three, or ten once More is tapped
   const wide = new Set();

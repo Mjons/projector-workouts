@@ -505,6 +505,8 @@ body.fc-on{overflow:hidden}
 .cj-box h3{margin:0;font:800 1.6rem/1.1 var(--display);letter-spacing:.04em}
 .cj-box p{margin:0} .cj-box .pair button{flex:1;min-height:52px}
 .cj-box .cj-go{background:var(--amber,#ffc44d);color:var(--ink,#0b1220);border:0}
+.cj-box input{min-height:50px;padding:0 14px;border-radius:12px;background:var(--ink,#0b1220);border:1px solid var(--line);color:var(--text);font:600 1.1rem var(--body,system-ui)}
+.cj-box label{margin:0 0 -6px}
 .cc-board{display:block;margin:10px auto 0;text-align:center;color:var(--amber, #ffc44d);font-weight:600;text-decoration:none}
 </style>
 </head>
@@ -611,12 +613,15 @@ body.fc-on{overflow:hidden}
     <div class="set"><span>Invite a coach</span><div class="pair"><button id="coach-share">Share coach link</button></div></div>
     <div class="set"><label for="cj-in" id="cj-lab">Join a coach</label><div class="pair"><input id="cj-in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste their invite link" aria-label="Your coach's invite link"><button id="cj-paste">Join</button><button id="cj-leave" hidden>Leave</button></div></div>
     <p class="note" id="cj-note" role="status">Got an invite link from a coach? Tap it, or paste it here.</p>
-    <p class="note" id="coach-note">Your coach opens the link to follow your session live, and can come on the big screen with camera and voice. Hold Talk on the remote to answer. Anyone with the link can do this, so only send it to your coach.</p>
+    <div class="set"><span>Coach may ask to look in</span><div class="seg" role="group" aria-label="Coach may ask to look in" data-k="look"><button id="set-look-0" data-v="0">Off</button><button id="set-look-1" data-v="1">On</button></div></div>
+    <p class="note" id="look-note">On: during a workout your coach can ask to look in, and you answer Yes or Not now each time. Yes turns on the camera of the phone you tapped it on and puts your coach on your screen with camera and voice. Off: your coach still sees which workout you’re on, but can’t ask.</p>
+    <p class="note" id="coach-note">Your coach opens the link to follow your session live, and can ask to come on the big screen with camera and voice (turn on Coach may ask to look in). Hold Talk on the remote to answer. Anyone with the link can do this, so only send it to your coach.</p>
   </section>
   <p class="note" id="hm-note"></p>
 </main>
 <div class="cj" id="cj" hidden role="dialog" aria-modal="true" aria-labelledby="cj-h">
   <div class="cj-box"><h3 id="cj-h"></h3><p id="cj-p"></p><p class="note" id="cj-was" hidden></p>
+    <label class="note" for="cj-nm" id="cj-nml">What should your coach call you?</label><input id="cj-nm" maxlength="30" autocomplete="name" placeholder="Your name">
     <div class="pair"><button id="cj-go" class="cj-go" type="button">Join</button><button id="cj-no" type="button">Not now</button></div></div>
 </div>
 
@@ -689,6 +694,10 @@ body.fc-on{overflow:hidden}
 </section>
 <div id="cw-pip" hidden data-talk="0"><video id="cw-v" playsinline autoplay></video><p class="cw-tag"><b id="cw-who">Coach</b><span id="cw-say"></span></p><button id="cw-snd" hidden>Tap to hear your coach</button></div>
 <div id="cw-bar" hidden data-talk="0" role="region" aria-label="Talk to your coach"><p class="cw-st"><b id="cw-who2">Coach</b><span id="cw-say2" role="status"></span></p><button id="cw-talk" data-on="0">Hold to talk</button><button id="cw-end">End</button><p class="cw-dbg" id="cw-dbg"></p></div>
+<div class="cj" id="lk" hidden role="dialog" aria-modal="true" aria-labelledby="lk-h">
+  <div class="cj-box"><h3 id="lk-h"></h3><p id="lk-p"></p>
+    <div class="pair"><button id="lk-yes" class="cj-go" type="button">Yes</button><button id="lk-no" type="button">Not now</button></div></div>
+</div>
 <div id="arm" hidden><button id="arm-go" autofocus><span class="eyebrow">Big screen</span><b>Tap to arm</b><span>Turns on sound and full screen and keeps the display awake. Then put this down and drive from the remote, or just tap the screen to pause.</span></button></div>
 <div id="mu-yt" hidden><div id="mu-yt-el"></div></div>
 <section id="fc" hidden data-st="off" aria-label="Form check camera">
@@ -1157,7 +1166,7 @@ const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
 const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','S1','S2','S3','Y','MF','MF2','BK1','BK2','BK3'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
-const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', pl:'2', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0.0.0', rk:'0', l1:'', l2:''};
+const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', pl:'2', p1:'Michael', p2:'Jenn', k1:'0.2.0.0.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0.0.0', rk:'0', l1:'', l2:'', look:'0'};
 
 /* Spoken lines. Every string here exists as a recorded clip; {c:...} is a form cue, read only in coach mode. */
 const PH = {ready:'Get ready.', warm:'Warm-up.', rest:'Rest.', go:'Go!', last:'Last round.', sw:'Switch sides.', L:'Left side.', R:'Right side.',
@@ -3455,6 +3464,7 @@ function cleanCfg(o){
   if(o.view === 'list' || o.view === 'cards') c.view = o.view;
   if(o.pl === '1' || o.pl === '2') c.pl = o.pl;   // how many of you are working out
   if(o.rk === '0' || o.rk === '1') c.rk = o.rk;
+  if(o.look === '0' || o.look === '1') c.look = o.look;   // the coach may ask to look in during a session (off unless they turn it on)
   if(o.fh === '0' || o.fh === '1') c.fh = o.fh;   // form duel: raw scores, or beat your own average   // a surprise outfit at every finish, or not
   ['p1','p2'].forEach(k => { if(typeof o[k] === 'string'){ const v = o[k].replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 14); if(v && !/^Player [12]$/.test(v)) c[k] = v; } });   // the old default names give way to the new ones
   ['k1','k2'].forEach(k => { const v = typeof o[k] === 'string' ? FIGURE.kit(o[k]) : ''; if(v) c[k] = v; });   // an outfit, filled out to every slot
@@ -4378,6 +4388,8 @@ const Coach = (() => {
 
   /* ---- the coach's page ---- */
   let media = null, on = false, busy = false, talking = false, beatAt = 0, myName = '';
+  let askSt = '', askAt = 0, askLast = 0, okd = false;   // the coach page asks before it comes on: '' | ask | no | off (they haven't turned look-ins on) | none (no answer)
+  const askNow = () => { askLast = Date.now(); pub('ask', {nm: myName || 'Coach', v: CALLV}); };
   const peers = new Map();   // peer id -> {pc, r: 's' screen or 'r' remote, nm, mk: made at, k: offer tag, hear: their talk lasts until, el: audio}
   try{ myName = nm(localStorage.getItem('pw.coachName') || ''); }catch(e){}
   // Call diagnostics: every call message carries this page's version, so a phone still on an old copy says so; candidate types show the routes tried.
@@ -4389,6 +4401,7 @@ const Coach = (() => {
   async function goOn(){
     if(on || busy) return;
     if(!can){ toast('This browser can’t make video calls.'); return; }
+    if(!okd){ askSt = 'ask'; askAt = Date.now(); askNow(); paint(); return; }
     busy = true; paint();
     try{
       if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('insecure'), {name: 'Insecure'});
@@ -4427,8 +4440,13 @@ const Coach = (() => {
     const pc = new RTCPeerConnection({iceServers: ICE.concat(given)}), p = {pc, r: m.r === 's' ? 's' : 'r', v: Number(m.v) || 0, sent: false, ans: false, err: '', nm: nm(m.nm), mk: Date.now(), k: Math.random().toString(36).slice(2, 8), hear: 0, el: null};
     peers.set(m.f, p);
     pc.onconnectionstatechange = () => { if(pc.connectionState === 'failed' && peers.get(m.f) === p){ drop(p); peers.delete(m.f); } paint(); };
-    if(p.r === 's') media.getTracks().forEach(t => pc.addTrack(t, media));
-    else {
+    if(p.r === 's'){ media.getTracks().forEach(t => pc.addTrack(t, media));
+      pc.ontrack = e => {   // a phone that is its own big screen sends its camera and mic once they said Yes
+        if(e.track.kind === 'video'){ p.vs = new MediaStream([e.track]); paint(); return; }
+        if(!p.el){ p.el = document.createElement('audio'); p.el.autoplay = true; document.body.appendChild(p.el); }
+        p.el.srcObject = new MediaStream([e.track]); p.el.play().catch(() => {});
+      };
+    } else {
       pc.addTransceiver('audio', {direction: 'recvonly'}); pc.addTransceiver('video', {direction: 'recvonly'});   // video: their Film form camera, when it's on
       pc.ontrack = e => {
         if(e.track.kind === 'video'){ p.vs = new MediaStream([e.track]); paint(); return; }
@@ -4445,7 +4463,12 @@ const Coach = (() => {
   }
 
   /* ---- the Screen and the remotes ---- */
-  let camT = null, fcNow = null, fcAt = 0; const dbg = {j: 0, o: 0, a: 0, err: ''};   // the Film form camera's track, and what it is doing, for the coach
+  let camT = null, fcNow = null, fcAt = 0; const dbg = {j: 0, o: 0, a: 0, err: ''};
+  /* Looking in. The coach's page asks first, and only a page someone here said Yes to may come on (the coach's rule: they ask, the client
+     never does). The phone Yes was tapped on turns on its camera for the coach; a phone that is its own big screen sends its mic too. */
+  const allow = new Map(), nope = new Map();   // coach page id -> until when
+  let ask = null, lookS = null, lookAt = 0, formS = null;   // ask: {f, nm, at}; lookS: the camera Yes turned on; formS: Film form's
+  const okC = f => (allow.get(f) || 0) > Date.now();   // the Film form camera's track, and what it is doing, for the coach
   const trOf = (pc, k) => pc && pc.getTransceivers().find(t => t.receiver && t.receiver.track && t.receiver.track.kind === k);
   let cc = null, mic = null, sending = false, sentAt = 0, hearYou = 0;   // cc: the coach on the line {id, nm, at, talk, pc, mk, joinAt}
   const names = () => [cfg.p1, cfg.p2].map(nm).filter(Boolean).join(' & ');
@@ -4473,6 +4496,10 @@ const Coach = (() => {
     if(ROLE === 'screen') pc.ontrack = e => attach(e.streams[0] || new MediaStream([e.track]));
     try{
       await pc.setRemoteDescription({type: 'offer', sdp: m.d.sdp});
+      if(ROLE === 'screen' && lookS){
+        for(const tr of pc.getTransceivers()){ const k = tr.receiver && tr.receiver.track && tr.receiver.track.kind, t = k && lookS.getTracks().find(x => x.kind === k);
+          if(t){ tr.direction = 'sendrecv'; await tr.sender.replaceTrack(t); } }
+      }
       if(ROLE !== 'screen'){
         pc.getTransceivers().forEach(tr => { tr.direction = 'sendonly'; });
         const ta = trOf(pc, 'audio'), tv = trOf(pc, 'video');
@@ -4496,6 +4523,7 @@ const Coach = (() => {
     if(!cc) return;
     shut(cc.pc); cc = null; say(false);
     if(mic){ mic.getTracks().forEach(t => t.stop()); mic = null; }
+    lookOff();
     const v = $i('cw-v'); if(v.srcObject){ v.srcObject = null; }
     paint();
   }
@@ -4519,8 +4547,9 @@ const Coach = (() => {
   }
 
   // Film form: its camera joins the call (no new offer needed: the coach already asked for video), and its state and score go to the coach.
-  function cam(s){
-    camT = s ? s.getVideoTracks()[0] || null : null;
+  function cam(s){ formS = s || null; setCam(); }
+  function setCam(){
+    const s = formS || lookS; camT = s ? s.getVideoTracks()[0] || null : null;
     if(ROLE !== 'remote' || COACH || !cc) return;
     if(live(cc.pc)){ const tv = trOf(cc.pc, 'video'); if(tv) tv.sender.replaceTrack(camT).catch(e => { dbg.err = errTxt(e); }); }
     else if(camT){ shut(cc.pc); cc.pc = null; cc.joinAt = Date.now(); dbg.j++; join({to: cc.id, nm: names(), fresh: 1}); }
@@ -4528,9 +4557,46 @@ const Coach = (() => {
   }
   function fc(x){
     if(ROLE !== 'remote' || COACH || !can) return;
+    if(x.st === 'off' && lookS) x = {st: 'look', who: names(), nm: ''};   // Film form ended: the look-in camera is still on
     const sig = x.st + '|' + x.who + '|' + x.nm + '|' + (x.rep ? 1 : 0);
     if(fcNow && fcNow.sig === sig && !x.rep) return;
     fcNow = Object.assign({sig}, x); fcAt = Date.now(); pub('fc', x);
+  }
+
+  function onAsk(m){
+    const t = Date.now();
+    if(cfg.look !== '1'){ if(ROLE === 'screen' || !screenLinked()) pub('nolook', {to: m.f}); return; }
+    if(okC(m.f)){ pub('allow', {c: m.f, ok: 1}); return; }
+    if((nope.get(m.f) || 0) > t){ pub('allow', {c: m.f, ok: 0}); return; }
+    const fresh = !ask || ask.f !== m.f; ask = {f: m.f, nm: nm(m.nm) || 'Your coach', at: t};
+    if(fresh){ buzz(); paintAsk(); }
+  }
+  function paintAsk(){
+    const v = $i('lk'); if(!v) return;
+    if(ask && Date.now() - ask.at > 15000) ask = null;   // the coach stopped asking
+    if(v.hidden === !ask && !ask) return;
+    v.hidden = !ask; if(!ask) return;
+    setT($i('lk-h'), ask.nm + ' would like to look in');
+    setT($i('lk-p'), 'Yes puts ' + ask.nm + ' on ' + (ROLE === 'screen' && !SOLO ? 'this screen' : 'your screen') + ' with camera and voice, and turns on this ' + (ROLE === 'screen' && !SOLO ? 'device' : 'phone') + '’s camera so they can see you'
+      + (ROLE === 'remote' ? '. Stand it where it sees you, and hold Talk to answer.' : SOLO ? ' and hear you.' : '.') + ' You can end it any time.');
+  }
+  async function answerAsk(yes){
+    const a = ask; ask = null; paintAsk(); if(!a) return;
+    if(!yes){ nope.set(a.f, Date.now() + 600000); pub('allow', {c: a.f, ok: 0}); return; }
+    allow.set(a.f, Date.now() + 4 * 3600000);
+    if(!lookS && navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+      const solo = ROLE === 'screen' && SOLO;
+      try{ lookS = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 24, max: 30}},
+        audio: solo ? {echoCancellation: true, noiseSuppression: true, autoGainControl: true} : false}); lookAt = Date.now(); }
+      catch(e){ toast('The camera didn’t start, so your coach can talk to you but not see you.'); }
+    }
+    if(ROLE === 'remote'){ setCam(); if(lookS) fc({st: 'look', who: names(), nm: ''}); }
+    pub('allow', {c: a.f, ok: 1}); paint();
+  }
+  function lookOff(){
+    if(!lookS) return;
+    lookS.getTracks().forEach(t => { try{ t.stop(); }catch(e){} }); lookS = null;
+    if(ROLE === 'remote'){ camT = formS ? formS.getVideoTracks()[0] || null : null; if(fcNow && fcNow.st === 'look') fc({st: 'off', who: '', nm: ''}); }
   }
 
   /* ---- messages ---- */
@@ -4545,20 +4611,26 @@ const Coach = (() => {
       else if(m.y === 'talk' && p){ p.hear = m.t ? Date.now() + 4000 : 0; paint(); }
       else if(m.y === 'gone' && p){ drop(p); peers.delete(m.f); paint(); }
       else if(m.y === 'stop') goOff('They ended the call from their remote.');
+      else if(m.y === 'allow' && m.c === ME && askSt === 'ask'){ if(m.ok){ okd = true; askSt = ''; goOn(); } else { askSt = 'no'; paint(); } }
+      else if(m.y === 'nolook' && askSt === 'ask'){ askSt = 'off'; paint(); }
       else if(m.y === 'fc' && m.r === 'r') onFc(m);
       return;
     }
     if(m.r === 'c'){
-      if(m.y === 'live') onLive(m);
+      if(m.y === 'ask') onAsk(m);
+      else if(m.y === 'live'){ if(okC(m.f)) onLive(m); }
       else if(m.y === 'sdp' && okSdp(m.d) && m.d.type === 'offer') onOffer(m);
       else if(m.y === 'bye' && cc && m.f === cc.id) end();
+    } else if((m.r === 'r' || m.r === 's') && m.y === 'allow' && typeof m.c === 'string'){   // someone else here answered
+      if(m.ok) allow.set(m.c, Date.now() + 4 * 3600000); else nope.set(m.c, Date.now() + 600000);
+      if(ask && ask.f === m.c){ ask = null; paintAsk(); }
     } else if(m.r === 'r' && m.y === 'talk' && ROLE === 'screen'){ hearYou = m.t ? Date.now() + 4000 : 0; paint(); }
   }
 
   // The coach's view of their form check: what the camera is doing, and the last score with its tips.
   let fcSeen = null, rep = null, repShown = null;
   function onFc(m){
-    const okSt = ['load', 'aim', 'rec', 'done', 'err', 'off'];
+    const okSt = ['load', 'aim', 'rec', 'done', 'err', 'off', 'look'];
     fcSeen = {f: m.f, st: okSt.includes(m.st) ? m.st : 'off', who: nm(m.who), nm: nm(m.nm), at: Date.now()};
     if(fcSeen.st === 'rec') rep = null;
     const r = m.rep;
@@ -4603,11 +4675,15 @@ const Coach = (() => {
         + ', ice ' + p.pc.iceConnectionState + ', me ' + cands(p.pc.localDescription) + ', them ' + cands(p.pc.remoteDescription) + (p.err ? ', error ' + p.err : '')).join(''));
     box.dataset.hear = hn ? '1' : '0'; $i('cc-hear').hidden = !hn; setT($i('cc-hear'), hn ? hn + ' · talking' : '');
     // their Film form camera, while it's on
-    const fcOn = !!(fcSeen && fcSeen.st !== 'off' && now - fcSeen.at < 15000), src = fcOn && peers.get(fcSeen.f), vs = (src && src.vs) || null, tv = $i('cc-them');
+    const fcOn = !!(fcSeen && fcSeen.st !== 'off' && now - fcSeen.at < 15000), src = fcOn && peers.get(fcSeen.f), tv = $i('cc-them');
+    let vs = (src && src.vs) || null, scv = false;
+    if(!vs) peers.forEach(p => { if(!vs && p.r === 's' && p.vs && live(p.pc)){ vs = p.vs; scv = true; } });   // a phone that is its own big screen
     if(tv.srcObject !== vs){ tv.srcObject = vs; if(vs) tv.play().catch(() => {}); }
     box.dataset.them = vs ? '1' : '0';
-    const lab = $i('cc-fc'); lab.hidden = !fcOn; lab.dataset.rec = fcOn && fcSeen.st === 'rec' ? '1' : '0';
-    if(fcOn) setT(lab, (fcSeen.st === 'rec' ? '● Filming ' : 'Form check · ') + [fcSeen.who, fcSeen.nm].filter(Boolean).join(' · ') + (fcSeen.st === 'rec' ? '' : !vs ? (on ? ' · camera coming…' : ' · go on screen to watch') : ''));
+    const lab = $i('cc-fc'); lab.hidden = !fcOn && !scv; lab.dataset.rec = fcOn && fcSeen.st === 'rec' ? '1' : '0';
+    if(!fcOn && scv) setT(lab, 'Their camera');
+    else if(fcOn && fcSeen.st === 'look') setT(lab, 'Their camera' + (fcSeen.who ? ' · ' + fcSeen.who : '') + (!vs ? ' · coming…' : ''));
+    else if(fcOn) setT(lab, (fcSeen.st === 'rec' ? '● Filming ' : 'Form check · ') + [fcSeen.who, fcSeen.nm].filter(Boolean).join(' · ') + (fcSeen.st === 'rec' ? '' : !vs ? (on ? ' · camera coming…' : ' · go on screen to watch') : ''));
     box.dataset.rep = rep ? '1' : '0'; $i('cc-rep').hidden = !rep;
     if(rep && rep !== repShown){
       repShown = rep; const card = $i('cc-rep');
@@ -4616,7 +4692,11 @@ const Coach = (() => {
       setT($i('cr-meta'), [rep.who, rep.nm, rep.what].filter(Boolean).join(' · '));
       const ol = $i('cr-tips'); ol.replaceChildren(); rep.tips.forEach(t => { const li = document.createElement('li'); li.textContent = t; ol.appendChild(li); });
     }
-    const go = $i('cc-go'); go.dataset.on = on ? '1' : '0'; go.disabled = busy; setT(go, busy ? 'Starting…' : on ? 'Leave screen' : 'Go on screen');
+    const go = $i('cc-go'); go.dataset.on = on ? '1' : '0'; go.disabled = busy; setT(go, busy ? 'Starting…' : on ? 'Leave screen' : askSt === 'ask' ? 'Asking… (tap to stop)' : 'Ask to look in');
+    const hint = document.querySelector('#cc-me .cc-hint');
+    if(hint) setT(hint, askSt === 'ask' ? 'Asking them now. Their phone shows Yes or Not now.' : askSt === 'no' ? 'They said not now. You can ask again later.'
+      : askSt === 'off' ? 'They haven’t turned on look-ins. They can, in Settings under Coach may ask to look in.' : askSt === 'none' ? 'No answer. Their app may be closed, or not updated yet.'
+      : 'Ask to look in: their phone shows Yes or Not now. On Yes you come on their screen with camera and voice and see them through their camera. Hold the talk button while you speak and let go to listen.');
     const b = $i('cc-talk'); b.disabled = !on; b.dataset.on = talking ? '1' : '0'; setT(b, talking ? 'Talking…' : 'Hold to talk');
   }
   function paintPip(){
@@ -4642,11 +4722,12 @@ const Coach = (() => {
   }
 
   /* ---- wiring ---- */
+  if(!COACH && $i('lk')){ $i('lk-yes').addEventListener('click', () => { buzz(); answerAsk(true); }); $i('lk-no').addEventListener('click', () => { buzz(); answerAsk(false); }); }
   if(COACH){
     document.title = 'Coach · Projector workout';
     $i('cc-nm').value = myName;
     $i('cc-nm').addEventListener('change', e => { myName = nm(e.target.value); try{ localStorage.setItem('pw.coachName', myName); }catch(x){} beat(); });
-    $i('cc-go').addEventListener('click', () => { buzz(); if(on) goOff(); else goOn(); });
+    $i('cc-go').addEventListener('click', () => { buzz(); if(on) goOff(); else if(askSt === 'ask'){ askSt = ''; paint(); } else goOn(); });
     // From the coach board: it shows this page in a panel and asks to go straight on screen. A plain coach link offers the board instead.
     const BOARD = /[#&]board=1/.test(location.hash), AUTO = /[#&]go=1/.test(location.hash);
     $i('cc-board').hidden = BOARD; { const mk = /[#&]mk=([A-Za-z0-9_-]{43})/.exec(location.hash || ''); $i('cc-board').href = 'Coach.html#add=' + ROOM + (mk ? '&mk=' + mk[1] : ''); }
@@ -4677,8 +4758,10 @@ const Coach = (() => {
   setInterval(() => {
     if(!can) return;
     const t = Date.now();
-    if(COACH){ if(on && t - beatAt >= 2000) beat(); }
+    if(COACH){ if(on && t - beatAt >= 2000) beat();
+      if(askSt === 'ask'){ if(t - askAt > 60000){ askSt = 'none'; paint(); } else if(t - askLast >= 4000) askNow(); } }
     else if(cc && t - cc.at > 8000) end();   // the coach's page went quiet
+    if(!COACH){ paintAsk(); if(lookS && !cc && t - lookAt > 45000) lookOff(); }   // said Yes, but the coach never came
     if(cc && cc.talk && ROLE === 'screen') Music.duck(2);
     if(sending && t - sentAt >= 1500){ sentAt = t; pub('talk', {t: 1}); }
     if(fcNow && fcNow.st !== 'off' && t - fcAt >= 4000){ fcAt = t; pub('fc', {st: fcNow.st, who: fcNow.who, nm: fcNow.nm}); }
@@ -4897,10 +4980,10 @@ const CoachJoin = (() => {
     if(old.st === 'on' || old.st === 'wait'){ try{ queue('pwc1/' + old.id + '/in/' + rnd(12), await lock(old.ck, {v: 1, t: 'leave', room: ROOM, mk: old.mk, at: Date.now()})); }catch(e){} }
     if(old.st === 'wait' && NID.test(old.nid || '')) queue('pwc1/' + old.id + '/in/' + old.nid, '');
   }
-  async function join(inv, auto){
+  async function join(inv, auto, who){
     if(st && st.st !== 'no' && st.id !== inv.id){ const old = st; if(!auto) await leaveNote(old); await forget(); }
     const mk = Meals.key(); if(!mk){ toast('This phone can’t join a coach.'); return; }
-    const names = [cfg.p1, cfg.p2].filter(Boolean), nm = (cfg.pl === '1' ? names.slice(0, 1) : names).join(' & ');
+    const nm = String(who || LS.get('pw.myName', '') || defName()).slice(0, 30);
     const nid = rnd(12), rid = rnd(12), note = await lock(inv.ck, {v: 1, t: 'join', room: ROOM, nm, mk, rid, at: Date.now()});
     drop(); checked = false; left = '';
     st = {id: inv.id, ck: inv.ck, cn: inv.cn, st: 'wait', nid, rid, mk, note, clr: [], auto: auto ? 1 : 0, at: Date.now()}; save();
@@ -4910,8 +4993,8 @@ const CoachJoin = (() => {
   async function leave(){
     if(!st) return; const old = st;
     await leaveNote(old); await forget(); stamp(Date.now());
-    left = 'You left ' + old.cn + '. They still know your pairing code: change it under Pairing code to keep them out of live sessions too.';
-    paint(); share(); connect(); toast('You left ' + old.cn + '.');
+    left = 'You stopped sharing with ' + old.cn + '. They no longer see your workouts or meals. They still know your pairing code, so change it under Pairing code to keep them out of live sessions too.';
+    paint(); share(); connect(); toast('You stopped sharing with ' + old.cn + '.');
   }
   // tell the household when this phone's choice is the newest (through the big screen, which keeps the settings)
   function share(){
@@ -4929,22 +5012,30 @@ const CoachJoin = (() => {
     if(st && st.id === h.id && st.st !== 'no') return;
     following = true; join({id: h.id, ck: h.ck, cn: h.cn}, true).catch(() => {}).finally(() => { following = false; });
   }
+  // what the coach calls them: what they typed last time, else the household's names unless they are still the app's defaults
+  function defName(){ const names = [cfg.p1, cfg.p2].filter(Boolean); if(cfg.p1 === DEF.p1 && cfg.p2 === DEF.p2) return ''; return (cfg.pl === '1' ? names.slice(0, 1) : names).join(' & '); }
   function offer(inv){
     const v = el('cj'); if(!v) return;
     if(st && st.id === inv.id && st.st !== 'no'){ toast(st.st === 'on' ? 'You’re already with ' + inv.cn + '.' : 'Still waiting for ' + inv.cn + ' to accept.'); return; }
     ask = inv; setT(el('cj-h'), inv.cn + ' invites you');
     setT(el('cj-p'), 'Join to train with ' + inv.cn + '. Your coach sees your workouts, your streak and the meal photos you send, can follow your sessions live, and can come on your big screen with camera and voice.');
     const was = st && st.st !== 'no' ? st : null; el('cj-was').hidden = !was; if(was) setT(el('cj-was'), 'This replaces ' + was.cn + ' as your coach.');
-    v.hidden = false; el('cj-go').focus();
+    setT(el('cj-nml'), 'What should ' + inv.cn + ' call you?'); el('cj-nm').value = String(LS.get('pw.myName', '') || defName());
+    v.hidden = false; (el('cj-nm').value ? el('cj-go') : el('cj-nm')).focus();
   }
   function paint(){
     const n = el('cj-note'); if(!n) return; const on = !!st && st.st !== 'no';
-    el('cj-leave').hidden = !on; setT(el('cj-leave'), leaveAsk > Date.now() ? 'Tap again' : 'Leave'); setT(el('cj-lab'), on ? 'Your coach' : 'Join a coach');
-    setT(n, !st ? left || 'Got an invite link from a coach? Tap it, or paste it here.' : st.st === 'wait' ? 'Waiting for ' + st.cn + ' to accept.' : st.st === 'on' ? 'You’re with ' + st.cn + '. They see your workouts, your streak and the meal photos you send.' : st.cn + ' didn’t add you. Ask them, or paste another invite link.');
+    el('cj-leave').hidden = !on; setT(el('cj-leave'), leaveAsk > Date.now() ? 'Tap again to stop' : 'Stop sharing'); setT(el('cj-lab'), on ? 'Your coach' : 'Join a coach');
+    setT(n, !st ? left || 'Got an invite link from a coach? Tap it, or paste it here.' : st.st === 'wait' ? 'Waiting for ' + st.cn + ' to accept.' : st.st === 'on' ? 'You’re with ' + st.cn + '. They see your workouts, your streak and the meal photos you send. Stop sharing ends it: ' + st.cn + ' won’t see any of it after that.' : st.cn + ' didn’t add you. Ask them, or paste another invite link.');
   }
   function wire(){
     if(!el('cj')) return;
-    el('cj-go').addEventListener('click', async () => { const inv = ask; ask = null; el('cj').hidden = true; if(inv){ try{ await join(inv, false); }catch(e){ toast('Couldn’t join: ' + e.message); } } });
+    el('cj-go').addEventListener('click', async () => {
+      const who = el('cj-nm').value.replace(/[\s|]+/g, ' ').trim().slice(0, 30);
+      if(!who){ toast('Type your name, so your coach knows who’s asking.'); el('cj-nm').focus(); return; }
+      LS.set('pw.myName', who);
+      const inv = ask; ask = null; el('cj').hidden = true; if(inv){ try{ await join(inv, false, who); }catch(e){ toast('Couldn’t join: ' + e.message); } } });
+    el('cj-nm').addEventListener('keydown', e => { if(e.key === 'Enter') el('cj-go').click(); });
     el('cj-no').addEventListener('click', () => { ask = null; el('cj').hidden = true; });
     el('cj-paste').addEventListener('click', () => { const inv = parse(el('cj-in').value); if(!inv){ toast('That isn’t an invite link. Ask your coach to send it again.'); return; } el('cj-in').value = ''; offer(inv); });
     el('cj-in').addEventListener('keydown', e => { if(e.key === 'Enter') el('cj-paste').click(); });
