@@ -490,6 +490,7 @@ body.fc-on{overflow:hidden}
 #st-duel{flex:none;color:var(--amber);font-variant-numeric:tabular-nums} #st-duel:empty{display:none}
 .pd-duel{color:var(--amber)!important;font-weight:600}
 .fc-duel{margin:0;display:grid;gap:2px;font-weight:600} .fc-duel:empty{display:none} .fc-duel span{color:var(--muted);font-weight:500}
+.wt-row{display:flex;gap:8px;align-items:stretch} .wt-row input{flex:1 1 6em;min-width:0;min-height:52px;font:700 1.2rem var(--body,system-ui)} .wt-row .hseg{flex:0 0 auto} .wt-row button{min-height:52px}
 .meals .meal-snap,.meals .meal-go{min-height:52px;border-radius:14px;background:var(--amber,#ffc44d);color:var(--ink,#0b1220);font:800 1.05rem var(--display);letter-spacing:.08em;text-transform:uppercase;border:0}
 .meal-form{display:grid;gap:10px;justify-items:start}
 .meal-form img{width:100%;max-height:46vh;object-fit:cover;border-radius:14px;border:1px solid var(--line)}
@@ -539,8 +540,8 @@ body.fc-on{overflow:hidden}
     </section>
   </div>
   <section class="sets meals" id="meals" hidden aria-labelledby="meals-h">
-    <h3 id="meals-h">Meals for your coach</h3>
-    <p class="note">Snap your food and it goes straight to your coach. It never lands in your camera roll, and it’s deleted once they’ve seen it.</p>
+    <h3 id="meals-h">For your coach</h3>
+    <p class="note">Snap your food or send your weight and it goes straight to your coach. Photos never land in your camera roll, and everything is deleted once they’ve seen it.</p>
     <input type="file" id="meal-file" accept="image/*" capture="environment" hidden>
     <button class="meal-snap" id="meal-snap" type="button">📷 Snap a meal</button>
     <div class="meal-form" id="meal-form" hidden>
@@ -550,6 +551,7 @@ body.fc-on{overflow:hidden}
       <input id="meal-txt" maxlength="200" autocomplete="off" placeholder="A note for your coach (optional)" aria-label="A note for your coach">
       <div class="pair"><button id="meal-send" type="button" class="meal-go">Send to coach</button><button id="meal-cancel" type="button">Cancel</button></div>
     </div>
+    <div class="wt-row"><input id="wt-in" type="number" inputmode="decimal" step="0.1" min="20" max="700" placeholder="Weigh-in" aria-label="Your weight"><div class="hseg" id="wt-u" role="group" aria-label="Unit"></div><button id="wt-send" type="button">Send</button></div>
     <ul class="meal-list" id="meal-list"></ul>
     <p class="note" id="meal-note"></p>
   </section>
@@ -4274,7 +4276,7 @@ function saveData(publish){
   if(publish && ROLE === 'screen'){ dataT = Date.now(); LS.set('pw.dataT', dataT); pubData(); }
 }
 // For the coach board: the last ten sessions by name and category, so the board needs no copy of the session list.
-const histOut = () => logs.slice(0, 10).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null; return {at: l.at, ti: S ? S.title : str(l.ti), tg: S ? S.tag : str(l.tg), min: l.min || 0, full: l.full ? 1 : 0}; });
+const histOut = () => logs.slice(0, 10).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null; return {at: l.at, ti: S ? S.title : str(l.ti), tg: S ? S.tag : str(l.tg), min: l.min || 0, full: l.full ? 1 : 0, ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : undefined, pc: typeof l.pc === 'number' ? l.pc : undefined}; });
 const pubData = () => Link.pub('data', {t: dataT, cv: 2, cfg, logs: logs.slice(0, 40), hist: histOut(), stk: stkSave(), music: Music.lib(), pls: Music.pls(), plan, forms: forms.slice(0, 60), fst}, true);
 // The big screen sends its saved settings and history every time it connects. One that has none of its own waits first, so whatever the room
 // already holds reaches it before it speaks, and then speaks with the lowest stamp there is, so real data always wins over its blank slate.
@@ -4807,7 +4809,7 @@ const Meals = (() => {
   const pubOn = (c, t, s, retain) => { if(c.connected){ try{ c.publish(t, s, {qos: 1, retain}); }catch(e){} } };
   const pub = (t, s, retain) => conns.forEach(c => pubOn(c, t, s, retain));
   const clear = rec => { for(let i = 0; i < rec.n; i++) pub(base + rec.id + '/c' + i, '', true); pub(base + rec.id + '/m', '', true); };
-  function send1(c, rec){ rec.chunks.forEach((x, i) => pubOn(c, base + rec.id + '/c' + i, x, true)); pubOn(c, base + rec.id + '/m', JSON.stringify({v: 1, id: rec.id, kid: rec.kid, iv: rec.iv, n: rec.n, at: rec.at}), true); }
+  function send1(c, rec){ rec.chunks.forEach((x, i) => pubOn(c, base + rec.id + '/c' + i, x, true)); pubOn(c, base + rec.id + '/m', JSON.stringify(Object.assign({v: 1, id: rec.id, kid: rec.kid, iv: rec.iv, n: rec.n, at: rec.at}, rec.k ? {k: rec.k} : null)), true); }
   async function resend(c){   // after a reconnect, or if a relay forgot: put back whatever the coach hasn't seen yet
     const now = Date.now();
     for(const rec of await all()){
@@ -4833,13 +4835,16 @@ const Meals = (() => {
     const t = document.createElement('canvas'), tk = 96 / Math.max(w, h); t.width = Math.round(w * tk); t.height = Math.round(h * tk); t.getContext('2d').drawImage(cv, 0, 0, t.width, t.height);
     return {img: url, thumb: t.toDataURL('image/jpeg', 0.6)};
   }
-  async function send(file, meal, who, note){
-    const {img, thumb} = await shrink(file), at = Date.now(), kid = await kidP;
+  async function send(file, meal, who, note){ const {img, thumb} = await shrink(file); return lockSend({meal, who, note, img}, {meal, who, thumb}); }
+  // a weigh-in: just the number, locked the same way
+  function sendWeight(w, u, who){ const s = (Math.round(w * 10) / 10) + ' ' + u; return lockSend({kind: 'w', w: Math.round(w * 10) / 10, u, who, meal: 'Weigh-in'}, {meal: 'Weigh-in · ' + s, who, thumb: '', k: 'w'}); }
+  async function lockSend(o, show){
+    const at = Date.now(), kid = await kidP;
     const k = await crypto.subtle.importKey('raw', keyBytes(), 'AES-GCM', false, ['encrypt']), iv = crypto.getRandomValues(new Uint8Array(12));
-    const body = new TextEncoder().encode(JSON.stringify({v: 1, at, meal, who, note, img}));
+    const body = new TextEncoder().encode(JSON.stringify(Object.assign({v: 1, at}, o)));
     const ct = B64.to(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, k, body)));
     const chunks = []; for(let i = 0; i < ct.length; i += CH) chunks.push(ct.slice(i, i + CH));
-    const rec = {id: at.toString(36) + Math.random().toString(36).slice(2, 6), at, kid, iv: B64.to(iv), n: chunks.length, chunks, meal, who, thumb};
+    const rec = Object.assign({id: at.toString(36) + Math.random().toString(36).slice(2, 6), at, kid, iv: B64.to(iv), n: chunks.length, chunks}, show);
     await put(rec); connect(); conns.forEach(c => send1(c, rec)); paint(); return rec;
   }
   // ---- the panel on the remote's home screen
@@ -4861,11 +4866,13 @@ const Meals = (() => {
     const rows = recs.map(r => ['wait', r]).concat(seen.map(s => ['seen', s])).slice(0, 8), sig = JSON.stringify(rows.map(([k, r]) => k + r.id));
     if(list.dataset.sig !== sig){ list.dataset.sig = sig; list.replaceChildren();
       for(const [k, r] of rows){ const li = document.createElement('li'); li.dataset.s = k;
-        if(r.thumb){ const im = document.createElement('img'); im.src = r.thumb; im.alt = ''; li.appendChild(im); } else { const i = document.createElement('i'); i.textContent = '✓'; li.appendChild(i); }
+        if(r.thumb){ const im = document.createElement('img'); im.src = r.thumb; im.alt = ''; li.appendChild(im); } else { const i = document.createElement('i'); i.textContent = k === 'wait' ? '⚖' : '✓'; li.appendChild(i); }
         const t = document.createElement('span'); t.textContent = (r.meal || 'Meal') + ' · ' + new Date(r.at).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + (k === 'wait' ? ' · waiting for your coach' : ' · seen' + (r.by ? ' by ' + r.by : '') + ', deleted');
         li.appendChild(t); list.appendChild(li); } }
     setT(el('meal-note'), shared() ? '' : 'Send your coach link again (Settings → Share coach link) so your coach can open photos from this phone.');
+    seg('wt-u', [['kg', 'kg'], ['lb', 'lb']], unit(), v => LS.set('pw.wunit', v)); el('wt-send').disabled = busy;
   }
+  const unit = () => { const u = LS.get('pw.wunit', ''); return u === 'kg' || u === 'lb' ? u : /^en-(US|LR|MM)$/i.test(navigator.language || '') ? 'lb' : 'kg'; };
   function wire(){
     const f = el('meal-file'); if(!f) return;
     el('meal-snap').addEventListener('click', () => { f.value = ''; f.click(); });
@@ -4877,6 +4884,14 @@ const Meals = (() => {
       try{ await send(draft.file, draft.meal, who, el('meal-txt').value.trim().slice(0, 200)); URL.revokeObjectURL(draft.thumbUrl); draft = null; f.value = ''; toast('Sent to your coach. It’s deleted once they’ve seen it.'); }
       catch(e){ toast('Couldn’t send that photo: ' + e.message); }
       busy = false; paint(); });
+    el('wt-send').addEventListener('click', async () => { if(busy) return;
+      const w = Number(String(el('wt-in').value).replace(',', '.')), u = unit();
+      if(!(w >= (u === 'lb' ? 45 : 20) && w <= (u === 'lb' ? 700 : 320))){ toast('Type your weight in ' + u + ', like ' + (u === 'lb' ? '182.4' : '82.4') + '.'); el('wt-in').focus(); return; }
+      busy = true; paint();
+      try{ await sendWeight(w, u, String(LS.get('pw.myName', '') || cfg.p1 || '')); el('wt-in').value = ''; toast('Sent to your coach. It’s deleted once they’ve seen it.'); }
+      catch(e){ toast('Couldn’t send that: ' + e.message); }
+      busy = false; paint(); });
+    el('wt-in').addEventListener('keydown', e => { if(e.key === 'Enter') el('wt-send').click(); });
     paint(); all().then(a => { if(a.length){ connect(); } }).catch(() => {});
   }
   setTimeout(wire, 0);
@@ -4889,7 +4904,7 @@ const Meals = (() => {
     kidP = crypto.subtle.digest('SHA-256', keyBytes()).then(h => Array.from(new Uint8Array(h).slice(0, 4), b => b.toString(16).padStart(2, '0')).join(''));
     seen = []; LS.set('pw.mealsSeen', []); if(draft){ URL.revokeObjectURL(draft.thumbUrl); draft = null; } paint();
   }
-  return {key: () => key, paint, reset, markShared: () => LS.set('pw.mkeyShared', key.slice(0, 8)), _all: all, _seen: () => seen};
+  return {key: () => key, paint, reset, sendWeight, markShared: () => LS.set('pw.mkeyShared', key.slice(0, 8)), _all: all, _seen: () => seen};
 })();
 // The coach link: the Remote page in coach mode for this room. It carries this phone's meal key after the #, so the coach can open its photos.
 $('#coach-share').addEventListener('click', async () => {
@@ -5611,9 +5626,19 @@ function cue(s){
   else if(s.k !== 'ready') beep(520, 0.32, 0.22);
   Voice.say(s.say);
 }
-function saveRun(){ LS.set('pw.run', run ? {key:run.key, cfg:run.cfg, idx:run.idx, at:Date.now(), at0:run.at0} : null); }
+function saveRun(){ LS.set('pw.run', run ? {key:run.key, cfg:run.cfg, idx:run.idx, at:Date.now(), at0:run.at0, got:run.got} : null); }
+/* How much of each move was really done (seconds, per step): skipping or ending early leaves it short. Finished properly = reaching the end
+   with at least three quarters of the work and holds done. That earns the real celebration, and the coach sees it. */
+const DONE_OK = 0.75;
+function noteStep(){
+  const s = run && run.steps[run.idx]; if(!s || !run.dur || (s.k !== 'work' && s.k !== 'hold')) return;
+  const sp = Math.min(s.d * 1000, run.dur - (run.paused ? run.remain : Math.max(0, run.endAt - Date.now())));
+  run.got[run.idx] = Math.max(run.got[run.idx] || 0, Math.round(sp / 1000));
+}
+function workDone(r){ let all = 0, did = 0; r.steps.forEach((s, i) => { if(s.k === 'work' || s.k === 'hold'){ all += s.d; did += Math.min(s.d, r.got[i] || 0); } }); return all ? did / all : 1; }
 function gotoStep(i){
   if(!run) return;
+  noteStep();
   if(i >= run.steps.length){ finish(true); return; }
   run.idx = Math.max(0, i);
   const s = run.steps[run.idx];
@@ -5667,7 +5692,7 @@ function extend(ms){
 function startRun(key, c, at, paused){
   clearTimeout(doneTimer); done = null;
   const use = Object.assign({}, DEF, cleanCfg(c || cfg)), b = build(key, use);
-  run = {key, type:SESS[key].type, title:SESS[key].title, steps:b.steps, total:b.total, idx:0, cfg:use, paused:false, at0:Date.now()};
+  run = {key, type:SESS[key].type, title:SESS[key].title, steps:b.steps, total:b.total, idx:0, cfg:use, paused:false, at0:Date.now(), got:[]};
   E['st-bar'].querySelectorAll('s').forEach(n => n.remove());
   let prev = b.steps[0].blk;
   b.steps.forEach(s => { if(s.blk !== prev){ prev = s.blk; const n = document.createElement('s'); n.style.left = (100 * s.t0 / b.total).toFixed(2) + '%'; E['st-bar'].appendChild(n); } });
@@ -5822,14 +5847,15 @@ function nextCheer(type){
 }
 function finish(natural){
   if(!run) return;
-  const r = run, el = elapsed(), counted = natural || el / (r.total * 1000) >= 0.6;
+  noteStep();
+  const r = run, el = elapsed(), counted = natural || el / (r.total * 1000) >= 0.6, pc = Math.round(100 * workDone(r)), proper = natural && pc >= DONE_OK * 100;
   const min = Math.max(1, Math.round((natural ? r.total * 1000 : el) / 60000));
   run = null; saveRun(); clearTimeout(phaseFlash);
-  if(counted){ logs = [{at: Date.now(), key: r.key, type: r.type, min, full: !!natural}].concat(logs).slice(0, 60); saveData(true); }
-  const cheer = natural ? nextCheer(r.type) : null;
+  if(counted){ logs = [{at: Date.now(), key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0}].concat(logs).slice(0, 60); saveData(true); }
+  const cheer = proper ? nextCheer(r.type) : null;
   // With surprise outfits on, both of them turn up to the celebration in a new look, and it stays on until the next one.
   if(cheer && cfg.rk === '1' && applyCfg({k1: randKit(cfg.k1, cfg.l1), k2: randKit(cfg.k2, cfg.l2)})) saveData(true);
-  done = {title: r.title, min, natural, counted};
+  done = {title: r.title, min, natural, counted, proper, pc};
   if(cheer){
     done.couple = true; done.act = cheer.act;
     if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -5849,18 +5875,19 @@ function finish(natural){
   E['v-stage'].dataset.phase = 'done'; E['st-over'].hidden = true; E['st-view'].hidden = true;
   E['st-fig'].classList.remove('dual'); E['st-cv2'].hidden = true; E['st-tag1'].hidden = true; E['st-tag2'].hidden = true;
   setT(E['st-where'], r.title); setT(E['st-total'], cheer ? min + ' min' : '');
-  setT(E['st-phase'], natural ? 'Done' : 'Ended early');
-  setT(E['st-name'], cheer ? cheer.text[0] : natural ? 'Nice work' : r.title);
-  setT(E['st-cue'], cheer ? cheer.text[1] : r.title + ' · ' + min + ' min' + (counted ? '' : ' · not counted'));
-  E['st-easy'].replaceChildren('This week: ' + wt.w + ' workout' + (wt.w === 1 ? '' : 's') + ', ' + wt.s + ' stretch day' + (wt.s === 1 ? '' : 's'));
+  setT(E['st-phase'], proper ? 'Done' : natural ? 'Session over' : 'Ended early');
+  setT(E['st-name'], cheer ? cheer.text[0] : r.title);
+  setT(E['st-cue'], cheer ? cheer.text[1] : min + ' min · ' + pc + '% of the work done' + (natural ? '. Do ' + Math.round(DONE_OK * 100) + '% to finish it properly.' : '') + (counted ? '' : ' · not counted'));
+  const sk = proper ? streakTag() : [];
+  E['st-easy'].replaceChildren('This week: ' + wt.w + ' workout' + (wt.w === 1 ? '' : 's') + ', ' + wt.s + ' stretch day' + (wt.s === 1 ? '' : 's') + (sk.length ? ' · ' + sk[0][1] : ''));
   E['st-hard'].replaceChildren([dl.any ? duelResult(dl) : '', wc.n ? 'Form crown this week: ' + crownText(wc) : ''].filter(Boolean).join(' · ')); E['st-pair'].replaceChildren();
   setT(E['st-time'], '✓'); E['st-time'].classList.remove('long');
   E['st-arc'].style.strokeDashoffset = '0'; if(natural) E['st-fill'].style.width = '100%';
   E['st-next'].replaceChildren('Tap for sessions');
   fit();
-  if(natural){ beep(660, 0.18, 0.25); setTimeout(() => beep(880, 0.18, 0.25), 200); setTimeout(() => beep(1175, 0.5, 0.28), 400); }
+  if(proper){ beep(660, 0.18, 0.25); setTimeout(() => beep(880, 0.18, 0.25), 200); setTimeout(() => beep(1175, 0.5, 0.28), 400); }
   if(cheer) Voice.cheer(cheer.text.join(' ') + (dl.lead ? ' ' + pName(dl.lead) + ' wins the form duel!' : ''));
-  else Voice.say([natural ? PH.done : PH.ended]);
+  else Voice.say([PH.ended]);
   showView(); pushState();
   doneTimer = setTimeout(goHome, 120000);
 }
@@ -5960,7 +5987,8 @@ function arm(){
   if(playNext && !run && own(SESS, playNext)){ const k = playNext; playNext = ''; startRun(k); pushState(); showView(); paintNote(); return; }
   const sv = LS.get('pw.run', null);
   if(!run && sv && typeof sv.key === 'string' && own(SESS, sv.key) && Date.now() - sv.at < 7200000){
-    startRun(sv.key, sv.cfg, sv.idx | 0, true); if(typeof sv.at0 === 'number'){ run.at0 = sv.at0; saveRun(); paintDuel(); } toast('Picked up where you left off. Paused.');
+    startRun(sv.key, sv.cfg, sv.idx | 0, true); run.got = Array.isArray(sv.got) ? sv.got.map(n => Math.max(0, Number(n) || 0)) : run.steps.slice(0, sv.idx | 0).map(s => s.d); saveRun();
+    if(typeof sv.at0 === 'number'){ run.at0 = sv.at0; saveRun(); paintDuel(); } toast('Picked up where you left off. Paused.');
   }
   pushState(); showView(); paintNote();
 }

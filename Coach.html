@@ -53,7 +53,8 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .hist{font:500 .85rem/1.3 var(--body);color:var(--muted);display:grid;gap:3px;border-top:1px solid var(--line);padding-top:6px}
 .hist .stk{font:700 1.02rem var(--display);letter-spacing:.04em;color:var(--amber)}
 .hist ol{list-style:none;margin:0;padding:0;display:grid;gap:3px}
-.hist li{display:grid;grid-template-columns:5.6em 1fr;gap:8px} .hist li b{color:var(--text);font-weight:600} .hist li i{font-style:normal;color:var(--amber)}
+.hist li{display:grid;grid-template-columns:5.6em 1fr;gap:8px} .hist li b{color:var(--text);font-weight:600} .hist li i{font-style:normal;color:var(--amber)} .hist li i.ok{color:var(--ok)}
+#mv-big{margin:6px 0;text-align:center;font:800 3.6rem/1 var(--display);font-variant-numeric:tabular-nums;color:var(--text)}
 .hist .more{min-height:30px;padding:0 10px;justify-self:start;font-size:.78rem;border-radius:9px}
 .acts{display:flex;gap:8px;margin-top:4px} .acts .pri{flex:1}
 .cl .rm,.cl .rn{display:none} body.edit .cl .rm,body.edit .cl .rn{display:inline-block} body.edit .acts .pri{display:none}
@@ -102,10 +103,10 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   <div id="mv" hidden role="dialog" aria-label="Meal photo">
     <div class="mv-box">
       <header><b id="mv-who"></b><button id="mv-x">Close</button></header>
-      <img id="mv-img" alt="Meal photo">
+      <img id="mv-img" alt="Meal photo"><p id="mv-big" hidden></p>
       <p id="mv-meta"></p><p id="mv-note"></p>
       <button id="mv-ok" class="pri">Got it</button>
-      <small>Got it deletes the photo from their phone and the relays.</small>
+      <small>Got it deletes it from their phone and the relays.</small>
     </div>
   </div>
   <section id="add">
@@ -156,7 +157,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     if(part === 'ok') return;
     if(!raw){ if(x && part === 'm'){ box.delete(id); paint(); } return; }   // cleared: seen and deleted
     if(!x){ x = {meta: null, parts: [], food: null, err: '', busy: false}; box.set(id, x); }
-    if(part === 'm'){ try{ const m = JSON.parse(raw); if(m && m.v === 1 && Number.isInteger(m.n) && m.n > 0 && m.n < 40 && typeof m.iv === 'string' && typeof m.kid === 'string') x.meta = m; }catch(e){} }
+    if(part === 'm'){ try{ const m = JSON.parse(raw); if(m && m.v === 1 && Number.isInteger(m.n) && m.n > 0 && m.n < 40 && typeof m.iv === 'string' && typeof m.kid === 'string'){ x.meta = m; x.wt = m.k === 'w'; } }catch(e){} }
     else x.parts[n] = raw;
     open1(room, id, x);
   }
@@ -168,7 +169,10 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       if(!key){ x.err = 'nokey'; return; }
       const ck = await crypto.subtle.importKey('raw', B64(key.replace(/-/g, '+').replace(/_/g, '/') + '='), 'AES-GCM', false, ['decrypt']);
       const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: B64(x.meta.iv)}, ck, B64(x.parts.join('')));
-      const f = JSON.parse(new TextDecoder().decode(pt)); if(!f || typeof f.img !== 'string' || !/^data:image\/jpeg;base64,/.test(f.img)) throw new Error('bad');
+      const f = JSON.parse(new TextDecoder().decode(pt));
+      if(f && f.kind === 'w'){ const w = Number(f.w); if(!(w > 0 && w < 1000)) throw new Error('bad'); x.wt = true;   // a weigh-in
+        x.food = {img: '', wt: Math.round(w * 10) / 10 + ' ' + (f.u === 'lb' ? 'lb' : 'kg'), at: Number(f.at) || x.meta.at, meal: 'Weigh-in', who: String(f.who || '').slice(0, 40), note: ''}; x.parts = []; return; }
+      if(!f || typeof f.img !== 'string' || !/^data:image\/jpeg;base64,/.test(f.img)) throw new Error('bad');
       x.food = {img: f.img, at: Number(f.at) || x.meta.at, meal: String(f.meal || 'Meal').slice(0, 20), who: String(f.who || '').slice(0, 40), note: String(f.note || '').slice(0, 200)}; x.parts = [];
     }catch(e){ if(!x.err) x.err = 'bad'; }
     finally{ x.busy = false; paint(); if(viewing === room) show(); }
@@ -191,7 +195,8 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     if(!room || !list.length){ v.hidden = true; viewing = ''; return; }
     v.hidden = false; const [id, x] = list[0], f = x.food;
     setT($('mv-who'), nameOf(c) + ' · ' + list.length + ' to look at');
-    $('mv-img').hidden = !f; if(f && $('mv-img').src !== f.img) $('mv-img').src = f.img;
+    $('mv-img').hidden = !f || !f.img; if(f && f.img && $('mv-img').src !== f.img) $('mv-img').src = f.img;
+    $('mv-big').hidden = !(f && f.wt); setT($('mv-big'), f && f.wt ? '⚖️ ' + f.wt : '');
     setT($('mv-meta'), f ? [f.who, f.meal, new Date(f.at).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'})].filter(Boolean).join(' · ') : '');
     setT($('mv-note'), f ? f.note : x.err === 'nokey' ? 'This photo is locked with a phone you don’t have the key for. Ask them to send you their coach link again from the phone they snap meals with, and add it here.' : x.err ? 'This photo didn’t open. It may be damaged.' : 'Opening…');
     $('mv-ok').dataset.id = id; setT($('mv-ok'), list.length > 1 ? 'Got it · next' : 'Got it');
@@ -240,7 +245,8 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   })();
   // the last ten sessions, as the client's big screen names them
   const s40 = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
-  const cleanHist = a => Array.isArray(a) ? a.filter(h => h && typeof h.at === 'number').slice(0, 10).map(h => ({at: h.at, ti: s40(h.ti, 40), tg: s40(h.tg, 24), min: Math.max(0, Math.round(Number(h.min) || 0)), full: !!h.full})) : null;
+  const cleanHist = a => Array.isArray(a) ? a.filter(h => h && typeof h.at === 'number').slice(0, 10).map(h => ({at: h.at, ti: s40(h.ti, 40), tg: s40(h.tg, 24), min: Math.max(0, Math.round(Number(h.min) || 0)), full: !!h.full,
+    ok: h.ok === 1 ? 1 : h.ok === 0 ? 0 : null, pc: typeof h.pc === 'number' && h.pc >= 0 && h.pc <= 100 ? Math.round(h.pc) : null})) : null;
   function onMsg(topic, payload, pkt){
     if(topic.startsWith('pwc1/')){ onJoin(topic, String(payload || '')); return; }
     const mm = MT.exec(topic); if(mm){ if(clients.some(c => c.room === mm[1])) onMeal(mm[1], mm[2], mm[3] === 'm' || mm[3] === 'ok' ? mm[3] : 'c', Number(mm[4]), String(payload || '')); return; }
@@ -400,7 +406,9 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       if(d && d.logs && d.logs.length && !d.hist && s !== 'work' && s !== 'pause'){ const l = d.logs[0], wk = d.logs.filter(k => now - k.at < 7 * DAY).length; m.push('Last workout ' + ago(l.at) + (l.min ? ', ' + l.min + ' min' : '') + ' · ' + wk + ' this week'); }
       setT(nowEl, line); big.hidden = !bigT; setT(big, bigT); bar.hidden = pct < 0; if(pct >= 0) bar.firstChild.style.width = pct + '%';
       const html = m.join('<br>'); if(meta.dataset.h !== html){ meta.dataset.h = html; meta.innerHTML = html; }
-      const nm = waitingMeals(c.room).length, fb = el.querySelector('.food'); fb.hidden = !nm; setT(fb, '🍽 ' + nm + (nm === 1 ? ' meal' : ' meals'));
+      const wl = waitingMeals(c.room), wts = wl.filter(([, x]) => x.wt), nm = wl.length - wts.length, fb = el.querySelector('.food'); fb.hidden = !wl.length;
+      const w1 = wts.length === 1 && wts[0][1].food ? wts[0][1].food.wt : '';
+      setT(fb, [nm ? '🍽 ' + nm + (nm === 1 ? ' meal' : ' meals') : '', wts.length ? '⚖️ ' + (w1 || wts.length + (wts.length === 1 ? ' weigh-in' : ' weigh-ins')) : ''].filter(Boolean).join(' · '));
       // Looking in: only while they work out, and only if they turned look-ins on. Their phone asks them; nothing happens without their Yes.
       const lookOk = !!(d && d.look === '1'), busyNow = s === 'work' || s === 'pause', go = el.querySelector('.go');
       go.disabled = calling !== c.room && (!busyNow || !lookOk);
@@ -409,7 +417,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     const up = conns.some(c => c.connected), n = clients.filter(c => ['work', 'pause', 'cardio'].includes(statusOf(c.room))).length;
     $('net').dataset.s = up ? 'on' : conns.length ? 'off' : 'wait';
     const allMeals = clients.reduce((a, c) => a + waitingMeals(c.room).length, 0);
-    setT($('net'), (joins.size ? joins.size + ' asking to join · ' : '') + (allMeals ? '🍽 ' + allMeals + (allMeals === 1 ? ' meal' : ' meals') + ' to look at · ' : '') + (!up ? (conns.length ? 'No connection. Retrying…' : 'Connecting…') : !clients.length ? 'Connected' : n ? n + ' of ' + clients.length + ' working out now' : 'Nobody working out right now'));
+    setT($('net'), (joins.size ? joins.size + ' asking to join · ' : '') + (allMeals ? allMeals + ' to look at · ' : '') + (!up ? (conns.length ? 'No connection. Retrying…' : 'Connecting…') : !clients.length ? 'Connected' : n ? n + ' of ' + clients.length + ' working out now' : 'Nobody working out right now'));
     if(calling){ const c = clients.find(k => k.room === calling); setT($('call-who'), 'Looking in on ' + (c ? nameOf(c) : 'them')); }
   }
   // recent sessions on a card: three, or ten once More is tapped
@@ -421,7 +429,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     const m0 = new Date(now); m0.setHours(0, 0, 0, 0); m0.setDate(m0.getDate() - (m0.getDay() + 6) % 7);   // this week starts on Monday, as in their app
     const wk = (d.logs && d.logs.length ? d.logs : h).filter(k => k.at >= m0.getTime()).length, n = wide.has(room) ? 10 : 3;
     const day = t => { const a = ago(t); return a.charAt(0).toUpperCase() + a.slice(1); };
-    const rows = h.slice(0, n).map(k => '<li><span>' + esc(day(k.at)) + '</span><span><b>' + esc(k.ti || 'Session') + '</b>' + (k.tg && k.tg !== k.ti ? ' · ' + esc(k.tg) : '') + (k.min ? ' · ' + k.min + ' min' : '') + (k.full ? '' : ' · <i>cut short</i>') + '</span></li>').join('');
+    const rows = h.slice(0, n).map(k => '<li><span>' + esc(day(k.at)) + '</span><span><b>' + esc(k.ti || 'Session') + '</b>' + (k.tg && k.tg !== k.ti ? ' · ' + esc(k.tg) : '') + (k.min ? ' · ' + k.min + ' min' : '') + (k.ok === 1 ? ' · <i class="ok">✓ finished</i>' : k.ok === 0 ? ' · <i>' + (k.full ? 'skipped a lot' : 'ended early') + (k.pc != null ? ' (' + k.pc + '%)' : '') + '</i>' : k.full ? '' : ' · <i>cut short</i>') + '</span></li>').join('');
     return top + '<div>Recent · ' + wk + ' this week</div><ol>' + rows + '</ol>' + (h.length > 3 ? '<button class="more" data-room="' + esc(room) + '">' + (wide.has(room) ? 'Show less' : 'Show ' + h.length) + '</button>' : '');
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.hist .more'); if(!b) return; const r = b.dataset.room; if(wide.has(r)) wide.delete(r); else wide.add(r); paint(); });
