@@ -104,6 +104,12 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
 #cc-sub{font:600 .9rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 #cc-map{width:132px;height:132px}
 .off{opacity:.45;pointer-events:none}
+/* video recording: the big screen films itself; this starts and stops it */
+#rec-go{flex:2 1 0;font-variant-numeric:tabular-nums}
+#rec-go i{display:inline-block;width:.72em;height:.72em;border-radius:50%;background:var(--bad);margin-right:.5em;vertical-align:.02em}
+#rec-go[data-on="1"]{background:#3a0f12;border-color:var(--bad);color:#ffd0c8}
+#rec-go[data-on="1"] i{border-radius:2px;animation:recdot 1s infinite alternate} @keyframes recdot{to{opacity:.3}}
+#rec-line{margin:10px 0 0;color:var(--muted);font-size:.88rem;line-height:1.35} #rec-line[data-bad="1"]{color:var(--amber)}
 </style>
 </head>
 <body>
@@ -150,6 +156,12 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
 
       <button id="go">Start ride</button>
       <div class="row"><button id="pz" hidden>Pause</button><button id="wardb">Wardrobe</button><button id="tgts" class="circ-only">Targets on</button></div>
+
+      <section id="recs" hidden>
+        <h2>Video recording</h2>
+        <div class="row"><button id="rec-go"><i></i><span>Record video</span></button><button id="rec-stats">Stats on video</button></div>
+        <p id="rec-line"></p>
+      </section>
 
       <section id="seats">
         <h2>Who’s riding</h2>
@@ -308,6 +320,14 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
       chip($(k + '-who'), L); setT($(k + '-c'), L.who ? L.c : 0); tg($(k + '-tg'), L);
       setT($(k + '-sub'), L.who ? L.k + ' km/h · ' + L.w + ' W' + (k === 'r' && L.pace ? ' · ' + L.pace + ' /500 m' : '') : L.on ? 'connected, idle' : 'not connected');
     }
+    // video recording: made and kept on the big screen phone
+    { const rc = s.rec; $('recs').hidden = !rc; if(rc){ const b = $('rec-go');
+      setT(b.children[1], rc.busy ? 'Saving…' : rc.on ? 'Stop and save · ' + clock(rc.t) : 'Record video'); b.dataset.on = rc.on ? '1' : '0'; b.disabled = !rc.ok || !!rc.busy;
+      setT($('rec-stats'), rc.stats ? 'Stats on video' : 'Picture only'); $('rec-stats').setAttribute('aria-pressed', String(!rc.stats));
+      setT($('rec-line'), !rc.ok ? 'The big screen’s browser can’t record video. Use Chrome there.'
+        : rc.on ? 'Recording on the big screen phone · ' + rc.mb + ' MB' + (!rc.snd ? ' · no sound: tap the big screen once, then record again' : rc.tube ? ' · sound effects are recorded, YouTube music can’t be' : '')
+        : rc.busy ? 'Saving the video on the big screen phone…' : rc.msg || 'Films the big screen’s picture with its sound effects. The video is saved on the big screen phone.');
+      $('rec-line').dataset.bad = rc.on && (!rc.snd || rc.tube) ? '1' : '0'; } }
     // who's riding
     setT($('tgts'), s.tgt ? 'Targets on' : 'Just ride'); $('tgts').setAttribute('aria-pressed', String(!s.tgt));
     if(s.seats){ const nm = v => v === 'ai' ? 'AI' : (s.who || [])[v] || '–', solo = circ && (s.solo === 0 || s.solo === 1);   // on a circuit one person rides: the circuit's machine shows them
@@ -358,6 +378,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
   $('go').addEventListener('click', () => send('ride', {on: !(st && st.ride)}));
   document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => send('mode', {m: b.dataset.mode})));
   $('tgts').addEventListener('click', () => send('tgts'));
+  $('rec-go').addEventListener('click', () => send('rec', {on: !(st && st.rec && st.rec.on)})); $('rec-stats').addEventListener('click', () => send('recstats'));
   /* who's riding: swap in one tap, or tap a machine to pick who sits on it */
   let pickFor = '';
   function paintPick(s){

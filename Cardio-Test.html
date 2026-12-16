@@ -127,6 +127,26 @@ body.ward #wd{display:block} body.ward .hud{display:none}
 #log header b{font:700 1rem var(--display);letter-spacing:.14em;text-transform:uppercase}
 #log header button{min-height:36px;padding:0 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line);font:700 .9rem var(--display);letter-spacing:.08em;text-transform:uppercase}
 #log pre{margin:0;overflow:auto;font:12px/1.4 ui-monospace,Consolas,monospace;color:#cfe;white-space:pre-wrap;word-break:break-all}
+/* video recording: its panel, and a small mark in the corner of the picture while it runs (the mark is not in the video) */
+#recp{position:fixed;top:0;right:0;bottom:0;width:min(94vw,440px);display:grid;grid-template-rows:auto 1fr;gap:8px;padding:14px;background:color-mix(in srgb,var(--ink) 94%,transparent);border-left:1px solid var(--line);z-index:5}
+#recp header{display:flex;align-items:center;justify-content:space-between}
+#recp header b,#recp h3{margin:0;font:700 1rem var(--display);letter-spacing:.14em;text-transform:uppercase}
+#recp h3{margin:14px 0 6px;color:var(--muted);font-size:.86rem}
+#recp button{min-height:40px;padding:0 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line);font:700 .92rem var(--display);letter-spacing:.06em;text-transform:uppercase}
+#recp button.pri{background:var(--amber);color:var(--ink);border-color:transparent}
+#recp button[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
+#recp button.pri[aria-pressed="true"]{background:#a3171d;color:#fff;border-color:transparent}
+#recp button:disabled{opacity:.4}
+#rc-line{margin:0 0 6px;font:500 .95rem/1.3 var(--body)}
+#rc-list{display:grid;gap:8px}
+.rc-item{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--raise)}
+.rc-item b{display:block;font:600 .9rem/1.25 var(--body);word-break:break-all}
+.rc-item span{font:500 .8rem/1.3 var(--body);color:var(--muted)}
+#rec-pip{position:fixed;left:max(1.6vw,env(safe-area-inset-left));bottom:max(1.4vh,env(safe-area-inset-bottom));z-index:3;display:flex;align-items:center;gap:.5em;padding:.25em .7em;border-radius:99px;background:#0b1220b3;font:700 clamp(.7rem,2.2vh,1rem) var(--display);letter-spacing:.12em;color:#fff;pointer-events:none}
+#rec-pip i{width:.7em;height:.7em;border-radius:50%;background:#ff3b30;animation:recdot 1.2s infinite alternate}
+@keyframes recdot{to{opacity:.35}}
+.hud:not(.quiet)~#rec-pip{display:none}   /* while the buttons show, the Record button carries the time */
+.bar button#b-rec[data-on="1"]{border-color:#ff5a4a;color:#ffd0c8}
 /* the tabs: today's two-machine ride, and the one-player circuits */
 .tabs{display:flex;justify-content:center;gap:6px;margin:0 0 8px}
 .tabs button{min-height:38px;padding:0 16px;border-radius:999px;background:color-mix(in srgb,var(--ink) 72%,transparent);border:1px solid var(--line);font:700 .98rem var(--display);letter-spacing:.1em;text-transform:uppercase;backdrop-filter:blur(5px)}
@@ -212,6 +232,7 @@ body.circ-row .lane-bike,body.circ-bike .lane-row{display:none!important}   /* a
       <button id="b-row" class="lane-row">Connect rower</button>
       <button id="b-ride" class="pri">Start test ride</button>
       <button id="b-pause" hidden>Pause</button>
+      <button id="b-rec" aria-pressed="false">Record</button>
       <button id="b-ward">Wardrobe</button>
       <button id="b-snd" aria-pressed="false">Sound</button>
       <button id="b-rmt" aria-pressed="false">Remote</button>
@@ -245,6 +266,17 @@ body.circ-row .lane-bike,body.circ-bike .lane-row{display:none!important}   /* a
     <div class="sn-row"><button id="fx-on" aria-pressed="true">On</button><button id="fx-vd">Vol −</button><span id="fx-vol">70%</span><button id="fx-vu">Vol +</button><button id="fx-test">Test</button></div>
   </div>
 </aside>
+<aside id="recp" hidden>
+  <header><b>Video recording</b><button id="rc-x">Close</button></header>
+  <div class="sn-body">
+    <p id="rc-line">Not recording</p>
+    <div class="sn-row"><button id="rc-go" class="pri" aria-pressed="false">Record</button><button id="rc-stats" aria-pressed="true">Stats on video: on</button></div>
+    <h3>Videos on this phone</h3>
+    <div id="rc-list"></div>
+    <p class="sn-hint">A video is the 3D picture with the sound effects, and audio files from your music. YouTube’s sound can’t be recorded. When you stop, the video goes to this phone’s Downloads. It also stays in this list, so you can save or share it again; the newest three are kept, and older ones that were saved are cleared.</p>
+  </div>
+</aside>
+<div id="rec-pip" hidden><i></i><span id="rec-t">0:00</span></div>
 <p class="say" id="say-bike"></p><p class="say" id="say-row"></p>
 <div class="gauge-l" id="gauge-l">Geyser</div><div id="gauge"><i></i></div>
 <div id="loading" hidden>Loading the course…</div>
@@ -326,6 +358,7 @@ if(typeof module !== 'undefined') module.exports = BLE;
 /* Sound effects: every sound is made on the spot from tones and filtered noise, so there is nothing to download. */
 const SFX = (() => {
   'use strict';
+  let tapN = null, recD = null;
   let ac = null, out = null, noiseB = null, on = true, vol = 0.7, windG = null, windF = null, rainG = null, beat = 0, errs = 0, lastErr = '';
   try{ const v = JSON.parse(localStorage.getItem('cardio-sfx') || 'null'); if(v){ on = v.on !== false; if(typeof v.vol === 'number') vol = Math.max(0, Math.min(1, v.vol)); } }catch(e){}
   const save = () => { try{ localStorage.setItem('cardio-sfx', JSON.stringify({on, vol})); }catch(e){} };
@@ -335,7 +368,7 @@ const SFX = (() => {
       if(!ac){
         const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return;
         ac = new AC(); out = ac.createGain(); out.gain.value = on ? vol : 0;
-        const comp = ac.createDynamicsCompressor(); out.connect(comp); comp.connect(ac.destination);
+        const comp = ac.createDynamicsCompressor(); out.connect(comp); comp.connect(ac.destination); tapN = comp;
         noiseB = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseB.getChannelData(0); for(let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
         // wind and rain run all the time, silent until they are wanted
         const bed = (type, f) => { const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseB; s.loop = true; fl.type = type; fl.frequency.value = f; g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(out); s.start(); return {g, fl}; };
@@ -404,7 +437,9 @@ const SFX = (() => {
   function add(name, fn){ S[name] = p => fn(p, tone, hiss); }
   return {unlock, play, wind, rain, heartbeat, add,
     get on(){ return on; }, get vol(){ return vol; }, get names(){ return Object.keys(S); }, get trouble(){ return errs ? errs + ' (' + lastErr + ')' : ''; },
-    setOn(v){ on = !!v; apply(); }, setVol(v){ vol = Math.max(0, Math.min(1, Math.round(v * 10) / 10)); apply(); }};
+    setOn(v){ on = !!v; apply(); }, setVol(v){ vol = Math.max(0, Math.min(1, Math.round(v * 10) / 10)); apply(); },
+    // for a video recording: the same sound as a stream, once sound is running (a silent, sleeping stream would hold the video back)
+    tap(){ if(!ac || ac.state !== 'running' || !tapN) return null; if(!recD){ recD = ac.createMediaStreamDestination(); tapN.connect(recD); } return {ac, dest: recD}; }};
 })();
 
 /* Music: plays the library the workout app keeps in this browser (YouTube links, playlists and audio files).
@@ -551,7 +586,9 @@ const MUSIC = (() => {
     paint();
   }
   return {init, play, toggle, step, plPlay, setVol, setShuf, get playing(){ return playing; }, get title(){ return title; },
-    get info(){ return {t: title, p: playing, v: vol, sh: shuf, e: err, pl: curPl, own, pls: pls.map(o => [o.id, o.n, o.it.length])}; }};
+    get info(){ return {t: title, p: playing, v: vol, sh: shuf, e: err, pl: curPl, own, pls: pls.map(o => [o.id, o.n, o.it.length])}; },
+    // for a video recording: the audio file's player (its sound can be recorded), and whether YouTube is playing (its sound cannot)
+    get el(){ return mode === 'f' ? audio : null; }, get vol(){ return vol; }, get tube(){ return mode === 'y' && playing; }};
 })();
 </script>
 <script>
@@ -956,7 +993,7 @@ const CARDIO = (() => {
     const rideWord = state.mode === 'duo' ? ' test ride' : ' ride';
     setT($('b-ride'), (state.ride ? 'Stop' : 'Start') + rideWord); $('b-pause').hidden = !state.ride; setT($('b-pause'), state.ride && state.ride.pAt ? 'Resume' : 'Pause');
     setT($('b-tgts'), state.tgt ? 'Targets on' : 'Just ride'); $('b-tgts').setAttribute('aria-pressed', String(state.tgt));
-    const quiet = !!state.ride && !state.ride.pAt && !state.ward && now - touchedAt > 7000 && $('snd').hidden && $('log').hidden && $('rmt').hidden;
+    const quiet = !!state.ride && !state.ride.pAt && !state.ward && now - touchedAt > 7000 && $('snd').hidden && $('log').hidden && $('rmt').hidden && $('recp').hidden;
     hud.classList.toggle('quiet', quiet); document.body.classList.toggle('hq', quiet);
     for(const u of UIS) document.body.classList.toggle('ui-' + u, state.ui === u);
     state.noTags = state.ui === 'min' || (state.ui === 'off' && quiet);   /* the floating names go too */
@@ -1014,7 +1051,7 @@ const CARDIO = (() => {
   $('bk-lvl').addEventListener('click', () => { state.level.bike = cycle(LEVELS, state.level.bike); save(); log('Bike level: ' + state.level.bike + ' W'); });
   $('rw-lvl').addEventListener('click', () => { state.level.row = cycle(LEVELS, state.level.row); save(); log('Rower level: ' + state.level.row + ' W'); });
   $('b-demo').addEventListener('click', () => { state.demo = !state.demo; $('b-demo').setAttribute('aria-pressed', String(state.demo)); if(!state.demo){ state.row.dist = 0; state.row.watts = 0; state.row.pace = 0; state.row.speed = 0; } log('Demo data ' + (state.demo ? 'on' : 'off')); });
-  const showSnd = on => { $('snd').hidden = !on; $('b-snd').setAttribute('aria-pressed', String(on)); };
+  const showSnd = on => { $('snd').hidden = !on; $('b-snd').setAttribute('aria-pressed', String(on)); if(on) showRec(false); };
   $('b-snd').addEventListener('click', () => showSnd($('snd').hidden)); $('sn-x').addEventListener('click', () => showSnd(false));
   const fxPaint = () => { $('fx-on').setAttribute('aria-pressed', String(SFX.on)); setT($('fx-on'), SFX.on ? 'On' : 'Off'); setT($('fx-vol'), Math.round(SFX.vol * 100) + '%'); };
   $('fx-on').addEventListener('click', () => { SFX.setOn(!SFX.on); fxPaint(); }); $('fx-vd').addEventListener('click', () => { SFX.setVol(SFX.vol - 0.1); fxPaint(); }); $('fx-vu').addEventListener('click', () => { SFX.setVol(SFX.vol + 0.1); fxPaint(); });
@@ -1023,10 +1060,214 @@ const CARDIO = (() => {
   // the first tap anywhere turns sound on; buttons click
   ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, SFX.unlock, {passive: true}));
   document.querySelector('.bar').addEventListener('click', e => { if(e.target.closest('button')) SFX.play('click'); });
-  const showLog = on => { $('log').hidden = !on; $('b-log').setAttribute('aria-pressed', String(on)); if(on){ $('lg-pre').textContent = lines.join('\n'); $('lg-pre').scrollTop = 1e9; } };
+  const showLog = on => { $('log').hidden = !on; $('b-log').setAttribute('aria-pressed', String(on)); if(on){ showRec(false); $('lg-pre').textContent = lines.join('\n'); $('lg-pre').scrollTop = 1e9; } };
   $('b-log').addEventListener('click', () => showLog($('log').hidden));
   $('lg-x').addEventListener('click', () => showLog(false));
   $('lg-copy').addEventListener('click', async () => { try{ await navigator.clipboard.writeText(lines.join('\n')); setT($('lg-copy'), 'Copied'); }catch(e){ setT($('lg-copy'), 'Select it by hand'); } setTimeout(() => setT($('lg-copy'), 'Copy'), 1600); });
+
+  /* ---- video recording: a film of the ride, made on this phone ----
+     Each picture the 3D world draws is copied onto a canvas of a fixed size (a turn of the phone or a drop in graphics quality must not change the size
+     of the video part-way), and the lap card, the numbers and the banners are drawn on top when "stats on video" is on. Sound effects and audio files
+     are recorded; a page cannot reach YouTube's sound. The video is written to this browser's storage every two seconds, so closing the page loses
+     nothing, and it goes to Downloads when the recording stops. */
+  const REC = (() => {
+    const OK = !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream);
+    const TYPES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E028,mp4a.40.2', 'video/mp4;codecs=avc1.640028,opus', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm'];
+    const KEEP = 3, MAXS = 3 * 3600, mem = new Map(), FD = '"Barlow Condensed","Arial Narrow",system-ui,sans-serif', FB = '"Barlow",system-ui,sans-serif';
+    let db = null, list = [], cur = null, stats = true, msg = '', sig = '';
+    try{ stats = localStorage.getItem('cardio.recstats') !== '0'; }catch(e){}
+    const p2 = n => String(n).padStart(2, '0'), secs = c => Math.round((performance.now() - c.t0) / 1000);
+    const size = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB';
+    const stamp = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
+    const slug = () => state.mode === 'duo' ? 'cardio-duo' : String(state.circ && state.circ.name || (state.mode === 'bike' ? 'Prism Run' : 'Ember River')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    function say(t){ msg = t; log('Recording: ' + t); paint(); try{ LINK.pub(); }catch(e){} }
+
+    /* storage: one row per video, and its pieces in order */
+    const tx = (mode, fn) => new Promise((res, rej) => { try{ const t = db.transaction(['recs', 'chunks'], mode); let out; t.oncomplete = () => res(out && out.result); t.onerror = t.onabort = () => rej(t.error || new Error('storage failed')); out = fn(t.objectStore('recs'), t.objectStore('chunks')); }catch(e){ rej(e); } });
+    const span = r => IDBKeyRange.bound([r.id, 0], [r.id, 1e9]), inDb = r => !!db && !mem.has(r.id);
+    const putMeta = r => inDb(r) ? tx('readwrite', recs => { recs.put(r); }).catch(() => {}) : Promise.resolve();
+    const putChunk = (r, i, b) => { if(!inDb(r)){ mem.get(r.id).push(b); return Promise.resolve(); } return tx('readwrite', (recs, ch) => { ch.put(b, [r.id, i]); recs.put(r); }); };
+    const blobOf = async r => new Blob(inDb(r) ? await tx('readonly', (recs, ch) => ch.getAll(span(r))) : mem.get(r.id) || [], {type: r.mime});
+    function drop(r){ const had = inDb(r); mem.delete(r.id); list = list.filter(x => x !== r); paint(); return had ? tx('readwrite', (recs, ch) => { recs.delete(r.id); ch.delete(span(r)); }).catch(() => {}) : Promise.resolve(); }
+    try{ const q = indexedDB.open('cardio-rec', 1);
+      q.onupgradeneeded = () => { q.result.createObjectStore('recs', {keyPath: 'id'}); q.result.createObjectStore('chunks'); };
+      q.onsuccess = () => { db = q.result; tx('readonly', recs => recs.getAll()).then(all => {
+        const old = (all || []).filter(r => r && !list.some(x => x.id === r.id)).sort((a, b) => b.id - a.id);
+        old.forEach(r => { if(!r.done){ r.done = true; r.cut = true; putMeta(r); } });   // the page closed while recording: what was written is kept
+        list = list.concat(old); list.filter(r => r.done && !r.n).forEach(drop); paint(); }).catch(() => {}); };
+    }catch(e){}
+
+    /* the numbers on the video: the words the screen shows, drawn at the video's own size */
+    const shown = id => { const e = $(id); return e && !e.hidden ? e.textContent.replace(/ /g, ' ').trim() : ''; };
+    const round = (x, a, b, w, h, r) => { if(x.roundRect) x.roundRect(a, b, w, h, r); else x.rect(a, b, w, h); };
+    function overlay(c){
+      const x = c.ox, W = c.W, H = c.H, u = (W >= H ? H / 100 : W * 1.3 / 100) * 1.12, pad = u * 2;
+      x.clearRect(0, 0, W, H); if(state.ward) return;
+      x.textBaseline = 'alphabetic'; x.textAlign = 'left';
+      const font = (wt, px, body) => { x.font = wt + ' ' + px.toFixed(1) + 'px ' + (body ? FB : FD); if('letterSpacing' in x) x.letterSpacing = body ? '0px' : (px * 0.06).toFixed(2) + 'px'; };
+      const wide = t => x.measureText(t).width;
+      const box = (bx, by, bw, bh, fill, line, edge, right) => { x.beginPath(); round(x, bx, by, bw, bh, u * 1.7); x.fillStyle = fill || 'rgba(11,18,32,.7)'; x.fill(); x.strokeStyle = line || '#2b3854'; x.lineWidth = Math.max(1, u * 0.14); x.stroke();
+        if(edge){ x.save(); x.clip(); x.fillStyle = edge; x.fillRect(right ? bx + bw - u * 0.7 : bx, by, u * 0.7, bh); x.restore(); } };
+      // a card: a title, a big number with its unit, two short lines beside it, and the map under it
+      const card = (right, y, o) => {
+        const U = t => String(t || '').toUpperCase(), title = U(o.title), tag = o.tag || '', l1 = U(o.l1), l2 = o.l2 || '', P = u * o.px;
+        font(700, u * 2.3); const tw = wide(title); font(600, u * 1.9, true); const gw = tag ? wide(tag) + u * 1.2 : 0;
+        font(800, P); const bw = wide(o.big); font(700, u * 1.9); const uw = o.unit ? wide(U(o.unit)) + u * 0.7 : 0;
+        font(600, u * 2.5); const w1 = wide(l1); font(500, u * 2.05, true); const sw = Math.max(w1, wide(l2)), mapW = o.map ? u * 25 : 0;
+        const w = Math.max(tw + gw, bw + uw + (sw ? u * 1.8 + sw : 0), mapW) + u * 3.9, h = u * 4.3 + P * 0.78 + u * 1.5 + (o.map ? mapW + u * 0.8 : 0), bx = right ? W - pad - w : pad, tx = bx + u * (right ? 1.6 : 2.3);
+        box(bx, y, w, h, '', '', o.c, right);
+        font(700, u * 2.3); x.fillStyle = o.c; x.fillText(title, tx, y + u * 3.2); if(tag){ font(600, u * 1.9, true); x.fillStyle = o.tagC || '#9ba8c0'; x.fillText(tag, tx + tw + u * 1.2, y + u * 3.2); }
+        const by = y + u * 4.3 + P * 0.78; font(800, P); x.fillStyle = '#f4f0e6'; x.fillText(o.big, tx, by); if(o.unit){ font(700, u * 1.9); x.fillStyle = '#9ba8c0'; x.fillText(U(o.unit), tx + bw + u * 0.7, by); }
+        const sx = tx + bw + uw + u * 1.8; if(l1){ font(600, u * 2.5); x.fillStyle = o.l1C || '#9ba8c0'; x.fillText(l1, sx, by - (l2 ? u * 2.9 : 0)); } if(l2){ font(500, u * 2.05, true); x.fillStyle = '#9ba8c0'; x.fillText(l2, sx, by); }
+        if(o.map){ try{ x.drawImage(o.map, tx, by + u * 1.3, mapW, mapW); }catch(e){} }
+        return y + h + u * 0.9; };
+      const lane = k => { const L = state[k], b = k === 'bike', id = b ? 'bk' : 'rw', tg = $(id + '-tgt'), p = tg.hidden ? '' : tg.dataset.p;
+        return {c: b ? '#ff6b3d' : '#56d2e2', title: shown(id + '-nm'), tag: L.who === 'ai' ? 'AI rival' : L.who === 'demo' ? 'demo data' : '', tagC: L.who === 'ai' ? '#b9a6ff' : '#ffc44d', px: 8.4, big: String(Math.round(b ? L.rpm : L.spm)), unit: b ? 'rpm' : 'spm',
+          l1: tg.hidden ? '' : 'Target ' + shown(id + '-tn') + ' · ' + shown(id + '-tp'), l1C: p === 'on' ? '#74e0a4' : p ? '#ffc44d' : '#9ba8c0',
+          l2: Math.round(L.kmh) + ' km/h · ' + Math.round(L.w) + ' W' + (!b && L.pace > 0 && L.pace < 600 && L.speed > 0 ? ' · ' + clock(L.pace) + ' /500 m' : '')}; };
+      let yl = pad, yr = pad; const circ = state.mode !== 'duo', cc = state.circ;
+      if(circ && cc){ const mp = $('mmap'); yl = card(false, yl, {c: '#ff7a2e', title: shown('lp-name'), tag: shown('lp-lap'), px: 6.6, big: shown('lp-t') || '0:00', l1: 'Best ' + (shown('lp-best') || '–'), l2: shown('lp-sub'), map: mp && mp.width && mp.offsetParent !== null ? mp : null}); }
+      const tall = H > W, second = o => { if(tall) yl = card(false, yl, o); else yr = card(true, yr, o); };   // an upright screen has room for one column of cards
+      if(circ) second(lane(state.mode === 'bike' ? 'bike' : 'row'));
+      else { if(state.bike.who) yl = card(false, yl, lane('bike')); if(state.row.who) second(lane('row')); }
+      // the middle: sector or segment, the gap, what is chasing, the event of the moment (on an upright screen it goes under the cards, as on the screen itself)
+      let y = W >= H ? pad : Math.max(yl, yr); const mid = (a, b, colA, pa, pb, fill, line) => { const maxW = W * (W >= H ? 0.4 : 0.86); a = String(a || '').toUpperCase(); b = String(b || '').toUpperCase();
+        font(800, u * pa); let wa = wide(a); if(wa > maxW){ pa *= maxW / wa; wa = maxW; } font(600, u * pb); let wb = b ? wide(b) : 0; if(wb > maxW){ pb *= maxW / wb; wb = maxW; }
+        const w = Math.max(wa, wb) + u * 4.8, h = u * (1.6 + pa * 0.74 + (b ? pb * 1.25 + 0.5 : 0) + 1.3), bx = (W - w) / 2; box(bx, y, w, h, fill, line); x.textAlign = 'center';
+        font(800, u * pa); x.fillStyle = colA; x.fillText(a, W / 2, y + u * (1.6 + pa * 0.74)); if(b){ font(600, u * pb); x.fillStyle = '#9ba8c0'; x.fillText(b, W / 2, y + u * (1.6 + pa * 0.74 + pb * 1.25 + 0.3)); }
+        x.textAlign = 'left'; y += h + u * 0.8; };
+      if(!$('seg').hidden && shown('seg-name')) mid(shown('seg-name'), shown('seg-sub'), '#ffc44d', 5.6, 2.4);
+      const gap = shown('gap'); if(gap){ font(700, u * 2.8); x.textAlign = 'center'; x.shadowColor = '#000'; x.shadowBlur = u; x.fillStyle = '#f4f0e6'; x.fillText(gap.toUpperCase(), W / 2, y + u * 2.4); x.shadowBlur = 0; x.textAlign = 'left'; y += u * 3.6; }
+      const th = shown('threat'); if(th) mid(th, '', '#ffd0c8', 3.1, 0, $('threat').dataset.hot === '1' && Math.floor(performance.now() / 500) % 2 ? 'rgba(163,23,29,.93)' : 'rgba(58,15,18,.8)', '#ff5a4a');
+      const ev = $('evt'); if(ev.classList.contains('show')) mid(ev.children[0].textContent, ev.children[1].textContent, ev.dataset.tone === 'scary' ? '#ff5a4a' : ev.dataset.tone === 'gold' ? '#ffc44d' : '#74e0a4', 4.8, 2.4);
+    }
+    /* what the riders say: the bubbles sit over the picture on the screen, so they are drawn onto the video where they are */
+    function bubbles(c){
+      const x = c.x, kx = c.W / (innerWidth || 1), ky = c.H / (innerHeight || 1);
+      for(const id of ['say-bike', 'say-row']){ const b = $(id); if(!b.classList.contains('on') || !b.textContent) continue;
+        const ax = parseFloat(b.style.left) * kx, ay = parseFloat(b.style.top) * ky; if(!(ax === ax) || !(ay === ay)) continue;
+        const px = Math.max(13, Math.min(c.W, c.H) * 0.03), ai = b.dataset.ai === '1'; x.font = '700 ' + px.toFixed(1) + 'px ' + FD; if('letterSpacing' in x) x.letterSpacing = '0px';
+        const maxW = Math.min(c.W * 0.4, px * 17), rows = []; let line = '';
+        for(const w of b.textContent.split(/\s+/)){ const t = line ? line + ' ' + w : w; if(line && x.measureText(t).width > maxW){ rows.push(line); line = w; } else line = t; } if(line) rows.push(line);
+        const bw = Math.max(...rows.map(r => x.measureText(r).width)) + px * 1.7, bh = rows.length * px * 1.2 + px * 0.9, bx = Math.max(4, Math.min(c.W - bw - 4, ax - bw / 2)), by = ay - bh;
+        x.fillStyle = ai ? '#ece6ff' : '#fffdf7'; x.beginPath(); round(x, bx, by, bw, bh, px * 0.95); x.moveTo(ax - px * 0.5, by + bh - 1); x.lineTo(ax, by + bh + px * 0.5); x.lineTo(ax + px * 0.5, by + bh - 1); x.fill();
+        x.fillStyle = ai ? '#2a1d5c' : '#1b2233'; x.textAlign = 'center'; x.textBaseline = 'middle'; rows.forEach((r, i) => x.fillText(r, bx + bw / 2, by + px * 1.05 + i * px * 1.2)); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; }
+    }
+    /* called by the 3D world after every picture it draws: about 30 of them a second go into the video */
+    function frame(cv, now){
+      const c = cur; if(!c || c.stopping || now < c.due - 4) return; c.due = Math.max(c.due + 1000 / 30, now + 12);   // a steady 30 a second, whatever the screen's own rate
+      const x = c.x, W = c.W, H = c.H, sw = cv.width, sh = cv.height; if(!sw || !sh) return;
+      try{
+        if(Math.abs(sw / sh - W / H) < 0.01) x.drawImage(cv, 0, 0, W, H);
+        else { const k = Math.min(W / sw, H / sh), dw = sw * k, dh = sh * k; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.drawImage(cv, (W - dw) / 2, (H - dh) / 2, dw, dh); }   // the screen changed shape: the whole picture, with bars
+        const fl = parseFloat($('flash').style.opacity) || 0;   // the red flash of a near miss is a layer over the picture too
+        if(fl > 0.01){ if(!c.fg){ c.fg = x.createRadialGradient(0, 0, 0.35 * Math.SQRT2, 0, 0, Math.SQRT2); c.fg.addColorStop(0, 'rgba(208,16,26,0)'); c.fg.addColorStop(1, 'rgba(208,16,26,.93)'); }
+          x.save(); x.globalAlpha = Math.min(1, fl); x.translate(W / 2, H / 2); x.scale(W / 2, H / 2); x.fillStyle = c.fg; x.fillRect(-1, -1, 2, 2); x.restore(); }
+        if(stats){ if(now - c.ovAt > 180){ c.ovAt = now; overlay(c); } x.drawImage(c.ov, 0, 0); }
+        if(!state.ward) bubbles(c);
+        if(c.grab) c.grab();
+      }catch(e){ if(!c.err){ c.err = 1; log('Recording: a picture could not be copied (' + e.message + ')'); } }
+    }
+    /* music from an audio file joins the sound effects; each new track arrives as a new audio track */
+    function music(c){
+      if(!c.snd) return;
+      try{ if(!c.mg){ const a = MUSIC.el; if(!a || !a.captureStream) return; const ac = c.snd.ac;
+          const hook = t => { try{ if(c.mn) c.mn.disconnect(); c.mn = ac.createMediaStreamSource(new MediaStream([t])); c.mn.connect(c.mg); }catch(e){} };
+          c.mg = ac.createGain(); c.mg.connect(c.snd.dest); c.mstream = a.captureStream(); c.mstream.getAudioTracks().forEach(hook); c.mstream.addEventListener('addtrack', e => { if(e.track && e.track.kind === 'audio') hook(e.track); }); }
+        c.mg.gain.value = MUSIC.vol / 100; }catch(e){}
+    }
+
+    // one format after another until the browser takes one; a format that fails before anything is written hands over to the next
+    function arm(c, from){
+      for(let i = from; i <= TYPES.length; i++){ const t = TYPES[i]; if(t && !MediaRecorder.isTypeSupported(t)) continue;
+        let mr; try{ mr = new MediaRecorder(c.ms, Object.assign({videoBitsPerSecond: c.bits, audioBitsPerSecond: 128000}, t ? {mimeType: t} : {})); }catch(e){ continue; }
+        mr.ondataavailable = e => { if(c.mr !== mr || !e.data || !e.data.size) return; const b = e.data, r = c.meta, n = r.n++; r.size += b.size; if(!c.stopping) r.dur = secs(c);
+          c.w = c.w.then(() => putChunk(r, n, b)).catch(e2 => { if(!c.full){ c.full = true; log('Recording: storage failed (' + (e2 && e2.message) + ')'); stop('This phone ran out of room for the video.'); } }); };
+        mr.onerror = e => { const why = e.error && e.error.message || 'the encoder failed'; log('Recording: ' + why + ' (' + (t || 'default format') + ')');
+          if(c.mr !== mr) return; if(!c.meta.n && !c.stopping && arm(c, i + 1)) return; stop('The recording stopped early: ' + why + '.'); };
+        mr.onstop = () => { if(c.mr === mr) finish(c); };
+        try{ mr.start(2000); }catch(e){ continue; }
+        c.mr = mr; c.meta.mime = mr.mimeType || t || 'video/webm'; c.meta.name = slug() + '-' + stamp(new Date(c.meta.id)) + (/mp4/.test(c.meta.mime) ? '.mp4' : '.webm');
+        return true; }
+      return false;
+    }
+    function start(){
+      if(cur) return;
+      if(!OK){ say('This browser can’t record video. Use Chrome on the big screen phone.'); return; }
+      const cv = $('world'); if(!CARDIO.world || !cv.width || !cv.height){ say('The 3D picture isn’t running, so there is nothing to record.'); return; }
+      const sw = cv.width, sh = cv.height, lo = Math.min(sw, sh), hi = Math.max(sw, sh), even = v => Math.max(2, Math.round(v / 2) * 2);
+      let k = lo < 720 ? 720 / lo : lo > 1080 ? 1080 / lo : 1; if(hi * k > 1920) k = 1920 / hi;
+      const W = even(sw * k), H = even(sh * k), rc = document.createElement('canvas'), ov = document.createElement('canvas'); rc.width = ov.width = W; rc.height = ov.height = H;
+      const x = rc.getContext('2d', {alpha: false}); x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+      let vs, grab = null;
+      try{ vs = rc.captureStream(0); const t = vs.getVideoTracks()[0]; if(t && t.requestFrame) grab = () => t.requestFrame(); else { vs.getTracks().forEach(q => q.stop()); vs = rc.captureStream(30); } }
+      catch(e){ try{ vs = rc.captureStream(30); }catch(e2){ say('This browser wouldn’t start a recording.'); return; } }
+      let snd = null; try{ snd = SFX.tap(); }catch(e){}
+      const id = Date.now(), vt = vs.getVideoTracks()[0];
+      const c = {x, ox: ov.getContext('2d'), ov, W, H, grab, vt, snd, ms: new MediaStream([vt].concat(snd ? snd.dest.stream.getAudioTracks() : [])), bits: Math.round(Math.max(3e6, Math.min(9e6, W * H * 30 * 0.12))),
+        t0: performance.now(), due: 0, ovAt: 0, w: Promise.resolve(), meta: {id, name: '', mime: '', dur: 0, size: 0, n: 0, w: W, h: H, done: false, saved: false}};
+      if(!db) mem.set(id, []);
+      if(!arm(c, 0)){ mem.delete(id); try{ vt.stop(); }catch(e){} say('This browser wouldn’t start a recording.'); return; }
+      cur = c; list.unshift(c.meta); list.slice(KEEP).filter(r => r.done && r.saved).forEach(drop);
+      msg = ''; log('Recording started: ' + W + '×' + H + ', ' + c.meta.mime + ', ' + (c.bits / 1e6).toFixed(1) + ' Mbit/s, ' + (snd ? 'with sound' : 'no sound yet (tap this screen once to turn sound on)')); music(c); putMeta(c.meta); paint(); try{ LINK.pub(); }catch(e){}
+    }
+    function stop(why){
+      const c = cur; if(!c) return Promise.resolve(); if(c.stopping) return c.over;
+      c.stopping = true; c.why = why || ''; c.meta.dur = secs(c); c.over = new Promise(res => { c.res = res; });
+      try{ if(c.mr.state !== 'inactive') c.mr.stop(); else finish(c); }catch(e){ finish(c); }
+      setTimeout(() => finish(c), 5000);   // an encoder that never answers must not leave the recording open
+      paint(); try{ LINK.pub(); }catch(e){} return c.over;
+    }
+    async function finish(c){
+      if(c.fin) return; c.fin = true; if(!c.stopping){ c.stopping = true; c.meta.dur = secs(c); }
+      try{ c.vt.stop(); }catch(e){} try{ if(c.mn) c.mn.disconnect(); if(c.mg) c.mg.disconnect(); }catch(e){}
+      try{ await c.w; }catch(e){}
+      const r = c.meta; r.done = true; if(cur === c) cur = null;
+      if(!r.n){ await drop(r); say((c.why ? c.why + ' ' : '') + 'Nothing was recorded.'); }
+      else { await putMeta(r); const went = await save(r);
+        say((c.why ? c.why + ' ' : '') + 'Saved ' + clock(r.dur) + ' of video (' + size(r.size) + ') as ' + r.name + (went ? '. Look in Downloads on the big screen phone; it is also under Record there.' : '. Open Record on the big screen phone and tap Save.')); }
+      if(c.res) c.res();
+    }
+    async function save(r){
+      try{ const b = await blobOf(r); if(!b.size) return false; const url = URL.createObjectURL(b), a = document.createElement('a'); a.href = url; a.download = r.name; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 600000); r.saved = true; putMeta(r); paint(); return true; }
+      catch(e){ log('Recording: could not save (' + e.message + ')'); return false; }
+    }
+    const canShare = !!(navigator.share && navigator.canShare);
+    async function share(r){
+      try{ const f = new File([await blobOf(r)], r.name, {type: r.mime.split(';')[0]}); if(!navigator.canShare({files: [f]})){ save(r); return; } await navigator.share({files: [f], title: r.name}); }
+      catch(e){ if(e.name !== 'AbortError'){ log('Recording: sharing failed (' + e.message + ')'); save(r); } }
+    }
+    function setStats(v){ stats = !!v; try{ localStorage.setItem('cardio.recstats', stats ? '1' : '0'); }catch(e){} if(cur) cur.ovAt = 0; paint(); }
+
+    function paint(){
+      const c = cur, on = !!c && !c.stopping, t = c ? clock(c.stopping ? c.meta.dur : secs(c)) : '';
+      $('rec-pip').hidden = !on; setT($('rec-t'), t);
+      setT($('b-rec'), on ? '● Rec ' + t : c ? 'Saving…' : 'Record'); $('b-rec').dataset.on = on ? '1' : '0';
+      setT($('rc-go'), on ? 'Stop and save' : c ? 'Saving…' : 'Record'); $('rc-go').disabled = !OK || !!(c && c.stopping); $('rc-go').setAttribute('aria-pressed', String(on));
+      setT($('rc-stats'), 'Stats on video: ' + (stats ? 'on' : 'off')); $('rc-stats').setAttribute('aria-pressed', String(stats));
+      setT($('rc-line'), !OK ? 'This browser can’t record video. Use Chrome.' : on ? 'Recording · ' + t + ' · ' + size(c.meta.size) + (c.snd ? '' : ' · no sound: tap this screen once before recording') + (MUSIC.tube ? ' · YouTube music is not in the video' : '') : c ? 'Saving…' : msg || 'Not recording');
+      const done = list.filter(r => r.done), s = JSON.stringify(done.map(r => [r.id, r.saved, r.size]));
+      if(s === sig) return; sig = s; const box = $('rc-list'); box.replaceChildren();
+      if(!done.length){ const p = document.createElement('p'); p.className = 'sn-hint'; p.style.margin = '0'; p.textContent = 'No videos yet.'; box.appendChild(p); }
+      done.forEach(r => { const d = document.createElement('div'), b = document.createElement('b'), sp = document.createElement('span'), row = document.createElement('div'); d.className = 'rc-item'; row.className = 'sn-row';
+        b.textContent = r.name; sp.textContent = clock(r.dur || 0) + ' · ' + size(r.size) + (r.cut ? ' · cut short when the page closed' : '') + (r.saved ? ' · saved' : ' · not saved yet');
+        const btn = (label, fn) => { const q = document.createElement('button'); q.textContent = label; q.addEventListener('click', () => fn(q)); row.appendChild(q); return q; };
+        btn(r.saved ? 'Save again' : 'Save', () => save(r)); if(canShare) btn('Share', () => share(r));
+        btn('Delete', q => { if(q.dataset.sure === '1'){ drop(r); return; } q.dataset.sure = '1'; q.textContent = 'Really delete?'; setTimeout(() => { q.dataset.sure = ''; q.textContent = 'Delete'; }, 3000); });
+        d.append(b, sp, row); box.appendChild(d); });
+    }
+    let room = 0;
+    setInterval(() => { const c = cur; if(!c) return; paint(); if(c.stopping) return; music(c);
+      if(secs(c) >= MAXS){ stop('Three hours is the longest one video can be.'); return; }
+      if(++room % 20 === 0 && navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { if(cur === c && !c.stopping && e && e.quota && e.quota - (e.usage || 0) < 15e7) stop('This phone is almost out of room.'); }).catch(() => {}); }, 1000);
+    $('rc-go').addEventListener('click', () => { if(cur) stop(); else start(); }); $('rc-stats').addEventListener('click', () => setStats(!stats));
+    paint();
+    return {start, stop, frame, setStats, get on(){ return !!cur; }, get stats(){ return stats; }, get list(){ return list; }, blobOf,
+      get snap(){ const c = cur, on = !!c && !c.stopping; return {ok: OK, on, busy: !!c && !on, t: on ? secs(c) : 0, mb: on ? Math.round(c.meta.size / 1e6) : 0, stats, snd: !!(c && c.snd), tube: on && MUSIC.tube, msg: c ? '' : msg}; }};
+  })();
+  const showRec = on => { $('recp').hidden = !on; $('b-rec').setAttribute('aria-pressed', String(on)); if(on){ showSnd(false); showLog(false); $('rmt').hidden = true; $('b-rmt').setAttribute('aria-pressed', 'false'); } };
+  $('b-rec').addEventListener('click', () => showRec($('recp').hidden)); $('rc-x').addEventListener('click', () => showRec(false));
 
   /* ---- phone remote: the workout app's relays and pairing code, on cardio topics of its own ---- */
   const LINK = (() => {
@@ -1156,8 +1397,9 @@ const CARDIO = (() => {
     if(/^https?:$/.test(location.protocol)){ try{ const u = new URL('Cardio-Remote.html', location.href); u.search = ''; u.hash = 'room=' + LINK.room; const q = qrPath(u.href);
       const NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path'); sv.setAttribute('viewBox', '-4 -4 ' + (q.n + 8) + ' ' + (q.n + 8)); sv.setAttribute('shape-rendering', 'crispEdges'); pa.setAttribute('d', q.d); sv.appendChild(pa); $('rm-qr').appendChild(sv); $('rm-qr').hidden = false; }catch(e){ log('QR: ' + e.message); } }
   }
-  const showRmt = on => { $('rmt').hidden = !on; $('b-rmt').setAttribute('aria-pressed', String(on)); if(on){ showSnd(false); showLog(false); } };
-  const goHome = () => { if(state.ride) stopRide(); dropLinks(); LINK.leave('Workout-Screen.html#room=' + LINK.room); };
+  const showRmt = on => { $('rmt').hidden = !on; $('b-rmt').setAttribute('aria-pressed', String(on)); if(on){ showSnd(false); showLog(false); showRec(false); } };
+  const goHome = () => { if(state.ride) stopRide(); const go = () => { dropLinks(); LINK.leave('Workout-Screen.html#room=' + LINK.room); };
+    if(REC.on) REC.stop().then(() => setTimeout(go, 900), go); else go(); };   // a video still recording is saved before the page goes
   $('b-home').addEventListener('click', goHome);
   $('b-rmt').addEventListener('click', () => showRmt($('rmt').hidden)); $('rm-x').addEventListener('click', () => showRmt(false));
   setInterval(() => { const t = LINK.seen ? 'Remote connected' : LINK.online ? 'Relay connected. Waiting for the remote…' : 'Connecting to the relay…'; const el = $('rm-st'); el.dataset.s = LINK.seen ? 'on' : 'off'; setT(el, t);
@@ -1177,7 +1419,7 @@ const CARDIO = (() => {
       gap: $('gap').textContent, threat: txt('threat'), hot: $('threat').dataset.hot === '1', evt: showEv ? [ev.children[0].textContent, ev.children[1].textContent] : null,
       b: {who: B.who, on: !!B.on, st: $('bk-st').textContent, c: Math.round(B.rpm), k: Math.round(B.kmh), w: Math.round(B.w), tg: bt, p: verdict(B.rpm, bt, 4)},
       r: {who: R.who, on: !!R.on, st: $('rw-st').textContent, c: Math.round(R.spm), k: Math.round(R.kmh), w: Math.round(R.w), pace: R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '', tg: rt, p: verdict(R.spm, rt, 2)},
-      mu: MUSIC.info, fx: {on: SFX.on, v: Math.round(SFX.vol * 100)}, bt: !!navigator.bluetooth, mode: state.mode, tgt: state.tgt, solo: state.cast.solo, circ: circSnap()};
+      mu: MUSIC.info, fx: {on: SFX.on, v: Math.round(SFX.vol * 100)}, bt: !!navigator.bluetooth, mode: state.mode, tgt: state.tgt, solo: state.cast.solo, circ: circSnap(), rec: REC.snap};
   });
   LINK.start(m => {
     SFX.unlock();
@@ -1203,6 +1445,8 @@ const CARDIO = (() => {
       case 'surprise': if(m.w === 0 || m.w === 1){ if(!state.ward) wardrobe(true); kitSurprise(m.w); } break;
       case 'mu': if(m.a === 'toggle') MUSIC.toggle(); else if(m.a === 'next') MUSIC.step(1); else if(m.a === 'prev') MUSIC.step(-1); else if(m.a === 'vol' && (m.d === 10 || m.d === -10)) MUSIC.setVol(m.d);
         else if(m.a === 'shuf') MUSIC.setShuf(!MUSIC.info.sh); else if(m.a === 'pl' && typeof m.id === 'string') MUSIC.plPlay(m.id); break;
+      case 'rec': if(m.on === true){ if(!REC.on){ REC.start(); log('Remote: recording'); } } else if(m.on === false) REC.stop(); break;
+      case 'recstats': REC.setStats(m.on == null ? !REC.stats : !!m.on); break;
       case 'fx': if(m.a === 'on'){ SFX.setOn(!SFX.on); fxPaint(); } else if(m.a === 'vol' && (m.d === 10 || m.d === -10)){ SFX.setVol(SFX.vol + m.d / 100); fxPaint(); } break;
     }
   });
@@ -1224,7 +1468,7 @@ const CARDIO = (() => {
   if(q.get('s') || q.get('lap')) state.circStart = {s: Number(q.get('s')) || 0, lap: Math.max(1, Number(q.get('lap')) || 1), noCount: true};
   if(q.get('tgt') === '0') state.tgt = false;
   if(q.get('demo')){ state.demo = true; $('b-demo').setAttribute('aria-pressed', 'true'); startRide(Number(q.get('at')) || 0); }
-  return {state, log, RIDE, effortSpeed, rpmFor, sfx: SFX, music: MUSIC, link: LINK, castOf, cast: () => CAST, swapCast, wardrobe, kitStep, kitSurprise, pauseRide, setMode, startRide, stopRide};
+  return {state, log, RIDE, effortSpeed, rpmFor, sfx: SFX, music: MUSIC, link: LINK, rec: REC, castOf, cast: () => CAST, swapCast, wardrobe, kitStep, kitSurprise, pauseRide, setMode, startRide, stopRide};
 })();
 </script>
 <script type="module">
@@ -2921,8 +3165,12 @@ function world(T){
   })();
   const note = t => { const el = document.getElementById('note'); if(el) el.textContent = t; };
 
+  // every finished picture is handed to the recorder, which copies it only while a video is being made
   function frame(now){
     requestAnimationFrame(frame);
+    try{ draw(now); } finally { CARDIO.rec.frame(cv, now); }
+  }
+  function draw(now){
     const dt = clamp((now - last) / 1000, 0, 0.1); last = now; clock += dt; tAll += dt;
     const B = S.bike, W = S.row;
     // auto quality: drop resolution, then shadows, if the phone struggles
