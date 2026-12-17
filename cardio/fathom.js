@@ -165,6 +165,20 @@ export default function fathom(kit){
     {name: 'Dawn', sun: 0.7, tint: 0xffb8c8, sky: [0x3a4aa0, 0xffa8a0], sunC: 0xffc0a0, lamp: 0.2, glow: 0.2, sunDir: [0.8, 0.25, -0.3]}
   ];
   let tod = TOD[0];
+  // the weather on the surface, lap by lap: the first lap is flat calm, later ones may be choppy or raining. It reaches down as far as the light does:
+  // chop: the waves (and how the rays and ripples of light flicker); rain: drops on the surface, a greyer light, rain on the breach; cloud: the sky's cover; shaft, caus, dim: the light below
+  const WX = [
+    {id: 'calm', say: 'Flat calm on top', chop: 0.6, rain: 0, cloud: 0.35, shaft: 1.15, caus: 1.1, dim: 1},
+    {id: 'choppy', say: 'A wind on the surface', chop: 1.8, rain: 0, cloud: 0.6, shaft: 0.9, caus: 1.3, dim: 0.9},
+    {id: 'rain', say: 'Rain on the surface', chop: 1.0, rain: 1, cloud: 1, shaft: 0.35, caus: 0.4, dim: 0.68}
+  ];
+  let wx = WX[0];
+  function pickWx(n){ const q = WX.find(w => w.id === Q0.get('wx')); if(q) return q; if(n === 1) return WX[0]; let w; do w = WX[Math.floor(Math.random() * WX.length)]; while(w === wx && Math.random() < 0.6); return w; }
+  // the cast: lap 1 meets the first cast; later laps draw each section's from a pool, so no two dives are the same. ?cast=coral:sharks,wall:whaleShark forces some
+  const POOL = {lagoon: ['turtle', 'rays'], crabs: ['yes', 'no'], coral: ['manta', 'sharks', 'turtles'], sardine: ['dolphins', 'whalers'], octo: ['glide', 'jet', 'hunt'], wall: ['hammers', 'whaleShark'], blue: ['beside', 'below'], mola: ['yes', 'no'], fall: ['dumbos', 'sleeper']};
+  const CAST_Q = Object.fromEntries(String(Q0.get('cast') || '').split(',').filter(Boolean).map(x => x.split(':')));
+  let cast = {}, planned = 0;
+  function pickCast(n){ const c = {}; for(const k in POOL){ const p = POOL[k]; let v = n === 1 ? p[0] : p[Math.floor(Math.random() * p.length)]; if(n > 1 && v === cast[k] && Math.random() < 0.25) v = p[(p.indexOf(v) + 1) % p.length]; if(CAST_Q[k] && p.includes(CAST_Q[k])) v = CAST_Q[k]; c[k] = v; } return c; }
 
   /* ---------- the scene, the light, the water around you ---------- */
   const scene = new T.Scene();
@@ -173,41 +187,46 @@ export default function fathom(kit){
   const sun = new T.DirectionalLight(0xfff4e0, 2.2); scene.add(sun); scene.add(sun.target);
   // the shared clock and the craft's position, for everything that sways or pulls in as you pass
   const U = {uT: {value: 0}, uNear: {value: V(0, 999, 0)}, uCaus: {value: 1}, uSunC: {value: new T.Color(0xffffff)}, uTop: {value: new T.Color()}, uHor: {value: new T.Color()}, uBot: {value: new T.Color()}, uShaft: {value: 0}, uSnell: {value: 0}, uAir: {value: 0},
-    uSkyTop: {value: new T.Color()}, uSkyHor: {value: new T.Color()}, uSunDir: {value: V(0.3, 0.8, -0.5).normalize()}, uRad: {value: new T.Vector4(R_ISL, R_REEF, 0, 0)}, uDay: {value: 1}};
+    uSkyTop: {value: new T.Color()}, uSkyHor: {value: new T.Color()}, uSunDir: {value: V(0.3, 0.8, -0.5).normalize()}, uRad: {value: new T.Vector4(R_ISL, R_REEF, 0, 0)}, uDay: {value: 1}, uChop: {value: 0.6}, uRain: {value: 0}, uCloud: {value: 0.35}, uCur: {value: V(0, 0, 0)}, uSurge: {value: V(0, 0, 0)}, uDrift: {value: V(0, 0, 0)}};
   const life = makeLife(T, U);
   // the dome round the camera: underwater, brighter above and darker below, with rays of light and the bright window of the surface; in the air, the sky
   const dome = new T.Mesh(new T.SphereGeometry(3000, 32, 18), new T.ShaderMaterial({side: T.BackSide, depthWrite: false, fog: false, uniforms: U,
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 uTop, uHor, uBot, uSkyTop, uSkyHor, uSunC, uSunDir; uniform float uT, uShaft, uSnell, uAir, uDay; varying vec3 vP;
+    fragmentShader: `uniform vec3 uTop, uHor, uBot, uSkyTop, uSkyHor, uSunC, uSunDir; uniform float uT, uShaft, uSnell, uAir, uDay, uChop, uRain, uCloud; varying vec3 vP;
       float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){ vec3 d = normalize(vP); vec3 c;
-        if(uAir > 0.5){ float y = max(d.y, 0.0); c = mix(uSkyHor, uSkyTop, pow(y, 0.5)); float sd = max(0.0, dot(d, normalize(uSunDir))); c += uSunC * (pow(sd, 400.0) * 3.0 + pow(sd, 12.0) * 0.35);
-          float cl = smoothstep(0.55, 0.8, sin(d.x * 9.0 + sin(d.z * 7.0)) * sin(d.z * 8.0 + d.x * 3.0) * 0.5 + 0.5) * smoothstep(0.02, 0.25, y) * (1.0 - smoothstep(0.5, 0.9, y)); c = mix(c, vec3(1.0, 0.98, 0.96) * (0.75 + uSunC * 0.25) * mix(0.18, 1.0, uDay), cl * 0.55 * mix(0.2, 1.0, uDay));
+        if(uAir > 0.5){ float y = max(d.y, 0.0); c = mix(uSkyHor, uSkyTop, pow(y, 0.5)); c = mix(c, vec3(0.5, 0.54, 0.6) * mix(0.15, 1.0, uDay), uRain * 0.75); float sd = max(0.0, dot(d, normalize(uSunDir))); c += uSunC * (pow(sd, 400.0) * 3.0 + pow(sd, 12.0) * 0.35) * (1.0 - uRain * 0.9);
+          float cl = smoothstep(0.7 - uCloud * 0.45, 0.9 - uCloud * 0.3, sin(d.x * 9.0 + sin(d.z * 7.0)) * sin(d.z * 8.0 + d.x * 3.0) * 0.5 + 0.5) * smoothstep(0.02, 0.25, y) * (1.0 - smoothstep(0.5, 0.9, y)); c = mix(c, mix(vec3(1.0, 0.98, 0.96), vec3(0.6, 0.63, 0.68), uRain) * (0.75 + uSunC * 0.25) * mix(0.18, 1.0, uDay), cl * (0.55 + uCloud * 0.3) * mix(0.2, 1.0, uDay));
           if(d.y < 0.0) c = mix(uSkyHor, vec3(0.05, 0.25, 0.45), smoothstep(0.0, -0.15, d.y)); }
         else { float y = d.y; c = y > 0.0 ? mix(uHor, uTop, pow(y, 0.75)) : mix(uHor, uBot, smoothstep(0.0, 1.0, -y) * 0.75);
           float a = atan(d.z, d.x); float rays = pow(0.5 + 0.5 * sin(a * 19.0 + sin(a * 5.0 + uT * 0.21) * 2.5 + uT * 0.05), 5.0) * pow(0.5 + 0.5 * sin(a * 7.0 - uT * 0.13), 2.0);
-          c += uTop * rays * smoothstep(0.08, 0.55, y) * (1.0 - smoothstep(0.75, 0.98, y)) * 0.45 * uShaft;
-          float win = smoothstep(0.72, 0.9, y); c = mix(c, uTop * (1.15 + 0.15 * sin(d.x * 40.0 + uT * 1.3) * sin(d.z * 37.0 - uT)), win * uSnell); }
+          c += uTop * rays * (1.0 + uChop * 0.3 * sin(uT * 2.3 + a * 13.0)) * smoothstep(0.08, 0.55, y) * (1.0 - smoothstep(0.75, 0.98, y)) * 0.45 * uShaft;
+          float win = smoothstep(0.72, 0.9, y); c = mix(c, uTop * (1.15 - uRain * 0.3 + (0.05 + 0.08 * uChop) * sin(d.x * 40.0 + uT * (0.8 + 0.5 * uChop)) * sin(d.z * 37.0 - uT * (0.8 + 0.5 * uChop))), win * uSnell); }
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`}));   // three.js hands the fog colour to shaders already in screen colours and adds it after tone mapping: the dome does the same, so fogged things melt into it
   dome.renderOrder = -2; dome.frustumCulled = false; scene.add(dome);
   // the surface: from below a bright rippling ceiling; from above the sea, turquoise in the lagoon, white on the reef, deep blue beyond
   const surfMat = new T.ShaderMaterial({side: T.DoubleSide, transparent: true, depthWrite: false, fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), U),
-    vertexShader: `uniform float uT; varying vec3 vW;
+    vertexShader: `uniform float uT, uChop; varying vec3 vW;
       #include <fog_pars_vertex>
-      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); w.y += sin(w.x * 0.21 + uT * 1.3) * 0.12 + sin(w.z * 0.17 - uT * 1.1) * 0.1; vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); w.y += (sin(w.x * 0.21 + uT * 1.3) * 0.12 + sin(w.z * 0.17 - uT * 1.1) * 0.1) * (0.5 + uChop * 0.6) + uChop * uChop * 0.05 * sin(w.x * 0.9 + w.z * 0.7 + uT * 2.6); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform vec3 uTop, uHor, uSunC, uSunDir, uSkyHor; uniform float uT, uAir, uDay; uniform vec4 uRad; varying vec3 vW;
+    fragmentShader: `uniform vec3 uTop, uHor, uSunC, uSunDir, uSkyHor; uniform float uT, uAir, uDay, uChop, uRain; uniform vec4 uRad; varying vec3 vW;
       #include <fog_pars_fragment>
+      // rain on the water: each cell of the surface gets a drop now and then, a ring that spreads and fades
+      float drops(vec2 p, float t){ vec2 cell = floor(p), f = fract(p) - 0.5; float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453), ph = fract(t * 1.1 + h); vec2 o = vec2(fract(h * 7.3), fract(h * 3.7)) - 0.5;
+        return smoothstep(0.06, 0.0, abs(length(f - o * 0.5) - ph * 0.45)) * (1.0 - ph); }
       void main(){ float rip = sin(vW.x * 0.9 + sin(vW.z * 0.7 + uT) * 1.5 + uT * 1.7) * sin(vW.z * 0.8 - uT * 1.2 + sin(vW.x * 0.5) * 2.0);
         vec3 c; float a = 1.0;
-        if(uAir < 0.5){ c = uTop * (1.0 + 0.35 * rip); float glint = pow(max(0.0, rip), 6.0); c += uSunC * glint * 0.6; a = 0.92; }
+        float rain = uRain > 0.01 ? (drops(vW.xz * 0.7, uT) + drops(vW.xz * 1.3 + 17.0, uT * 1.2)) * uRain : 0.0;
+        if(uAir < 0.5){ c = uTop * (1.0 - uRain * 0.25 + 0.35 * rip * (0.6 + 0.4 * uChop)); float glint = pow(max(0.0, rip), 6.0); c += uSunC * glint * 0.6 * (1.0 - uRain * 0.7) + uTop * rain * 0.5; a = 0.92; }
         else { float r = length(vW.xz); vec3 lag = vec3(0.22, 0.82, 0.78), deep = vec3(0.03, 0.2, 0.45); c = mix(lag, deep, smoothstep(uRad.y + 20.0, uRad.y + 160.0, r));
           c = mix(c, vec3(0.55, 0.9, 0.82), smoothstep(uRad.x + 70.0, uRad.x + 10.0, r));
           float surf = smoothstep(16.0, 0.0, abs(r - uRad.y)) * (0.55 + 0.45 * sin(atan(vW.z, vW.x) * 60.0 + uT * 2.0)); c = mix(c, vec3(1.0), surf * 0.8);
-          c *= (0.85 + 0.15 * rip) * mix(0.22, 1.0, uDay); c += uSunC * pow(max(0.0, rip), 10.0) * 0.5 * uDay; a = 0.97; }
+          c *= (0.85 + 0.15 * rip) * mix(0.22, 1.0, uDay) * (1.0 - uRain * 0.3); c += uSunC * pow(max(0.0, rip), 10.0) * 0.5 * uDay * (1.0 - uRain * 0.8);
+          c = mix(c, vec3(0.92) * mix(0.3, 1.0, uDay), smoothstep(0.7, 0.95, rip) * smoothstep(1.0, 1.8, uChop) * 0.55); c += vec3(0.5) * rain * 0.35 * mix(0.3, 1.0, uDay); a = 0.97; }
         gl_FragColor = vec4(c * 0.8, a);
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -225,13 +244,13 @@ export default function fathom(kit){
 
   /* ---------- the sea floor: strips built ahead of you and dropped behind, as on Hyperdrive ---------- */
   const groundMat = new T.MeshStandardMaterial({vertexColors: true, flatShading: true, roughness: 0.95, metalness: 0});
-  groundMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, {uT: U.uT, uCaus: U.uCaus, uSunC: U.uSunC});
+  groundMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, {uT: U.uT, uCaus: U.uCaus, uSunC: U.uSunC, uChop: U.uChop});
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aHot; varying float vHot; varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHot = aHot; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform float uT, uCaus; uniform vec3 uSunC; varying float vHot; varying vec3 vWP;
+      uniform float uT, uCaus, uChop; uniform vec3 uSunC; varying float vHot; varying vec3 vWP;
       float caus(vec2 p, float t){ vec2 q = p * 0.16; float c = 0.0; for(int i = 0; i < 3; i++){ q += vec2(sin(q.y * 1.3 + t * 0.55), cos(q.x * 1.1 - t * 0.47)); c += abs(sin(q.x + q.y)); } return pow(max(0.0, 1.0 - c / 3.0), 3.0) * 2.2; }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.36, 0.08) * vHot * vHot * (1.3 + 0.4 * sin(uT * 2.0 + vWP.x * 0.3));')
-      .replace('#include <opaque_fragment>', 'if(uCaus > 0.01) outgoingLight += diffuseColor.rgb * uSunC * caus(vWP.xz, uT) * uCaus * 0.55;\n#include <opaque_fragment>'); };
+      .replace('#include <opaque_fragment>', 'if(uCaus > 0.01) outgoingLight += diffuseColor.rgb * uSunC * caus(vWP.xz, uT * (0.7 + 0.35 * uChop)) * uCaus * 0.55;\n#include <opaque_fragment>'); };
   groundMat.customProgramCacheKey = () => 'fathom-ground';
   const O = [-520, -260, -160, -110, -80, -62, -48, -38, -30, -24, -19, -15, -12, -9.5, -7, -4.5, -2, 0];
   for(let i = O.length - 2; i >= 0; i--) O.push(-O[i]);
@@ -262,7 +281,7 @@ export default function fathom(kit){
     if(idx.length){ const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3)); geo.setAttribute('aHot', new T.Float32BufferAttribute(hot, 1)); geo.setIndex(idx); geo.computeVertexNormals();
       const m = new T.Mesh(geo, groundMat); m.frustumCulled = false; g.add(m); }
     // what grows and lives on the floor
-    const L_ = {table: [], brain: [], stag: [], fan: [], anemone: [], sponge: [], tubeSponge: [], clam: [], rock: [], kelp: [], xmas: [], eel: [], tube: [], chimney: [], glass: [], grass: [], boneWorm: []};
+    const L_ = {table: [], brain: [], stag: [], fan: [], anemone: [], sponge: [], tubeSponge: [], clam: [], rock: [], kelp: [], xmas: [], eel: [], tube: [], chimney: [], glass: [], grass: [], boneWorm: [], frond: []};
     const put = (key, s, o, sc, o2) => { const zz = zoneAt(s); const p = at3(s, o, 0, {}); const y = floorAt(s, o, p.x, p.z); if(y == null) return null; const it = Object.assign({x: p.x, y: y - 0.1, z: p.z, sx: sc, ry: r(0, TAU)}, o2 || {}); L_[key].push(it); return it; };
     const clear = (s, o, rad) => Math.abs(o - lineAt(s)) > rad;
     for(let s = s0; s < s1; s += 2){
@@ -283,7 +302,10 @@ export default function fathom(kit){
         // the forest: stipes all the way to the surface, close either side of the line and through it where it weaves away
         for(let j = 0; j < 3; j++){ const o = r(-70, 70); if(!clear(s, o, 4.2)) continue; const p = at3(s, o, 0, {}), y = floorAt(s, o, p.x, p.z); if(y == null) continue; const ht = -0.4 - y;
           L_.kelp.push({x: p.x, y, z: p.z, sx: ht, ry: r(0, TAU), c: c.setHSL(0.1, 0.2, r(0.8, 1)).clone()}); }
-        if(R0r() < 0.25){ const o = r(-60, 60); if(clear(s, o, 6)) put('rock', s, o, r(1.5, 4.5), {sy: r(0.8, 2), c: c.setHSL(0.05, 0.2, 0.35).clone()}); }
+        if(R0r() < 0.3){ const o = r(-60, 60); if(clear(s, o, 6)) put('rock', s, o, r(1.5, 4.5), {sy: r(0.8, 2), c: c.setHSL(pick([0.92, 0.95, 0.05, 0.08]), 0.32, r(0.34, 0.46)).clone()}); }   // rock crusted pink with coralline algae
+        // under the giants: golden kelp on the rock, and a gully of cobbles below the line
+        for(let j = 0; j < 4; j++){ const o = r(-50, 50); put('frond', s, o, r(1.8, 4.2), {c: c.setHSL(r(0.1, 0.13), 0.2, r(0.85, 1)).clone()}); }
+        if(R0r() < 0.7){ const o = lineAt(s) + r(-8, 8); put('rock', s, o, r(0.4, 1), {sy: r(0.3, 0.6), c: c.setHSL(r(0.02, 0.1), 0.1, r(0.5, 0.7)).clone()}); }
       }
       if(z === 'court'){
         if(R0r() < 0.3){ const sd = R0r() < 0.5 ? -1 : 1, o = sd * r(36, 70); put('rock', s, o, r(2.5, 6), {sy: r(1, 2.2), c: c.setHSL(0.07, 0.15, 0.38).clone()}); }
@@ -307,7 +329,7 @@ export default function fathom(kit){
     }
     const coral = FM.coral, soft = FM.soft;
     inst(F.table, coral, L_.table, g, true); inst(F.brain, coral, L_.brain, g, true); inst(F.stag, coral, L_.stag, g, true); inst(F.fan, soft, L_.fan, g, true); inst(F.anemone, FM.anemone, L_.anemone, g, true);
-    inst(F.sponge, coral, L_.sponge, g, true); inst(F.tubeSponge, coral, L_.tubeSponge, g, true); inst(F.clam, coral, L_.clam, g, true); inst(F.rock, FM.rock, L_.rock, g, true); inst(F.kelp, FM.kelp, L_.kelp, g, true);
+    inst(F.sponge, coral, L_.sponge, g, true); inst(F.tubeSponge, coral, L_.tubeSponge, g, true); inst(F.clam, coral, L_.clam, g, true); inst(F.rock, FM.rock, L_.rock, g, true); inst(F.kelp, FM.kelp, L_.kelp, g, true); inst(F.frond, FM.grass, L_.frond, g, true);
     inst(F.xmas, FM.xmas, L_.xmas, g, true); inst(F.eel, FM.eel, L_.eel, g, true); inst(F.tube, FM.tube, L_.tube, g, true); inst(F.chimney, FM.chimney, L_.chimney, g, true); inst(F.glass, FM.glass, L_.glass, g, true); inst(F.grass, FM.grass, L_.grass, g, true);
     g.userData.smoke = L_.chimney.map(it => V(it.x, it.y + it.sy * 6, it.z));
     g.userData.anem = L_.anemone.map(it => V(it.x, it.y + it.sx * 0.8, it.z));
@@ -378,11 +400,11 @@ export default function fathom(kit){
   function drift(o){
     const n = o.n, pos = new Float32Array(n * 3), sd = new Float32Array(n); for(let i = 0; i < n * 3; i++) pos[i] = Math.random(); for(let i = 0; i < n; i++) sd[i] = Math.random();
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aS', new T.BufferAttribute(sd, 1));
-    const u = Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), {uT: U.uT, uCam: {value: V(0, 0, 0)}, uBox: {value: o.box}, uSize: {value: o.size}, uCol: {value: new T.Color(o.col)}, uA: {value: 0}, uRise: {value: o.rise || 0}, uScale: {value: 600}, uTw: {value: o.tw || 0}});
+    const u = Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), {uT: U.uT, uCam: {value: V(0, 0, 0)}, uBox: {value: o.box}, uSize: {value: o.size}, uCol: {value: new T.Color(o.col)}, uA: {value: 0}, uRise: {value: o.rise || 0}, uScale: {value: 600}, uTw: {value: o.tw || 0}, uDrift: U.uDrift});
     const m = new T.ShaderMaterial({transparent: true, depthWrite: false, blending: o.add ? T.AdditiveBlending : T.NormalBlending, fog: true, uniforms: u,
-      vertexShader: `attribute float aS; uniform float uT, uBox, uSize, uRise, uScale, uTw; uniform vec3 uCam; varying float vA;
+      vertexShader: `attribute float aS; uniform float uT, uBox, uSize, uRise, uScale, uTw; uniform vec3 uCam, uDrift; varying float vA;
         #include <fog_pars_vertex>
-        void main(){ vec3 p = position * uBox; p.y += uT * uRise * (0.6 + aS * 0.8); p.x += sin(uT * 0.3 + aS * 20.0) * 0.6; p = mod(p - uCam + uBox * 0.5, uBox) + uCam - uBox * 0.5;
+        void main(){ vec3 p = position * uBox; p.y += uT * uRise * (0.6 + aS * 0.8); p.x += sin(uT * 0.3 + aS * 20.0) * 0.6; p += uDrift * (0.6 + aS * 0.8); p = mod(p - uCam + uBox * 0.5, uBox) + uCam - uBox * 0.5;
           vec4 mvPosition = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mvPosition; gl_PointSize = uSize * uScale / max(0.6, -mvPosition.z);
           vA = mix(1.0, 0.5 + 0.5 * sin(uT * (2.0 + aS * 5.0) + aS * 40.0), uTw);
           #include <fog_vertex>
@@ -402,6 +424,10 @@ export default function fathom(kit){
   const stk = [], stkMat = new T.MeshBasicMaterial({color: 0xe8f8ff, transparent: true, opacity: 0, depthWrite: false, fog: false});
   const streaks = new T.InstancedMesh(new T.BoxGeometry(0.025, 0.025, 1), stkMat, 90); streaks.frustumCulled = false; streaks.renderOrder = 6; scene.add(streaks);
   for(let i = 0; i < 90; i++) stk.push({s: rr(-10, 120), a: rr(0, TAU), r: rr(3, 10)});
+  // rain in the air, when you burst out of the water on a rainy lap: streaks falling round the camera
+  const RN = 500, rainPos = new Float32Array(RN * 6), rainD = Array.from({length: RN}, () => ({x: rr(-30, 30), y: rr(0, 30), z: rr(-30, 30), v: rr(14, 20)})), rainGeo = new T.BufferGeometry();
+  rainGeo.setAttribute('position', new T.BufferAttribute(rainPos, 3)); const rainLines = new T.LineSegments(rainGeo, new T.LineBasicMaterial({color: 0xd8e2ec, transparent: true, opacity: 0.4, depthWrite: false}));
+  rainLines.frustumCulled = false; rainLines.visible = false; scene.add(rainLines);
 
   /* ---------- the logbook: the species you have seen, kept for each rider ---------- */
   const logKey = () => 'fathom.log.' + ((lane && S[lane] && S[lane].label) || 'you');
@@ -425,6 +451,11 @@ export default function fathom(kit){
   sfx.add('fa-alarm', (p, tone) => { for(let i = 0; i < 6; i++) tone({f: 1200, f2: 1600, dur: 0.12, vol: 0.05 * p.vol, at: i * 0.16, type: 'triangle'}); });
   sfx.add('fa-hiss', (p, tone, hiss) => { hiss({f: 1800, f2: 900, q: 0.5, dur: 1.4, vol: 0.12 * p.vol, a: 0.3, pan: p.pan}); });
   sfx.add('fa-surface', (p, tone, hiss) => { hiss({type: 'lowpass', f: 5000, f2: 800, dur: 1.2, vol: 0.5 * p.vol, a: 0.005}); tone({f: 200, f2: 900, dur: 0.4, vol: 0.12 * p.vol}); });
+
+  sfx.add('fa-snap', (p, tone, hiss) => { hiss({type: 'highpass', f: 3000 + Math.random() * 3500, dur: 0.012, vol: 0.05 * p.vol, a: 0.001, pan: p.pan}); });
+  sfx.add('fa-groan', (p, tone) => { const f = 120 + Math.random() * 60; tone({f, f2: f * 0.62, type: 'sawtooth', lp: 380, dur: 3.2, vol: 0.045 * p.vol, a: 1, vib: 2.5, vibAmt: 0.03, pan: p.pan}); });
+  sfx.add('fa-twinkle', (p, tone) => { const f = 1800 + Math.random() * 1600; tone({f, dur: 1.4, vol: 0.012 * p.vol, a: 0.02, pan: p.pan}); tone({f: f * 1.5, dur: 1, vol: 0.006 * p.vol, at: 0.12, pan: p.pan}); });
+  sfx.add('fa-creak', (p, tone, hiss) => { hiss({f: 500 + Math.random() * 300, f2: 380, q: 14, dur: 0.8, vol: 0.05 * p.vol, a: 0.2, pan: p.pan}); });
 
   /* ---------- speech lines ---------- */
   const LINES = {
@@ -456,7 +487,19 @@ export default function fathom(kit){
     fall: ['A whale skeleton…', 'One whale feeds this place for fifty years.'],
     up: ['Follow it up!', 'Stay in its wake!'],
     breach: ['AIR!', 'Look at the island!', 'We’re flying!'],
-    lap: ['Again!', 'Back in the lagoon.']
+    lap: ['Again!', 'Back in the lagoon.'],
+    rays: ['Eagle rays! Flying in formation.', 'Look at the spots on those rays.'],
+    sharks: ['Reef sharks, having a nap.', 'Whitetips. They’re just resting.'],
+    whalers: ['Sharks in the sardines!', 'They’re going right through the ball.'],
+    octoJet: ['It jetted off!', 'Ink! Where did it go?'],
+    whaleShark: ['A whale shark! Biggest fish in the sea.', 'Look at all those spots.'],
+    mola: ['What IS that?', 'A sunfish. It’s all head!'],
+    sleeper: ['Something big and slow down here.', 'A shark, at the bones.'],
+    crabs: ['Crabs! Swimming!', 'A whole swarm of little crabs.'],
+    turtles: ['Two turtles, dancing.', 'Loggerheads. Look at the heads on them.'],
+    hunt: ['It’s hunting!', 'It threw itself over that rock like a net.'],
+    rain: ['Hear the rain up top?', 'Rain on the surface.'],
+    choppy: ['Bumpy up there today.', 'Feel the swell?']
   };
   const used = {};
   const say = (cat, delay) => { const l = LINES[cat]; if(!l) return; let i; do i = Math.floor(Math.random() * l.length); while(l.length > 1 && i === used[cat]); used[cat] = i; later(delay ?? 0.4, () => { try{ kit.CHAT.say(lane || 'row', l[i]); }catch(e){} }); };
@@ -481,7 +524,11 @@ export default function fathom(kit){
   // the cast, built once
   const turtle = make('greenTurtle'), manta = make('manta'), bryde = make('bryde'), octo = make('gpo'), blueWhale = make('blueWhale'), angler = make('angler'), squid = make('giantSquid'), sperm = make('spermWhale');
   const dolphins = life.herd('dolphin', 8), gannets = life.herd('gannet', 10), lions = life.herd('seaLion', 3), parrots = life.herd('parrotfish', 10), cuttles = life.herd('cuttle', 60), hammers = life.herd('hammerhead', 46), dumbos = life.herd('dumbo', 3), spinners = life.herd('spinner', 6), garis = life.herd('garibaldi', 14), clowns = life.herd('clownfish', 30), tangs = life.herd('tang', 60), chromis = life.herd('chromis', 120);
-  [dolphins, gannets, lions, parrots, cuttles, hammers, dumbos, spinners, garis, clowns, tangs, chromis].forEach(h => { h.visible = false; scene.add(h); });
+  const whaleShark = make('whaleShark'), mola = make('mola'), sleeper = make('sleeperShark'), octo2 = make('commonOcto');
+  const crabs = life.herd('swimCrab', 110), loggers = life.herd('loggerhead', 2);
+  const pinnacle = new T.Mesh(life.F.rock, new T.MeshStandardMaterial({color: 0x6a4a52, roughness: 1, flatShading: true})); pinnacle.visible = false; scene.add(pinnacle);
+  const rays = life.herd('eagleRay', 3), whitetips = life.herd('whitetip', 4), whalers = life.herd('copperShark', 8);
+  [dolphins, gannets, lions, parrots, cuttles, hammers, dumbos, spinners, garis, clowns, tangs, chromis, rays, whitetips, whalers, crabs, loggers].forEach(h => { h.visible = false; scene.add(h); });
   const herdSet = (h, i, x, y, z, qt, sc) => { D.position.set(x, y, z); D.quaternion.copy(qt); D.scale.setScalar((sc ?? h.userData.len) * VIS(h.userData.len)); D.updateMatrix(); h.setMatrixAt(i, D.matrix); };
   const herdDone = h => { h.instanceMatrix.needsUpdate = true; };
   // the bait balls
@@ -506,10 +553,103 @@ export default function fathom(kit){
   const boulders = new T.InstancedMesh(life.F.rock, life.FM.rock, 14); boulders.frustumCulled = false; boulders.visible = false; scene.add(boulders);
   const bould = Array.from({length: 14}, () => ({o: rr(-16, 16), d: rr(-4, 8), sz: rr(0.7, 2), sp: rr(0.8, 2), a: rr(0, TAU)}));
 
+  /* ---------- life between the set pieces, so the water never feels empty ---------- */
+  // far off: big shapes at the edge of what you can see, crossing the open water. Never logged: too far to be sure what they are
+  const farWhale = make('bryde'), farManta = make('manta'), farTurtle = make('greenTurtle'), farSharks = life.herd('copperShark', 6), farDolph = life.herd('dolphin', 7);
+  [farSharks, farDolph].forEach(h => { h.visible = false; scene.add(h); });
+  const FAR = {lagoon: ['turtle'], coral: ['turtle', 'manta'], sardine: ['sharks', 'dolphins', 'whale'], wall: ['manta', 'sharks', 'whale'], blue: ['whale', 'sharks', 'manta', 'dolphins'], ascent2: ['dolphins', 'whale'], ascent3: ['dolphins', 'sharks']};
+  const FORM = Array.from({length: 7}, (_, i) => V(Math.sin(i * 2.4) * (2 + i * 0.6), Math.cos(i * 1.7) * 1.2, i * 2.2 - 6));   // a loose formation for a pod or a pack
+  let far = null, farNext = 4;
+  const Pa = V(), Pb = V(), farObj = k => k === 'whale' ? farWhale : k === 'manta' ? farManta : k === 'turtle' ? farTurtle : k === 'sharks' ? farSharks : farDolph;
+  function farHide(){ [farWhale, farManta, farTurtle, farSharks, farDolph].forEach(o => { o.visible = false; }); far = null; }
+  function farAt(f, t, out){ const ss = f.s + f.vs * t, p = at3(ss, f.o + f.vo * t, f.up + Math.sin(t * 0.2) * 1.5, Qa); return out.set(p.x, Math.min(-0.9, p.y), p.z); }
+  function farStep(dt, s, zn){
+    if(far){ const f = far; f.t += dt; const o = farObj(f.k); farAt(f, f.t, Pa); farAt(f, f.t - 0.3, Pb);
+      if(f.k === 'sharks' || f.k === 'dolphins'){ const n = f.k === 'sharks' ? 6 : 7; for(let i = 0; i < n; i++){ D.position.copy(Pa); D.lookAt(Pb); D.updateMatrix(); P1.copy(FORM[i]).applyQuaternion(D.quaternion); D.position.add(P1); D.position.y += f.k === 'dolphins' ? Math.sin(f.t * 2 + i) * 0.8 : 0; D.scale.setScalar(o.userData.len * VIS(o.userData.len)); D.updateMatrix(); o.setMatrixAt(i, D.matrix); } herdDone(o); }
+      else { o.position.copy(Pa); o.lookAt(Pb); }
+      if(f.t > f.life || past(f.s + f.vs * f.t, s) > 40 || !FAR[zn.id]){ o.visible = false; far = null; farNext = clock + rr(4, 10); }
+      return; }
+    if(clock < farNext) return; const pool = FAR[zn.id]; if(!pool || chase || DEPTH(s) > 400){ farNext = clock + 3; return; }
+    const k = pool[Math.floor(Math.random() * pool.length)], side = zn.id === 'wall' ? -1 : Math.random() < 0.5 ? -1 : 1, near = k === 'turtle' ? 0.55 : 1;   // the Wall's open water is on its left
+    far = {k, t: 0, life: 32, s: s + rr(80, 130) * near, o: side * rr(30, 50) * near, up: k === 'whale' ? rr(-14, -6) : k === 'turtle' ? rr(2.5, 6) : rr(-6, 5), vs: rr(-4, 4), vo: -side * rr(1.2, 2.6) * near};
+    farObj(k).visible = true; }
+
+  // schools hanging in mid-water: four kinds, set along the sunlit open sections; some sit on your line and part round you as you swim through
+  const SCHOOL = [
+    {n: 700, r: 9, h: 5, speed: 1.4, size: 0.5, back: 0x3a4a5c, belly: 0xb8c8d8},   // jacks: big silver fish milling slowly
+    {n: 900, r: 7, h: 3.5, speed: 2.4, size: 0.32, back: 0x2a3a52, belly: 0xb4c4d8, hollow: true},   // small silver fish in a ring
+    {n: 500, r: 10, h: 3, speed: 0.8, size: 0.75, back: 0x4a5040, belly: 0xc4c8b4},   // barracuda: long, still, hanging in the current
+    {n: 900, r: 6, h: 3, speed: 3, size: 0.2, back: 0x1a5a7a, belly: 0xa8e0f0}];   // fry: a glittering cloud
+  const schools = SCHOOL.map(o => { const m = life.shoal(Object.assign({}, o, {n: kit.quality < 2 ? Math.round(o.n * 0.55) : o.n})); m.visible = false; scene.add(m); return m; });
+  const SCH_ZONES = {coral: 2, sardine: 3, kelp: 2, court: 1, wall: 4, blue: 3, ascent2: 2, ascent3: 3}, schoolAt = [];
+  { const r0 = mkRnd(77); for(const z of ZONES){ const n = SCH_ZONES[z.id] || 0; for(let i = 0; i < n; i++){ const s = z.s0 + (i + 0.3 + r0() * 0.4) / n * (z.s1 - z.s0), onLine = r0() < 0.4;
+      schoolAt.push({s, k: Math.floor(r0() * 4), o: onLine ? null : (r0() < 0.5 ? -1 : 1) * (9 + r0() * 14), up: onLine ? r0() * 1.5 : -3 + r0() * 9}); } } }
+  function schoolStep(s){
+    schools.forEach((m, k) => { let best = null, bd = 1e9; for(const q of schoolAt){ if(q.k !== k) continue; const d = past(q.s, s) > -280 && past(q.s, s) < 60 ? Math.abs(past(q.s, s)) : 1e9; if(d < bd){ bd = d; best = q; } }
+      m.visible = !!best && airK < 0.5; if(!best) return; const u = m.userData.u; const p = at3(best.s, best.o == null ? lineAt(best.s) : best.o, best.up, Qa); m.position.set(p.x, p.y, p.z);
+      u.uHoleP.value.copy(craft.position).sub(m.position); u.uHole.value = 6; u.uLight.value = clamp(look.sun / 2, 0.15, 1); }); }
+
+  // in the dark: your wake glows, and pyrosomes, tubes of light, send a wave of light along themselves as you pass
+  const PB = 40, PN = 8, pyro = new T.InstancedMesh(new T.SphereGeometry(0.2, 6, 4), new T.MeshBasicMaterial({color: 0xffffff, transparent: true, blending: T.AdditiveBlending, depthWrite: false}), PB * PN);
+  pyro.frustumCulled = false; pyro.visible = false; scene.add(pyro); for(let i = 0; i < PB * PN; i++) pyro.setColorAt(i, Cc.set(0));
+  const pyroAt = []; { const r0 = mkRnd(91); for(let s = 7820; s < 12900; s += 35 + r0() * 50){ const z = zoneAt(s).id; if(!['lantern', 'smokers', 'giant', 'fall', 'ascent1'].includes(z)) continue;
+    pyroAt.push({s, o: (r0() < 0.5 ? -1 : 1) * (3.5 + r0() * 7), up: -1.5 + r0() * 5, len: 4 + r0() * 6, yaw: r0() * TAU, tilt: (r0() - 0.5) * 1.2, trig: -99}); } }
+  const PC = new T.Color(0x5ad8ff), PQ = new T.Quaternion(), PE = new T.Euler();
+  function glowStep(dt, s, pdt){
+    const dark = look.lamp > 0.5 && airK < 0.5;
+    if(dark && pdt && craft.position.y < -1){ for(let k = 0; k < 4 + (boosting ? 4 : 0); k++){ const sd = k % 2 ? 1 : -1; body.localToWorld(P1.set(sd * 2.4, -0.25, 2.2)); plankton.add(P1.x + rr(-0.3, 0.3), P1.y + rr(-0.3, 0.3), P1.z + rr(-0.3, 0.3), rr(-0.4, 0.4), rr(-0.2, 0.3), rr(-0.4, 0.4), rr(1.8, 3.2), 0.22, 0.05, 0.9); } }
+    pyro.visible = dark && pyroAt.length > 0; if(!pyro.visible) return;
+    const near = pyroAt.filter(q => past(q.s, s) > -220 && past(q.s, s) < 40).slice(0, PN); let n = 0;
+    for(const q of near){ const p = at3(q.s, q.o, q.up, Qa), dx = p.x - craft.position.x, dy = p.y - craft.position.y, dz = p.z - craft.position.z;
+      if(dx * dx + dy * dy + dz * dz < 22 * 22 && clock - q.trig > 8){ q.trig = clock; if(!said.has('pyro')){ said.add('pyro'); spotted('pyrosome'); } }
+      PE.set(q.tilt, q.yaw, 0); PQ.setFromEuler(PE); const front = (clock - q.trig) * 5;
+      for(let i = 0; i < PB; i++){ const along = i / PB * q.len, a = i * 2.2; P1.set(Math.cos(a) * 0.6, Math.sin(a) * 0.6, along - q.len / 2).applyQuaternion(PQ);
+        D.position.set(p.x + P1.x, p.y + P1.y, p.z + P1.z); D.rotation.set(0, 0, 0); D.scale.setScalar(1); D.updateMatrix(); pyro.setMatrixAt(n * PB + i, D.matrix);
+        const lit = front > along ? Math.exp(-(front - along) * 0.25) : Math.exp(-Math.pow((along - front) / 0.5, 2)); pyro.setColorAt(n * PB + i, Cc.copy(PC).multiplyScalar(0.3 + 0.12 * Math.sin(clock * 1.5 + i) + 1.8 * lit)); }
+      n++; }
+    for(let i = n * PB; i < PN * PB; i++){ D.position.set(0, -9999, 0); D.updateMatrix(); pyro.setMatrixAt(i, D.matrix); }
+    pyro.instanceMatrix.needsUpdate = true; pyro.instanceColor.needsUpdate = true; }
+
+  /* ---------- the current: the water itself moves. Plants lean with it, motes and loose kelp leaves drift on it, moon jellies are carried by it ---------- */
+  // k: how hard it runs; ang: which way, from the course's own direction (1.57: across, left to right; 3.1: against you); up: how much of it rises; surge: the waves' back-and-forth in the shallows
+  const CUR = {lagoon: {k: 0.15, ang: 1.3, surge: 0.8}, coral: {k: 0.25, ang: 1.3, surge: 0.7}, sardine: {k: 0.9, ang: 2.2, surge: 0.15}, kelp: {k: 0.35, ang: 1.6, surge: 0.9}, court: {k: 0.2, ang: 1.2, surge: 0.5},
+    wall: {k: 0.6, ang: 1.57, up: 0.8, surge: 0.1}, slide: {k: 0.8, ang: 0, surge: 0}, blue: {k: 0.3, ang: 1.8, surge: 0}, lantern: {k: 0.2, ang: 1.8, surge: 0}, smokers: {k: 0.3, ang: 1.2, up: 0.6, surge: 0},
+    giant: {k: 0.5, ang: 2.9, surge: 0}, fall: {k: 0.1, ang: 1.5, surge: 0}, ascent1: {k: 0.4, ang: 1.5, surge: 0}, ascent2: {k: 0.4, ang: 1.5, surge: 0}, ascent3: {k: 0.4, ang: 1.5, surge: 0.3}, breach: {k: 0.15, ang: 1.3, surge: 0.8}};
+  const curV = V(), surV = V();
+  // loose leaves of kelp and weed tumbling past: most in the forest, a few wherever there is weed up-current
+  const LEAF_N = 90, LEAFK = {kelp: 1, court: 0.45, coral: 0.25, sardine: 0.3, lagoon: 0.2, wall: 0.2}, LBOX = V(56, 14, 56);
+  const leaves = new T.InstancedMesh(life.fin([[0, -0.3], [0.07, -0.12], [0.1, 0.1], [0, 0.34], [-0.09, 0.1], [-0.06, -0.12]]), new T.MeshStandardMaterial({color: 0xffffff, side: T.DoubleSide, roughness: 0.6}), LEAF_N);
+  leaves.frustumCulled = false; leaves.visible = false; scene.add(leaves);
+  const leafD = Array.from({length: LEAF_N}, (_, i) => { leaves.setColorAt(i, Cc.setHSL(pick([0.11, 0.12, 0.13, 0.2, 0.07]), 0.85, rr(0.45, 0.65))); return {x: Math.random(), y: Math.random(), z: Math.random(), f: rr(0.6, 1.4), sp: rr(0.4, 1.6), ph: rr(0, TAU), sc: rr(0.7, 1.8)}; });
+  // moon jellies: smacks of them hanging in the open water, sliding sideways on the current
+  const MOON_Z = ['sardine', 'court', 'wall', 'blue', 'ascent2', 'ascent3'], MOON_W = 420;
+  const moons = (() => { const base = [0, 1, 2].map(i => life.jelly({col: 0xa8d0f0, glow: 0xffffff, size: 1, tent: 28, tlen: 0.45, k: 0.8, ph: i * 2.1})), r0 = mkRnd(63);
+    return Array.from({length: 30}, (_, i) => { const b = base[i % 3], g = new T.Group(); g.add(new T.Mesh(b.children[0].geometry, b.userData.mat), new T.LineSegments(b.children[1].geometry, b.userData.mat)); g.visible = false; scene.add(g);
+      return {g, ds: r0() * 150, o: (r0() - 0.5) * 44, up: -5 + r0() * 12, sz: 0.45 + r0() * 0.7, ph: r0() * TAU}; }); })();
+  let moonLat = 0;
+  function currentStep(dt, pdt, s, zn){
+    // the current here, blended across the zones' joins, in the world's directions
+    const q = track.at(s, Qb); let cx = 0, cy = 0, cz = 0, sg = 0, lat = 0;
+    for(const [zz, w] of zoneW(s)){ const c = CUR[zz.id]; if(!c) continue; const ca = Math.cos(c.ang), sa = Math.sin(c.ang); cx += (q.tx * ca + q.rx * sa) * c.k * w; cz += (q.tz * ca + q.rz * sa) * c.k * w; cy += (c.up || 0) * c.k * w; sg += c.surge * w; lat += sa * c.k * w; }
+    sg *= (0.5 + 0.5 * wxNow.chop) * (1 - smooth(20, 60, DEPTH(s))) * (1 - airK);   // a chop on top means more surge below; none in the deep
+    const k = camInit ? Math.min(1, dt * 1.5) : 1; U.uCur.value.lerp(curV.set(cx, cy, cz), k); const cl = Math.hypot(cx, cz); U.uSurge.value.lerp(cl > 0.01 ? surV.set(cx / cl * sg, 0, cz / cl * sg) : surV.set(q.rx * sg, 0, q.rz * sg), k);
+    U.uDrift.value.addScaledVector(U.uCur.value, pdt * 2.2).addScaledVector(U.uSurge.value, pdt * 1.4 * Math.cos(clock * 0.8)); moonLat += lat * pdt * 1.2;
+    // the leaves
+    let lk = 0; for(const [zz, w] of zoneW(s)) lk += (LEAFK[zz.id] || 0) * w; const n = Math.round(LEAF_N * lk * (1 - airK)); leaves.visible = n > 0;
+    if(n > 0){ const c = cam.position, dr = U.uDrift.value; for(let i = 0; i < LEAF_N; i++){ const l = leafD[i]; if(i >= n){ D.position.set(0, -9999, 0); D.scale.setScalar(0.001); D.updateMatrix(); leaves.setMatrixAt(i, D.matrix); continue; }
+        const wrp = (v, cc, b) => ((v - cc + b / 2) % b + b) % b + cc - b / 2; const y = wrp(l.y * LBOX.y + dr.y * l.f + Math.sin(clock * 0.5 * l.sp + l.ph) * 0.6, c.y, LBOX.y);
+        D.position.set(wrp(l.x * LBOX.x + dr.x * l.f, c.x, LBOX.x), Math.min(-0.6, y), wrp(l.z * LBOX.z + dr.z * l.f, c.z, LBOX.z)); D.rotation.set(clock * l.sp + l.ph, clock * l.sp * 0.7, l.ph); D.scale.setScalar(l.sc); D.updateMatrix(); leaves.setMatrixAt(i, D.matrix); }
+      leaves.instanceMatrix.needsUpdate = true; if(leaves.instanceColor) leaves.instanceColor.needsUpdate = true; }
+    // the moon jellies: each smack sits a fixed way round the course; one in three stretches has none
+    for(const m of moons){ const kk = Math.ceil((s - 50 - m.ds) / MOON_W), sj = kk * MOON_W + m.ds, on = sj < L && hsh(kk, 3) > 0.3 && MOON_Z.includes(zoneAt(sj).id) && airK < 0.5; m.g.visible = on; if(!on) continue;
+      const o = ((m.o + moonLat + hsh(kk, 7) * 20 + 22) % 44 + 44) % 44 - 22, p = at3(sj, o, m.up + Math.sin(clock * 0.4 + m.ph) * 0.5, Qa); m.g.position.set(p.x, Math.min(-1.5, p.y), p.z); m.g.scale.setScalar(m.sz * 1.6); m.g.rotation.set(Math.sin(clock * 0.3 + m.ph) * 0.25, m.ph, Math.cos(clock * 0.25 + m.ph) * 0.25);
+      if(!said.has('moon') && Math.abs(past(sj, s)) < 14 && Math.abs(o - lineAt(sj)) < 12){ said.add('moon'); spotted('moonJelly'); } }
+  }
+
   // the cast's hiding: a new ride or a new lap starts with an empty sea
   function clearScenes(){ actors.length = 0; timers.length = 0; takes.length = 0; spots.length = 0; chase = null; heart = 0; threatHide();
-    [turtle, manta, bryde, octo, blueWhale, angler, squid, sperm, dolphins, gannets, lions, parrots, cuttles, hammers, dumbos, spinners, garis, clowns, tangs, chromis, atolla, salps, siph, skeleton, boulders].forEach(o => { o.visible = false; });
-    combs.forEach(c => { c.visible = false; }); balls.forEach(b => { b.m.visible = false; }); pools.forEach(p => p.clear()); cineDir.reset(); }
+    [turtle, manta, bryde, octo, blueWhale, angler, squid, sperm, dolphins, gannets, lions, parrots, cuttles, hammers, dumbos, spinners, garis, clowns, tangs, chromis, atolla, salps, siph, skeleton, boulders, whaleShark, mola, sleeper, rays, whitetips, whalers, octo2, crabs, loggers, pinnacle].forEach(o => { o.visible = false; });
+    combs.forEach(c => { c.visible = false; }); balls.forEach(b => { b.m.visible = false; }); pools.forEach(p => p.clear()); cineDir.reset(); farHide(); farNext = clock + 4; }
   const threat = $('threat');
   const threatHide = () => { if(threat) threat.hidden = true; };
   const threatShow = (t, hot) => { if(!threat) return; threat.hidden = false; if(threat.textContent !== t) threat.textContent = t; threat.dataset.hot = hot ? '1' : '0'; };
@@ -519,13 +659,34 @@ export default function fathom(kit){
 
   // 1 · the lagoon: a turtle swims up and keeps you company
   function lagoonScene(){ say('start', 1.5); later(9, () => { spotted('gardenEel'); say('eels'); });
+    if(cast.lagoon === 'rays') raysScene(); else turtleScene(); if(cast.crabs === 'yes') crabScene();
+    // little reef fish round the coral heads, from here to the end of the coral
+    reefFish(); }
+  // a swarm of little swimming crabs paddling just under the surface, claws up; the ones in your way scuttle aside
+  function crabScene(){ let t = 0; const sC = 440, tq = new T.Quaternion(), eu = new T.Euler(), r0 = mkRnd(53), cr = Array.from({length: 110}, () => ({ds: (r0() - 0.5) * 150, o: (r0() - 0.5) * 22, y: -0.35 - r0() * 2.6, ph: r0() * TAU, sp: 0.4 + r0() * 0.8, sc: 0.75 + r0() * 0.6}));
+    crabs.visible = true;
+    act(dt => { t += dt; const s = riderS(), cp = craft.position;
+      cr.forEach((c, i) => { const ss = sC + c.ds + Math.sin(t * 0.2 + c.ph) * 3, p = at3(ss, c.o + Math.sin(t * 0.3 * c.sp + c.ph) * 1.5, 0, Qa); let x = p.x, z = p.z, y = c.y + Math.sin(t * c.sp * 1.6 + c.ph) * 0.18;
+        const dx = x - cp.x, dz = z - cp.z, d = Math.hypot(dx, dz), push = Math.max(0, 5 - d); if(push > 0 && cp.y > y - 3.5){ x += dx / (d + 0.01) * push; z += dz / (d + 0.01) * push; y = Math.min(-0.25, y + push * 0.15); }
+        eu.set(-0.5 + Math.sin(t * c.sp + c.ph) * 0.25, c.ph + t * 0.25 * (i % 2 ? 1 : -1), Math.sin(t * 0.8 * c.sp + c.ph) * 0.25, 'YXZ'); tq.setFromEuler(eu); herdSet(crabs, i, x, y, z, tq, 0.24 * c.sc); });
+      herdDone(crabs); if(past(sC - 85, s) > 0 && !said.has('crabs')){ said.add('crabs'); spotted('swimCrab'); say('crabs'); spot(crabs, 1, 10); kit.banner('Swimming crabs', 'A swarm under the surface', 'cute'); }
+      if(s > 700 && s < 13000){ crabs.visible = false; return false; } }); }
+  // another day in the lagoon: three spotted eagle rays fly past in a line, and the last drops to the sand to dig
+  function raysScene(){ let t = 0; rays.visible = true; const tq = new T.Quaternion(), eu = new T.Euler(), s0 = 170; spot(rays, 2, 30);
+    act(dt => { t += dt; const s = riderS(), k = smooth(0, 5, t), leave = smooth(20, 28, t);
+      for(let i = 0; i < 3; i++){ const dig = i === 2 ? smooth(11, 15, t) : 0, ss = lerp(s0 + 50 + i * 4, s + 6 + i * 3.4, k) + leave * (10 + i * 6), o = -4.5 - i * 2.2 - leave * 10 + Math.sin(t * 0.3 + i) * 0.5;
+        const p = at3(ss, o, 0, Qa), fl = floorAt(ss, o, p.x, p.z), y = lerp(p.y - 0.4 + Math.sin(t * 0.6 + i) * 0.4 - i * 0.5, (fl ?? p.y - 4) + 0.5, dig);
+        frameAt(ss, 0, Qb); eu.set(-0.05 + dig * 0.2, track.yawOf(Qb.tx, Qb.tz) + 0.15 * (1 - k), Math.sin(t * 0.7 + i) * 0.12, 'YXZ'); tq.setFromEuler(eu); herdSet(rays, i, p.x, y, p.z, tq);
+        if(dig > 0.9 && Math.random() < dt * 8) silt.add(p.x + rr(-0.5, 0.5), y - 0.3, p.z + rr(-0.5, 0.5), rr(-0.6, 0.6), rr(0.3, 1), rr(-0.6, 0.6), rr(2, 3), 0.4, 1.4, 0.5); }
+      herdDone(rays); if(t > 3 && !said.has('rays')){ said.add('rays'); spotted('eagleRay'); say('rays'); }
+      if(t > 32){ rays.visible = false; return false; } }); }
+  // the lagoon's first cast: a turtle swims up and keeps you company
+  function turtleScene(){
     let t = 0; const s0 = 120; turtle.visible = true; spot(turtle, 1.5, 30);
     act(dt => { t += dt; const s = riderS(), k = smooth(0, 4, t), leave = smooth(22, 30, t), ss = lerp(s0 + 40, s + 7, k) + leave * 12, o = 4.5 + leave * 12 + Math.sin(t * 0.4) * 0.6;
       place(turtle, ss, o, -0.6 + Math.sin(t * 0.7) * 0.3, 1, -0.05, Math.sin(t * 0.8) * 0.1, -0.25 * (1 - k));
       if(t > 3 && !said.has('turtle')){ said.add('turtle'); spotted('greenTurtle'); say('turtle'); }
-      if(t > 34){ turtle.visible = false; return false; } });
-    // little reef fish round the coral heads, from here to the end of the coral
-    reefFish(); }
+      if(t > 34){ turtle.visible = false; return false; } }); }
   function reefFish(){ tangs.visible = chromis.visible = clowns.visible = parrots.visible = true; let t = 0; const tq = new T.Quaternion(), eu = new T.Euler();
     act(dt => { t += dt; const s = riderS(); if(s > 1520 && s < 13000){ tangs.visible = chromis.visible = clowns.visible = parrots.visible = false; return false; }
       // clouds of chromis and tangs hang over the coral ahead of you; they swirl as you pass
@@ -542,14 +703,29 @@ export default function fathom(kit){
       const z = zoneAt(s).id; if(z === 'coral' && !said.has('reef')){ said.add('reef'); spotted('coral'); later(4, () => spotted('xmasWorm')); later(8, () => spotted('clownfish')); later(13, () => spotted('parrotfish')); say('reef', 2); }
     }); }
   // 2 · the coral: a manta holds still at a cleaning station while small wrasse work over it
-  function mantaScene(){ let t = 0; const s0 = 1180; manta.visible = true; spot(manta, 5, 30); kit.banner('Cleaning station', 'A manta ray waits its turn', 'cute');
+  // another day at the station: whitetip reef sharks, two resting on the sand, two cruising slowly past you the other way
+  function sharksScene(){ let t = 0; whitetips.visible = true; const tq = new T.Quaternion(), eu = new T.Euler(), s0 = 1180; kit.banner('Whitetip reef sharks', 'Resting on the sand by day', 'cute');
+    act(dt => { t += dt; const s = riderS();
+      for(let i = 0; i < 4; i++){ let ss, o, y, yaw;
+        if(i < 2){ ss = s0 + i * 8; o = 5.5 + i * 3; const p = at3(ss, o, 0, Qa), fl = floorAt(ss, o, p.x, p.z); y = (fl ?? p.y - 5) + 0.35; frameAt(ss, 0, Qb); yaw = track.yawOf(Qb.tx, Qb.tz) + 2.3 + i * 1.4; herdSet(whitetips, i, p.x, y, p.z, tq.setFromEuler(eu.set(0, yaw, 0, 'YXZ'))); }
+        else { const j = i - 2; ss = s0 + 150 + j * 14 - t * 2.6; o = -3.5 - j * 3 + Math.sin(t * 0.5 + j) * 0.6; const p = at3(ss, o, -1.2 - j * 0.8 + Math.sin(t * 0.7 + j) * 0.3, Qa); frameAt(ss, 0, Qb); yaw = track.yawOf(Qb.tx, Qb.tz) + Math.PI; herdSet(whitetips, i, p.x, p.y, p.z, tq.setFromEuler(eu.set(0, yaw, 0, 'YXZ'))); } }
+      herdDone(whitetips); if(ahead(s, s0) < 45 && !said.has('sharks')){ said.add('sharks'); spotted('whitetip'); say('sharks'); spot(whitetips, 1.5, 12); }
+      if(past(s0 + 260, s) > 0 || t > 60){ whitetips.visible = false; return false; } }); }
+  // another day: two loggerhead turtles circling each other in open water beside you, one over the other
+  function turtlesScene(){ let t = 0, met = -1; const s0 = 1150, ctr = V(); loggers.visible = true;
+    const ring = (c, a, k, out) => out.set(c.x + Math.cos(a) * 2.6, c.y + Math.sin(a * 0.5 + k) * 0.8 + k * 0.9, c.z + Math.sin(a) * 2.6);
+    act(dt => { t += dt; const s = riderS(); if(met < 0 && ahead(s, s0) < 35) met = t; const m = met < 0 ? 0 : t - met, sc = met < 0 ? s0 : Math.max(s0, s + 11 - m * 1.8), c = at3(sc, 6.5, 1.5, Qa); ctr.set(c.x, c.y, c.z);
+      for(let i = 0; i < 2; i++){ const a = t * 0.7 + i * Math.PI; ring(c, a, i, Pa); ring(c, a - 0.2, i, Pb); D.position.copy(Pa); D.lookAt(Pb); D.rotateZ(-0.45); D.scale.setScalar(1.1 * VIS(1.1) * (i ? 1 : 1.15)); D.updateMatrix(); loggers.setMatrixAt(i, D.matrix); }
+      herdDone(loggers); if(met >= 0 && !said.has('logger')){ said.add('logger'); spotted('loggerhead'); say('turtles'); spot(loggers, 3, 12); kit.banner('Loggerhead turtles', 'Circling each other', 'cute'); takes.push({from: clock + 1.5, to: clock + 6.5, kind: 'whale', tgt: {position: ctr}}); }
+      if((met >= 0 && m > 16) || (s > 1500 && s < 13000)){ loggers.visible = false; return false; } }); }
+  function mantaScene(){ if(cast.coral === 'sharks') return sharksScene(); if(cast.coral === 'turtles') return turtlesScene(); let t = 0; const s0 = 1180; manta.visible = true; spot(manta, 5, 30); kit.banner('Cleaning station', 'A manta ray waits its turn', 'cute');
     act(dt => { t += dt; const s = riderS(), sm = Math.max(s0, s + 16 - Math.max(0, t - 2) * 4); place(manta, sm, 7, 2 + Math.sin(t * 0.5) * 0.4, -1, 0.08, Math.sin(t * 0.6) * 0.06, 0.4);
       if(s > s0 - 30 && !said.has('manta')){ said.add('manta'); spotted('manta'); say('manta'); }
       if(ahead(sm, s) > 60 && ahead(sm, s) < 2000){ manta.visible = false; return false; } }); }
   // 3 · the sardine run: three balls, dolphins herding them, gannets diving in from above, and a whale coming up through the last
   function sardineScene(){ kit.banner('The Sardine Run', 'Through the bait ball!', 'gold'); say('ball', 3);
     balls.forEach(b => { b.m.visible = true; const p = at3(b.s, 0, 0, Qa); b.m.position.set(p.x, p.y, p.z); });
-    dolphins.visible = gannets.visible = true; let t = 0, dive = Array.from({length: 10}, (_, i) => ({t: -i * 0.9 - rnd() * 2, s: 0, o: 0}));
+    const sharksOn = cast.sardine === 'whalers', pk = sharksOn ? whalers : dolphins; pk.visible = gannets.visible = true; let t = 0, dive = Array.from({length: 10}, (_, i) => ({t: -i * 0.9 - rnd() * 2, s: 0, o: 0}));
     const tq = new T.Quaternion(), eu = new T.Euler();
     act(dt => { t += dt; const s = riderS();
       // the balls part round you
@@ -557,12 +733,14 @@ export default function fathom(kit){
       // dolphins circle the ball ahead of you, then race you out
       const ball = balls.find(b => ahead(s, b.s) < 400 && ahead(s, b.s) > -60) || balls[2];
       for(let i = 0; i < 8; i++){ const a = t * 0.55 + i / 8 * TAU, rad = ball.r + 5 + Math.sin(t + i) * 2, cx = ball.m.position;
-        const leadNow = s > 2660; let x, y, z;
-        if(!leadNow){ x = cx.x + Math.cos(a) * rad; z = cx.z + Math.sin(a) * rad; y = cx.y + Math.sin(a * 2 + i) * 6; eu.set(Math.cos(a * 2 + i) * 0.3, -a - Math.PI, 0, 'YXZ'); }
+        const leadNow = s > 2660 && !sharksOn; let x, y, z;
+        if(sharksOn){ // copper sharks circle low round the ball, and now and then one slashes in through it
+          const dash = Math.pow(Math.max(0, Math.sin(t * 0.55 + i * 1.7)), 8), r2 = (ball.r + 4) * (1 - dash * 0.95); x = cx.x + Math.cos(a) * r2; z = cx.z + Math.sin(a) * r2; y = cx.y - 3 + Math.sin(a * 2 + i) * 3 + dash * 3; eu.set(0, -a - Math.PI, 0, 'YXZ'); }
+        else if(!leadNow){ x = cx.x + Math.cos(a) * rad; z = cx.z + Math.sin(a) * rad; y = cx.y + Math.sin(a * 2 + i) * 6; eu.set(Math.cos(a * 2 + i) * 0.3, -a - Math.PI, 0, 'YXZ'); }
         else { const p = at3(s + 8 + i * 2.5, (i % 2 ? 1 : -1) * (2.5 + i * 0.6), 0.8 + Math.sin(t * 2 + i) * 0.8, Qa); x = p.x; y = p.y; z = p.z; frameAt(s, 0, Qb); eu.set(Math.sin(t * 2 + i) * 0.2, track.yawOf(Qb.tx, Qb.tz), 0, 'YXZ'); leads.push(p); }
-        tq.setFromEuler(eu); herdSet(dolphins, i, x, y, z, tq); }
-      herdDone(dolphins); if(t > 2 && !said.has('dolphin')){ said.add('dolphin'); spotted('dolphin'); sfx.play('fa-whistle', {pan: -0.4}); }
-      if(Math.random() < dt * 0.8) sfx.play('fa-whistle', {pan: rr(-0.8, 0.8), vol: 0.6});
+        tq.setFromEuler(eu); herdSet(pk, i, x, y, z, tq); }
+      herdDone(pk); if(t > 2 && !said.has('dolphin')){ said.add('dolphin'); if(sharksOn){ spotted('copperShark'); say('whalers', 2); } else { spotted('dolphin'); sfx.play('fa-whistle', {pan: -0.4}); } }
+      if(!sharksOn && Math.random() < dt * 0.8) sfx.play('fa-whistle', {pan: rr(-0.8, 0.8), vol: 0.6});
       // gannets: down through the surface like arrows, trailing bubbles, then floating up
       dive.forEach((g, i) => { g.t += dt; if(g.t < 0){ herdSet(gannets, i, 0, -999, 0, tq, 0.001); return; } if(g.t > 4){ g.t = -rnd() * 1.5; g.s = s + rr(25, 70); g.o = rr(-14, 14); }
         if(!g.s){ g.s = s + rr(25, 70); g.o = rr(-14, 14); }
@@ -570,7 +748,7 @@ export default function fathom(kit){
         eu.set(g.t < 1.1 ? Math.PI / 2 - 0.05 : -0.6, i, 0, 'YXZ'); tq.setFromEuler(eu); herdSet(gannets, i, p.x, p.y, p.z, tq, 0.95);
         if(g.t < 1.2 && p.y < 0) for(let k = 0; k < 2; k++) bubbles.add(p.x + rr(-0.2, 0.2), p.y + rr(0, 1), p.z + rr(-0.2, 0.2), 0, rr(0.5, 2), 0, rr(1, 2), 0.12, 0.25, 0.9); });
       herdDone(gannets); if(t > 4 && !said.has('gannet')){ said.add('gannet'); spotted('gannet'); }
-      if(s > 3000 && ahead(3000, s) < 3000){ balls.forEach(b => { b.m.visible = false; }); dolphins.visible = gannets.visible = false; return false; } }); }
+      if(s > 3000 && ahead(3000, s) < 3000){ balls.forEach(b => { b.m.visible = false; }); pk.visible = gannets.visible = false; return false; } }); }
   // the lunge: a Bryde's whale comes up from below with its mouth open and takes the last ball
   // its rise is tied to how far you are from the last ball, so it breaks through the ball as you get there, however fast you are going
   function lungeScene(){ let t = 0, after = 0; bryde.visible = true; const u = bryde.material.userData.u, sB = AT.ball[2], r0 = ballMats[2].uR.value; kit.banner('Below you!', 'A Bryde’s whale', 'scary'); say('lunge', 0.8); spot(bryde, 10, 10); sfx.play('fa-rumble', {vol: 0.6});
@@ -591,7 +769,25 @@ export default function fathom(kit){
         eu.set(0, t * 0.3 + i, 0); tq.setFromEuler(eu); herdSet(garis, i, pp.x + Math.sin(t + i) * 0.8, y + 1.2 + Math.sin(t * 1.3 + i) * 0.3, pp.z + Math.cos(t * 0.8 + i) * 0.8, tq); }
       herdDone(garis); if(t > 12 && !said.has('gari')){ said.add('gari'); spotted('garibaldi'); }
       if(s > 4440){ lions.visible = garis.visible = false; return false; } }); }
-  function octoScene(){ let t = 0; octo.visible = true; spot(octo, 3, 20); kit.banner('Giant Pacific octopus', 'Gliding beside you', 'cute');
+  // another day: it sits on the rocks until you are close, then inks and jets off ahead, mantle first
+  function octoJet(){ let t = 0, go = -1; octo.visible = true; const s0 = AT.octo + 40, o = 6;
+    act(dt => { t += dt; const s = riderS(), p = at3(s0, o, 0, Qa), fl = floorAt(s0, o, p.x, p.z) ?? HEIGHT(s0) - 8;
+      if(go < 0 && ahead(s, s0) < 30){ go = 0; kit.banner('Octopus!', 'Ink, and it’s gone', 'cute'); say('octoJet'); spotted('gpo'); spot(octo, 3, 6); sfx.play('fa-bubble', {vol: 1.6});
+        for(let i = 0; i < 110; i++) ink.add(octo.position.x + rr(-1, 1), octo.position.y + rr(-0.5, 1), octo.position.z + rr(-1, 1), rr(-1.5, 1.5), rr(-0.3, 1.2), rr(-1.5, 1.5), rr(2.5, 4), 1, 3.5, 0.9); }
+      if(go >= 0) go += dt; const j = go < 0 ? 0 : smooth(0, 2.2, go);
+      place(octo, s0 + j * 45, o + j * 5, fl - HEIGHT(s0) + 1 + j * 7 + (go < 0 ? Math.sin(t) * 0.05 : 0), 1, go < 0 ? 0.25 : -0.5, 0, 0);
+      if(go >= 0 && go < 1.2) for(let k = 0; k < 2; k++) bubbles.add(octo.position.x, octo.position.y, octo.position.z, rr(-0.4, 0.4), rr(0.5, 1.5), rr(-0.4, 0.4), rr(1, 2), 0.1, 0.2, 0.8);
+      if(go > 5 || (go < 0 && past(s0, s) > 40)){ octo.visible = false; return false; } }); }
+  // another day: a common octopus on a pinnacle beside the line; as you come up it flashes pale and throws its web over the rock
+  function octoHunt(){ let t = 0, go = -1; const s0 = AT.octo + 50, o = lineAt(s0) + 5.5, top = -1.6; octo2.visible = pinnacle.visible = true; const u = octo2.material.userData.u;
+    { const p = at3(s0, o, 0, Qa), fl = floorAt(s0, o, p.x, p.z) ?? p.y - 12, h = p.y + top - fl; pinnacle.position.set(p.x, fl + h / 2 - 0.4, p.z); pinnacle.scale.set(2.6, h / 2 + 0.6, 2.6); pinnacle.rotation.y = 1.1; }
+    act(dt => { t += dt; const s = riderS(); if(go < 0 && ahead(s, s0) < 45){ go = 0; kit.banner('Common octopus', 'Hunting: it nets the rock with its arms', 'cute'); say('hunt', 0.6); spotted('commonOcto'); spot(octo2, 2, 6); takes.push({from: clock + 0.2, to: clock + 4.5, kind: 'whale', tgt: octo2}); }
+      if(go >= 0) go += dt; const j = go < 0 ? 0 : smooth(0.6, 1.1, go) * (1 - smooth(2.6, 3.4, go));   // the pounce: up off the rock, arms wide, and down over it
+      const p = at3(s0, o, top + 0.25 + Math.sin(clamp((go - 0.3) / 0.8, 0, 1) * Math.PI) * 0.9, Qa), k = VIS(1.1) * 1.8;
+      octo2.position.set(p.x, p.y, p.z); octo2.up.set(1, 0, 0); octo2.lookAt(p.x, p.y - 1, p.z); octo2.rotateZ(t * 0.2); octo2.scale.set(k * (1 + j * 0.7), k * (1 + j * 0.7), k * (1 - j * 0.35));
+      if(go >= 0 && go < 0.1) u.uPulse.value += 3;
+      if(past(s0, s) > 90){ octo2.visible = pinnacle.visible = false; return false; } }); }
+  function octoScene(){ if(cast.octo === 'jet') return octoJet(); if(cast.octo === 'hunt') return octoHunt(); let t = 0; octo.visible = true; spot(octo, 3, 20); kit.banner('Giant Pacific octopus', 'Gliding beside you', 'cute');
     act(dt => { t += dt; const s = riderS(), ss = Math.max(AT.octo + t * 4, s + 3 - Math.max(0, t - 10) * 3), o = 7 + Math.sin(t * 0.3) * 0.8, p = at3(ss, o, 0, Qa), y = floorAt(ss, o, p.x, p.z) ?? HEIGHT(ss) - 10;
       place(octo, ss, o, y - HEIGHT(ss) + 3.5 + Math.sin(t * 0.6), 1, -0.15, Math.sin(t * 0.4) * 0.1, -0.2); if(t > 1.5 && !said.has('octo')){ said.add('octo'); spotted('gpo'); say('octo'); }
       if(t > 22){ octo.visible = false; return false; } }); }
@@ -607,7 +803,15 @@ export default function fathom(kit){
       if(t > 3 && !said.has('cuttle')){ said.add('cuttle'); spotted('cuttle'); }
       if(s > 5150){ cuttles.visible = false; return false; } }); }
   // 6 · the Wall: hammerheads overhead, silhouettes against the light
-  function wallScene(){ kit.banner('The Wall', 'Over the edge of the shelf', 'cute'); say('edge', 1); later(5, () => spotted('seaFan')); hammers.visible = true; let t = 0; const tq = new T.Quaternion(), eu = new T.Euler();
+  // another day on the Wall: a whale shark cruising along the open side; tuck in behind it and it pulls you along
+  function whaleSharkScene(){ let t = 0, met = -1; const s0 = AT.edge + 320; whaleShark.visible = true;
+    act(dt => { t += dt; const s = riderS(); if(met < 0 && ahead(s, s0 + t * 3) < 30) met = t; const m = met < 0 ? 0 : t - met;
+      // once you reach it, it keeps just ahead of you for a while, then eases off to the side and lets you by
+      const sw = met < 0 ? s0 + t * 3 : Math.max(s0 + t * 3, s + 14 - m * 1.6), o = lineAt(sw) - 1.5 - smooth(6, 10, m) * 9 + Math.sin(t * 0.15);
+      place(whaleShark, sw, o, -1.6 + Math.sin(t * 0.2) * 0.4, 1, 0.02, Math.sin(t * 0.3) * 0.04, 0); if(met >= 0 && m < 7) leads.push(whaleShark.position);
+      if(met >= 0 && !said.has('wshark')){ said.add('wshark'); spotted('whaleShark'); say('whaleShark'); spot(whaleShark, 5, 14); kit.banner('Whale shark', 'The biggest fish in the sea', 'gold'); takes.push({from: clock + 1, to: clock + 7, kind: 'whale', tgt: whaleShark}); }
+      if(s > 6060 && s < 7000){ whaleShark.visible = false; return false; } }); }
+  function wallScene(){ kit.banner('The Wall', 'Over the edge of the shelf', 'cute'); say('edge', 1); later(5, () => spotted('seaFan')); if(cast.wall === 'whaleShark') return whaleSharkScene(); hammers.visible = true; let t = 0; const tq = new T.Quaternion(), eu = new T.Euler();
     act(dt => { t += dt; const s = riderS(), base = AT.edge + 300;
       for(let i = 0; i < 46; i++){ const lane_ = (i * 7.3) % 46, ss = base + ((t * 1.2 + i * 9) % 420) - 120, o = -30 + lane_ * 1.2 + Math.sin(t * 0.3 + i) * 2, up = 14 + (i % 6) * 2.2;
         const p = at3(ss, o, up, Qa); frameAt(ss, 0, Qb); eu.set(0, track.yawOf(Qb.tx, Qb.tz) + Math.PI * 0.5, 0, 'YXZ'); tq.setFromEuler(eu); herdSet(hammers, i, p.x, p.y, p.z, tq, 3.2 * (0.85 + (i % 4) * 0.08)); }
@@ -619,11 +823,20 @@ export default function fathom(kit){
   // 8 · the Blue: a blue whale passes, and takes its time
   function blueScene(){ kit.banner('The Blue', 'Listen…', 'cute'); say('blue', 4); sfx.play('fa-song', {vol: 1.2}); later(9, () => sfx.play('fa-song', {vol: 1})); later(19, () => sfx.play('fa-song'));
     let t = 0; blueWhale.visible = true; salps.visible = true; spot(blueWhale, 14, 30);
-    act(dt => { t += dt; const s = riderS(), sw = AT.whale + t * 9.5, o = -24 + Math.sin(t * 0.1) * 2;
-      place(blueWhale, sw, o, -4 + Math.sin(t * 0.2) * 1.5, 1, 0.02, 0, 0); if(Math.abs(ahead(s, sw)) < 30 && !said.has('blueW')){ said.add('blueW'); spotted('blueWhale'); say('whale', 3); takes.push({from: clock, to: clock + 7, kind: 'whale'}); }
+    const below = cast.blue === 'below'; if(cast.mola === 'yes') molaScene();
+    act(dt => { t += dt; const s = riderS(), sw = AT.whale + t * 9.5, o = below ? -3 + Math.sin(t * 0.1) * 2 : -24 + Math.sin(t * 0.1) * 2;
+      place(blueWhale, sw, o, below ? -17 + Math.sin(t * 0.2) * 1.5 : -4 + Math.sin(t * 0.2) * 1.5, 1, 0.02, below ? 0.15 : 0, 0); if(Math.abs(ahead(s, sw)) < 30 && !said.has('blueW')){ said.add('blueW'); spotted('blueWhale'); say('whale', 3); takes.push({from: clock, to: clock + 7, kind: 'whale'}); }
       salps.children.forEach((c, i) => { const p = at3(s + 30 + i * 22, (i % 2 ? 1 : -1) * (6 + i * 2), 3 + i, Qa); c.position.set(p.x + Math.sin(t * 0.2 + c.userData.ph) * 3, p.y + Math.sin(t * 0.3 + i), p.z); c.rotation.set(0, t * 0.1 + i, Math.sin(t * 0.4 + i) * 0.3); });
       if(t > 6 && !said.has('salp')){ said.add('salp'); spotted('salp'); }
       if(s > 7900 && s < 9000){ blueWhale.visible = salps.visible = false; return false; } }); }
+  // some laps, a sunfish hangs in the blue, tipped on its side, sculling slowly; it drifts with you a while
+  function molaScene(){ let t = 0, met = -1; const sM = AT.whale + 420; mola.visible = true;
+    act(dt => { t += dt; const s = riderS(); if(met < 0 && ahead(s, sM) < 45) met = t; const ss = met < 0 ? sM : Math.max(sM, s + 10 - (t - met) * 2.2);
+      // lying on its side as you find it; then it rights itself and swims over for a look at you, eye to eye
+      const m = met < 0 ? 0 : t - met, close = smooth(2, 5, m) * (1 - smooth(10, 13, m));
+      place(mola, met < 0 ? ss : lerp(ss, riderS() + 4.5, close), lerp(6, lineAt(riderS()) + 3.2, close), 1.2 + Math.sin(t * 0.4) * 0.3 + close * 0.4, 1, 0, (0.6 + Math.sin(t * 0.3) * 0.1) * (1 - close), lerp(0.3, 0.9, close));
+      if(met >= 0 && m > 1 && !said.has('mola')){ said.add('mola'); spotted('mola'); say('mola'); spot(mola, 1.5, 8); kit.banner('Ocean sunfish', 'It has come over for a look at you', 'cute'); takes.push({from: clock + 3, to: clock + 8, kind: 'whale', tgt: mola}); }
+      if(met >= 0 && t - met > 14){ mola.visible = false; return false; } if(s > 7900 && s < 9000){ mola.visible = false; return false; } }); }
   // 9 · the dark: lights on; comb jellies, the siphonophore, the anglerfish
   let siphS = 0, angS = 0;
   function darkScene(){ siphS = 0; angS = 0; kit.banner('Lantern Drift', 'From here down, everything makes its own light', 'cute'); say('dark', 1); later(6, () => spotted('lanternfish'));
@@ -657,11 +870,14 @@ export default function fathom(kit){
       if(t > 16){ sperm.visible = false; squid.visible = false; return false; } }); }
   // 12 · the whale fall
   function fallScene(){ kit.banner('Whale fall', 'One whale feeds this place for fifty years', 'cute'); say('fall', 2); skeleton.visible = true; dumbos.visible = true; place(skeleton, AT.fall, 0, -5.2, 1, 0, 0, 0.15);
-    let t = 0; const tq = new T.Quaternion(), eu = new T.Euler(); spot(skeleton, 12, 20); later(6, () => spotted('boneWorm'));
+    let t = 0; const tq = new T.Quaternion(), eu = new T.Euler(); spot(skeleton, 12, 20); later(6, () => spotted('boneWorm')); const shk = cast.fall === 'sleeper'; sleeper.visible = shk;
+    const ring = (a, out) => at3(AT.fall + Math.sin(a) * 13, Math.cos(a) * 11, -3.2 + Math.sin(a * 2) * 0.6, out);
     act(dt => { t += dt; const s = riderS();
+      if(shk){ const a = t * 0.22, p = ring(a, Qa); sleeper.position.set(p.x, p.y, p.z); const b = ring(a - 0.05, Qb); sleeper.lookAt(b.x, b.y, b.z);
+        if(ahead(s, AT.fall) < 50 && !said.has('sleeper')){ said.add('sleeper'); spotted('sleeperShark'); say('sleeper', 1.5); spot(sleeper, 3, 10); } }
       for(let i = 0; i < 3; i++){ const p = at3(Math.max(AT.fall - 80 + i * 40, s + 14 + i * 7 - t * 2), (i % 2 ? 1 : -1) * (3 + i), -0.5 + Math.sin(t * 0.8 + i) * 0.6, Qa); eu.set(0, t * 0.2 + i * 2, 0); tq.setFromEuler(eu); herdSet(dumbos, i, p.x, p.y, p.z, tq, 0.9); }
       herdDone(dumbos); if(!said.has('dumbo') && t > 2){ said.add('dumbo'); spotted('dumbo'); spot(dumbos, 1, 6); }
-      if(s > 12560 && s < 13000){ skeleton.visible = false; dumbos.visible = false; return false; } }); }
+      if(s > 12560 && s < 13000){ skeleton.visible = false; dumbos.visible = false; sleeper.visible = false; return false; } }); }
   // 13 · the ascent: follow the whale up; dolphins join for each three seconds you hold the pace
   let escort = 0, escortT = 0;
   function ascentScene(){ kit.banner('The Ascent', 'Stay in its wake', 'gold'); say('up', 0.5); sperm.visible = true; spinners.visible = true; escort = 0; escortT = 0; let t = 0; const tq = new T.Quaternion(), eu = new T.Euler();
@@ -709,16 +925,17 @@ export default function fathom(kit){
   const MARKS = [{s: 300}, {s: 1180}, {s: AT.ball[1]}, {s: AT.octo}, {s: AT.court}, {s: 6200}, {s: AT.whale + 400}, {s: AT.angler}, {s: AT.alarm}, {s: 11200}, {s: AT.fall}, {s: AT.surface + 100}];
   const map = miniMap(track, SECTORS, MARKS, $('mmap'));
   let started = false, prevS = 0;
-  const laps = makeLaps(kit, {id: 'fathom', name: 'Fathom', track, sectors: SECTORS, mapInfo: map.info, onStart: () => { started = true; boost = 0.35; boosting = false; uS = 0; planLap(laps.st.lap); }});
+  const laps = makeLaps(kit, {id: 'fathom', name: 'Fathom', track, sectors: SECTORS, mapInfo: map.info, onStart: () => { started = true; boost = 0.35; boosting = false; uS = 0; planned = 0; planLap(laps.st.lap); }});
   laps.st.onLap = n => { lapAt = clock; planLap(n); };
   function planLap(n){
     lapNo = n; tod = TOD[(n - 1) % TOD.length]; said = new Set(); seenLap.clear(); clearScenes(); escort = 0;
+    if(planned !== n){ planned = n; wx = pickWx(n); cast = pickCast(n); }
     // span: how far past its start a scene still makes sense, for a test link or a jump that lands part-way through
     cues = [{s: 10, fn: lagoonScene, span: 1500}, {s: 1000, fn: mantaScene, span: 250}, {s: 1480, fn: sardineScene, span: 1500}, {s: AT.lunge, fn: lungeScene, span: 60}, {s: 3010, fn: kelpScene, span: 1400}, {s: AT.octo - 60, fn: octoScene, span: 120}, {s: 4450, fn: courtScene, span: 650}, {s: 5110, fn: wallScene, span: 900},
       {s: 6062, fn: slideScene, span: 800}, {s: 6975, fn: blueScene, span: 700}, {s: 7770, fn: darkScene, span: 1500}, {s: 9330, fn: ventScene, span: 0}, {s: AT.alarm, fn: alarmScene, span: 100}, {s: AT.squid, fn: squidScene, span: 500}, {s: AT.sperm, fn: spermScene, span: 60}, {s: 12000, fn: fallScene, span: 500},
       {s: 12525, fn: ascentScene, span: 780}, {s: AT.surface, fn: breachScene, span: 560}, {s: AT.splash, fn: splashDown, span: 0}].map(c => Object.assign(c, {done: false}));
-    if(n > 1) kit.banner(tod.name + ' dive', 'Lap ' + n, 'cute');
-    log('Lap ' + n + ' · ' + tod.name);
+    if(n > 1){ kit.banner(tod.name + ' dive', 'Lap ' + n + ' · ' + wx.say, 'cute'); if(wx.id !== 'calm') say(wx.id, 6); }
+    log('Lap ' + n + ' · ' + tod.name + ' · ' + wx.id + ' · ' + Object.entries(cast).filter(([k, v]) => v !== POOL[k][0]).map(([k, v]) => k + ':' + v).join(' '));
   }
   // landing part-way round: the scenes behind you are done, and any still running where you land start now
   function seek(s){ for(const c of cues){ c.done = c.s <= s; if(c.done && s - c.s < c.span){ try{ c.fn(); }catch(e){ log('Cue error: ' + e.message); } } } }
@@ -787,7 +1004,7 @@ export default function fathom(kit){
       const k = clock - tk.from;
       if(tk.kind === 'lunge'){ const a = at3(s + 10, -16, -12, Qa); tPos.set(a.x, a.y, a.z); tLook.copy(bryde.position).lerp(craft.position, 0.4); fov = 66; }
       else if(tk.kind === 'back'){ const tg = tk.tgt && tk.tgt.position ? tk.tgt.position : (chase && chase.pos) || craft.position; const a = at3(s + (tk.d || 9), lineAt(s) + 2.4, 3.2, Qa); tPos.set(a.x, a.y, a.z); tLook.copy(craft.position).lerp(tg, 0.5); fov = 64; }
-      else if(tk.kind === 'whale'){ const a = at3(s - 6, 9, 3.5, Qa); tPos.set(a.x, a.y, a.z); tLook.copy(blueWhale.position).lerp(craft.position, 0.35); fov = 62; }
+      else if(tk.kind === 'whale'){ const a = at3(s - 6, 9, 3.5, Qa); tPos.set(a.x, a.y, a.z); tLook.copy((tk.tgt || blueWhale).position).lerp(craft.position, 0.35); fov = 62; }
       else if(tk.kind === 'breach'){ // from the side as you burst out; then high, the island below; then down to the splash
         // behind and to the left, so the whale, the dolphins and the island on your right are all in the picture; it rises with you and pulls back
         frameAt(s, 0); const up = smooth(0, 6, k) * (1 - smooth(20, 28, k)), a = at3(s - 7.5 - up * 5, -3 - up * 4, 0, Qa);
@@ -812,13 +1029,32 @@ export default function fathom(kit){
     cam.position.copy(cPos).add(P2.set(Math.sin(shakeT * 37) * sh, Math.sin(shakeT * 43 + 1) * sh, 0)); cam.up.copy(cUp); cam.lookAt(cLook); cam.fov = fovNow;
   }
 
+  /* ---------- the sea's own sound, always there under the set pieces: the surface's wash, a reef's crackle, the deep's hum ---------- */
+  const CRACKLE = {lagoon: 14, coral: 26, sardine: 6, kelp: 10, court: 16, wall: 5, breach: 10};   // snapping shrimp, clicks a second
+  let bedAt = 0, snapAcc = 0, groanAt = 0, twinkAt = 0, creakAt = 0;
+  function soundBed(dt, s, zn){
+    if(!sfx.loop) return; const d = DEPTH(s), air = airK > 0.5, deepK = smooth(250, 900, d), surfK = air ? 1 : 1 - smooth(3, 30, d), ventK = zn.id === 'smokers' ? 1 : 0, night = tod.glow > 0.3 ? 1.4 : 1;
+    snapAcc += (CRACKLE[zn.id] || 0) * night * (air ? 0 : 1) * dt; snapAcc = Math.min(snapAcc, 3); while(snapAcc > 1){ snapAcc -= 1; sfx.play('fa-snap', {pan: rr(-0.9, 0.9), vol: rr(0.3, 1)}); }
+    if(clock - bedAt > 0.25){ bedAt = clock;
+      sfx.loop('fa-wash', {f: 320 + wxNow.chop * 220 + (air ? 900 : 0), vol: (0.03 + wxNow.chop * 0.025) * surfK * (air ? 2 : 1), lfo: [0.11, 0.6], ease: 1});   // the swell overhead
+      sfx.loop('fa-press', {f: 220, vol: 0.03 * deepK + 0.012 * (1 - surfK), ease: 2});   // the low hush of a lot of water
+      sfx.loop('fa-hum', {src: 'sine', pitch: 98, f: 300, vol: 0.05 * deepK, lfo: [0.07, 0.5], ease: 2});
+      sfx.loop('fa-hum2', {src: 'sine', pitch: 98.7, f: 300, vol: 0.035 * deepK, ease: 2});   // a touch off the first, so the two beat slowly
+      sfx.loop('fa-vent', {type: 'bandpass', f: 180, q: 0.9, vol: 0.06 * ventK, lfo: [0.3, 0.4], ease: 1.5});
+      sfx.rain(wxNow.rain * (air ? 1 : 0.7 * (1 - smooth(4, 40, d)))); }
+    if(deepK > 0.5 && clock > groanAt){ groanAt = clock + rr(8, 16); sfx.play('fa-groan', {pan: rr(-0.8, 0.8), vol: deepK}); }
+    if(look.glow > 0.5 && !air && clock > twinkAt){ twinkAt = clock + rr(2.5, 6); sfx.play('fa-twinkle', {pan: rr(-0.8, 0.8)}); }
+    if(zn.id === 'kelp' && clock > creakAt){ creakAt = clock + rr(3, 7); sfx.play('fa-creak', {pan: rr(-0.8, 0.8)}); }
+  }
+  function bedOff(){ if(sfx.loop) for(const k of ['fa-wash', 'fa-press', 'fa-hum', 'fa-hum2', 'fa-vent']) sfx.loop(k, {vol: 0, ease: 0.3}); try{ sfx.rain(0); }catch(e){} }
+
   /* ---------- enter and leave ---------- */
   function enter(){ camInit = false; makeHud(); document.body.classList.add('fth'); stream(laps.st.s, true); planLap(laps.st.lap); log('Course open'); }
-  function leave(){ unmount(); if(hud){ hud.remove(); hud = null; H = {}; } threatHide(); document.body.classList.remove('fth'); (kit.tags || []).forEach(t => { if(t) t.visible = true; }); S.circ = null; clearScenes(); }
+  function leave(){ bedOff(); unmount(); if(hud){ hud.remove(); hud = null; H = {}; } threatHide(); document.body.classList.remove('fth'); (kit.tags || []).forEach(t => { if(t) t.visible = true; }); S.circ = null; clearScenes(); }
 
   /* ---------- every frame ---------- */
   let uS = 0, boost = 0.35, boosting = false, vAvg = 0, slipK = 0, onPace = false, lapAt = -99, wingPh = 0, airK = 0, lastSurf = 0;
-  const look = {}, TMP = new T.Color(), Ctop = new T.Color(), Chor = new T.Color(), Cbot = new T.Color();
+  const wxNow = Object.assign({}, WX[0]), look = {}, TMP = new T.Color(), Ctop = new T.Color(), Chor = new T.Color(), Cbot = new T.Color();
   const TS = Number(Q0.get('ts')) || 1;
   const paused = () => !!(S.ride && S.ride.pAt);
   function frame(dt){
@@ -872,11 +1108,16 @@ export default function fathom(kit){
       const shallow = 1 - smooth(60, 260, DEPTH(s)); TMP.setHex(tod.tint); const tk = lerp(1, tod.sun, shallow);
       for(const c of [Ctop, Chor, Cbot]){ c.lerp(c.clone().multiply(TMP), shallow); c.multiplyScalar(lerp(1, lerp(0.35, 1, tod.sun), shallow)); }
       look.sun *= tk; look.shaft *= tk; look.caus *= tk; look.lamp = Math.max(look.lamp, tod.lamp * shallow); look.glow = Math.max(look.glow, tod.glow * shallow);
+      // the weather reaches down as far as the light does; a new lap's weather eases in
+      for(const k of ['chop', 'rain', 'cloud', 'shaft', 'caus', 'dim']) wxNow[k] = camInit ? lerp(wxNow[k], wx[k], Math.min(1, dt * 0.4)) : wx[k];
+      look.sun *= lerp(1, wxNow.dim, shallow); look.shaft *= lerp(1, wxNow.shaft, shallow); look.caus *= lerp(1, wxNow.caus, shallow); look.far *= 1 - wxNow.rain * 0.2 * shallow;
+      for(const c of [Ctop, Chor, Cbot]){ const g = (c.r + c.g + c.b) / 3; c.lerp(TMP.setRGB(g, g, g), wxNow.rain * 0.35 * shallow); }
+      U.uChop.value = wxNow.chop; U.uRain.value = wxNow.rain; U.uCloud.value = wxNow.cloud;
       if(chase && chase.kind === 'slide'){ Chor.lerp(TMP.setHex(0x3a4048), 0.5); look.far *= 0.75; }
       airK = lerp(airK, cam.position.y > 0.05 ? 1 : 0, cam.position.y > 0.05 ? 1 : 1);
       U.uAir.value = airK; U.uTop.value.copy(Ctop); U.uHor.value.copy(Chor); U.uBot.value.copy(Cbot); U.uShaft.value = look.shaft; U.uSnell.value = smooth(70, 4, DEPTH(s) + Math.max(0, -cam.position.y - craft.position.y * 0)) * (1 - airK);
       U.uDay.value = tod.sun; U.uSkyTop.value.setHex(tod.sky[0]); U.uSkyHor.value.setHex(tod.sky[1]); U.uSunC.value.setHex(tod.sunC); U.uSunDir.value.set(...tod.sunDir).normalize();
-      if(airK > 0.5){ fog.color.setHex(tod.sky[1]).lerp(TMP.setHex(0xffffff), 0.15); fog.near = 250; fog.far = 3000; sun.intensity = 2.6 * tod.sun + 0.3; hemi.intensity = 1.2; hemi.color.setHex(tod.sky[0]).lerp(TMP.setHex(0xffffff), 0.5); hemi.groundColor.setHex(0x2a6a80); U.uCaus.value = 0; }
+      if(airK > 0.5){ fog.color.setHex(tod.sky[1]).lerp(TMP.setHex(0xffffff), 0.15).lerp(TMP.setRGB(0.5, 0.53, 0.58).multiplyScalar(lerp(0.2, 1, tod.sun)), wxNow.rain * 0.6); fog.near = 250; fog.far = lerp(3000, 900, wxNow.rain); sun.intensity = (2.6 * tod.sun + 0.3) * (1 - wxNow.rain * 0.55); hemi.intensity = 1.2; hemi.color.setHex(tod.sky[0]).lerp(TMP.setHex(0xffffff), 0.5); hemi.groundColor.setHex(0x2a6a80); U.uCaus.value = 0; }
       else { fog.color.copy(Chor); fog.near = look.near; fog.far = look.far; sun.intensity = look.sun; hemi.intensity = look.hemi; hemi.color.copy(Ctop); hemi.groundColor.copy(Cbot); U.uCaus.value = look.caus * (1 - smooth(25, 45, DEPTH(s))); }
       sun.color.setHex(tod.sunC); sun.position.set(craft.position.x + tod.sunDir[0] * 200, craft.position.y + tod.sunDir[1] * 300, craft.position.z + tod.sunDir[2] * 200); sun.target.position.copy(craft.position);
       beam.intensity = look.lamp * 120 * (airK > 0.5 ? 0 : 1); fill.intensity = look.lamp * 6 * (airK > 0.5 ? 0 : 1); mats.lamp.color.setScalar(0.6 + look.lamp * 0.4);
@@ -890,6 +1131,11 @@ export default function fathom(kit){
     pools.forEach(p => p.step(pdt));
     camStep(dt, s, fp, cine, lat, roll);
     dome.position.copy(cam.position);
+    try{ farStep(pdt, s, zn); schoolStep(s); glowStep(dt, s, pdt); currentStep(dt, pdt, s, zn); }catch(e){ if(!frame.err){ frame.err = 1; log('Ambient life error: ' + e.message); } }
+    rainLines.visible = airK > 0.5 && wxNow.rain > 0.05;
+    if(rainLines.visible){ const c = cam.position; rainD.forEach((d, i) => { d.y -= d.v * dt; if(d.y < 0){ d.y = rr(18, 30); d.x = rr(-30, 30); d.z = rr(-30, 30); } const x = c.x + d.x, z = c.z + d.z, k = i * 6;
+      rainPos[k] = x; rainPos[k + 1] = d.y; rainPos[k + 2] = z; rainPos[k + 3] = x + 0.08; rainPos[k + 4] = d.y + 0.9; rainPos[k + 5] = z + 0.05; }); rainGeo.attributes.position.needsUpdate = true; rainLines.material.opacity = 0.4 * wxNow.rain; }
+    try{ soundBed(dt, s, zn); }catch(e){}
     // speed lines: faint in the crossings, a storm in the ascent
     const ascentK = smooth(12560, 12700, s) * (1 - smooth(13250, 13330, s)), kS = clamp((uS - 30) / 25, 0, 1) * 0.35 + ascentK * 0.9 + (boosting ? 0.25 : 0); stkMat.opacity = Math.min(0.75, kS) * (1 - airK); streaks.visible = kS > 0.03 && airK < 0.5;
     if(streaks.visible){ const len = 1 + uS * 0.06 + ascentK * 8; cam.getWorldDirection(P2); P1.crossVectors(P2, WUP).normalize(); const up2 = V().crossVectors(P1, P2).normalize();

@@ -35,7 +35,19 @@ export const SPECIES = {
   spermWhale: ['Sperm whale', 'Dives more than 2 km and holds its breath for over an hour. The loudest animal on Earth.'],
   boneWorm: ['Bone-eating worm', 'No mouth. It dissolves whale bone with acid.'],
   dumbo: ['Dumbo octopus', 'Flaps ear-like fins to swim. The deepest-living octopus known.'],
-  spinner: ['Spinner dolphin', 'Spins up to seven times in one leap.']
+  spinner: ['Spinner dolphin', 'Spins up to seven times in one leap.'],
+  // the guests: some laps meet these instead of the first lap's cast
+  eagleRay: ['Spotted eagle ray', 'Digs buried clams out of the sand with its snout and cracks them with plate-like teeth.'],
+  whitetip: ['Whitetip reef shark', 'Unlike most sharks it can lie still on the bottom, pumping water over its gills. It hunts the reef’s cracks at night.'],
+  copperShark: ['Copper shark', 'Also called the bronze whaler. Follows the sardine run up the South African coast every winter.'],
+  whaleShark: ['Whale shark', 'The biggest fish in the sea lives on some of the smallest food: plankton.'],
+  mola: ['Ocean sunfish', 'One of the heaviest bony fish. It lies flat at the surface to warm up after dives into cold water.'],
+  sleeperShark: ['Pacific sleeper shark', 'Slow, and at home in near-freezing water. It has been filmed feeding at whale falls.'],
+  pyrosome: ['Pyrosome', 'A glowing tube made of thousands of clones. Light one end and a wave of light runs along it.'],
+  swimCrab: ['Henslow’s swimming crab', 'Leaves the sea floor to swim in open water, in swarms of thousands.'],
+  loggerhead: ['Loggerhead turtle', 'Its big head holds jaws strong enough to crush crabs and conchs.'],
+  commonOcto: ['Common octopus', 'Hunts by throwing its web of arms over a rock and feeling underneath for crabs.'],
+  moonJelly: ['Moon jelly', 'About 95% water, with no brain, no heart and no blood.']
 };
 export const LOGBOOK_TOTAL = 80;   // the full list in Claude outputs/fathom-2-animals.md; the rest arrive with stage 4
 
@@ -254,6 +266,65 @@ export function makeLife(T, U){
     {g: (() => { const g = new T.ConeGeometry(0.32, 0.36, 16, 4, true); g.translate(0, -0.18, 0); return g; })(), m: mtx(0, -0.1, 0, 0, 0, 0), col: 0xf0a0b0, bend: (p) => [smooth(-0.1, -0.45, p.y), 5]}]),
     animalMat({flap: [0.6, 3, 0.15, 0], arms: [0.04, 2, 0], rough: 0.5}));
 
+  // the guests
+  // the spotted eagle ray: swept, pointed wings, dark with white spots above, white below, a snout like a duck's bill and a whip of a tail
+  def('eagleRay', 2.4, (() => { const g = new T.PlaneGeometry(1, 0.8, 44, 26); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
+    for(let i = 0; i < p.count; i++){ const x = p.getX(i), z = p.getZ(i) / 0.8, ax = Math.abs(x) * 2, lead = -0.22 + ax * 0.5, trail = 0.16 - ax * 0.06 - Math.pow(ax, 2.2) * 0.3, zz = lead + (z + 0.5) * (trail - lead);
+      const th = 0.07 * Math.pow(Math.max(0, 1 - ax), 1.2) * Math.sin(Math.PI * (z + 0.5)); p.setXYZ(i, x, th - ax * ax * 0.03, zz * 0.9); }
+    g.computeVertexNormals(); const bottom = g.clone(); const bp = bottom.attributes.position; for(let i = 0; i < bp.count; i++) bp.setY(i, -bp.getY(i) * 0.6 - 0.002); bottom.computeVertexNormals();
+    const spot = p => { const cx = Math.floor(p.x * 13), cz = Math.floor(p.z * 13), fx = p.x * 13 - cx - 0.5, fz = p.z * 13 - cz - 0.5; return hsh(cx, 4, cz) > 0.4 && fx * fx + fz * fz < 0.07; };
+    return merge([{g, col: p => spot(p) ? C.set(0xf4f2e8) : C.setHSL(0.6, 0.25, 0.1 + 0.04 * hsh(Math.floor(p.x * 30), 0, Math.floor(p.z * 30)))}, {g: bottom, col: 0xf2f2ee},
+      {g: SPH, m: mtx(0, 0.0, -0.3, 0, 0, 0, 0.07, 0.045, 0.1), col: 0x1c2430}, ...[-1, 1].map(sd => ({g: SPH_LO, m: mtx(sd * 0.06, 0.02, -0.25, 0, 0, 0, 0.016), col: 0x0a0a0a})),
+      {g: tubeAlong([V(0, 0, 0.12), V(0, 0, 0.6), V(0, 0.01, 1.1), V(0, 0.02, 1.5)], 0.012, 0.002), col: 0x141820}]); })(),
+    animalMat({flap: [0.32, 1.8, 0.1, 0], rough: 0.5}));
+  const sharkCol = (back, belly, tip) => ({col: (p, n) => C.set(belly).lerp(C2.set(back), smooth(-0.3, 0.15, n.y)), finCol: tip ? p => (p.y > 0.1 || p.z > 0.62) ? C.set(tip) : C.set(back) : back});
+  def('whitetip', 1.6, fishGeo({r: prof([[0, 0.02], [0.08, 0.055], [0.3, 0.075], [0.6, 0.05], [0.9, 0.018], [1, 0.012]]), w: () => 0.85, tail: 'shark', tailSize: 0.2, dorsal: [0.36, 0.11, 0.12], anal: [0.72, 0.03, 0.05], pecs: [0.28, 0.12, 0.35, 0.6], eyes: [0.07, 0.01],
+    ...sharkCol(0x6a6a66, 0xe8e6e0, 0xf6f6f2)}), animalMat({swim: [0.06, 0.9, 4, 0], rough: 0.5}));
+  def('copperShark', 2.8, fishGeo({r: prof([[0, 0.025], [0.08, 0.06], [0.3, 0.085], [0.6, 0.06], [0.9, 0.02], [1, 0.012]]), w: () => 0.88, tail: 'shark', tailSize: 0.21, dorsal: [0.34, 0.12, 0.12], anal: [0.72, 0.03, 0.05], pecs: [0.27, 0.15, 0.4, 0.6], eyes: [0.07, 0.009],
+    ...sharkCol(0x8a6a3e, 0xeae4d8)}), animalMat({swim: [0.05, 0.9, 5, 0], rough: 0.4, metal: 0.15}));
+  // the whale shark: a broad flat head with the mouth right at the front, a pattern of white spots and stripes like a starry chessboard
+  def('whaleShark', 10, fishGeo({r: prof([[0, 0.045], [0.06, 0.07], [0.3, 0.085], [0.6, 0.06], [0.88, 0.022], [1, 0.012]]), w: u => u < 0.3 ? 1.35 - u : 1.05, h: u => u < 0.3 ? 0.7 + u : 1, tail: 'shark', tailSize: 0.2, dorsal: [0.42, 0.09, 0.1], anal: [0.74, 0.025, 0.04], pecs: [0.26, 0.14, 0.3, 0.6], eyes: [0.06, 0.006, 0.1],
+    col: (p, n) => { const top = smooth(-0.35, 0.1, n.y), cx = Math.floor(p.z * 70), cy = Math.floor(Math.atan2(p.y, p.x) * 9), fz = p.z * 70 - cx - 0.5, fy = Math.atan2(p.y, p.x) * 9 - cy - 0.5, stripe = Math.abs(fz) < 0.09 && cx % 3 === 0, dot = fz * fz + fy * fy < 0.09;
+      return C.set(0xd8dcd8).lerp(C2.set(0x34485a), top).lerp(C2.set(0xe8ecee), top * (stripe || dot ? 0.85 : 0)); },
+    finCol: p => C.set(0x34485a).lerp(C2.set(0xe8ecee), hsh(Math.floor(p.x * 120), Math.floor(p.y * 120), Math.floor(p.z * 120)) > 0.7 ? 0.7 : 0),
+    extras: [{g: SPH, m: mtx(0, -0.01, -0.5, 0, 0, 0, 0.075, 0.012, 0.012), col: 0x1a1e24}]}),
+    animalMat({swim: [0.035, 0.8, 1.6, 0], rough: 0.55}));
+  // the ocean sunfish: all head and no tail, a tall fin above and below that it sculls side to side
+  def('mola', 2.7, fishGeo({r: prof([[0, 0.1], [0.08, 0.27], [0.45, 0.34], [0.8, 0.27], [1, 0.14]]), w: () => 0.3, h: () => 1.15, tail: 'round', tailSize: 0.1, dorsal: [0.72, 0.55, 0.2], anal: [0.72, 0.55, 0.2], pecs: [0.34, 0.09], eyes: [0.13, 0.042, 0.3], rings: 40, n: 22,
+    col: (p, n) => { const blot = hsh(Math.floor(p.y * 7 + p.z * 3), 2, Math.floor(p.z * 8)) > 0.62 ? 1 : 0, speck = hsh(Math.floor(p.y * 40), 5, Math.floor(p.z * 40)) > 0.9 ? 1 : 0, rib = 0.5 + 0.5 * Math.sin(p.y * 90 + p.z * 20);
+      return C.setHSL(0.6, 0.22, 0.42 - smooth(0, 0.6, n.y) * 0.1 + rib * 0.04 * smooth(0, 0.3, p.z)).lerp(C2.set(0xc8d4dc), Math.min(1, blot * 0.6 + speck * 0.7)).lerp(C2.set(0xe8eef2), smooth(-0.1, -0.38, p.y) * 0.6); }, finCol: 0x5a6a7c,
+    extras: [{g: SPH, m: mtx(0, -0.045, -0.5, 0, 0, 0, 0.02, 0.028, 0.03), col: 0xe8c8c0}, {g: SPH_LO, m: mtx(0, -0.045, -0.515, 0, 0, 0, 0.012, 0.016, 0.02), col: 0x3a2a2a}]}),
+    animalMat({swim: [0.03, 1, 1.6, 0], rough: 0.6}));
+  def('sleeperShark', 4.5, fishGeo({r: prof([[0, 0.04], [0.1, 0.08], [0.35, 0.1], [0.65, 0.075], [0.9, 0.025], [1, 0.015]]), w: () => 0.92, tail: 'shark', tailSize: 0.15, dorsal: [0.45, 0.04, 0.08], anal: [0.75, 0.02, 0.04], pecs: [0.24, 0.08, 0.3, 0.5], eyes: [0.06, 0.008],
+    col: (p, n) => C.setHSL(0.08, 0.15, 0.16 + 0.05 * hsh(Math.floor(p.x * 60), Math.floor(p.y * 60), Math.floor(p.z * 60))).lerp(C2.set(0x6a6460), smooth(0.1, -0.5, n.y) * 0.4), finCol: 0x2e2a26}),
+    animalMat({swim: [0.03, 0.9, 1.2, 0], rough: 0.8}));
+
+  // a swimming crab: a wide flat shell, claws held up, and hind legs that end in paddles
+  def('swimCrab', 0.14, merge([{g: SPH, m: mtx(0, 0, 0, 0, 0, 0, 0.5, 0.13, 0.32), col: (p, n) => n.y > -0.2 ? C.setHSL(0.06 + 0.02 * hsh(Math.floor(p.x * 30), 0, Math.floor(p.z * 30)), 0.95, 0.52) : C.set(0xf6ead2)},
+    ...[-1, 1].map(sd => ({g: SPH_LO, m: mtx(sd * 0.16, 0.12, -0.3, 0, 0, 0, 0.05), col: 0x0a0a0a})),
+    ...[-1, 1].flatMap((sd, k) => [{g: tubeAlong([V(sd * 0.4, 0, -0.2), V(sd * 0.62, 0.08, -0.5), V(sd * 0.5, 0.3, -0.72)], 0.06, 0.05, {arm: k * 4, rings: 8, n: 5}), col: 0xf08a28},
+      {g: CONE, m: mtx(sd * 0.47, 0.42, -0.8, -0.6, 0, sd * 0.2, 0.05, 0.26, 0.05), col: 0xd85a18}]),
+    ...[-1, 1].flatMap((sd, k) => [0, 1, 2].map(j => ({g: tubeAlong([V(sd * 0.42, -0.02, -0.02 + j * 0.13), V(sd * 0.75, 0.02, 0.1 + j * 0.2), V(sd * 0.82, -0.3, 0.2 + j * 0.25)], 0.03, 0.008, {arm: k * 4 + j + 1, rings: 8, n: 4}), col: 0xe89a48}))),
+    ...[-1, 1].map(sd => ({g: fin([[0, -0.05], [0.3, -0.12], [0.42, 0], [0.3, 0.12], [0, 0.05]]), m: side(sd, 0.4, -0.02, 0.3, 0.5, -0.5), col: 0xf0a860}))]),
+    animalMat({arms: [0.08, 7, 0.02], rough: 0.5}));
+  // the loggerhead: a turtle with a big blocky head, a red-brown shell and yellowish skin
+  def('loggerhead', 1.1, merge([
+    {g: SPH, m: mtx(0, 0.02, 0.04, 0, 0, 0, 0.4, 0.14, 0.5), col: (p) => { const cell = hsh(Math.floor(p.x * 8), 0, Math.floor(p.z * 6)); return C.setHSL(0.05 + cell * 0.03, 0.5, 0.2 + cell * 0.12); }},
+    {g: SPH, m: mtx(0, -0.03, 0.04, 0, 0, 0, 0.38, 0.07, 0.47), col: 0xe0c888},
+    {g: SPH, m: mtx(0, 0.01, -0.56, 0.1, 0, 0, 0.16, 0.13, 0.19), col: (p) => C.setHSL(0.09, 0.5, 0.3 + 0.2 * hsh(Math.floor(p.x * 40), 1, Math.floor(p.z * 40)))},
+    ...[-1, 1].map(sd => ({g: fin([[0, -0.07], [0.5, -0.2], [0.58, -0.27], [0.25, 0.02], [0, 0.07]]), m: side(sd, 0.3, 0, -0.25, 0.1), col: (p) => C.setHSL(0.08, 0.4, 0.22 + 0.12 * hsh(Math.floor(p.x * 30), 3, Math.floor(p.z * 30)))})),
+    ...[-1, 1].map(sd => ({g: fin([[0, -0.05], [0.22, -0.14], [0.1, 0.05]]), m: side(sd, 0.27, 0, 0.42, 0.1), col: 0x5a4020})),
+    ...[-1, 1].map(sd => ({g: SPH_LO, m: mtx(sd * 0.12, 0.05, -0.65, 0, 0, 0, 0.024), col: 0x101010}))]),
+    animalMat({flap: [0.35, 1.8, 0.3, 0], rough: 0.65}));
+  // the common octopus: mottled yellow and brown like the weedy rock it hunts over; clouds of pale colour pass across its skin
+  def('commonOcto', 1.1, merge([{g: SPH, m: mtx(0, 0.02, -0.28, 0, 0, 0, 0.1, 0.09, 0.14), col: (p) => { const m = hsh(Math.floor(p.x * 70), Math.floor(p.y * 70), Math.floor(p.z * 70)); return C.setHSL(0.11 + m * 0.03, 0.6, 0.2 + m * 0.38); }},
+    {g: SPH, m: mtx(0, 0.0, -0.17, 0, 0, 0, 0.075, 0.065, 0.065), col: 0x8a6a2a}, ...[-1, 1].map(sd => ({g: SPH_LO, m: mtx(sd * 0.05, 0.045, -0.17, 0, 0, 0, 0.02), col: 0xe8a030})),
+    ...Array.from({length: 8}, (_, i) => { const a = i / 8 * TAU, sx = Math.cos(a) * 0.05, sy = Math.sin(a) * 0.035;
+      // arms splayed like a star (it sits head up on the rock: the head is at -z), tips drooping over the edge, a web of skin between them
+      const cx = Math.cos(a), cy = Math.sin(a); return {g: tubeAlong([V(sx, sy, -0.14), V(cx * 0.24, cy * 0.24, -0.04), V(cx * 0.42, cy * 0.42, 0.02), V(cx * 0.52, cy * 0.52, 0.16), V(cx * 0.5, cy * 0.5, 0.3)], 0.034, 0.004, {arm: i, rings: 16}), col: (p) => { const m = hsh(Math.floor(p.x * 30), i, Math.floor(p.y * 30)); return C.setHSL(0.1 + m * 0.03, 0.6, 0.22 + m * 0.32); }}; }),
+    {g: SPH, m: mtx(0, 0, -0.04, 0, 0, 0, 0.3, 0.3, 0.05), col: (p) => { const m = hsh(Math.floor(p.x * 24), 9, Math.floor(p.y * 24)); return C.setHSL(0.1 + m * 0.03, 0.55, 0.2 + m * 0.3); }}]),
+    animalMat({arms: [0.04, 1.8, 0.02], skin: [0.6, 3, 1.4, 0.3], skinC: 0xf4ecd0, rough: 0.45}));
+
   /* ---------- drifters: jellies and chains that glow ---------- */
   const jellyMat = o => { const u = {uT: U.uT, uCol: {value: new T.Color(o.col)}, uGlowC: {value: new T.Color(o.glow)}, uK: {value: o.k ?? 1}, uSpin: {value: o.spin ?? 0}, uRain: {value: o.rain ?? 0}, uPh: {value: o.ph ?? 0}, uFlash: {value: 0}};
     const m = new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), u),
@@ -319,21 +390,28 @@ export function makeLife(T, U){
   /* ---------- fields: things fixed to the floor, swaying and pulling in as you pass ---------- */
   // sway: how far the tips move; ret: [inside this many metres pulled in fully, from this many metres starting to, how small] ; sh: height for the sway curve
   function fieldMat(o = {}){
-    const u = {uT: U.uT, uNear: U.uNear, uSway: {value: o.sway ?? 0.3}, uSH: {value: o.sh ?? 1}, uSpd: {value: o.spd ?? 1}, uRet: {value: new T.Vector3(...(o.ret || [0, 0, 1]))}, uGlow: {value: o.glow ?? 0}, uGlowC: {value: new T.Color(o.glowC ?? 0xffffff)}};
+    const u = {uT: U.uT, uNear: U.uNear, uCur: U.uCur || {value: new T.Vector3()}, uSurge: U.uSurge || {value: new T.Vector3()}, uSway: {value: o.sway ?? 0.3}, uSH: {value: o.sh ?? 1}, uSpd: {value: o.spd ?? 1}, uRet: {value: new T.Vector3(...(o.ret || [0, 0, 1]))}, uGlow: {value: o.glow ?? 0}, uGlowC: {value: new T.Color(o.glowC ?? 0xffffff)}};
     const m = new T.MeshStandardMaterial({vertexColors: true, roughness: o.rough ?? 0.75, metalness: 0, side: o.side ?? T.DoubleSide, transparent: !!o.opacity, opacity: o.opacity ?? 1, flatShading: !!o.flat});
     m.userData.u = u;
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-        attribute float aGlow; uniform float uT, uSway, uSH, uSpd; uniform vec3 uNear, uRet; varying float vGlow;`)
+        attribute float aGlow; uniform float uT, uSway, uSH, uSpd; uniform vec3 uNear, uRet, uCur, uSurge; varying float vGlow;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vGlow = aGlow; float iph = 0.0; float shrink = 1.0;
+        vGlow = aGlow; float iph = 0.0; float shrink = 1.0; float iscl = 1.0; vec3 io = vec3(0.0);
         #ifdef USE_INSTANCING
-          vec3 io = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; iph = io.x * 0.21 + io.z * 0.17;
+          io = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; iph = io.x * 0.21 + io.z * 0.17; iscl = length(instanceMatrix[1].xyz);
           if(uRet.z < 1.0) shrink = mix(uRet.z, 1.0, smoothstep(uRet.x, uRet.y, distance(io, uNear)));
         #endif
         float hh = max(0.0, transformed.y) / uSH; float sw = uSway * hh * hh;
         transformed.x += sin(uT * uSpd + iph) * sw + sin(uT * uSpd * 2.3 + iph * 2.0 + hh * 2.0) * sw * 0.3; transformed.z += cos(uT * uSpd * 0.8 + iph) * sw * 0.6;
-        transformed.y *= shrink; transformed.xz *= mix(1.0, shrink, 0.5);`);
+        transformed.y *= shrink; transformed.xz *= mix(1.0, shrink, 0.5);
+        // the current: a steady lean, and the surge of the waves travelling through the field (in the world's directions, so after the plant is turned and placed)
+        vec3 curOff = (uCur + uSurge * sin(uT * 0.8 - dot(io.xz, normalize(uSurge.xz + vec2(1e-4))) * 0.09)) * sw * iscl * 2.2 * shrink;`)
+        .replace('#include <project_vertex>', `vec4 mvPosition = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          mvPosition = instanceMatrix * mvPosition;
+        #endif
+        mvPosition.xyz += curOff; mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         uniform float uGlow; uniform vec3 uGlowC; varying float vGlow;`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -383,6 +461,9 @@ export function makeLife(T, U){
     F.glass = merge([{g: new T.CylinderGeometry(0.3, 0.12, 1, 10, 1, true), m: mtx(0, 0.5, 0), col: 0xd8e8f0, glow: 0.15}]);
     // seagrass
     F.grass = merge(Array.from({length: 12}, (_, i) => ({g: fin([[0, 0], [0.015, 0.5], [0, 1], [-0.015, 0.5]]), m: mtx(Math.cos(i * 2.4) * 0.3, 0, Math.sin(i * 2.4) * 0.3, rr(-0.15, 0.15), i, rr(-0.15, 0.15), 1, rr(0.6, 1.1), 1), col: (p) => C.setHSL(0.24, 0.6, 0.25 + p.y * 0.2)})));
+    // golden kelp of the understory: a short stalk and a spray of broad ruffled blades (height 1)
+    F.frond = merge([{g: new T.CylinderGeometry(0.02, 0.035, 0.45, 5, 1, true), m: mtx(0, 0.22, 0), col: 0x5a4418}, ...Array.from({length: 7}, (_, i) => ({g: fin([[0, 0], [0.16, 0.2], [0.11, 0.42], [0.15, 0.62], [0, 0.8], [-0.13, 0.6], [-0.09, 0.4], [-0.15, 0.18]]),
+      m: mtx(Math.cos(i * 2.4) * 0.03, 0.38, Math.sin(i * 2.4) * 0.03, rr(0.35, 0.8), i * 2.4, rr(-0.2, 0.2), 1, rr(0.7, 1.1), 1, 'YXZ'), col: (p) => C.setHSL(0.115 + p.y * 0.02, 0.85, 0.36 + p.y * 0.2)}))]);
     // a bone-eating worm patch: red tufts
     F.boneWorm = merge(Array.from({length: 7}, (_, i) => ({g: SPH_LO, m: mtx(Math.cos(i * 2.4) * 0.12, 0.05, Math.sin(i * 2.4) * 0.12, 0, 0, 0, 0.05, 0.09, 0.05), col: 0xff3a3a, glow: 0.3})));
   }
