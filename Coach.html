@@ -104,6 +104,11 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 #lw-list{display:grid;gap:4px;margin-top:6px;max-height:min(60dvh,620px);overflow:auto;padding-right:4px}
 .lwh{font:700 .75rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:6px}
 .lwm{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 4.6em;gap:8px;align-items:center;font-size:.85rem} .lwm b{font-weight:600}
+.lwr{display:grid;gap:4px;padding:6px 0;border-bottom:1px solid var(--line);font-size:.85rem} .lwr>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap} .lwr>div span{color:var(--muted)}
+.lwr ol{margin:0;padding:0;list-style:none;display:flex;gap:4px;flex-wrap:wrap} .lwr li{padding:2px 7px;border-radius:8px;background:var(--raise);border:1px solid var(--line);font-size:.78rem;white-space:nowrap;color:var(--muted)}
+.lwr li b{color:var(--text);font-weight:600} .lwr li[data-a="r"]{border-color:#74e0a466} .lwr li[data-a="l"]{border-color:#ffc44d88} .lwr li[data-a="h"]{border-color:#ff5a4a88}
+.lwr li i{font-style:normal;margin-left:4px} .lwr li[data-a="r"] i{color:var(--ok)} .lwr li[data-a="l"] i{color:var(--amber)} .lwr li[data-a="h"] i{color:var(--bad)}
+#lw-rl{display:grid;margin-top:4px;max-height:min(60dvh,620px);overflow:auto;padding-right:4px}
 .lwm span{color:var(--amber)} .lwm span.g{color:var(--muted)} .lwm input{min-height:34px;padding:0 8px}
 .lwm .lwx{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:.78rem;margin:-2px 0 6px}
 .lwx button{min-height:30px;padding:0 9px;font-size:.78rem} .lwx button[aria-pressed="true"],.lwa button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
@@ -179,6 +184,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     </div>
     <div class="seg" id="lw-who" role="group" aria-label="Whose weights" hidden></div>
     <div id="lw-an"></div>
+    <details id="lw-rec"><summary id="lw-rs">Last 60 days</summary><p>Each loaded move they did, oldest first: the weight they had and how it felt. ✓ about right · ↑ too light · ↓ too heavy · – no answer.</p><div id="lw-rl"></div></details>
     <details id="lw-mv"><summary>Every loaded move</summary><p>What each move comes to. Type a number to set that move yourself; clear it to go back to the formula.</p><div id="lw-list"></div></details>
     <div class="row"><button class="pri" id="lw-go">Send weights</button></div>
     <p>Each move then shows its weight on their big screen and phone. Only the parts you change are sent.</p>
@@ -242,8 +248,8 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
      who did it say how it felt, and the weight grows with them (see answer). The kit and its unit belong to the household (partners share one rack, and
      the number should match what's printed on it); everything else belongs to each person.
      Parts, each {t: when it was set, v}: kt the kit; a1/a2 the coach's anchors; o1/o2 the coach's own number for a move; c1/c2 the coach's nudges
-     ({n: {move: steps}}) and holds ({h: [moves and patterns]}); p1/p2 how each move has grown ({move: {w, b, h, rr, u, t, c}}). The newest copy of a
-     part wins everywhere, and of p1/p2 the newest copy of each move. The ratios are starting points, to tune: see "The formula" in
+     ({n: {move: steps}}) and holds ({h: [moves and patterns]}); p1/p2 how each move has grown ({move: {w, b, h, rr, u, t, c}}); r1/r2 the lift record, 60 days of
+     [when, move, weight, answer, unit]. The newest copy of a part wins everywhere; p1/p2 go move by move, and r1/r2 keep every entry from both sides. The ratios are starting points, to tune: see "The formula" in
      Claude outputs/lift-recommendations.md. ---------- */
   const Lift = (() => {
     const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
@@ -290,8 +296,14 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       if(when(e.u)) x.u = when(e.u);
       const c = obj(e.c); if(num(c.f) && num(c.to) && when(c.at) && /^[akc]$/.test(c.by)) x.c = {f: num(c.f), to: num(c.to), by: c.by, at: when(c.at), y: /^[lrhu]$/.test(c.y) ? c.y : ''};
       r[n] = x; }); return r; };
-    const PARTS = [['kt', cleanKit], ['a1', cleanAn], ['o1', cleanOv], ['c1', cleanC], ['p1', cleanP], ['a2', cleanAn], ['o2', cleanOv], ['c2', cleanC], ['p2', cleanP]];
-    const EACH = {p1: 1, p2: 1};   // merged move by move
+    // the lift record: [when, move, the weight they had, how it felt ('' no answer, l, r, h), unit], oldest first, 60 days and 300 entries at most
+    const KEEP = 60 * 864e5, RMAX = 300, rkey = e => e[0] + '|' + e[1];
+    const trimR = a => { const t = Date.now() - KEEP; return a.filter(e => e[0] > t).sort((x, y) => x[0] - y[0] || (x[1] < y[1] ? -1 : 1)).slice(-RMAX); };
+    const cleanR = v => { const m = new Map(); (Array.isArray(v) ? v : []).forEach(e => { if(!Array.isArray(e)) return; const at = when(e[0]), w = num(e[2]);
+      if(!at || typeof e[1] !== 'string' || !has(T, e[1]) || !w) return; const x = [at, e[1], w, /^[lrh]$/.test(e[3]) ? e[3] : '', e[4] === 'lb' ? 'lb' : 'kg'], o = m.get(rkey(x)); if(!o || (!o[3] && x[3])) m.set(rkey(x), x); });
+      return trimR([...m.values()]); };
+    const PARTS = [['kt', cleanKit], ['a1', cleanAn], ['o1', cleanOv], ['c1', cleanC], ['p1', cleanP], ['r1', cleanR], ['a2', cleanAn], ['o2', cleanOv], ['c2', cleanC], ['p2', cleanP], ['r2', cleanR]];
+    const EACH = {p1: 1, p2: 1}, LOG = {r1: 1, r2: 1};   // merged move by move; every entry kept
     function clean(o){
       const r = {}; if(!o || typeof o !== 'object' || Array.isArray(o)) return r;
       PARTS.forEach(([k, f]) => { const s = o[k]; if(s && typeof s === 'object' && when(s.t)) r[k] = {t: when(s.t), v: f(s.v)}; });
@@ -301,7 +313,8 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     function merge(a, b){
       const r = Object.assign({}, a);
       Object.keys(b || {}).forEach(k => {
-        if(EACH[k] && r[k]){ const v = Object.assign({}, r[k].v); Object.keys(b[k].v).forEach(n => { if(!v[n] || b[k].v[n].t > v[n].t) v[n] = b[k].v[n]; }); r[k] = {t: Math.max(r[k].t, b[k].t), v}; }
+        if(LOG[k] && r[k]) r[k] = {t: Math.max(r[k].t, b[k].t), v: cleanR(r[k].v.concat(b[k].v))};
+        else if(EACH[k] && r[k]){ const v = Object.assign({}, r[k].v); Object.keys(b[k].v).forEach(n => { if(!v[n] || b[k].v[n].t > v[n].t) v[n] = b[k].v[n]; }); r[k] = {t: Math.max(r[k].t, b[k].t), v}; }
         else if(!r[k] || b[k].t > r[k].t) r[k] = b[k];
       });
       return r;
@@ -310,7 +323,8 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     function newer(a, b){
       const r = {};
       Object.keys(a || {}).forEach(k => {
-        if(EACH[k]){ const bv = b && b[k] ? b[k].v : {}, v = {}; Object.keys(a[k].v).forEach(n => { if(!(bv[n] && bv[n].t >= a[k].v[n].t)) v[n] = a[k].v[n]; }); if(Object.keys(v).length) r[k] = {t: a[k].t, v}; }
+        if(LOG[k]){ const bm = new Map((b && b[k] ? b[k].v : []).map(e => [rkey(e), e])), v = a[k].v.filter(e => { const o = bm.get(rkey(e)); return !o || (!o[3] && e[3]); }); if(v.length) r[k] = {t: a[k].t, v}; }
+        else if(EACH[k]){ const bv = b && b[k] ? b[k].v : {}, v = {}; Object.keys(a[k].v).forEach(n => { if(!(bv[n] && bv[n].t >= a[k].v[n].t)) v[n] = a[k].v[n]; }); if(Object.keys(v).length) r[k] = {t: a[k].t, v}; }
         else if(!(b && b[k] && b[k].t >= a[k].t)) r[k] = a[k];
       });
       return r;
@@ -406,6 +420,12 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     }
     // done, with no answer: only when, for the two-weeks-away step
     function used(lf, who, name, at){ return has(T, name) ? put(lf, who, name, Object.assign({}, pOf(lf, who)[name] || {}, {t: at, u: at}), at) : lf; }
+    // into the record: what they had on a move done at 'at', and later how it felt (the same entry, answered)
+    function note(lf, who, name, at, w, a, u){
+      if(!has(T, name) || !num(w)) return lf; const k = 'r' + who, o = lf[k] ? lf[k].v : [];
+      return Object.assign({}, lf, {[k]: {t: Math.max(at, lf[k] ? lf[k].t : 0), v: cleanR(o.filter(e => !(e[0] === at && e[1] === name)).concat([[at, name, w, a || '', u]]))}});
+    }
+    const rOf = (lf, who) => (lf['r' + who] || {}).v || [];
     // the coach takes back the last change on a move
     function undo(lf, who, name, at){ const e = pOf(lf, who)[name]; if(!e || !e.c || !e.w) return lf; return put(lf, who, name, Object.assign({}, e, {t: at, w: e.c.f, rr: 0, c: {f: e.c.to, to: e.c.f, by: 'c', at, y: 'u'}}), at); }
     // a new unit for the household: every number converts, to the nearest half
@@ -417,7 +437,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       ['p1', 'p2'].forEach(s => { if(!lf[s]) return; const v = {}; Object.keys(lf[s].v).forEach(n => { const e = lf[s].v[n]; v[n] = Object.assign({}, e, {t: at}, e.w ? {w: rd(e.w), b: rd(e.b)} : null, e.c ? {c: Object.assign({}, e.c, {f: rd(e.c.f), to: rd(e.c.to)})} : null); }); r[s] = {t: at, v}; });
       return r;
     }
-    return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, cOf, pOf, any, held, weigh, say, line, answer, used, undo, convert, n1};
+    return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, cOf, pOf, any, held, weigh, say, line, answer, used, undo, note, rOf, convert, n1};
   })();
   /* ---- the clients: a pairing code (their room) and a name, kept on this phone only ---- */
   const KEY = /^[A-Za-z0-9_-]{43}$/;
@@ -943,6 +963,18 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     setT($('lw-kn'), d && d.lf && d.lf.kt ? 'As their phone listed it. Change it if it’s wrong.' : 'Not listed yet. Fill it in if you know it, or ask them to: in their app, under Your weights.');
     $('lw-who').hidden = !two; if(two) lwSeg('lw-who', [[1, nm(1)], [2, nm(2)]], v => v === lwWho, v => { lwWho = v; paintLift(true); });
     if(full){
+      // the lift record: one row a move, most recent first, each time it was done in order
+      const rec = Lift.rOf(lwWork, lwWho), by = new Map(), A = {r: '✓', l: '↑', h: '↓', '': '–'}, F = {r: 'about right', l: 'too light', h: 'too heavy', '': 'no answer'};
+      rec.forEach(e => { if(!by.has(e[1])) by.set(e[1], []); by.get(e[1]).push(e); });
+      const mvs = [...by.keys()].sort((x, y) => by.get(y)[by.get(y).length - 1][0] - by.get(x)[by.get(x).length - 1][0]);
+      setT($('lw-rs'), 'Last 60 days' + (rec.length ? ' · ' + rec.length + (rec.length === 1 ? ' time' : ' times') + ', ' + mvs.length + (mvs.length === 1 ? ' move' : ' moves') : ' · nothing yet'));
+      const day = t => new Date(t).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
+      $('lw-rl').replaceChildren(...(mvs.length ? mvs.map(n => { const es = by.get(n), d = document.createElement('div'), h = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'), ol = document.createElement('ol');
+        const f = es[0], l = es[es.length - 1]; d.className = 'lwr'; b.textContent = n;
+        s.textContent = (f[2] === l[2] && f[4] === l[4] ? Lift.n1(l[2]) : Lift.n1(f[2]) + ' → ' + Lift.n1(l[2])) + ' ' + l[4] + ' · ' + es.length + (es.length === 1 ? ' time' : ' times'); h.append(b, s);
+        es.forEach(e => { const li = document.createElement('li'), w = document.createElement('b'), i = document.createElement('i'); li.dataset.a = e[3]; li.title = new Date(e[0]).toLocaleString() + ': ' + F[e[3]];
+          w.textContent = Lift.n1(e[2]) + ' ' + e[4]; i.textContent = A[e[3]]; li.append(day(e[0]) + ' ', w, i); ol.appendChild(li); });
+        d.append(h, ol); return d; }) : [(() => { const p = document.createElement('p'); p.textContent = 'Nothing yet. Each loaded move they do shows up here with its weight and how it felt.'; return p; })()]));
       const an = Lift.anOf(lwWork, lwWho), ov = Lift.ovOf(lwWork, lwWho), list = $('lw-list');
       $('lw-an').replaceChildren(...Lift.PAT.map(p => { const l = document.createElement('label'), s = document.createElement('span'), sm = document.createElement('small'), inp = document.createElement('input'), i = document.createElement('i');
         l.className = 'lwa'; s.textContent = p[1]; sm.textContent = p[2] + (p[3] === 2 ? ', each hand' : ', the one weight'); s.appendChild(sm);

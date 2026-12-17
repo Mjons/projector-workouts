@@ -1531,8 +1531,8 @@ const MOVES = (() => {   // every workout move once, by its bodyweight name: the
    who did it say how it felt, and the weight grows with them (see answer). The kit and its unit belong to the household (partners share one rack, and
    the number should match what's printed on it); everything else belongs to each person.
    Parts, each {t: when it was set, v}: kt the kit; a1/a2 the coach's anchors; o1/o2 the coach's own number for a move; c1/c2 the coach's nudges
-   ({n: {move: steps}}) and holds ({h: [moves and patterns]}); p1/p2 how each move has grown ({move: {w, b, h, rr, u, t, c}}). The newest copy of a
-   part wins everywhere, and of p1/p2 the newest copy of each move. The ratios are starting points, to tune: see "The formula" in
+   ({n: {move: steps}}) and holds ({h: [moves and patterns]}); p1/p2 how each move has grown ({move: {w, b, h, rr, u, t, c}}); r1/r2 the lift record, 60 days of
+   [when, move, weight, answer, unit]. The newest copy of a part wins everywhere; p1/p2 go move by move, and r1/r2 keep every entry from both sides. The ratios are starting points, to tune: see "The formula" in
    Claude outputs/lift-recommendations.md. ---------- */
 const Lift = (() => {
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
@@ -1579,8 +1579,14 @@ const Lift = (() => {
     if(when(e.u)) x.u = when(e.u);
     const c = obj(e.c); if(num(c.f) && num(c.to) && when(c.at) && /^[akc]$/.test(c.by)) x.c = {f: num(c.f), to: num(c.to), by: c.by, at: when(c.at), y: /^[lrhu]$/.test(c.y) ? c.y : ''};
     r[n] = x; }); return r; };
-  const PARTS = [['kt', cleanKit], ['a1', cleanAn], ['o1', cleanOv], ['c1', cleanC], ['p1', cleanP], ['a2', cleanAn], ['o2', cleanOv], ['c2', cleanC], ['p2', cleanP]];
-  const EACH = {p1: 1, p2: 1};   // merged move by move
+  // the lift record: [when, move, the weight they had, how it felt ('' no answer, l, r, h), unit], oldest first, 60 days and 300 entries at most
+  const KEEP = 60 * 864e5, RMAX = 300, rkey = e => e[0] + '|' + e[1];
+  const trimR = a => { const t = Date.now() - KEEP; return a.filter(e => e[0] > t).sort((x, y) => x[0] - y[0] || (x[1] < y[1] ? -1 : 1)).slice(-RMAX); };
+  const cleanR = v => { const m = new Map(); (Array.isArray(v) ? v : []).forEach(e => { if(!Array.isArray(e)) return; const at = when(e[0]), w = num(e[2]);
+    if(!at || typeof e[1] !== 'string' || !has(T, e[1]) || !w) return; const x = [at, e[1], w, /^[lrh]$/.test(e[3]) ? e[3] : '', e[4] === 'lb' ? 'lb' : 'kg'], o = m.get(rkey(x)); if(!o || (!o[3] && x[3])) m.set(rkey(x), x); });
+    return trimR([...m.values()]); };
+  const PARTS = [['kt', cleanKit], ['a1', cleanAn], ['o1', cleanOv], ['c1', cleanC], ['p1', cleanP], ['r1', cleanR], ['a2', cleanAn], ['o2', cleanOv], ['c2', cleanC], ['p2', cleanP], ['r2', cleanR]];
+  const EACH = {p1: 1, p2: 1}, LOG = {r1: 1, r2: 1};   // merged move by move; every entry kept
   function clean(o){
     const r = {}; if(!o || typeof o !== 'object' || Array.isArray(o)) return r;
     PARTS.forEach(([k, f]) => { const s = o[k]; if(s && typeof s === 'object' && when(s.t)) r[k] = {t: when(s.t), v: f(s.v)}; });
@@ -1590,7 +1596,8 @@ const Lift = (() => {
   function merge(a, b){
     const r = Object.assign({}, a);
     Object.keys(b || {}).forEach(k => {
-      if(EACH[k] && r[k]){ const v = Object.assign({}, r[k].v); Object.keys(b[k].v).forEach(n => { if(!v[n] || b[k].v[n].t > v[n].t) v[n] = b[k].v[n]; }); r[k] = {t: Math.max(r[k].t, b[k].t), v}; }
+      if(LOG[k] && r[k]) r[k] = {t: Math.max(r[k].t, b[k].t), v: cleanR(r[k].v.concat(b[k].v))};
+      else if(EACH[k] && r[k]){ const v = Object.assign({}, r[k].v); Object.keys(b[k].v).forEach(n => { if(!v[n] || b[k].v[n].t > v[n].t) v[n] = b[k].v[n]; }); r[k] = {t: Math.max(r[k].t, b[k].t), v}; }
       else if(!r[k] || b[k].t > r[k].t) r[k] = b[k];
     });
     return r;
@@ -1599,7 +1606,8 @@ const Lift = (() => {
   function newer(a, b){
     const r = {};
     Object.keys(a || {}).forEach(k => {
-      if(EACH[k]){ const bv = b && b[k] ? b[k].v : {}, v = {}; Object.keys(a[k].v).forEach(n => { if(!(bv[n] && bv[n].t >= a[k].v[n].t)) v[n] = a[k].v[n]; }); if(Object.keys(v).length) r[k] = {t: a[k].t, v}; }
+      if(LOG[k]){ const bm = new Map((b && b[k] ? b[k].v : []).map(e => [rkey(e), e])), v = a[k].v.filter(e => { const o = bm.get(rkey(e)); return !o || (!o[3] && e[3]); }); if(v.length) r[k] = {t: a[k].t, v}; }
+      else if(EACH[k]){ const bv = b && b[k] ? b[k].v : {}, v = {}; Object.keys(a[k].v).forEach(n => { if(!(bv[n] && bv[n].t >= a[k].v[n].t)) v[n] = a[k].v[n]; }); if(Object.keys(v).length) r[k] = {t: a[k].t, v}; }
       else if(!(b && b[k] && b[k].t >= a[k].t)) r[k] = a[k];
     });
     return r;
@@ -1695,6 +1703,12 @@ const Lift = (() => {
   }
   // done, with no answer: only when, for the two-weeks-away step
   function used(lf, who, name, at){ return has(T, name) ? put(lf, who, name, Object.assign({}, pOf(lf, who)[name] || {}, {t: at, u: at}), at) : lf; }
+  // into the record: what they had on a move done at 'at', and later how it felt (the same entry, answered)
+  function note(lf, who, name, at, w, a, u){
+    if(!has(T, name) || !num(w)) return lf; const k = 'r' + who, o = lf[k] ? lf[k].v : [];
+    return Object.assign({}, lf, {[k]: {t: Math.max(at, lf[k] ? lf[k].t : 0), v: cleanR(o.filter(e => !(e[0] === at && e[1] === name)).concat([[at, name, w, a || '', u]]))}});
+  }
+  const rOf = (lf, who) => (lf['r' + who] || {}).v || [];
   // the coach takes back the last change on a move
   function undo(lf, who, name, at){ const e = pOf(lf, who)[name]; if(!e || !e.c || !e.w) return lf; return put(lf, who, name, Object.assign({}, e, {t: at, w: e.c.f, rr: 0, c: {f: e.c.to, to: e.c.f, by: 'c', at, y: 'u'}}), at); }
   // a new unit for the household: every number converts, to the nearest half
@@ -1706,7 +1720,7 @@ const Lift = (() => {
     ['p1', 'p2'].forEach(s => { if(!lf[s]) return; const v = {}; Object.keys(lf[s].v).forEach(n => { const e = lf[s].v[n]; v[n] = Object.assign({}, e, {t: at}, e.w ? {w: rd(e.w), b: rd(e.b)} : null, e.c ? {c: Object.assign({}, e.c, {f: rd(e.c.f), to: rd(e.c.to)})} : null); }); r[s] = {t: at, v}; });
     return r;
   }
-  return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, cOf, pOf, any, held, weigh, say, line, answer, used, undo, convert, n1};
+  return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, cOf, pOf, any, held, weigh, say, line, answer, used, undo, note, rOf, convert, n1};
 })();
 const CW_KEY = /^u[a-z0-9]{6}$/, CW_MAX = {cs: 20, n: 12, r: 4, s: 10};   // blocks, moves in a circuit, rounds of a circuit, sets of a single move
 function cleanCW(a){
@@ -4202,7 +4216,8 @@ function liftAsk(to){   // to: the step starting now (past the end when the sess
     const who = Number(k.charAt(0)), name = k.slice(2), r = Lift.weigh(lift, who, name, {long: lw[k], ws: liftWs()});
     lf = Lift.used(lf, who, name, at);
     if(!r || r.w == null || r.about || r.band != null || r.none) return;
-    (q[name] || (q[name] = [])).push({who, nm: pNm(cfg, who), t: Lift.say(r), n: r.n, g: r.g ? 1 : 0});
+    lf = Lift.note(lf, who, name, at, r.w, '', r.u);   // into the 60-day record; the answer fills it in
+    (q[name] || (q[name] = [])).push({who, nm: pNm(cfg, who), t: Lift.say(r), n: r.n, g: r.g ? 1 : 0, w: r.w, u: r.u});
   });
   Object.keys(q).forEach(name => askQ.push({id: Math.random().toString(36).slice(2, 9), mv: name, at, ps: q[name]}));
   if(lf !== lift) takeLift(lf);
@@ -4220,7 +4235,7 @@ function liftAnswer(id, who, a){
   const p = q.ps.find(x => x.who === who); if(!p && !(who === 0 && a === 's')) return;
   q.ps = who === 0 ? [] : q.ps.filter(x => x !== p);
   if(p && a !== 's'){
-    takeLift(Lift.answer(lift, who, q.mv, a, p.n, p.g, Date.now()));
+    takeLift(Lift.note(Lift.answer(lift, who, q.mv, a, p.n, p.g, Date.now()), who, q.mv, q.at, p.w, a, p.u));
     const r = Lift.weigh(lift, who, q.mv), nm = cfg.pl === '1' ? '' : p.nm + ': ';
     askNote = {at: Date.now(), t: nm + (r && r.n > p.n ? 'up to ' + Lift.say(Object.assign({}, r, {w: r.n})) + ' next time' : r && r.n < p.n ? 'down to ' + Lift.say(Object.assign({}, r, {w: r.n})) + ' next time'
       : a === 'l' && Lift.held(lift, who, q.mv) ? 'noted. Your coach is keeping this one where it is.' : 'noted')};
