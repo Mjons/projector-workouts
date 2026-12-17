@@ -1,10 +1,11 @@
 /* Prism Run: one rider on a road of light through space, a figure of eight about 3.1 km round, about eight minutes a lap.
    The lap: the Dock by a ring station, a skim past the sun, Comet Alley and a crystal asteroid, the Aurora Climb up to the bridge,
-   a corkscrew through a ringed planet's rings, the Nebula Garden of jellyfish, Whale Deep on a glass road, the Meteor Storm,
+   a corkscrew through a ringed planet's rings, the Nebula Garden of jellyfish, Whale Deep on a glass road with the living Earth ahead, the Meteor Storm,
    the Slingshot round a black hole, and the Warp Gate that fires you back to the start. Laps 1-3 build up each set piece; from lap 4
    each part picks a version of its own. Built from the cardio page's own pieces (the kit) and the shared circuit code. */
 import {clamp, lerp, smooth, monotone, makeTrack, particles, makeLaps, miniMap, fmt, director} from './circuit.js';
 import {makeDive,planets} from './planet-dive.js';
+import {makeEarth} from './living-earth.js';
 
 export default function prismRun(kit){
   const {T, R, S, CARDIO, sfx} = kit;
@@ -355,6 +356,13 @@ export default function prismRun(kit){
   const photon = mesh(new T.RingGeometry(18.2, 19.6, 96, 1), basic(0xffe8c0, {transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide}), bhGroup);
   const bhGlow = glow(0xff9a50, 120, 0.3); bhGroup.add(bhGlow);
 
+  // the living Earth (living-earth.js): ahead and to the right through Whale Deep, left behind as the road bends away; the North Atlantic faces you, its currents glowing and swirling
+  const EARTH = V(1450, 10, 400), earth = makeEarth({T, R, quality: () => kit.quality ?? 2, radius: 260});
+  earth.group.position.copy(EARTH); scene.add(earth.group);
+  { const p = fr(2060, {}); earth.face(-45, 30, V(p.x - EARTH.x, p.y + 6 - EARTH.y, p.z - EARTH.z)); }
+  // light from the sun, swung round a little so the evening edge shows
+  const earthSun = V(SUN.x - EARTH.x, SUN.y - EARTH.y + 260, SUN.z - EARTH.z).normalize().applyAxisAngle(V(0, 1, 0), -0.85);
+
   // the warp gate: four rings that light one by one while you hold your pace; then the tunnel
   const gate = new T.Group(); putOn(gate, AT.gate, 0, 2.5); scene.add(gate);
   const gateRings = [9.5, 11.2, 12.9, 14.6].map((r, i) => { const m = mesh(new T.TorusGeometry(r, 0.45, 10, 64), basic(0x404060, {toneMapped: false}), gate); m.userData.ax = [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0), V(1, 1, 0).normalize()][i]; return m; });
@@ -485,6 +493,7 @@ export default function prismRun(kit){
     bloom: ['So many!', 'Jelly party!'],
     whale: ['A whale! In SPACE!', 'Hello, big friend!', 'It’s looking at me!'],
     pod: ['A whole family!', 'Baby whale!', 'Look at it loop!'],
+    earth: ['Is that… home?', 'Look at the oceans swirl!', 'Hi, Earth!', 'You can see the Gulf Stream!'],
     breach: ['It went UNDER me!', 'WHOA! Starlight shower!', 'Best. Thing. Ever.'],
     meteor: ['Shooting stars!', 'Make a wish! Lots of wishes!'],
     impact: ['Boom!', 'That was close!', 'Space rocks are rude.'],
@@ -565,7 +574,7 @@ export default function prismRun(kit){
       {s: 1764, fn(){ if(dive.active && dive.index===5) sfx.play('pr-chime',{n:1.25}); }},
       {s: 1778, fn(){ if(dive.active && dive.index===1) sfx.play('pr-gate',{n:1.5}); }},
       {s: 1862, fn(){ if(dive.active) sfx.play('pr-whoosh'); }},
-      {s: 1940, fn: whaleScene}, {s: 2235, fn: meteorScene}, {s: 2612, fn: slingScene}, {s: 2905, fn: gateScene}, {s: AT.warp, fn: warpScene}].map(c => Object.assign(c, {done: false}));
+      {s: 1940, fn: whaleScene}, {s: 2090, fn: earthScene}, {s: 2235, fn: meteorScene}, {s: 2612, fn: slingScene}, {s: 2905, fn: gateScene}, {s: AT.warp, fn: warpScene}].map(c => Object.assign(c, {done: false}));
     log('Lap ' + n + ' · versions ' + JSON.stringify(vers));
   }
   laps.st.onLap = n => { planLap(n); lapSign(); lapAt = clock; };
@@ -655,6 +664,8 @@ export default function prismRun(kit){
         if(b > 0.35 && b < 0.85) for(let k = per(500, dt); k > 0; k--){ glitter.add(q.x + rr(-12, 12), q.y + rr(-3, 3), q.z + rr(-12, 12), rr(-4, 4), rr(-2, 6), rr(-4, 4), rr(2, 4), rr(0.3, 0.7), 0.1, 1); }
         if(t > 30 || s > 2240){ give('whale', w); return false; } }); }
   }
+  // the living Earth, after the whales have had their moment
+  function earthScene(){ if(!earth.group.visible) return; kit.banner('Earth', 'A living planet: watch the oceans swirl', 'cute'); say('earth', 2.5); spot(earth.group, 260, 30); }
   // 8 · Meteor Storm
   function meteorScene(){ const v = vers.meteor; kit.banner('Meteor Storm', v === 2 ? 'They’re right behind you' : 'Shooting stars everywhere', v === 2 ? 'scary' : 'cute'); say(v === 2 ? 'chaseM' : 'meteor', 2);
     let t = 0, next = 0; act(dt => { t += dt; if((next -= dt) < 0 && t < 38){ next = v === 0 ? rr(0.8, 1.8) : rr(0.6, 1.3); fireMeteor(v); } if(t > 40 || riderS() > 2610) return false; });
@@ -792,6 +803,7 @@ export default function prismRun(kit){
     camStep(dt, s, v, q);
     early.update(s,t,cam);
     dive.update(s, t, cam);
+    earth.update(t, TAU * (s - 2060) / LAP, earthSun, cam);   // the Earth turns as you ride: once a lap, so the start line joins up
     // draw
     const w = R.domElement.clientWidth, h = R.domElement.clientHeight;
     if(R.domElement.width !== Math.round(w * R.getPixelRatio()) || R.domElement.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false);

@@ -1,0 +1,2 @@
+earth-day.jpg: NASA Visible Earth, "Blue Marble: Land Surface, Shallow Water, and Shaded Topography" (land_shallow_topo), by Reto Stöckli, NASA Goddard Space Flight Center. Public domain. Resized to 2048 x 1024.
+earth-mask.png: made from earth-day.jpg for Prism Run's living Earth. Red: where the sea is. Green: open sea, away from coasts.
