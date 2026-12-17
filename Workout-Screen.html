@@ -719,6 +719,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <div class="set"><label for="lw-p">Dumbbell pairs</label><input id="lw-p" inputmode="decimal" autocomplete="off" placeholder="e.g. 4, 6, 8, 10"></div>
     <div class="set"><span>Adjustable dumbbells</span><div class="lw-adj"><input id="lw-a0" inputmode="decimal" autocomplete="off" placeholder="From" aria-label="Adjustable dumbbells, lightest"><input id="lw-a1" inputmode="decimal" autocomplete="off" placeholder="To" aria-label="Adjustable dumbbells, heaviest"><input id="lw-a2" inputmode="decimal" autocomplete="off" placeholder="Step" aria-label="Adjustable dumbbells, step"></div></div>
     <div class="set"><label for="lw-k">Kettlebells</label><input id="lw-k" inputmode="decimal" autocomplete="off" placeholder="Each one, e.g. 8, 12, 12"></div>
+    <div class="set"><span>Barbell</span><div class="lw-adj"><input id="lw-r0" inputmode="decimal" autocomplete="off" placeholder="The bar" aria-label="Barbell: the bar's own weight"><input id="lw-r1" inputmode="decimal" autocomplete="off" placeholder="Loads to" aria-label="Barbell: the most it loads to, bar included"><input id="lw-r2" inputmode="decimal" autocomplete="off" placeholder="Jump" aria-label="Barbell: the smallest jump, both sides together"></div></div>
     <div class="set"><span>Bands</span><div class="hseg" id="lw-b" role="group" aria-label="Bands you own"></div></div>
     <div class="lw-bn" id="lw-bn" hidden></div>
     <button id="lw-save" type="button">Save my weights</button>
@@ -1590,7 +1591,18 @@ const EXTRA = [
   [['Upper body', 'Push'], 'trx', M('TRX triceps extensions', 'Face away from the anchor, arms long in front. Bend only at the elbows, hands to your forehead, press back.', 'Stand more upright', 'Walk your feet back')],
   [['Lower body', 'Legs'], 'trx', M('TRX reverse lunges', 'Face the anchor, hold the handles. Long step back, front heel heavy. Alternate legs.', 'Lean on the straps more', 'Add a knee drive on the way up')],
   [['Lower body', 'Legs'], 'trx', M('TRX hamstring curls', 'On your back, heels in the foot cradles. Lift your hips, pull your heels in, push back out.', 'Keep your hips down', 'One leg at a time')],
-  [['Full body', 'High intensity'], 'trx', M('TRX mountain climbers', 'Feet in the foot cradles, plank on your hands. Drive one knee in, then the other.', 'Slower pace', 'Faster, hips level')]
+  [['Full body', 'High intensity'], 'trx', M('TRX mountain climbers', 'Feet in the foot cradles, plank on your hands. Drive one knee in, then the other.', 'Slower pace', 'Faster, hips level')],
+  [['Lower body', 'Legs'], 'bar', M('Barbell back squats', 'Bar on your upper back, hands just wider than your shoulders. Sit down between your heels, chest up, then stand.', 'Just the bar, or sit to a box', 'Pause 2 seconds at the bottom')],
+  [['Lower body', 'Legs'], 'bar', M('Barbell front squats', 'Bar on the front of your shoulders, elbows high. Sit straight down, chest tall, then stand.', 'Just the bar, arms crossed to hold it', 'Pause 2 seconds at the bottom')],
+  [['Lower body', 'Legs'], 'bar', M('Barbell deadlifts', 'Bar over your shoelaces, hands just outside your knees. Flat back, push the floor away and stand tall. Lower it the same way.', 'Lighter plates, or lift from blocks', 'Pause 1 second just off the floor')],
+  [['Lower body', 'Legs'], 'bar', M('Barbell Romanian deadlifts', 'Stand tall, bar at your thighs, soft knees. Push your hips back, the bar slides to mid-shin, then drive your hips forward.', 'Lighter, a shorter range', 'Slow 3-second lower')],
+  [['Lower body', 'Legs'], 'bar', M('Barbell good mornings', 'Bar across your upper back, soft knees. Hinge at the hips, back flat, until you feel your hamstrings, then stand.', 'Just the bar', 'Pause 2 seconds at the bottom')],
+  [['Lower body', 'Legs'], 'bar', M('Barbell hip thrusts', 'Upper back on the bench, the bar across your hips on a pad. Drive through your heels until your body is flat, squeeze, lower.', 'Lighter plates', 'Pause 2 seconds at the top')],
+  [['Lower body', 'Legs'], 'bar', M('Barbell reverse lunges', 'Bar on your upper back. Long step back, back knee toward the floor, front heel heavy. Alternate legs.', 'Just the bar', 'Pause 1 second at the bottom')],
+  [['Upper body', 'Push'], 'bar', M('Barbell bench press', 'On the bench, eyes under the bar, feet flat. Lower it to your chest, elbows at about 45 degrees, press it back up.', 'Lighter plates, and a spotter', 'Pause 1 second on your chest')],
+  [['Upper body', 'Push'], 'bar', M('Barbell overhead press', 'Bar on the front of your shoulders, squeeze your glutes. Press it straight up past your face until your arms lock.', 'Just the bar', 'Slow 3-second lower')],
+  [['Upper body', 'Pull'], 'bar', M('Barbell bent-over rows', 'Hinge forward, back flat, the bar hanging at your knees. Pull it to your belly button, squeeze your shoulder blades, lower.', 'More upright, lighter plates', 'Pause 1 second at the top')],
+  [['Upper body', 'Pull'], 'bar', M('Barbell curls', 'Stand tall, palms up, elbows pinned to your sides. Curl the bar to your chest, lower slowly.', 'Just the bar', 'Slow 3-second lower')]
 ];
 /* ---------- Custom workouts ----------
    Made from the moves above, by you or your coach. Each circuit sets its own moves, rounds, work, rest between moves, rest between rounds,
@@ -1625,7 +1637,7 @@ const MOVES = (() => {   // every workout move once, by its bodyweight name: the
   // equipment: what the move is done with, read from its name and cue, or set above
   const DB = /dumbbell|\bweights?\b|goblet/i, DB_ALSO = ['Biceps curls', 'Triceps kickbacks'];
   m.forEach((e, n) => { e.eq = []; if(e.st) return; const t = n + ' ' + (e.mv.cue || '');
-    if(e.dbv || e.xeq === 'db' || DB.test(t) || DB_ALSO.includes(n)) e.eq.push('db'); if(e.xeq === 'trx' || /\bTRX\b/.test(t)) e.eq.push('trx'); if(/kettlebell/i.test(t)) e.eq.push('kb'); });
+    if(e.dbv || e.xeq === 'db' || DB.test(t) || DB_ALSO.includes(n)) e.eq.push('db'); if(e.xeq === 'trx' || /\bTRX\b/.test(t)) e.eq.push('trx'); if(e.xeq === 'bar') e.eq.push('bar'); if(/kettlebell/i.test(t)) e.eq.push('kb'); });
   return m;
 })();
 /* ---------- Weights: how much each person lifts on every loaded move. The same code is in the workout app and on the coach board: keep them alike.
@@ -1657,7 +1669,13 @@ const Lift = (() => {
     'Single-arm rows': ['pl', 1, 1], 'Bent-over rows': ['pl', 2, 0.75], 'Dumbbell pullovers': ['pl', 1, 0.7], 'Hammer curls': ['pl', 2, 0.55], 'Biceps curls': ['pl', 2, 0.5],
     'Renegade rows': ['pl', 2, 0.5], 'Upright rows': ['pl', 2, 0.4], 'Reverse flys': ['pl', 2, 0.25],
     "Farmer's march": ['ca', 2, 1], 'Dumbbell shrugs': ['ca', 2, 1],
-    'Kettlebell halos': ['co', 1, 1]
+    'Kettlebell halos': ['co', 1, 1],
+    // grip 3: a barbell, the number is the total on the bar
+    'Barbell back squats': ['sq', 3, 1.8], 'Barbell front squats': ['sq', 3, 1.5],
+    'Barbell deadlifts': ['hi', 3, 3], 'Barbell Romanian deadlifts': ['hi', 3, 2.2], 'Barbell hip thrusts': ['hi', 3, 3], 'Barbell good mornings': ['hi', 3, 1.2],
+    'Barbell reverse lunges': ['lu', 3, 2],
+    'Barbell bench press': ['pu', 3, 2.2], 'Barbell overhead press': ['pu', 3, 1.3],
+    'Barbell bent-over rows': ['pl', 3, 1.6], 'Barbell curls': ['pl', 3, 0.9]
   };
   const BANDS = ['Light', 'Medium', 'Heavy', 'Extra heavy'], BAND_KG = [4, 8, 14], LB = 2.20462, GAP = 14 * 864e5;
   const num = x => { x = Math.round(Number(x) * 100) / 100; return Number.isFinite(x) && x > 0 && x <= 500 ? x : 0; };
@@ -1668,8 +1686,9 @@ const Lift = (() => {
     v = obj(v);
     const list = (a, n) => (Array.isArray(a) ? a : []).map(num).filter(Boolean).slice(0, n).sort((x, y) => x - y);
     const a = Array.isArray(v.a) && v.a.length === 3 ? v.a.map(num) : null;
+    const r = Array.isArray(v.r) && v.r.length === 3 ? v.r.map(num) : null;   // a barbell: the bar's own weight, the heaviest it loads to, the smallest jump
     return {u: v.u === 'lb' ? 'lb' : 'kg', p: [...new Set(list(v.p, 30))], a: a && a.every(Boolean) && a[0] < a[1] && (a[1] - a[0]) / a[2] <= 200 ? a : null,
-      k: list(v.k, 20), b: [0, 1, 2, 3].filter(i => Array.isArray(v.b) && v.b.includes(i)), ...bandNames(v.bn)};
+      k: list(v.k, 20), b: [0, 1, 2, 3].filter(i => Array.isArray(v.b) && v.b.includes(i)), ...bandNames(v.bn), ...(r && r.every(Boolean) && r[0] < r[1] && (r[1] - r[0]) / r[2] <= 200 ? {r} : {})};
   }
   // each band level's colour, as the household calls it ("Green"): 16 characters at most, only when any is named
   function bandNames(v){ const bn = [0, 1, 2, 3].map(i => Array.isArray(v) && typeof v[i] === 'string' ? v[i].replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) : ''); return bn.some(Boolean) ? {bn} : {}; }
@@ -1726,9 +1745,10 @@ const Lift = (() => {
   const fOf = (lf, who) => (lf['f' + who] || {}).v || {};
   const any = (lf, who) => [anOf, ovOf, fOf].some(f => Object.keys(f(lf, who)).length > 0);
   const held = (lf, who, name) => { const h = cOf(lf, who).h || []; return h.includes(name) || (has(T, name) && h.includes(T[name][0])); };
-  const listed = k => k.p.length > 0 || !!k.a || k.k.length > 0 || k.b.length > 0;
+  const listed = k => k.p.length > 0 || !!k.a || k.k.length > 0 || k.b.length > 0 || !!k.r;
   // what can be picked up for a move held one way, lightest first
   function loads(k, grip){
+    if(grip === 3){ const b = []; if(k.r) for(let w = k.r[0]; w <= k.r[1] + 1e-6; w += k.r[2]) b.push(r2(w)); return b; }   // a barbell move: the bar and its plates, nothing else
     const s = new Set(k.p);
     k.k.forEach((w, i) => { if(grip === 1 || k.k.indexOf(w) !== i) s.add(w); });   // a bell in each hand needs two alike
     if(k.a) for(let w = k.a[0]; w <= k.a[1] + 1e-6; w += k.a[2]) s.add(r2(w));
@@ -1769,7 +1789,8 @@ const Lift = (() => {
     const L = loads(k, grip), ok = L.filter(w => w <= t * (own ? 1 : r.g ? 1 : 1.05) + 1e-6);
     let i = -1;
     if(ok.length){ i = ok.length - 1; if(t > L[L.length - 1] * 1.15 || (own && i === L.length - 1 && /l$/.test(e.h || ''))) r.hard = 1; }
-    else if(L.length && L[0] <= t * 2){ i = 0; if(L[0] > t * 1.3) r.easy = 1; }
+    else if(L.length && (L[0] <= t * 2 || grip === 3)){ i = 0; if(L[0] > t * 1.3) r.easy = 1; }   // the empty bar is as light as a bar gets
+    if(i < 0 && grip === 3) return Object.assign(r, {none: 1, nobar: 1});
     if(i < 0){ const b = k.b.length ? band(t, u, k.b) : -1; return Object.assign(r, b < 0 ? {none: 1} : k.bn && k.bn[b] ? {band: b, bn: k.bn[b]} : {band: b}); }
     if(e && e.u && (o.now || Date.now()) - e.u > GAP && i > 0){ i--; r.back = 1; }
     r.n = L[i];
@@ -1780,7 +1801,7 @@ const Lift = (() => {
     return r;
   }
   const n1 = w => String(Math.round(w * 10) / 10);
-  const say = (r, bare) => !r ? '' : r.find ? 'Your own pick' : r.none ? 'No weights' : r.band != null ? (r.bn || BANDS[r.band]) + ' band' : (r.about ? 'About ' : '') + n1(r.w) + ' ' + r.u + (r.grip === 2 && !bare ? ' each hand' : '');
+  const say = (r, bare) => !r ? '' : r.find ? 'Your own pick' : r.none ? (r.nobar ? 'No bar' : 'No weights') : r.band != null ? (r.bn || BANDS[r.band]) + ' band' : (r.about ? 'About ' : '') + n1(r.w) + ' ' + r.u + (r.grip === 2 && !bare ? ' each hand' : r.grip === 3 ? ' on the bar' : '');
   /* The line under a move: "12 kg each hand", or a number each, "Dana 12 kg · Sam 8 kg each hand". ps: [{who, name, nm}], one per person there.
      Returns {t, n} (n: a short note, or '') or null when nobody there has a weight for it. */
   function line(lf, ps, o){
@@ -1894,7 +1915,7 @@ const Lift = (() => {
   function convert(lf, u, at){
     const r = Object.assign({}, lf), k = kit(lf); if(k.u === u) return r;
     const f = u === 'lb' ? LB : 1 / LB, rd = x => Math.max(0.5, Math.round(x * f * 2) / 2);
-    r.kt = {t: at, v: cleanKit({u, p: k.p.map(rd), k: k.k.map(rd), b: k.b, bn: k.bn, a: k.a ? k.a.map(rd) : null})};
+    r.kt = {t: at, v: cleanKit({u, p: k.p.map(rd), k: k.k.map(rd), b: k.b, bn: k.bn, a: k.a ? k.a.map(rd) : null, r: k.r ? k.r.map(rd) : null})};
     ['a1', 'o1', 'a2', 'o2', 'f1', 'f2'].forEach(s => { if(!lf[s]) return; const v = {}; Object.keys(lf[s].v).forEach(n => { v[n] = rd(lf[s].v[n]); }); r[s] = {t: at, v}; });
     ['p1', 'p2'].forEach(s => { if(!lf[s]) return; const v = {}; Object.keys(lf[s].v).forEach(n => { const e = lf[s].v[n]; v[n] = Object.assign({}, e, {t: at}, e.w ? {w: rd(e.w), b: rd(e.b)} : null, e.c ? {c: Object.assign({}, e.c, {f: rd(e.c.f), to: rd(e.c.to)})} : null); }); r[s] = {t: at, v}; });
     return r;
@@ -2093,13 +2114,14 @@ function paint(ctx, J, an, accent){
     disc(J.head, HR+1.6, COL.ink); disc(J.head, HR, COL.near);
     if(!F) disc([J.head[0]+J.face[0]*HR*0.74, J.head[1]+J.face[1]*HR*0.74], 1.8, COL.ink);
   };
+  const plate = cn => { disc(cn, 12.4, COL.ink); disc(cn, 10.8, COL.steel); disc(cn, 6.6, COL.ink); disc(cn, 5.2, COL.steel); disc(cn, 1.9, COL.ink); };   // a barbell end-on: its plate
   const oB = F ? [0,0] : [-2.4, 0.9], o0 = [0,0], db = an.db || [];
   const legB = () => { limb(legSegs(J.hipB, J.LB, !F, oB), !F); joint(J.LB.K, oB); };
   const legA = () => { limb(legSegs(J.hipA, J.LA, false, o0), false); joint(J.LA.K, o0); };
   const armB = () => { limb(armSegs(J.shB, J.AB, !F, oB), !F); if(hot.has('delt')) disc(off(J.shB,oB), 7.6, F ? accent : hotFar); joint(J.AB.E, oB); hand(J.AB, !F, oB); if(db.includes('b')) dumb(off(J.AB.H,oB), 90, !F); };
-  const armA = () => { limb(armSegs(J.shA, J.AA, false, o0), false); if(hot.has('delt')) disc(J.shA, 7.6, accent); joint(J.AA.E, o0); hand(J.AA, false, o0); if(db.includes('a')) dumb(J.AA.H, 90, false); if(db.includes('g')) dumb(F ? [(J.AA.H[0]+J.AB.H[0])/2, (J.AA.H[1]+J.AB.H[1])/2] : J.AA.H, 0, false); };
+  const armA = () => { limb(armSegs(J.shA, J.AA, false, o0), false); if(hot.has('delt')) disc(J.shA, 7.6, accent); joint(J.AA.E, o0); hand(J.AA, false, o0); if(db.includes('a')) dumb(J.AA.H, 90, false); if(db.includes('g')) dumb(F ? [(J.AA.H[0]+J.AB.H[0])/2, (J.AA.H[1]+J.AB.H[1])/2] : J.AA.H, 0, false); if(db.includes('bar')) plate(J.AA.H); };
   if(F){ if(an.under) armA(); if(an.legsFront){ torso(); legB(); legA(); } else { legB(); legA(); torso(); } if(an.deco) an.deco(ctx); armB(); if(!an.under) armA(); }
-  else { legB(); armB(); torso(); legA(); if(db.includes('hip')) dumb([J.hip[0]+J.lat[0]*14, J.hip[1]+J.lat[1]*14], J.td[0] ? Math.atan2(J.td[0], J.td[1])/R : 90, false); armA(); }
+  else { legB(); armB(); torso(); legA(); if(db.includes('hip')) dumb([J.hip[0]+J.lat[0]*14, J.hip[1]+J.lat[1]*14], J.td[0] ? Math.atan2(J.td[0], J.td[1])/R : 90, false); if(db.includes('barhip')) plate([J.hip[0]+J.lat[0]*13, J.hip[1]+J.lat[1]*13]); armA(); }
   if(an.g){
     const a = an.g === 'line' ? J.LA.A : J.hip, b = an.g === 'line' ? J.head : J.sh, o = [-J.lat[0]*19, -J.lat[1]*19];
     ctx.setLineDash([3.2, 4.2]); line([off(a,o), off(b,o)], 1.5, COL.guide); ctx.setLineDash([]);
@@ -2432,6 +2454,18 @@ const LIB = {
   'TRX reverse lunges': Object.assign({hot:'thigh glute', dyn:TS(80,205)}, alt(st({lb:[0,8], aar:[45,-12]}), LUNGE({aar:[45,-12]}))),
   'TRX hamstring curls': Object.assign({hot:'thigh glute', dyn:J => [['strap', 96, 205, J.LA.A[0], J.LA.A[1]]]}, two(sup({t:256, hd:16, la:[84,42], fa:25, aaw:[96,92]}), sup({t:240, hd:30, la:[42,48], fa:25, aaw:[96,92]}), [1.0,.3,1.2,.2])),
   'TRX mountain climbers': {hot:'core thigh', dyn:J => [['strap', -96, 205, J.LB.A[0], J.LB.A[1]], ['strap', -96, 205, J.LA.A[0], J.LA.A[1]]], keys:[{hip:[10.6,52.6], t:81.5, aa:[64,4], la:[-6,40], fa:150, lb:[-74,40], fb:172}, {hip:[10.6,52.6], t:81.5, aa:[64,4], la:[-74,40], fa:172, lb:[-6,40], fb:150}], seq:[[0,.3,.05],[1,.3,.05]]},
+  // the barbell moves: the dumbbell or bodyweight poses, holding a bar
+  'Barbell back squats': Object.assign({hot:'thigh glute', g:'spine', db:['bar']}, two(st(HH), sq(HH), [1.3,.25,1.0,.3])),
+  'Barbell front squats': Object.assign({hot:'thigh glute', g:'spine', db:['bar']}, two(st({aaw:[120,20]}), sq({aaw:[120,20]}), [1.3,.25,1.0,.3])),
+  'Barbell deadlifts': {hot:'thigh glute back', g:'spine', db:['bar'], keys:[st({aaw:[176,178]}), {hip:[-22,54], t:62, la:[0,8], aaw:[180,180], hd:-14}], seq:[[1,1.1,.2],[0,.9,.3]]},
+  'Barbell Romanian deadlifts': Object.assign({hot:'thigh glute', g:'spine', db:['bar']}, two(st({aaw:[178,176]}), {hip:[-18,88], t:74, la:[0,8], aaw:[180,180]}, [1.6,.3,1.2,.3])),
+  'Barbell good mornings': Object.assign({hot:'thigh glute', g:'spine', db:['bar']}, two(st(HH), Object.assign({hip:[-16,90], t:70, la:[0,8], hd:-6}, HH), [1.5,.3,1.2,.3])),
+  'Barbell hip thrusts': Object.assign({hot:'glute thigh', db:['barhip'], props:[['box',-98,-48,40]]}, two({shp:[-50,45], t:307, la:[42,8], aar:[12,-40]}, {shp:[-50,45], t:270, la:[42,8], aar:[12,-40], hd:14}, [.9,.8,1.0,.3])),
+  'Barbell reverse lunges': Object.assign({hot:'thigh glute', db:['bar']}, alt(st(Object.assign({lb:[0,8]}, HH)), LUNGE(HH))),
+  'Barbell bench press': Object.assign({hot:'chest arm', db:['bar'], props:[['box',-86,8,42]]}, two({shp:[-50,53], t:270, la:[40,8], aa:[-46,78]}, {shp:[-50,53], t:270, la:[40,8], aa:[-48,107]}, [1.0,.2,.9,.3])),
+  'Barbell overhead press': Object.assign({hot:'delt arm', db:['bar']}, two(st({aaw:[150,10]}), st({aaw:[5,0]}), [.9,.3,1.0,.3])),
+  'Barbell bent-over rows': Object.assign({hot:'back arm', g:'spine', db:['bar']}, two({hip:[-16,88], t:65, la:[0,8], aaw:[180,180]}, {hip:[-16,88], t:65, la:[0,8], aaw:[255,165]}, [.8,.4,.9,.2])),
+  'Barbell curls': Object.assign({hot:'arm', db:['bar']}, two(st({aaw:[178,176]}), st({aaw:[176,30]}), [.8,.3,1.0,.2])),
   'Triceps kickbacks': Object.assign({hot:'arm', g:'spine', db:['a','b']}, two({hip:[-16,88], t:65, la:[0,8], aaw:[246,172]}, {hip:[-16,88], t:65, la:[0,8], aaw:[246,252]}, [.8,.4,.9,.2])),
   'Dumbbell pullovers': Object.assign({hot:'back chest', db:['g'], props:[['box',-86,8,42]]}, two({shp:[-50,53], t:270, la:[40,8], aaw:[-6,4]}, {shp:[-50,53], t:270, la:[40,8], aaw:[-74,-92]}, [1.2,.3,1.1,.3])),
   'Hammer curls': {hot:'arm', db:['a','b'], keys:[st({aaw:[178,176], abw:[178,176]}), st({aaw:[172,26], abw:[178,176]}), st({aaw:[178,176], abw:[172,26]})], seq:[[1,.6,.3],[0,.6,.1],[2,.6,.3],[0,.6,.1]]},
@@ -4262,7 +4296,7 @@ const LS = {
 };
 const setT = (el, t) => { if(el.textContent !== t) el.textContent = t; };
 // "each hand" and "the one weight" in bold, so a weight held in each hand isn't read as the total
-const handB = (el, t) => { String(t).split(/(each hand|the one weight)/).forEach((x, i) => { if(!x) return; if(i % 2){ const b = document.createElement('b'); b.className = 'hand'; b.textContent = x; el.appendChild(b); } else el.append(x); }); return el; };
+const handB = (el, t) => { String(t).split(/(each hand|the one weight|on the bar)/).forEach((x, i) => { if(!x) return; if(i % 2){ const b = document.createElement('b'); b.className = 'hand'; b.textContent = x; el.appendChild(b); } else el.append(x); }); return el; };
 const handT = (el, t) => { t = String(t); if(el.dataset.ht === t && (el.firstChild || !t)) return; el.dataset.ht = t; el.replaceChildren(); handB(el, t); };
 const str = x => typeof x === 'string' ? x.slice(0, 140) : '';
 const clock = sec => sec >= 60 ? Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0') : String(sec);
@@ -6162,7 +6196,7 @@ const Weights = (() => {
   const nums = s => String(s || '').split(/[^0-9.]+/).map(Number).filter(x => x > 0), show = a => a.map(Lift.n1).join(', ');
   function fill(){
     const k = Lift.kit(lift); u = k.u; bands = k.b.slice(); bn = [0, 1, 2, 3].map(i => (k.bn && k.bn[i]) || ''); el('lw-bn').dataset.s = '';
-    el('lw-p').value = show(k.p); el('lw-k').value = show(k.k); ['lw-a0', 'lw-a1', 'lw-a2'].forEach((id, i) => { el(id).value = k.a ? Lift.n1(k.a[i]) : ''; });
+    el('lw-p').value = show(k.p); el('lw-k').value = show(k.k); ['lw-a0', 'lw-a1', 'lw-a2'].forEach((id, i) => { el(id).value = k.a ? Lift.n1(k.a[i]) : ''; }); ['lw-r0', 'lw-r1', 'lw-r2'].forEach((id, i) => { el(id).value = k.r ? Lift.n1(k.r[i]) : ''; });
   }
   function seg(id, items, on, pick){
     const g = el(id), s = JSON.stringify(items.map(([v, t]) => [t, on(v)])); if(g.dataset.s === s) return; g.dataset.s = s; g.replaceChildren();
@@ -6199,8 +6233,10 @@ const Weights = (() => {
   }
   function save(){
     const a = ['lw-a0', 'lw-a1', 'lw-a2'].map(id => Number(String(el(id).value).replace(',', '.')) || 0), anyA = a.some(Boolean);
-    const v = Lift.cleanKit({u, p: nums(el('lw-p').value), k: nums(el('lw-k').value), b: bands, bn: bands.length ? bn : [], a: anyA ? a : null});
+    const r = ['lw-r0', 'lw-r1', 'lw-r2'].map(id => Number(String(el(id).value).replace(',', '.')) || 0), anyR = r.some(Boolean);
+    const v = Lift.cleanKit({u, p: nums(el('lw-p').value), k: nums(el('lw-k').value), b: bands, bn: bands.length ? bn : [], a: anyA ? a : null, r: anyR ? r : null});
     if(anyA && !v.a){ toast('Adjustable dumbbells: the lightest, the heaviest and the step, like 2.5, 24 and 2.5.'); return; }
+    if(anyR && !v.r){ toast('Barbell: the bar, the most it loads to and the smallest jump, like 20, 100 and 5.'); return; }
     const at = Date.now(), lf = Lift.convert(lift, u, at); lf.kt = {t: at, v}; sig = JSON.stringify(lf.kt);
     takeLift(lf); fill(); buzz(); toast('Saved. Each move picks from these.');
   }
@@ -6217,7 +6253,7 @@ const Build = (() => {
   const off = {paint(){}, open(){}, state: () => null};
   if(ROLE !== 'remote' || COACH || !el('bd')) return off;
   let tab = 'moves', q = '', chip = 'All moves', pickC = -1, ed = null, delAsk = '', lib = [], open = false, raf = 0, me = '';
-  const CHIPS = ['All moves', 'Stretches', 'Dumbbells', 'TRX', 'Full body', 'Upper body', 'Lower body', 'Legs', 'Push', 'Pull', 'High intensity', 'Warm-up'];   // stretches show under their own chip, or when searched for
+  const CHIPS = ['All moves', 'Stretches', 'Dumbbells', 'TRX', 'Barbell', 'Full body', 'Upper body', 'Lower body', 'Legs', 'Push', 'Pull', 'High intensity', 'Warm-up'];   // stretches show under their own chip, or when searched for
   const obs = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { e.target.__vis = e.isIntersecting; }), {rootMargin: '120px'}) : null;
   let figs = [];
   const all = () => (BUILDER ? lib : cws).filter(w => !w.del);
@@ -6273,13 +6309,16 @@ const Build = (() => {
   // ---- the library
   const dbN = e => e.mv.db && typeof e.mv.db.n === 'string' ? e.mv.db.n : '';   // its dumbbell version, if it has one by another name
   function shown(){
-    const t = q.trim().toLowerCase();
+    // every word typed must match: part of the name (or its dumbbell version's), a tag, or the kit it's done with, so "dumbbell lateral lunge" finds Goblet lateral lunges
+    const ws = q.trim().toLowerCase().split(/\s+/).filter(Boolean).map(x => x.length > 3 ? x.replace(/s$/, '') : x), t = ws.join(' ');
+    const KIT = [[/^(dumbbell|db|weight)$/, 'db'], [/^(kettlebell|kb)$/, 'kb'], [/^trx$/, 'trx'], [/^(barbell|bar)$/, 'bar']];
     return Array.from(MOVES.keys()).filter(n => { const e = MOVES.get(n);
-      if(t && !(n.toLowerCase().includes(t) || (dbN(e) && dbN(e).toLowerCase().includes(t)) || e.tags.some(g => String(g || '').toLowerCase().includes(t)))) return false;
+      if(ws.length){ const hay = (n + ' ' + dbN(e) + ' ' + e.tags.join(' ')).toLowerCase();
+        if(!ws.every(x => { const k = KIT.find(([re]) => re.test(x)); return (k && e.eq.includes(k[1])) || hay.includes(x); })) return false; }
       if(chip === 'Stretches') return !!e.st;
       if(chip === 'Warm-up') return WU_STD.n.includes(n) || e.tags.includes(chip);   // all six of the standard warm-up, the stretch among them
       if(e.st) return chip === 'All moves' && !!t;
-      return chip === 'All moves' || (chip === 'Dumbbells' ? e.eq.includes('db') : chip === 'TRX' ? e.eq.includes('trx') : e.tags.includes(chip)); }).sort((a, b) => a.localeCompare(b));
+      return chip === 'All moves' || (chip === 'Dumbbells' ? e.eq.includes('db') : chip === 'TRX' ? e.eq.includes('trx') : chip === 'Barbell' ? e.eq.includes('bar') : e.tags.includes(chip)); }).sort((a, b) => a.localeCompare(b));
   }
   function paintMoves(){
     const ch = el('bd-chips'); if(!ch.firstChild) CHIPS.forEach(c => { const b = mk('button', '', c); b.type = 'button'; b.addEventListener('click', () => { chip = c; paintMoves(); }); ch.appendChild(b); });
@@ -6290,14 +6329,14 @@ const Build = (() => {
     const g = el('bd-grid'); if(g.dataset.sig === sig) return; g.dataset.sig = sig;
     figs.forEach(f => { if(obs) obs.unobserve(f.cv); }); figs = []; g.replaceChildren();
     list.forEach(n => { const e = MOVES.get(n), b = mk('button', 'bd-card'); b.type = 'button'; b.dataset.in = inC.includes(n) ? '1' : '0'; b.dataset.k = e.st ? 'st' : 'ex';
-      const cv = mk('canvas'); b.append(cv, mk('b', '', n), mk('small', '', (e.st ? 'Stretch' : 'Exercise') + ' · ' + (dbN(e) ? 'or with dumbbells: ' + dbN(e) : e.of ? 'dumbbell version of ' + e.of : e.tags.filter(Boolean).join(' · ')) + (e.eq.includes('trx') ? ' · TRX' : '') + (e.st && e.mv.sd ? ' · both sides' : '')));
+      const cv = mk('canvas'); b.append(cv, mk('b', '', n), mk('small', '', (e.st ? 'Stretch' : 'Exercise') + ' · ' + (dbN(e) ? 'or with dumbbells: ' + dbN(e) : e.of ? 'dumbbell version of ' + e.of : e.tags.filter(Boolean).join(' · ')) + (e.eq.includes('trx') ? ' · TRX' : '') + (e.eq.includes('bar') ? ' · Barbell' : '') + (e.st && e.mv.sd ? ' · both sides' : '')));
       if(FIGURE.has(n)){ figs.push({cv, n, ac: e.st ? ST_C : EX_C}); if(obs) obs.observe(cv); }
       b.addEventListener('click', () => { if(pkB()) addMove(n); else sheet(n); }); g.appendChild(b); });
   }
   function sheet(n){
     const e = MOVES.get(n), sh = el('bd-mv'), m = e.mv; sh.dataset.n = FIGURE.has(n) ? n : ''; sh.dataset.k = e.st ? 'st' : 'ex'; el('bd-mv-cv').hidden = !FIGURE.has(n);
     setT(el('bd-mv-h'), n); setT(el('bd-mv-cue'), m.cue || '');
-    setT(el('bd-mv-more'), [e.st ? (m.sd ? 'A stretch, held on each side in turn' : 'A stretch, held') : '', m.easy ? 'Easier: ' + m.easy : '', m.hard ? 'Harder: ' + m.hard : '', m.tg ? 'Target: ' + m.tg : '', dbN(e) ? 'With dumbbells: ' + dbN(e) : '', e.of ? 'The dumbbell version of ' + e.of : '', e.eq.includes('trx') ? 'On the TRX' : '', e.ins.length ? 'In ' + e.ins.join(', ') : 'In the library, not in a routine yet'].filter(Boolean).join(' · '));
+    setT(el('bd-mv-more'), [e.st ? (m.sd ? 'A stretch, held on each side in turn' : 'A stretch, held') : '', m.easy ? 'Easier: ' + m.easy : '', m.hard ? 'Harder: ' + m.hard : '', m.tg ? 'Target: ' + m.tg : '', dbN(e) ? 'With dumbbells: ' + dbN(e) : '', e.of ? 'The dumbbell version of ' + e.of : '', e.eq.includes('trx') ? 'On the TRX' : '', e.eq.includes('bar') ? 'With a barbell' : '', e.ins.length ? 'In ' + e.ins.join(', ') : 'In the library, not in a routine yet'].filter(Boolean).join(' · '));
     const acts = el('bd-mv-acts'); acts.replaceChildren();
     if(ed && !ed.ro){
       ed.cs.forEach((c, i) => { if(c.k === 's') return; const b = mk('button', 'pri', 'Add to ' + cName(i)); b.type = 'button'; b.addEventListener('click', () => { pickC = i; addMove(n); sh.hidden = true; }); acts.appendChild(b); });
