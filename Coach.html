@@ -90,6 +90,21 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .plw{font:700 .75rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:8px}
 .pld select{min-width:0;width:100%;min-height:36px;background:var(--ink);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:0 6px;font:500 .85rem var(--body)}
 .pld select.ch{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
+#lw{background:var(--card);border:1px solid var(--amber);border-radius:18px;padding:12px 14px;display:grid;gap:10px}
+#lw header{display:flex;justify-content:space-between;align-items:center;gap:10px} #lw header b{font:800 1.15rem var(--display);letter-spacing:.04em}
+#lw p{margin:0;color:var(--muted);font-size:.88rem} #lw .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.lw-kit{display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:var(--raise)}
+.lw-kit label{display:grid;gap:4px;font:600 .85rem var(--body);color:var(--muted)} .lw-kit .row > span{font:600 .85rem var(--body);color:var(--muted);min-width:10em}
+.lw-kit .row input{width:5.5em}
+#lw .seg{display:inline-flex;gap:4px;flex-wrap:wrap} #lw .seg button{min-height:36px;padding:0 10px;font-size:.85rem} #lw .seg button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
+#lw-an{display:grid;gap:6px}
+.lwa{display:grid;grid-template-columns:minmax(0,1fr) 6em 2em;gap:8px;align-items:center} .lwa span{font:700 1.05rem var(--display);letter-spacing:.03em}
+.lwa small{display:block;font:500 .8rem var(--body);color:var(--muted);letter-spacing:0} .lwa i{font-style:normal;color:var(--muted)}
+#lw details summary{cursor:pointer;font:700 1rem var(--display);letter-spacing:.06em;text-transform:uppercase;min-height:36px}
+#lw-list{display:grid;gap:4px;margin-top:6px;max-height:min(60dvh,620px);overflow:auto;padding-right:4px}
+.lwh{font:700 .75rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.lwm{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 4.6em;gap:8px;align-items:center;font-size:.85rem} .lwm b{font-weight:600}
+.lwm span{color:var(--amber)} .lwm span.g{color:var(--muted)} .lwm input{min-height:34px;padding:0 8px}
 #joins{display:grid;gap:8px} #joins b{font:800 1.2rem var(--display);letter-spacing:.03em}
 .food{background:#ffc44d22;color:var(--amber);border-color:#ffc44d66}
 #mv{position:fixed;inset:0;z-index:8;background:#0b1220ee;display:grid;place-items:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
@@ -147,6 +162,24 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     <div class="row"><button class="pri" id="pl-go">Send plan</button><button id="pl-rep">Repeat the first week</button></div>
     <p>Only the days you change are sent. They land in their calendar like their own plan, so they can still move a day if they need to.</p>
   </section>
+  <section id="lw" hidden aria-label="Their weights">
+    <header><b id="lw-h">Weights</b><button id="lw-x">Close</button></header>
+    <p>For each pattern, type what they use for about 12 to 15 good lifts (a 40-second set) on the move named. Every other loaded move follows from it, rounded to a weight they own. Leave a pattern blank and it’s guessed from the others, on the light side.</p>
+    <div class="lw-kit">
+      <b>Their weights at home</b>
+      <div class="row"><span>Unit</span><div class="seg" id="lw-u" role="group" aria-label="Unit"></div></div>
+      <label>Dumbbell pairs<input id="lw-p" inputmode="decimal" autocomplete="off" placeholder="e.g. 4, 6, 8, 10"></label>
+      <div class="row"><span>Adjustable dumbbells</span><input id="lw-a0" inputmode="decimal" autocomplete="off" placeholder="From" aria-label="Adjustable dumbbells, lightest"><input id="lw-a1" inputmode="decimal" autocomplete="off" placeholder="To" aria-label="Adjustable dumbbells, heaviest"><input id="lw-a2" inputmode="decimal" autocomplete="off" placeholder="Step" aria-label="Adjustable dumbbells, step"></div>
+      <label>Kettlebells<input id="lw-k" inputmode="decimal" autocomplete="off" placeholder="Each one, e.g. 8, 12, 12"></label>
+      <div class="row"><span>Bands</span><div class="seg" id="lw-b" role="group" aria-label="Bands"></div></div>
+      <p id="lw-kn"></p>
+    </div>
+    <div class="seg" id="lw-who" role="group" aria-label="Whose weights" hidden></div>
+    <div id="lw-an"></div>
+    <details id="lw-mv"><summary>Every loaded move</summary><p>What each move comes to. Type a number to set that move yourself; clear it to go back to the formula.</p><div id="lw-list"></div></details>
+    <div class="row"><button class="pri" id="lw-go">Send weights</button></div>
+    <p>Each move then shows its weight on their big screen and phone. Only the parts you change are sent.</p>
+  </section>
   <section id="call" hidden aria-label="Your call">
     <header><b id="call-who">Looking in</b><button id="call-end">Leave</button></header>
     <iframe id="call-f" title="Your call" allow="camera; microphone; autoplay; fullscreen; display-capture"></iframe>
@@ -200,6 +233,114 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   const clock = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   let toastT = 0; const toast = t => { let el = document.querySelector('.toast'); if(!el){ el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); } el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3500); };
 
+  /* ---------- Weights: how much each person lifts on every loaded move. The same code is in the workout app and on the coach board: keep them alike.
+     The coach types one anchor weight per movement pattern, the weight for about 12 to 15 good lifts; every loaded move is that anchor times its ratio,
+     rounded to a weight the household owns. A pattern left blank is guessed from the others, 15% light, and says so. The kit and its unit belong to the
+     household (partners share one rack, and the number should match what's printed on it); the anchors, and the coach's own number for any single move,
+     belong to each person. Each part (kt, a1, o1, a2, o2) is {t: when it was set, v}, and the newest copy of a part wins everywhere.
+     The ratios are starting points, to tune: see "The formula" in Claude outputs/lift-recommendations.md. ---------- */
+  const Lift = (() => {
+    const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    // pattern: key, name, anchor move, how the anchor is held (1 the one weight, 2 one in each hand), its share of a goblet squat (to guess a blank one)
+    const PAT = [['sq', 'Squat', 'Goblet squats', 1, 1], ['hi', 'Hinge', 'Romanian deadlifts', 2, 0.75], ['lu', 'Lunge', 'Dumbbell reverse lunges', 2, 0.5],
+      ['pu', 'Push', 'Dumbbell bench press', 2, 0.6], ['pl', 'Pull', 'Single-arm rows', 1, 0.75], ['ca', 'Carry', "Farmer's march", 2, 1], ['co', 'Core', 'Kettlebell halos', 1, 0.25]];
+    const LOW = {sq: 1, hi: 1, lu: 1, ca: 1};   // the lower half of the body; the rest is the upper
+    // every loaded move: its pattern, its grip, and its ratio to the pattern's anchor. A loaded move added to the library needs a row here.
+    const T = {
+      'Goblet squats': ['sq', 1, 1], 'Sumo goblet squats': ['sq', 1, 1], 'Dumbbell front squats': ['sq', 2, 0.6], 'Thrusters': ['sq', 2, 0.4], 'Weighted calf raises': ['sq', 2, 0.6],
+      'Romanian deadlifts': ['hi', 2, 1], 'Single-leg deadlifts': ['hi', 2, 0.5], 'Kettlebell deadlifts': ['hi', 1, 1.5], 'Kettlebell swings': ['hi', 1, 1], 'Kettlebell high pulls': ['hi', 1, 0.75],
+      'Weighted glute bridges': ['hi', 1, 1.25], 'Weighted hip thrusts': ['hi', 1, 1.5],
+      'Dumbbell reverse lunges': ['lu', 2, 1], 'Dumbbell forward lunges': ['lu', 2, 0.9], 'Dumbbell split squats': ['lu', 2, 1], 'Dumbbell step-ups': ['lu', 2, 0.9],
+      'Goblet lateral lunges': ['lu', 1, 1.5], 'Goblet curtsy lunges': ['lu', 1, 1.5], 'Goblet cossack squats': ['lu', 1, 1],
+      'Dumbbell bench press': ['pu', 2, 1], 'Floor press': ['pu', 2, 1], 'Overhead press': ['pu', 2, 0.6], 'Kettlebell overhead press': ['pu', 1, 0.6], 'Dumbbell chest flys': ['pu', 2, 0.4],
+      'Overhead triceps extensions': ['pu', 1, 0.8], 'Skull crushers': ['pu', 2, 0.35], 'Triceps kickbacks': ['pu', 2, 0.25], 'Front raises': ['pu', 2, 0.25], 'Lateral raises': ['pu', 2, 0.2],
+      'Single-arm rows': ['pl', 1, 1], 'Bent-over rows': ['pl', 2, 0.75], 'Dumbbell pullovers': ['pl', 1, 0.7], 'Hammer curls': ['pl', 2, 0.55], 'Biceps curls': ['pl', 2, 0.5],
+      'Renegade rows': ['pl', 2, 0.5], 'Upright rows': ['pl', 2, 0.4], 'Reverse flys': ['pl', 2, 0.25],
+      "Farmer's march": ['ca', 2, 1], 'Dumbbell shrugs': ['ca', 2, 1],
+      'Kettlebell halos': ['co', 1, 1]
+    };
+    const BANDS = ['Light', 'Medium', 'Heavy', 'Extra heavy'], BAND_KG = [4, 8, 14], LB = 2.20462;
+    const num = x => { x = Math.round(Number(x) * 100) / 100; return Number.isFinite(x) && x > 0 && x <= 500 ? x : 0; };
+    const when = x => { x = Number(x); return Number.isFinite(x) && x > 0 ? Math.round(x) : 0; };
+    // what the household owns, in one unit: dumbbell pairs, an adjustable pair (lightest, heaviest, step), kettlebells (each one; two alike make a pair), band levels
+    function cleanKit(v){
+      v = v && typeof v === 'object' ? v : {};
+      const list = (a, n) => (Array.isArray(a) ? a : []).map(num).filter(Boolean).slice(0, n).sort((x, y) => x - y);
+      const a = Array.isArray(v.a) && v.a.length === 3 ? v.a.map(num) : null;
+      return {u: v.u === 'lb' ? 'lb' : 'kg', p: [...new Set(list(v.p, 30))], a: a && a.every(Boolean) && a[0] < a[1] && (a[1] - a[0]) / a[2] <= 200 ? a : null,
+        k: list(v.k, 20), b: [0, 1, 2, 3].filter(i => Array.isArray(v.b) && v.b.includes(i))};
+    }
+    const cleanAn = v => { const r = {}; v = v && typeof v === 'object' ? v : {}; PAT.forEach(p => { const x = num(v[p[0]]); if(x) r[p[0]] = x; }); return r; };
+    const cleanOv = v => { const r = {}; v = v && typeof v === 'object' ? v : {}; Object.keys(T).forEach(n => { const x = has(v, n) ? num(v[n]) : 0; if(x) r[n] = x; }); return r; };
+    function clean(o){
+      const r = {}; if(!o || typeof o !== 'object' || Array.isArray(o)) return r;
+      [['kt', cleanKit], ['a1', cleanAn], ['o1', cleanOv], ['a2', cleanAn], ['o2', cleanOv]].forEach(([k, f]) => { const s = o[k]; if(s && typeof s === 'object' && when(s.t)) r[k] = {t: when(s.t), v: f(s.v)}; });
+      return r;
+    }
+    // the newest copy of each part
+    function merge(a, b){ const r = Object.assign({}, a); Object.keys(b || {}).forEach(k => { if(!r[k] || b[k].t > r[k].t) r[k] = b[k]; }); return r; }
+    // the parts of a that b hasn't got yet
+    function newer(a, b){ const r = {}; Object.keys(a || {}).forEach(k => { if(!(b && b[k] && b[k].t >= a[k].t)) r[k] = a[k]; }); return r; }
+    const kit = lf => lf.kt ? lf.kt.v : cleanKit(null);
+    const anOf = (lf, who) => (lf['a' + who] || {}).v || {}, ovOf = (lf, who) => (lf['o' + who] || {}).v || {};
+    const any = (lf, who) => Object.keys(anOf(lf, who)).length > 0 || Object.keys(ovOf(lf, who)).length > 0;
+    const listed = k => k.p.length > 0 || !!k.a || k.k.length > 0 || k.b.length > 0;
+    // what can be picked up for a move held one way, lightest first
+    function loads(k, grip){
+      const s = new Set(k.p);
+      k.k.forEach((w, i) => { if(grip === 1 || k.k.indexOf(w) !== i) s.add(w); });   // a bell in each hand needs two alike
+      if(k.a) for(let w = k.a[0]; w <= k.a[1] + 1e-6; w += k.a[2]) s.add(Math.round(w * 100) / 100);
+      return [...s].sort((x, y) => x - y);
+    }
+    // a pattern's anchor: the coach's, or a cautious guess from the patterns they did fill in, the same half of the body first
+    function anchor(lf, who, pat){
+      const an = anOf(lf, who); if(an[pat]) return {w: an[pat], g: 0};
+      const have = PAT.filter(p => an[p[0]]), same = have.filter(p => !!LOW[p[0]] === !!LOW[pat]), src = same.length ? same : have;
+      if(!src.length) return null;
+      return {w: src.reduce((s, p) => s + an[p[0]] / p[4], 0) / src.length * PAT.find(p => p[0] === pat)[4] * 0.85, g: 1};
+    }
+    function band(t, u, own){ const kg = u === 'lb' ? t / LB : t, lv = BAND_KG.filter(x => kg >= x).length, lo = own.filter(i => i <= lv); return lo.length ? lo[lo.length - 1] : own[0]; }
+    /* One person's weight for a move, or null when it takes none: {w, u, grip, g: a first guess, set: the coach's own number, easy: even the lightest
+       is too heavy, hard: past the heaviest they own, band: a band level instead, none: nothing they own fits, about: no kit listed yet}.
+       long: sets longer than 50 seconds, one step lighter. */
+    function weigh(lf, who, name, long){
+      const m = has(T, name) ? T[name] : null; if(!m || !any(lf, who)) return null;
+      const k = kit(lf), u = k.u, grip = m[1], set = ovOf(lf, who)[name];
+      if(set) return {w: set, u, grip, set: 1};
+      const a = anchor(lf, who, m[0]); if(!a) return null;
+      const t = a.w * m[2], r = {u, grip, g: a.g};
+      if(!listed(k)){ const st = u === 'lb' ? (t >= 20 ? 5 : 2.5) : (t >= 5 ? 1 : 0.5); return Object.assign(r, {w: Math.max(st, Math.floor(t / st) * st), about: 1}); }
+      const L = loads(k, grip), ok = L.filter(w => w <= t * (a.g ? 1 : 1.05) + 1e-6);
+      let i = -1;
+      if(ok.length){ i = ok.length - 1; if(t > L[L.length - 1] * 1.15) r.hard = 1; }
+      else if(L.length && L[0] <= t * 2){ i = 0; if(L[0] > t * 1.3) r.easy = 1; }
+      if(i < 0) return Object.assign(r, k.b.length ? {band: band(t, u, k.b)} : {none: 1});
+      if(long && i > 0) i--;
+      return Object.assign(r, {w: L[i]});
+    }
+    const n1 = w => String(Math.round(w * 10) / 10);
+    const say = (r, bare) => !r ? '' : r.none ? 'No weights' : r.band != null ? BANDS[r.band] + ' band' : (r.about ? 'About ' : '') + n1(r.w) + ' ' + r.u + (r.grip === 2 && !bare ? ' each hand' : '');
+    /* The line under a move: "12 kg each hand", or a number each, "Dana 12 kg · Sam 8 kg each hand". ps: [{who, name, nm}], one per person there.
+       Returns {t, n} (n: a short note, or '') or null when nobody there has a weight for it. */
+    function line(lf, ps, long){
+      const rs = ps.map(p => ({p, r: weigh(lf, p.who, p.name, long)})).filter(x => x.r); if(!rs.length) return null;
+      const named = ps.length > 1, pair = named && rs.every(x => x.r.grip === 2 && x.r.w != null && !x.r.about);
+      const t = rs.map(x => (named ? x.p.nm + ' ' : '') + say(x.r, pair)).join(' · ') + (pair ? ' each hand' : '');
+      const f = k => rs.some(x => x.r[k]), who = k => named ? ' for ' + rs.filter(x => x.r[k]).map(x => x.p.nm).join(' and ') : '';   // whose, when two train
+      const n = f('about') ? 'Roughly: list the weights you own on your phone' : f('easy') ? 'The lightest you have' + who('easy') + ': slow it down, or take the easier version'
+        : f('hard') ? 'The heaviest you have' + who('hard') + ': try the harder version' : f('g') ? 'A first guess' + who('g') : '';
+      return {t, n};
+    }
+    // a new unit for the household: every number converts, to the nearest half
+    function convert(lf, u, at){
+      const r = Object.assign({}, lf), k = kit(lf); if(k.u === u) return r;
+      const f = u === 'lb' ? LB : 1 / LB, rd = x => Math.max(0.5, Math.round(x * f * 2) / 2);
+      r.kt = {t: at, v: cleanKit({u, p: k.p.map(rd), k: k.k.map(rd), b: k.b, a: k.a ? k.a.map(rd) : null})};
+      ['a1', 'o1', 'a2', 'o2'].forEach(s => { if(!lf[s]) return; const v = {}; Object.keys(lf[s].v).forEach(n => { v[n] = rd(lf[s].v[n]); }); r[s] = {t: at, v}; });
+      return r;
+    }
+    return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, any, weigh, say, line, convert, n1};
+  })();
   /* ---- the clients: a pairing code (their room) and a name, kept on this phone only ---- */
   const KEY = /^[A-Za-z0-9_-]{43}$/;
   const DK = /^\d{4}-\d{2}-\d{2}$/;
@@ -208,7 +349,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     const v = o[k]; p[k] = [typeof v[0] === 'string' ? v[0].slice(0, 12) : '', typeof v[1] === 'string' ? v[1].slice(0, 12) : '', Number(v[2]) || 0]; }); return p; };
   const clean = a => (Array.isArray(a) ? a : []).filter(c => c && typeof c.room === 'string' && roomOf(c.room).length >= 4).map(c => ({room: roomOf(c.room), nm: typeof c.nm === 'string' ? c.nm.slice(0, 30) : '', keys: (Array.isArray(c.keys) ? c.keys : []).filter(k => KEY.test(k)).slice(-6),
     ph: (Array.isArray(c.ph) ? c.ph : []).filter(p => p && typeof p.r === 'string' && /^[a-z0-9]{6,24}$/.test(p.r) && KEY.test(p.k)).slice(-6),
-    wk: (Array.isArray(c.wk) ? c.wk : []).filter(x => x && /^u[a-z0-9]{6}$/.test(x.id) && typeof x.ti === 'string').slice(-20).map(x => ({id: x.id, ti: x.ti.slice(0, 40), at: Number(x.at) || 0})), pd: cleanPd(c.pd)})).slice(0, 40);
+    wk: (Array.isArray(c.wk) ? c.wk : []).filter(x => x && /^u[a-z0-9]{6}$/.test(x.id) && typeof x.ti === 'string').slice(-20).map(x => ({id: x.id, ti: x.ti.slice(0, 40), at: Number(x.at) || 0})), pd: cleanPd(c.pd), lf: Lift.clean(c.lf)})).slice(0, 40);
   let clients = clean(LS.get('pw.clients', []));
   const save = () => LS.set('pw.clients', clients);
   function add(raw, nm){
@@ -346,7 +487,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     let m; try{ m = JSON.parse(String(payload)); }catch(e){ return; } if(!m || typeof m !== 'object') return;
     const x = L(m0[1]), now = Date.now(), fresh = !(pkt && pkt.retain);
     if(m0[2] === 'data'){ if(!x.data || (typeof m.t === 'number' && m.t >= (x.data.t || 0))) x.data = {t: m.t || 0, p1: m.cfg && m.cfg.p1, p2: m.cfg && m.cfg.p2, pl: m.cfg && m.cfg.pl, look: m.cfg && m.cfg.look, logs: Array.isArray(m.logs) ? m.logs.slice(0, 40) : [], hist: cleanHist(m.hist), plan: m.plan && typeof m.plan === 'object' && !Array.isArray(m.plan) ? m.plan : null,
-      mn: Array.isArray(m.mn) ? m.mn.filter(x => Array.isArray(x) && typeof x[0] === 'string' && /^[A-Za-z0-9]{1,8}$/.test(x[0]) && typeof x[1] === 'string').slice(0, 80).map(x => [x[0], x[1].slice(0, 40), x[2] === 's' ? 's' : 'w']) : null, stk: m.stk && typeof m.stk === 'object' ? Streak.clean(m.stk) : null, fd: null}; if(clients.some(c => c.room === m0[1])) keepHist(m0[1], cleanHist(m.hist)); return; }
+      mn: Array.isArray(m.mn) ? m.mn.filter(x => Array.isArray(x) && typeof x[0] === 'string' && /^[A-Za-z0-9]{1,8}$/.test(x[0]) && typeof x[1] === 'string').slice(0, 80).map(x => [x[0], x[1].slice(0, 40), x[2] === 's' ? 's' : 'w']) : null, stk: m.stk && typeof m.stk === 'object' ? Streak.clean(m.stk) : null, fd: null, lf: m.lf && typeof m.lf === 'object' ? Lift.clean(m.lf) : null}; if(clients.some(c => c.room === m0[1])) keepHist(m0[1], cleanHist(m.hist)); return; }
     if(m0[2] === 'cardio/state'){ if(fresh){ x.cd = m; x.cdAt = now; } return; }
     if(m.cardio){ if(fresh){ x.here = now; x.cdAt = Math.max(x.cdAt, now - 1); } return; }   // the big screen is in cardio
     if(m.gone){ if(fresh || !x.stAt){ x.st = null; x.stAt = 0; } return; }
@@ -458,9 +599,10 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     let el = cards[c.room]; if(el) return el;
     el = document.createElement('article'); el.className = 'cl';
     el.innerHTML = '<div class="top"><h2></h2><span class="chip"></span></div><div class="now"></div><div class="big" hidden></div><div class="bar" hidden><i></i></div><div class="meta"></div><div class="hist" hidden></div><div class="meta wkl" hidden></div><div class="meta pll" hidden></div>'
-      + '<div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button><button class="plan">Plan</button><button class="rn">Rename</button><button class="rm">Remove</button></div>';
+      + '<div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button><button class="plan">Plan</button><button class="lift">Weights</button><button class="rn">Rename</button><button class="rm">Remove</button></div>';
     el.querySelector('.go').addEventListener('click', () => call(c.room));
     el.querySelector('.plan').addEventListener('click', () => openPlan(c.room));
+    el.querySelector('.lift').addEventListener('click', () => openLift(c.room));
     el.querySelector('.food').addEventListener('click', () => { viewing = c.room; show(); });
     el.querySelector('.rm').addEventListener('click', () => { if(!confirmRm(c)) return; tellOff(c); drop1(c.room); });
     el.querySelector('.rn').addEventListener('click', () => { const v = prompt('What do you call them?', nameOf(c)); if(v == null) return; c.nm = v.replace(/\s+/g, ' ').trim().slice(0, 30); save(); paint(); });
@@ -683,6 +825,68 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   $('wk-open').addEventListener('click', openWk);
   $('wk-send-go').addEventListener('click', () => { sendWk().catch(e => toast('Couldn’t send: ' + e.message)); });
   $('wk-send-x').addEventListener('click', () => { $('wk-send').hidden = true; });
+
+  /* ---- weights: for each person, the weight for about 12 to 15 good lifts on one anchor move per pattern, and the coach's own number for any single
+     move. Their phone lists the household's kit; the coach can correct it. Sent locked like plans; the newest copy of each part wins on both sides. ---- */
+  let lwRoom = '', lwBase = {}, lwWork = {}, lwWho = 1, lwU = 'kg', lwB = [];
+  const lwNums = s => String(s || '').split(/[^0-9.]+/).map(Number).filter(x => x > 0), lwShow = a => a.map(Lift.n1).join(', ');
+  const lwNum = v => { const x = Number(String(v).replace(',', '.')); return x > 0 && x <= 500 ? x : 0; };
+  const liftBase = c => { const d = L(c.room).data; return Lift.merge((d && d.lf) || {}, c.lf || {}); };   // what their screen last sent, with what this board sent since
+  function lwFillKit(){ const k = Lift.kit(lwWork); lwU = k.u; lwB = k.b.slice(); $('lw-p').value = lwShow(k.p); $('lw-k').value = lwShow(k.k); ['lw-a0', 'lw-a1', 'lw-a2'].forEach((id, i) => { $(id).value = k.a ? Lift.n1(k.a[i]) : ''; }); }
+  // the kit as typed into the working copy; true when the adjustable set is only half filled in
+  function lwReadKit(){
+    const a = ['lw-a0', 'lw-a1', 'lw-a2'].map(id => lwNum($(id).value)), v = Lift.cleanKit({u: lwU, p: lwNums($('lw-p').value), k: lwNums($('lw-k').value), b: lwB, a: a.some(Boolean) ? a : null});
+    lwWork.kt = {t: 1, v}; return a.some(Boolean) && !v.a;
+  }
+  function lwSeg(id, items, on, pick){ const g = $(id); g.replaceChildren(...items.map(([v, t]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', String(on(v))); b.addEventListener('click', () => pick(v)); return b; })); }
+  function openLift(room){
+    const c = clients.find(k => k.room === room); if(!c) return;
+    if(!(c.ph || []).length){ toast(nameOf(c) + ' joined with an old coach link: invite them again to set their weights.'); return; }
+    if(!myName()){ toast('Type your name first: clients see who set their weights.'); $('me').focus(); return; }
+    lwRoom = room; lwBase = liftBase(c); lwWork = JSON.parse(JSON.stringify(lwBase)); lwWho = 1;
+    lwFillKit(); paintLift(true); $('lw').hidden = false; $('lw').scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
+  function paintLift(full){
+    const c = clients.find(k => k.room === lwRoom); if(!c){ $('lw').hidden = true; return; }
+    const d = L(c.room).data, two = !!(d && d.pl === '2'), nm = i => (d && d['p' + i]) || 'Player ' + i;
+    if(!two) lwWho = 1;
+    setT($('lw-h'), 'Weights for ' + nameOf(c));
+    lwSeg('lw-u', [['kg', 'kg'], ['lb', 'lb']], v => v === lwU, v => { if(v === lwU) return; lwReadKit(); lwWork = Lift.convert(lwWork, v, 1); lwFillKit(); paintLift(true); });
+    lwSeg('lw-b', Lift.BANDS.map((t, i) => [i, t]), v => lwB.includes(v), v => { lwB = lwB.includes(v) ? lwB.filter(x => x !== v) : lwB.concat([v]).sort(); lwReadKit(); paintLift(false); });
+    setT($('lw-kn'), d && d.lf && d.lf.kt ? 'As their phone listed it. Change it if it’s wrong.' : 'Not listed yet. Fill it in if you know it, or ask them to: in their app, under Your weights.');
+    $('lw-who').hidden = !two; if(two) lwSeg('lw-who', [[1, nm(1)], [2, nm(2)]], v => v === lwWho, v => { lwWho = v; paintLift(true); });
+    if(full){
+      const an = Lift.anOf(lwWork, lwWho), ov = Lift.ovOf(lwWork, lwWho), list = $('lw-list');
+      $('lw-an').replaceChildren(...Lift.PAT.map(p => { const l = document.createElement('label'), s = document.createElement('span'), sm = document.createElement('small'), inp = document.createElement('input'), i = document.createElement('i');
+        l.className = 'lwa'; s.textContent = p[1]; sm.textContent = p[2] + (p[3] === 2 ? ', each hand' : ', the one weight'); s.appendChild(sm);
+        inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.placeholder = 'Guess'; inp.dataset.p = p[0]; inp.value = an[p[0]] ? Lift.n1(an[p[0]]) : ''; inp.setAttribute('aria-label', p[1] + ': ' + p[2]);
+        l.append(s, inp, i); return l; }));
+      list.replaceChildren();
+      Lift.PAT.forEach(p => { const h = document.createElement('div'); h.className = 'lwh'; h.textContent = p[1]; list.appendChild(h);
+        Object.keys(Lift.T).filter(n => Lift.T[n][0] === p[0]).forEach(n => { const r = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'), inp = document.createElement('input');
+          r.className = 'lwm'; r.dataset.n = n; b.textContent = n; inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.placeholder = 'Auto'; inp.dataset.n = n; inp.value = ov[n] ? Lift.n1(ov[n]) : '';
+          inp.setAttribute('aria-label', 'Your own number for ' + n); r.append(b, s, inp); list.appendChild(r); }); });
+    }
+    $('lw-an').querySelectorAll('i').forEach(i => setT(i, lwU));
+    $('lw-list').querySelectorAll('.lwm').forEach(r => { const x = Lift.weigh(lwWork, lwWho, r.dataset.n, false), s = r.querySelector('span');
+      setT(s, x ? Lift.say(x) + (x.set ? ' · yours' : x.g ? ' · guess' : x.easy ? ' · lightest they have' : x.hard ? ' · heaviest they have' : '') : '—'); s.className = x && (x.g || x.easy || x.hard) ? 'g' : ''; });
+  }
+  $('lw-an').addEventListener('input', e => { const p = e.target.dataset.p; if(!p) return; const v = Object.assign({}, Lift.anOf(lwWork, lwWho)), x = lwNum(e.target.value); if(x) v[p] = x; else delete v[p]; lwWork['a' + lwWho] = {t: 1, v}; paintLift(false); });
+  $('lw-list').addEventListener('input', e => { const n = e.target.dataset.n; if(!n) return; const v = Object.assign({}, Lift.ovOf(lwWork, lwWho)), x = lwNum(e.target.value); if(x) v[n] = x; else delete v[n]; lwWork['o' + lwWho] = {t: 1, v}; paintLift(false); });
+  ['lw-p', 'lw-k', 'lw-a0', 'lw-a1', 'lw-a2'].forEach(id => $(id).addEventListener('input', () => { lwReadKit(); paintLift(false); }));
+  $('lw-x').addEventListener('click', () => { $('lw').hidden = true; lwRoom = ''; });
+  async function sendLift(){
+    const c = clients.find(k => k.room === lwRoom); if(!c) return;
+    if(!prof){ toast('Invite your clients first.'); return; }
+    if(lwReadKit()){ toast('Adjustable dumbbells: the lightest, the heaviest and the step, like 2.5, 24 and 2.5.'); return; }
+    const at = Date.now(), ch = {}, norm = (lf, k) => JSON.stringify((Lift.clean({[k]: {t: 1, v: lf[k] ? lf[k].v : null}})[k] || {}).v);
+    ['kt', 'a1', 'o1', 'a2', 'o2'].forEach(k => { if(lwWork[k] && norm(lwWork, k) !== norm(lwBase, k)) ch[k] = {t: at, v: lwWork[k].v}; });
+    const lf = Lift.clean(ch); if(!Object.keys(lf).length){ toast('Nothing changed yet. Type a weight first.'); return; }
+    for(const p of c.ph || []){ try{ pubAll('pwc1/' + prof.id + '/out/' + p.r + '/l/' + at.toString(36), await lockFor(p.k, {v: 1, t: 'lift', lf, at}), true); }catch(e){} }
+    c.lf = Lift.merge(c.lf || {}, lf); save(); $('lw').hidden = true; lwRoom = ''; paint();
+    toast('Sent to ' + nameOf(c) + '. Each move shows their weight next time their app is open.');
+  }
+  $('lw-go').addEventListener('click', () => { sendLift().catch(e => toast('Couldn’t send: ' + e.message)); });
 
   /* ---- keeping the board: move it to another phone, or save it to a file. Both are locked: a move with a key that is only in the QR code plus a
      6-digit code typed on the new phone, a backup with a password. The relay only ever sees the locked copy. ---- */
