@@ -68,7 +68,6 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .hist .sum{color:var(--text)}
 .hist .more{min-height:30px;padding:0 10px;justify-self:start;font-size:.78rem;border-radius:9px}
 .acts{display:flex;gap:8px;margin-top:4px} .acts .pri{flex:1}
-.cl .rm,.cl .rn{display:none} body.edit .cl .rm,body.edit .cl .rn{display:inline-block} body.edit .acts .pri{display:none}
 /* adding */
 #add{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
 #add .row{display:flex;gap:8px;flex-wrap:wrap} #add .row input{flex:1 1 10em}
@@ -140,70 +139,185 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 @media (max-width:520px){#hand-box{grid-template-columns:1fr} #hand-qr{justify-self:center}}
 #bk-box{display:grid;gap:8px;background:var(--raise);border-radius:14px;padding:10px}
 .toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:#fffaf0;color:#1b2233;font:600 .95rem var(--body);box-shadow:0 6px 20px #0008;z-index:9;max-width:92vw;text-align:center}
+/* pages: the board, one client, the menu */
+#cols{display:grid;gap:12px;align-items:start;min-width:0}
+#bd-col{display:grid;gap:12px;align-content:start;min-width:0}
+.mn-open{width:48px;padding:0;display:grid;place-items:center} .mn-open svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+body[data-v="menu"] .mn-open{background:var(--amber);color:var(--ink);border-color:transparent}
+.back{min-height:40px;padding:0 12px;font-size:.9rem;flex:0 0 auto}
+.cp-hd{display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:nowrap;min-width:0} .cp-hd h2{flex:1 1 auto;min-width:0;margin:0;font:800 1.35rem/1.05 var(--display);letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cp{gap:10px;padding:12px 14px 14px}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:2px} .tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:1 0 auto;min-height:40px;padding:0 12px;font-size:.92rem;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.tabs button[aria-selected="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
+.tabs i{font-style:normal;min-width:1.4em;padding:1px 6px;border-radius:99px;background:var(--amber);color:var(--ink);font-size:.78rem;line-height:1.3}
+.tabs button[aria-selected="true"] i{background:var(--ink);color:var(--amber)}
+.cp-pane{display:grid;gap:8px;min-width:0}
+#cp #pl,#cp #lw{background:none;border:0;border-radius:0;padding:0}
+#pl-x,#lw-x,#inv-x{display:none}
+.cp-end{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)} .cp-end button{font-size:.85rem;min-height:40px}
+#cp-rm[data-arm="1"]{background:var(--bad);color:var(--ink);border-color:transparent}
+.why{display:grid;gap:8px;justify-items:start;padding:10px 12px;border-radius:14px;background:var(--raise)} .why p{margin:0;color:var(--muted);font-size:.92rem}
+#lw-kd{background:var(--raise);border-radius:14px;padding:4px 12px} #lw-kd .lw-kit{padding:0 0 10px;background:none} #lw-ks small{font:500 .82rem var(--body);letter-spacing:0;text-transform:none;color:var(--muted);margin-left:8px}
+#list .cl{cursor:pointer} #list .cl:hover{border-color:#3d4d70}
+#list .cl[data-on="1"]{border-color:var(--text);box-shadow:0 0 0 1px var(--text)}
+.opn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:baseline;width:100%;min-width:0}
+.opn:focus-visible{outline:2px solid var(--amber);outline-offset:4px;border-radius:6px}
+.opn .nm{flex:1 1 auto;min-width:0;font:800 1.35rem/1.05 var(--display);letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opn::after{content:"›";flex:0 0 auto;font:700 1.4rem/1 var(--display);color:var(--muted)}
+.bdg{font-size:.82rem;color:var(--amber)}
+#list .acts button{min-height:40px}
+#me0{background:var(--card);border:1px solid var(--amber);border-radius:16px;padding:12px 14px;display:grid;gap:8px} #me0 p{margin:0;color:var(--muted);font-size:.9rem} #me0 .row{display:flex;gap:8px;flex-wrap:wrap} #me0 input{flex:1 1 10em}
+#me0 b,#mn-name > b{font:800 1.15rem var(--display);letter-spacing:.04em}
+#mn{display:grid;gap:12px;min-width:0}
+#mn-list{display:grid;gap:8px}
+#mn-list button{display:grid;gap:3px;justify-items:start;text-align:left;min-height:64px;padding:10px 40px 10px 14px;border-radius:14px;background:var(--card);position:relative;text-transform:none;letter-spacing:0}
+#mn-list button::after{content:"›";position:absolute;right:14px;top:50%;transform:translateY(-50%);font:700 1.5rem/1 var(--display);color:var(--muted)}
+#mn-list b{font:800 1.15rem var(--display);letter-spacing:.06em;text-transform:uppercase} #mn-list span{font:500 .88rem var(--body);color:var(--muted)}
+#mn-name{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px} #mn-name p{margin:0;color:var(--muted);font-size:.9rem} #mn-name .row{display:flex;gap:8px;flex-wrap:wrap} #mn-name input{flex:1 1 10em}
+#mn-cl{display:grid;gap:12px}
+.ml{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.ml button{min-height:0;padding:0;display:grid;grid-template-rows:auto auto;overflow:hidden;border-radius:12px;text-transform:none;letter-spacing:0;text-align:left}
+.ml img,.ml .w{width:100%;aspect-ratio:4/3;object-fit:cover;background:#000;display:grid;place-items:center;font:800 1.6rem var(--display);color:var(--text)}
+.ml span{padding:6px 8px;font:600 .8rem var(--body);color:var(--muted)}
+.ov{position:fixed;inset:0;z-index:8;background:#0b1220ee;display:grid;place-items:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+#lv .mv-box{width:min(460px,100%)} #lv b{font:800 1.2rem var(--display);letter-spacing:.04em} #lv p{margin:0;color:var(--muted)} #lv .row{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:899px){ body[data-v="client"] #bd-col{display:none} }
+@media (min-width:900px){
+  body[data-v="client"] #cols{grid-template-columns:minmax(290px,350px) minmax(0,1fr)}
+  body[data-v="client"] #bd-col{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto;padding-right:2px}
+  body[data-v="client"] #list{grid-template-columns:1fr}
+}
+body[data-v="menu"] #bd-col{display:none}
+#vr > b:first-child,#keep > b:first-child,#mn-name > b:first-child{display:none}   /* the page header already says it */
+@media (min-width:900px){ #cp-ov .acts{max-width:520px} }
 </style>
 </head>
 <body>
 <main>
-  <header>
+  <header class="hd">
     <h1>Coach board<small>Everyone you coach, live. Ask to look in while they work out.</small></h1>
-    <div class="me"><input id="me" maxlength="20" placeholder="Your name" aria-label="Your name, as their screens show it"><button id="inv" class="pri">Invite clients</button><button id="wk-open">Workouts</button><button id="edit">Edit</button><button id="busy" aria-pressed="false" title="Hide every Ask to look in button">Busy</button></div>
+    <div class="me"><button id="inv" class="pri">Invite clients</button><button id="busy" aria-pressed="false" title="Hide every Ask to look in button">Busy</button><button id="mn-open" class="mn-open" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></button></div>
   </header>
-  <p id="net" data-s="wait">Connecting…</p>
   <section id="take" hidden aria-label="Move a board here">
     <b>Move a coach board to this phone</b>
     <p>Type the 6-digit code the other phone shows.</p>
     <div class="row"><input id="take-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="The code"><button class="pri" id="take-go">Move here</button><button id="take-x">Cancel</button></div>
     <p id="take-st"></p>
   </section>
-  <section id="inv-box" hidden aria-label="Invite clients">
-    <b>Your invite link</b>
-    <p class="lnk" id="inv-url"></p>
-    <div class="row"><button class="pri" id="inv-share">Share</button><button id="inv-copy">Copy</button><button id="inv-x">Close</button></div>
-    <p>One link for all your clients, and it doesn’t run out. When someone taps it, an Accept card shows up here. The link only lets people ask to join, so it’s fine to post in a group chat.</p>
-  </section>
-  <section id="joins" hidden aria-label="Asking to join"></section>
-
-  <section id="wk" hidden aria-label="Your workouts">
-    <iframe id="wk-f" title="Workout builder"></iframe>
-    <div id="wk-send" hidden><b id="wk-send-h"></b><div id="wk-send-l"></div><div class="row"><button class="pri" id="wk-send-go">Send</button><button id="wk-send-x">Cancel</button></div>
-      <p>Each client gets it locked so only their phones can open it. It shows up in their app next time they open it, under From your coach.</p></div>
-  </section>
-  <section id="pl" hidden aria-label="Plan their days">
-    <header><b id="pl-h">Plan</b><button id="pl-x">Close</button></header>
-    <p id="pl-note"></p>
-    <div id="pl-days"></div>
-    <div class="row"><button class="pri" id="pl-go">Send plan</button><button id="pl-rep">Repeat the first week</button></div>
-    <p>Only the days you change are sent. They land in their calendar like their own plan, so they can still move a day if they need to.</p>
-  </section>
-  <section id="lw" hidden aria-label="Their weights">
-    <header><b id="lw-h">Weights</b><button id="lw-x">Close</button></header>
-    <p>For each pattern, type what they use for about 12 to 15 good lifts (a 40-second set) on the move named. Every other loaded move follows from it, rounded to a weight they own. Leave a pattern blank and it’s guessed from the others, on the light side. Leave them all blank and they find their own: the first time a pattern comes up they pick a weight and say how it went, and it shows here.</p>
-    <div class="lw-kit">
-      <b>Their weights at home</b>
-      <div class="row"><span>Unit</span><div class="seg" id="lw-u" role="group" aria-label="Unit"></div></div>
-      <label>Dumbbell pairs<input id="lw-p" inputmode="decimal" autocomplete="off" placeholder="e.g. 4, 6, 8, 10"></label>
-      <div class="row"><span>Adjustable dumbbells</span><input id="lw-a0" inputmode="decimal" autocomplete="off" placeholder="From" aria-label="Adjustable dumbbells, lightest"><input id="lw-a1" inputmode="decimal" autocomplete="off" placeholder="To" aria-label="Adjustable dumbbells, heaviest"><input id="lw-a2" inputmode="decimal" autocomplete="off" placeholder="Step" aria-label="Adjustable dumbbells, step"></div>
-      <label>Kettlebells<input id="lw-k" inputmode="decimal" autocomplete="off" placeholder="Each one, e.g. 8, 12, 12"></label>
-      <div class="row"><span>Bands</span><div class="seg" id="lw-b" role="group" aria-label="Bands"></div></div>
-      <div id="lw-bn"></div>
-      <p id="lw-kn"></p>
-    </div>
-    <div class="seg" id="lw-who" role="group" aria-label="Whose weights" hidden></div>
-    <div id="lw-an"></div>
-    <details id="lw-st"><summary>Strength, last 60 days</summary><p>A pattern’s level is the weight of its anchor move, worked out from every move they did in it. The last point is today; hover a point for its day.</p><div class="lst-box" id="lw-stv"></div></details>
-    <details id="lw-rec"><summary id="lw-rs">Last 60 days</summary><p>Each loaded move they did, oldest first: the weight they had and how it felt. ✓ about right · ↑ too light · ↓ too heavy · – no answer.</p><div id="lw-rl"></div></details>
-    <details id="lw-mv"><summary>Every loaded move</summary><p>What each move comes to. Type a number to set that move yourself; clear it to go back to the formula.</p><div id="lw-list"></div></details>
-    <div class="row"><button class="pri" id="lw-go">Send weights</button></div>
-    <p>Each move then shows its weight on their big screen and phone. Only the parts you change are sent.</p>
-  </section>
   <section id="call" hidden aria-label="Your call">
     <header><b id="call-who">Looking in</b><button id="call-end">Leave</button></header>
     <iframe id="call-f" title="Your call" allow="camera; microphone; autoplay; fullscreen; display-capture"></iframe>
   </section>
-
-  <div id="list"></div>
-  <p class="empty" id="empty">No clients yet. Tap Invite clients and send them the link.</p>
-
+  <div id="cols">
+    <div id="bd-col">
+      <p id="net" data-s="wait">Connecting…</p>
+      <section id="me0" hidden aria-label="Your name">
+        <b>First, your name</b>
+        <p>Your clients see it on your invites, plans and workouts.</p>
+        <div class="row"><input id="me0-in" maxlength="20" autocomplete="name" placeholder="Your name" aria-label="Your name"><button class="pri" id="me0-go">Save</button></div>
+      </section>
+      <section id="joins" hidden aria-label="Asking to join"></section>
+      <div id="list"></div>
+      <p class="empty" id="empty">No clients yet. Tap Invite clients and send them the link.</p>
+    </div>
+    <section id="cp" class="cl" hidden aria-labelledby="cp-h">
+      <header class="cp-hd"><button id="cp-back" class="back">‹ Board</button><h2 id="cp-h"></h2><span class="chip" id="cp-chip"></span></header>
+      <div class="tabs" id="cp-tabs" role="tablist" aria-label="About this client"><button role="tab" id="cp-t-ov" data-t="ov">Overview</button><button role="tab" id="cp-t-plan" data-t="plan">Plan</button><button role="tab" id="cp-t-lift" data-t="lift">Weights</button><button role="tab" id="cp-t-meals" data-t="meals">Meals<i id="cp-t-mn" hidden></i></button></div>
+      <div class="why" id="cp-why" hidden><p id="cp-why-t"></p><button class="pri" id="cp-why-go" hidden>Add your name</button></div>
+      <div id="cp-ov" class="cp-pane" role="tabpanel" aria-labelledby="cp-t-ov">
+        <div class="now"></div><div class="big" hidden></div><div class="bar" hidden><i></i></div><div class="meta"></div>
+        <div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button></div>
+        <div class="meta pll" hidden></div><div class="meta wkl" hidden></div><div class="meta lfl" hidden></div>
+        <div class="hist" hidden></div>
+        <div class="cp-end"><button id="cp-rn">Rename</button><button id="cp-rm">Remove</button></div>
+      </div>
+      <section id="pl" hidden aria-label="Plan their days">
+        <header><b id="pl-h">Plan</b><button id="pl-x">Close</button></header>
+        <p id="pl-note"></p>
+        <div id="pl-days"></div>
+        <div class="row"><button class="pri" id="pl-go">Send plan</button><button id="pl-rep">Repeat the first week</button></div>
+        <p>Only the days you change are sent. They land in their calendar like their own plan, so they can still move a day if they need to.</p>
+      </section>
+      <section id="lw" hidden aria-label="Their weights">
+        <header><b id="lw-h">Weights</b><button id="lw-x">Close</button></header>
+        <div class="seg" id="lw-who" role="group" aria-label="Whose weights" hidden></div>
+        <p>For each pattern, type what they use for about 12 to 15 good lifts (a 40-second set) on the move named. Every other loaded move follows from it, rounded to a weight they own. Leave a pattern blank and it’s guessed from the others, on the light side. Leave them all blank and they find their own: the first time a pattern comes up they pick a weight and say how it went, and it shows here.</p>
+        <div id="lw-an"></div>
+        <details id="lw-kd"><summary id="lw-ks">Their weights at home</summary>
+        <div class="lw-kit">
+          <div class="row"><span>Unit</span><div class="seg" id="lw-u" role="group" aria-label="Unit"></div></div>
+          <label>Dumbbell pairs<input id="lw-p" inputmode="decimal" autocomplete="off" placeholder="e.g. 4, 6, 8, 10"></label>
+          <div class="row"><span>Adjustable dumbbells</span><input id="lw-a0" inputmode="decimal" autocomplete="off" placeholder="From" aria-label="Adjustable dumbbells, lightest"><input id="lw-a1" inputmode="decimal" autocomplete="off" placeholder="To" aria-label="Adjustable dumbbells, heaviest"><input id="lw-a2" inputmode="decimal" autocomplete="off" placeholder="Step" aria-label="Adjustable dumbbells, step"></div>
+          <label>Kettlebells<input id="lw-k" inputmode="decimal" autocomplete="off" placeholder="Each one, e.g. 8, 12, 12"></label>
+          <div class="row"><span>Bands</span><div class="seg" id="lw-b" role="group" aria-label="Bands"></div></div>
+          <div id="lw-bn"></div>
+          <p id="lw-kn"></p>
+        </div>
+        </details>
+        <details id="lw-st"><summary>Strength, last 60 days</summary><p>A pattern’s level is the weight of its anchor move, worked out from every move they did in it. The last point is today; hover a point for its day.</p><div class="lst-box" id="lw-stv"></div></details>
+        <details id="lw-rec"><summary id="lw-rs">Last 60 days</summary><p>Each loaded move they did, oldest first: the weight they had and how it felt. ✓ about right · ↑ too light · ↓ too heavy · – no answer.</p><div id="lw-rl"></div></details>
+        <details id="lw-mv"><summary>Every loaded move</summary><p>What each move comes to. Type a number to set that move yourself; clear it to go back to the formula.</p><div id="lw-list"></div></details>
+        <div class="row"><button class="pri" id="lw-go">Send weights</button></div>
+        <p>Each move then shows its weight on their big screen and phone. Only the parts you change are sent.</p>
+      </section>
+      <div id="cp-ml" class="cp-pane" role="tabpanel" aria-labelledby="cp-t-meals" hidden></div>
+    </section>
+    <section id="mn" hidden aria-labelledby="mn-h">
+      <header class="cp-hd"><button id="mn-back" class="back">‹ Board</button><h2 id="mn-h">Menu</h2></header>
+      <nav id="mn-list" aria-label="Menu">
+        <button data-pg="wk"><b>Workouts</b><span id="mn-s-wk"></span></button>
+        <button data-pg="cl"><b>Clients</b><span id="mn-s-cl">Your invite link, or add someone by their code</span></button>
+        <button data-pg="vr"><b>Video calls</b><span id="mn-s-vr"></span></button>
+        <button data-pg="keep"><b>Keep this board safe</b><span>Move it to another phone, or save a backup</span></button>
+        <button data-pg="name"><b>Your name</b><span id="mn-s-name"></span></button>
+      </nav>
+      <div class="why" id="mn-why" hidden><p id="mn-why-t"></p><button class="pri" id="mn-why-go" hidden>Add your name</button></div>
+      <section id="mn-name" class="mn-pg" hidden aria-label="Your name">
+        <b>Your name</b>
+        <p>Your clients see it on their screens, and on the invites, plans, weights and workouts you send.</p>
+        <div class="row"><input id="me" maxlength="20" autocomplete="name" placeholder="Your name" aria-label="Your name, as their screens show it"><button class="pri" id="me-go">Save</button></div>
+      </section>
+      <div id="mn-cl" class="mn-pg" hidden>
+      <section id="inv-box" hidden aria-label="Invite clients">
+        <b>Your invite link</b>
+        <p class="lnk" id="inv-url"></p>
+        <div class="row"><button class="pri" id="inv-share">Share</button><button id="inv-copy">Copy</button><button id="inv-x">Close</button></div>
+        <p>One link for all your clients, and it doesn’t run out. When someone taps it, an Accept card shows up here. The link only lets people ask to join, so it’s fine to post in a group chat.</p>
+      </section>
+      <section id="add">
+        <b>Add a client</b>
+        <div class="row"><input id="add-link" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Their coach link or pairing code"><input id="add-name" maxlength="30" placeholder="Name (optional)"><button id="add-go" class="pri">Add</button></div>
+        <p>Their names show up by themselves once their app is open.</p>
+      </section>
+      </div>
+      <section id="wk" class="mn-pg" hidden aria-label="Your workouts">
+        <iframe id="wk-f" title="Workout builder"></iframe>
+        <div id="wk-send" hidden><b id="wk-send-h"></b><div id="wk-send-l"></div><div class="row"><button class="pri" id="wk-send-go">Send</button><button id="wk-send-x">Cancel</button></div>
+          <p>Each client gets it locked so only their phones can open it. It shows up in their app next time they open it, under From your coach.</p></div>
+      </section>
+      <section id="vr" class="mn-pg" hidden aria-label="Video calls">
+        <b>Video calls</b>
+        <p>Your clients train somewhere else, so look-in video often can’t come straight to you (phone data, many home routers). A relay carries it. Set it up once here; your clients set nothing.</p>
+        <p>Free to start at metered.ca: make an account, open TURN Server, and paste what it shows here: the whole iceServers snippet, or the username and password with a space between, or the credentials address.</p>
+        <div class="row"><textarea id="vr-in" rows="2" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="4000" placeholder="Paste from Metered: the iceServers snippet, or username and password" aria-label="Video relay details"></textarea><button id="vr-save">Save</button></div>
+        <p id="vr-st"></p>
+      </section>
+      <section id="keep" class="mn-pg" hidden aria-label="Keep this board safe">
+        <b>Keep this board safe</b>
+        <p>Your clients, workouts, plans and history live on this phone only. Move them to a new phone, or keep a backup file.</p>
+        <p id="keep-ios" hidden>On iPhone and iPad: tap Share, then Add to Home Screen, and open the board from there. Otherwise Safari may clear it after a week without a visit.</p>
+        <div class="row"><button id="hand-go">Move to another phone</button><button id="bk-go">Save a backup</button><button id="bk-in">Restore a backup</button></div>
+        <input type="file" id="bk-file" accept=".json,application/json" hidden>
+        <div id="hand-box" hidden>
+          <div id="hand-qr" role="img" aria-label="QR code that opens this board on the new phone"></div>
+          <div><p>On the new phone, scan this code or open the link below. Then type this code there:</p><b id="hand-code"></b><p id="hand-url"></p>
+            <div class="row"><button id="hand-copy">Copy link</button><button id="hand-x">Stop</button><button id="hand-clr" hidden>Clear this phone</button></div><p id="hand-st"></p></div>
+        </div>
+        <div id="bk-box" hidden><p id="bk-h"></p><input type="password" id="bk-pw" autocomplete="new-password" placeholder="Backup password"><div class="row"><button class="pri" id="bk-ok">Save</button><button id="bk-x">Cancel</button></div></div>
+      </section>
+    </section>
+  </div>
   <div id="mv" hidden role="dialog" aria-label="Meal photo">
     <div class="mv-box">
       <header><b id="mv-who"></b><button id="mv-x">Close</button></header>
@@ -213,31 +327,10 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       <small>Got it deletes it from their phone and the relays.</small>
     </div>
   </div>
-  <section id="add">
-    <b>Add a client</b>
-    <div class="row"><input id="add-link" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Their coach link or pairing code"><input id="add-name" maxlength="30" placeholder="Name (optional)"><button id="add-go" class="pri">Add</button></div>
-    <p>Their names show up by themselves once their app is open.</p>
-  </section>
-  <section id="vr" aria-label="Video calls">
-    <b>Video calls</b>
-    <p>Your clients train somewhere else, so look-in video often can’t come straight to you (phone data, many home routers). A relay carries it. Set it up once here; your clients set nothing.</p>
-    <p>Free to start at metered.ca: make an account, open TURN Server, and paste what it shows here: the whole iceServers snippet, or the username and password with a space between, or the credentials address.</p>
-    <div class="row"><textarea id="vr-in" rows="2" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="4000" placeholder="Paste from Metered: the iceServers snippet, or username and password" aria-label="Video relay details"></textarea><button id="vr-save">Save</button></div>
-    <p id="vr-st"></p>
-  </section>
-  <section id="keep" aria-label="Keep this board safe">
-    <b>Keep this board safe</b>
-    <p>Your clients, workouts, plans and history live on this phone only. Move them to a new phone, or keep a backup file.</p>
-    <p id="keep-ios" hidden>On iPhone and iPad: tap Share, then Add to Home Screen, and open the board from there. Otherwise Safari may clear it after a week without a visit.</p>
-    <div class="row"><button id="hand-go">Move to another phone</button><button id="bk-go">Save a backup</button><button id="bk-in">Restore a backup</button></div>
-    <input type="file" id="bk-file" accept=".json,application/json" hidden>
-    <div id="hand-box" hidden>
-      <div id="hand-qr" role="img" aria-label="QR code that opens this board on the new phone"></div>
-      <div><p>On the new phone, scan this code or open the link below. Then type this code there:</p><b id="hand-code"></b><p id="hand-url"></p>
-        <div class="row"><button id="hand-copy">Copy link</button><button id="hand-x">Stop</button><button id="hand-clr" hidden>Clear this phone</button></div><p id="hand-st"></p></div>
-    </div>
-    <div id="bk-box" hidden><p id="bk-h"></p><input type="password" id="bk-pw" autocomplete="new-password" placeholder="Backup password"><div class="row"><button class="pri" id="bk-ok">Save</button><button id="bk-x">Cancel</button></div></div>
-  </section>
+  <div id="lv" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="lv-h">
+    <div class="mv-box"><b id="lv-h"></b><p id="lv-p"></p>
+      <div class="row"><button class="pri" id="lv-send">Send</button><button id="lv-drop">Discard</button><button id="lv-stay">Keep editing</button></div></div>
+  </div>
 </main>
 <script>
 (() => {
@@ -591,11 +684,11 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     meals[room].delete(id); paint();
   }
   // the viewer
-  let viewing = '';
+  let viewing = '', viewId = '';
   function show(){
     const room = viewing, list = waitingMeals(room), c = clients.find(k => k.room === room), v = $('mv');
-    if(!room || !list.length){ v.hidden = true; viewing = ''; return; }
-    v.hidden = false; const [id, x] = list[0], f = x.food;
+    if(!room || !list.length){ v.hidden = true; viewing = ''; viewId = ''; return; }
+    v.hidden = false; const [id, x] = list[Math.max(0, list.findIndex(([i]) => i === viewId))], f = x.food; viewId = '';
     setT($('mv-who'), nameOf(c) + ' · ' + list.length + ' to look at');
     $('mv-img').hidden = !f || !f.img; if(f && f.img && $('mv-img').src !== f.img) $('mv-img').src = f.img;
     $('mv-big').hidden = !(f && f.wt); setT($('mv-big'), f && f.wt ? '⚖️ ' + f.wt : '');
@@ -745,7 +838,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   }
   // taken off the board: each of their phones that joined by invite is told, and lets go of this coach
   function tellOff(c){ if(!prof) return; (c.ph || []).forEach(async p => { try{ pubAll('pwc1/' + prof.id + '/out/' + p.r, await lockFor(p.k, {v: 1, t: 'off', at: Date.now()}), true); }catch(e){} }); }
-  function drop1(room){ clients = clients.filter(k => k.room !== room); save(); delete HS[room]; saveHS(); if(calling === room) end(); if(cards[room]){ cards[room].remove(); delete cards[room]; } paint(); }
+  function drop1(room){ clients = clients.filter(k => k.room !== room); save(); delete HS[room]; saveHS(); if(calling === room) end(); if(plRoom === room) plRoom = ''; if(lwRoom === room) lwRoom = ''; if(view === 'client' && cpRoom === room) toBoard(); if(cards[room]){ cards[room].remove(); delete cards[room]; } paint(); }
   function paintJoins(){
     const jb = $('joins'), list = Array.from(joins.values()).sort((a, b) => a.at - b.at), sig = list.map(j => j.nid).join(',');
     jb.hidden = !list.length; if(jb.dataset.sig === sig) return; jb.dataset.sig = sig;
@@ -755,7 +848,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       const [ok, no] = d.querySelectorAll('button'); ok.addEventListener('click', () => answer(j, true)); no.addEventListener('click', () => answer(j, false)); return d; }));
   }
   async function showInvite(){
-    if(!myName()){ toast('Type your name first: clients see who invited them.'); $('me').focus(); return; }
+    if(!myName()){ needName('Type your name first: clients see who invited them.', 'mn'); return; }
     if(!window.crypto || !crypto.subtle){ toast('This browser can’t make invite links. Open the board from its https address.'); return; }
     await makeProf(); setT($('inv-url'), inviteUrl()); $('inv-box').hidden = false;
   }
@@ -776,41 +869,35 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   const ORDER = {work: 0, pause: 1, cardio: 2, idle: 3, off: 4};
   let calling = '', cards = {};
   function nameOf(c){ const d = L(c.room).data; const ppl = d && [d.p1, d.p2].filter(Boolean); return c.nm || (ppl && ppl.length ? (d.pl === '1' ? ppl[0] : ppl.join(' & ')) : c.room); }
+  let view = 'board', cpRoom = '', cpTab = 'ov', mnPg = '', popping = false;   // which page is open: the board, one client (cpRoom, on tab cpTab) or the menu (mnPg)
   function card(c){
     let el = cards[c.room]; if(el) return el;
     el = document.createElement('article'); el.className = 'cl';
-    el.innerHTML = '<div class="top"><h2></h2><span class="chip"></span></div><div class="now"></div><div class="big" hidden></div><div class="bar" hidden><i></i></div><div class="meta"></div><div class="hist" hidden></div><div class="meta wkl" hidden></div><div class="meta pll" hidden></div><div class="meta lfl" hidden></div>'
-      + '<div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button><button class="plan">Plan</button><button class="lift">Weights</button><button class="rn">Rename</button><button class="rm">Remove</button></div>';
+    el.innerHTML = '<button class="opn"><span class="nm"></span><span class="chip"></span></button><div class="now"></div><div class="bar" hidden><i></i></div><div class="bdg" hidden></div>'
+      + '<div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button></div>';
+    el.addEventListener('click', e => { if(e.target.closest('button') && !e.target.closest('.opn')) return; openClient(c.room); });
     el.querySelector('.go').addEventListener('click', () => call(c.room));
-    el.querySelector('.plan').addEventListener('click', () => openPlan(c.room));
-    el.querySelector('.lift').addEventListener('click', () => openLift(c.room));
-    el.querySelector('.food').addEventListener('click', () => { viewing = c.room; show(); });
-    el.querySelector('.rm').addEventListener('click', () => { if(!confirmRm(c)) return; tellOff(c); drop1(c.room); });
-    el.querySelector('.rn').addEventListener('click', () => { const v = prompt('What do you call them?', nameOf(c)); if(v == null) return; c.nm = v.replace(/\s+/g, ' ').trim().slice(0, 30); save(); paint(); });
+    el.querySelector('.food').addEventListener('click', () => { viewing = c.room; viewId = ''; show(); });
     return cards[c.room] = el;
   }
   let rmAsk = '', rmAt = 0;
-  function confirmRm(c){ if(rmAsk === c.room && Date.now() - rmAt < 4000){ rmAsk = ''; return true; } rmAsk = c.room; rmAt = Date.now(); toast('Tap Remove again to take ' + nameOf(c) + ' off your board.'); return false; }
+  function confirmRm(c){ if(rmAsk === c.room && Date.now() - rmAt < 4000){ rmAsk = ''; return true; } rmAsk = c.room; rmAt = Date.now(); toast('Tap Remove again to take ' + nameOf(c) + ' off your board.');
+    $('cp-rm').dataset.arm = '1'; setTimeout(() => { if(Date.now() - rmAt >= 3900) delete $('cp-rm').dataset.arm; }, 4000); return false; }
   let busyOn = LS.get('pw.coachBusy', false) === true;   // Busy: no Ask to look in buttons until it's turned off
   // a card's line of weight changes in the last 7 days, from their answers or the app's steps
   function liftNews(c, d, now){
+    const out = liftList(c, d, now);
+    return out.length ? '🏋 ' + out.slice(0, 4).map(o => o.t).join(' · ') + (out.length > 4 ? ' · ' + (out.length - 4) + ' more' : '') : '';
+  }
+  function liftList(c, d, now){
     const lf = Lift.merge((d && d.lf) || {}, c.lf || {}), u = Lift.kit(lf).u, two = !!(d && d.pl === '2'), out = [];
     [1, 2].forEach(w => { if(w === 2 && !two) return; const P = Lift.pOf(lf, w);
       Object.keys(P).forEach(n => { const x = P[n].c; if(x && x.by !== 'c' && now - x.at < 7 * DAY) out.push({at: x.at, t: (two ? ((d && d['p' + w]) || 'Player ' + w) + ' ' : '') + n + ' ' + (x.to > x.f ? '↑ ' : '↓ ') + Lift.n1(x.to) + ' ' + u}); }); });
-    out.sort((a, b) => b.at - a.at);
-    return out.length ? '🏋 ' + out.slice(0, 4).map(o => o.t).join(' · ') + (out.length > 4 ? ' · ' + (out.length - 4) + ' more' : '') : '';
+    return out.sort((a, b) => b.at - a.at);
   }
-  function paint(){
-    const now = Date.now(), list = $('list');
-    paintJoins();
-    $('empty').hidden = clients.length > 0;
-    const sorted = clients.slice().sort((a, b) => ORDER[statusOf(a.room)] - ORDER[statusOf(b.room)] || nameOf(a).localeCompare(nameOf(b)));
-    sorted.forEach((c, i) => { const el = card(c); if(list.children[i] !== el) list.insertBefore(el, list.children[i] || null); });
-    for(const c of clients){
-      const el = cards[c.room], x = L(c.room), s = statusOf(c.room), st = x.st, cd = x.cd, d = x.data;
-      el.dataset.s = s; el.dataset.call = calling === c.room ? '1' : '0';
-      setT(el.querySelector('h2'), nameOf(c)); setT(el.querySelector('.chip'), LABEL[s]);
-      const nowEl = el.querySelector('.now'), big = el.querySelector('.big'), bar = el.querySelector('.bar'), meta = el.querySelector('.meta');
+  // what the board knows about one client right now, for their card and their page
+  function info(c, now){
+    const x = L(c.room), s = statusOf(c.room), st = x.st, cd = x.cd, d = x.data;
       let line = '', bigT = '', pct = -1, m = [];
       if((s === 'work' || s === 'pause') && st){
         line = (st.lab ? st.lab + ' · ' : '') + (st.nm || ''); const rem = st.p ? st.rem : st.rem - (now - x.stAt);
@@ -828,27 +915,76 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
         m.push('You can drop in once they’re back in workouts.');
       } else if(s === 'idle') line = 'App open, not working out';
       else line = 'Not on right now';
-      { const pl = el.querySelector('.pll'), t = nextPlanned(c, now); pl.hidden = !t; setT(pl, t); }
-      { const fl = el.querySelector('.lfl'), t = liftNews(c, d, now); fl.hidden = !t; setT(fl, t); }
-      { const wl = el.querySelector('.wkl'), t = (c.wk || []).length ? '📋 Sent: ' + c.wk.slice().reverse().map(x => x.ti).join(', ') : ''; wl.hidden = !t; setT(wl, t); }
-      const hb = el.querySelector('.hist'), hh = histHtml(c.room, d, now); hb.hidden = !hh; if(hb.dataset.h !== hh){ hb.dataset.h = hh; hb.innerHTML = hh; }
       if(d && d.logs && d.logs.length && !d.hist && s !== 'work' && s !== 'pause'){ const l = d.logs[0], wk = d.logs.filter(k => now - k.at < 7 * DAY).length; m.push('Last workout ' + ago(l.at) + (l.min ? ', ' + l.min + ' min' : '') + ' · ' + wk + ' this week'); }
-      setT(nowEl, line); big.hidden = !bigT; setT(big, bigT); bar.hidden = pct < 0; if(pct >= 0) bar.firstChild.style.width = pct + '%';
-      const html = m.join('<br>'); if(meta.dataset.h !== html){ meta.dataset.h = html; meta.innerHTML = html; }
-      const wl = waitingMeals(c.room), wts = wl.filter(([, x]) => x.wt), nm = wl.length - wts.length, fb = el.querySelector('.food'); fb.hidden = !wl.length;
-      const w1 = wts.length === 1 && wts[0][1].food ? wts[0][1].food.wt : '';
-      setT(fb, [nm ? '🍽 ' + nm + (nm === 1 ? ' meal' : ' meals') : '', wts.length ? '⚖️ ' + (w1 || wts.length + (wts.length === 1 ? ' weigh-in' : ' weigh-ins')) : ''].filter(Boolean).join(' · '));
-      // Looking in: only while they work out, and only if they turned look-ins on. Their phone asks them; nothing happens without their Yes.
-      const lookOk = !!(d && d.look === '1'), busyNow = s === 'work' || s === 'pause', go = el.querySelector('.go');
-      go.disabled = calling !== c.room && (!busyNow || !lookOk);
-      go.hidden = busyOn && calling !== c.room;
-      setT(go, calling === c.room ? 'Looking in' : s === 'cardio' ? 'In cardio' : !lookOk ? 'Look-in off' : busyNow ? 'Ask to look in' : 'Not working out');
+    const wl = waitingMeals(c.room), wts = wl.filter(([, y]) => y.wt), nm = wl.length - wts.length;
+    const w1 = wts.length === 1 && wts[0][1].food ? wts[0][1].food.wt : '';
+    const food = [nm ? '🍽 ' + nm + (nm === 1 ? ' meal' : ' meals') : '', wts.length ? '⚖️ ' + (w1 || wts.length + (wts.length === 1 ? ' weigh-in' : ' weigh-ins')) : ''].filter(Boolean).join(' · ');
+    // Looking in: only while they work out, and only if they turned look-ins on. Their phone asks them; nothing happens without their Yes.
+    const lookOk = !!(d && d.look === '1'), busyNow = s === 'work' || s === 'pause';
+    const lifts = liftList(c, d, now).length;
+    return {s, d, line, bigT, pct, meta: m.join('<br>'), food, nWait: wl.length, lifts,
+      goOff: calling !== c.room && (!busyNow || !lookOk), goHide: busyOn && calling !== c.room,
+      goT: calling === c.room ? 'Looking in' : s === 'cardio' ? 'In cardio' : !lookOk ? 'Look-in off' : busyNow ? 'Ask to look in' : 'Not working out'};
+  }
+  // the parts a card and a client's page share
+  function fill(el, c, v){
+    setT(el.querySelector('.now'), v.line);
+    const bar = el.querySelector('.bar'); bar.hidden = v.pct < 0; if(v.pct >= 0) bar.firstChild.style.width = v.pct + '%';
+    const fb = el.querySelector('.food'); fb.hidden = !v.food; setT(fb, v.food);
+    const go = el.querySelector('.go'); go.disabled = v.goOff; go.hidden = v.goHide; setT(go, v.goT);
+  }
+  function paint(){
+    const now = Date.now(), list = $('list');
+    paintJoins();
+    $('empty').hidden = clients.length > 0;
+    $('me0').hidden = !!myName();
+    $('inv').hidden = clients.length >= 3;
+    const sorted = clients.slice().sort((a, b) => ORDER[statusOf(a.room)] - ORDER[statusOf(b.room)] || nameOf(a).localeCompare(nameOf(b)));
+    sorted.forEach((c, i) => { const el = card(c); if(list.children[i] !== el) list.insertBefore(el, list.children[i] || null); });
+    for(const c of clients){
+      const el = cards[c.room], v = info(c, now);
+      el.dataset.s = v.s; el.dataset.call = calling === c.room ? '1' : '0'; el.dataset.on = view === 'client' && cpRoom === c.room ? '1' : '0';
+      setT(el.querySelector('.nm'), nameOf(c)); setT(el.querySelector('.chip'), LABEL[v.s]); el.querySelector('.opn').setAttribute('aria-label', 'Open ' + nameOf(c) + ', ' + LABEL[v.s]);
+      fill(el, c, v);
+      const bg = el.querySelector('.bdg'), bt = v.lifts ? '🏋 ' + v.lifts + (v.lifts === 1 ? ' weight change' : ' weight changes') + ' this week' : ''; bg.hidden = !bt; setT(bg, bt);
+      if(view === 'client' && cpRoom === c.room) paintCp(c, v, now);
     }
     const up = conns.some(c => c.connected), n = clients.filter(c => ['work', 'pause', 'cardio'].includes(statusOf(c.room))).length;
     $('net').dataset.s = up ? 'on' : conns.length ? 'off' : 'wait';
     const allMeals = clients.reduce((a, c) => a + waitingMeals(c.room).length, 0);
     setT($('net'), (joins.size ? joins.size + ' asking to join · ' : '') + (allMeals ? allMeals + ' to look at · ' : '') + (!up ? (conns.length ? 'No connection. Retrying…' : 'Connecting…') : !clients.length ? 'Connected' : n ? n + ' of ' + clients.length + ' working out now' : 'Nobody working out right now'));
     if(calling){ const c = clients.find(k => k.room === calling); setT($('call-who'), 'Looking in on ' + (c ? nameOf(c) : 'them')); }
+    if(view === 'menu') paintMenu();
+  }
+  // the open client's page: the header, the Meals count, and the Overview or Meals tab
+  function paintCp(c, v, now){
+    const cp = $('cp'); cp.dataset.s = v.s; cp.dataset.call = calling === c.room ? '1' : '0';
+    setT($('cp-h'), nameOf(c)); setT($('cp-chip'), LABEL[v.s]);
+    const mn = $('cp-t-mn'); mn.hidden = !v.nWait; setT(mn, v.nWait);
+    if(cpTab === 'ov'){
+      const ov = $('cp-ov'); fill(ov, c, v);
+      const big = ov.querySelector('.big'); big.hidden = !v.bigT; setT(big, v.bigT);
+      const meta = ov.querySelector('.meta'); if(meta.dataset.h !== v.meta){ meta.dataset.h = v.meta; meta.innerHTML = v.meta; }
+      { const pl = ov.querySelector('.pll'), t = nextPlanned(c, now); pl.hidden = !t; setT(pl, t); }
+      { const fl = ov.querySelector('.lfl'), t = liftNews(c, v.d, now); fl.hidden = !t; setT(fl, t); }
+      { const wl = ov.querySelector('.wkl'), t = (c.wk || []).length ? '📋 Sent: ' + c.wk.slice().reverse().map(x => x.ti).join(', ') : ''; wl.hidden = !t; setT(wl, t); }
+      const hb = ov.querySelector('.hist'), hh = histHtml(c.room, v.d, now); hb.hidden = !hh; if(hb.dataset.h !== hh){ hb.dataset.h = hh; hb.innerHTML = hh; }
+    }
+    if(cpTab === 'meals') paintMeals(c);
+  }
+  // Meals: everything waiting from this client, oldest first; a tap opens it in the viewer
+  function paintMeals(c){
+    const box = $('cp-ml'), list = waitingMeals(c.room), sig = list.map(([id, x]) => id + (x.food ? 'f' : x.err ? 'e' : '')).join(',');
+    if(box.dataset.sig === sig) return; box.dataset.sig = sig;
+    if(!list.length){ const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Nothing waiting. Meal photos and weigh-ins from ' + nameOf(c) + ' show up here until you tap Got it.'; box.replaceChildren(p); return; }
+    const g = document.createElement('div'); g.className = 'ml';
+    list.forEach(([id, x]) => { const b = document.createElement('button'), f = x.food, sp = document.createElement('span'); b.type = 'button';
+      if(f && f.img){ const im = document.createElement('img'); im.alt = 'Meal photo'; im.src = f.img; b.appendChild(im); }
+      else { const w = document.createElement('div'); w.className = 'w'; w.textContent = f && f.wt ? '⚖️ ' + f.wt : x.err ? '!' : '…'; b.appendChild(w); }
+      sp.textContent = f ? [f.who, f.meal, new Date(f.at).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'})].filter(Boolean).join(' · ') : x.err ? 'Didn’t open' : 'Opening…';
+      b.appendChild(sp); b.addEventListener('click', () => { viewing = c.room; viewId = id; show(); }); g.appendChild(b); });
+    const p = document.createElement('p'); p.className = 'empty'; p.textContent = list.length + ' to look at. Got it deletes each one from their phone and the relays.';
+    box.replaceChildren(p, g);
   }
   // recent sessions on a card: three, or ten once More is tapped
   const wide = new Set();
@@ -901,10 +1037,12 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   function call(room){
     if(calling === room){ $('call').scrollIntoView({behavior: 'smooth'}); return; }
     calling = room; $('call').hidden = false;
-    $('call-f').src = 'Workout-Remote.html?call=' + Date.now().toString(36) + '#coach=' + room + '&go=1&board=1';
+    frGo($('call-f'), 'Workout-Remote.html?call=' + Date.now().toString(36) + '#coach=' + room + '&go=1&board=1');
     paint(); window.scrollTo({top: 0, behavior: 'smooth'});
   }
-  function end(){ calling = ''; $('call-f').src = 'about:blank'; $('call').hidden = true; paint(); }
+  function end(){ calling = ''; frGo($('call-f'), 'about:blank'); $('call').hidden = true; paint(); }
+  // a frame's own navigations would be steps for the Back button, which then moves the frame instead of the board: replace in place
+  function frGo(fr, url){ try{ fr.contentWindow.location.replace(new URL(url, location.href).href); }catch(e){ fr.src = url; } }
   $('call-end').addEventListener('click', end);
 
   /* ---- workouts: built with the app's own builder (in the panel above), kept on this phone, sent to clients locked with each phone's key ---- */
@@ -913,16 +1051,16 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   const saveWk = () => LS.set('pw.coachWk', wks);
   const wkPost = () => { const fr = $('wk-f'); if(fr.contentWindow) fr.contentWindow.postMessage({pw: 'board', t: 'lib', list: wks, me: myName()}, location.origin); };
   function openWk(){
-    if(!myName()){ toast('Type your name first: clients see who the workouts are from.'); $('me').focus(); return; }
+    if(!myName()){ needName('Type your name first: clients see who the workouts are from.', 'mn'); return false; }
     $('wk').hidden = false; const fr = $('wk-f'); if(!fr.getAttribute('src')) fr.src = 'Workout-Remote.html?b=' + Date.now().toString(36) + '#builder=1'; else wkPost();
-    $('wk').scrollIntoView({behavior: 'smooth', block: 'start'});
+    return true;
   }
   addEventListener('message', e => { const m = e.data; if(e.origin !== location.origin || !m || m.pw !== 'build' || e.source !== $('wk-f').contentWindow) return;
     if(m.t === 'ready') wkPost();
     else if(m.t === 'save' && m.w && WK.test(m.w.id)){ const w = Object.assign({}, m.w, {by: myName() || 'Your coach'}); wks = [w].concat(wks.filter(x => x.id !== w.id)).slice(0, 50); saveWk(); wkPost(); toast('Saved. Tap Send to… to give it to clients.'); }
     else if(m.t === 'del'){ wks = wks.filter(x => x.id !== m.id); saveWk(); wkPost(); }
     else if(m.t === 'send') pickSend(m.id);
-    else if(m.t === 'close'){ $('wk').hidden = true; $('wk-send').hidden = true; } });
+    else if(m.t === 'close'){ $('wk-send').hidden = true; if(view === 'menu' && mnPg === 'wk') back(); } });
   function pickSend(id){
     const w = wks.find(x => x.id === id); if(!w) return; sendId = id;
     setT($('wk-send-h'), 'Send “' + w.ti + '” to'); const box = $('wk-send-l'); box.replaceChildren();
@@ -961,9 +1099,9 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     return '';
   }
   function openPlan(room){
-    const c = clients.find(k => k.room === room); if(!c) return;
-    if(!(c.ph || []).length){ toast(nameOf(c) + ' joined with an old coach link: invite them again to plan their days.'); return; }
-    if(!myName()){ toast('Type your name first: clients see who planned their days.'); $('me').focus(); return; }
+    const c = clients.find(k => k.room === room); if(!c) return false;
+    if(!(c.ph || []).length){ why('cp', nameOf(c) + ' joined with an old coach link: invite them again to plan their days.'); return false; }
+    if(!myName()){ needName('Type your name first: clients see who planned their days.', 'cp'); return false; }
     plRoom = room; plBase = planBase(c);
     const d = L(room).data, mn = (d && d.mn) || [], have = new Set(mn.map(x => x[0]));
     const tpl = document.createElement('select'), opt = (p, v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; p.appendChild(o); };
@@ -987,7 +1125,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     }
     setT($('pl-h'), 'Plan for ' + nameOf(c));
     setT($('pl-note'), mn.length ? 'Pick what they do each day. Two slots, as in their app: a workout and a stretch, say.' : 'Their app hasn’t sent its routines to the board yet, so only your own workouts are listed. Theirs appear once their big screen has been on.');
-    $('pl').hidden = false; $('pl').scrollIntoView({behavior: 'smooth', block: 'start'});
+    $('pl').hidden = false; return true;
   }
   $('pl-days').addEventListener('change', e => { const s = e.target; if(s.tagName === 'SELECT') s.classList.toggle('ch', s.value !== s.dataset.was); });
   $('pl-rep').addEventListener('click', () => {
@@ -997,22 +1135,22 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   });
   $('pl-x').addEventListener('click', () => { $('pl').hidden = true; plRoom = ''; });
   async function sendPlan(){
-    const c = clients.find(k => k.room === plRoom); if(!c) return;
-    if(!prof){ toast('Invite your clients first.'); return; }
+    const c = clients.find(k => k.room === plRoom); if(!c) return false;
+    if(!prof){ toast('Invite your clients first.'); return false; }
     const ch = {};
     $('pl-days').querySelectorAll('.pld').forEach(r => { const v = Array.from(r.querySelectorAll('select')).map(s => s.value), b = plBase[r.dataset.d] || ['', ''];
       if(v[0] !== (b[0] || '') || v[1] !== (b[1] || '')) ch[r.dataset.d] = v; });
-    const n = Object.keys(ch).length; if(!n){ toast('Nothing changed yet. Pick a routine for a day first.'); return; }
+    const n = Object.keys(ch).length; if(!n){ toast('Nothing changed yet. Pick a routine for a day first.'); return false; }
     const need = new Set(); Object.values(ch).forEach(v => v.forEach(k => { if(WK.test(k)) need.add(k); }));
     const ws = wks.filter(w => need.has(w.id)), at = Date.now();
     for(const p of c.ph || []){ try{ pubAll('pwc1/' + prof.id + '/out/' + p.r + '/p/' + at.toString(36), await lockFor(p.k, {v: 1, t: 'plan', d: ch, ws, at}), true); }catch(e){} }
     const pd = Object.assign({}, c.pd); Object.keys(ch).forEach(k => { pd[k] = [ch[k][0], ch[k][1], at]; }); c.pd = cleanPd(pd);
     ws.forEach(w => { c.wk = (c.wk || []).filter(x => x.id !== w.id).concat([{id: w.id, ti: w.ti, at}]).slice(-20); });
-    save(); $('pl').hidden = true; plRoom = ''; paint();
+    save(); plRoom = ''; if(view === 'client' && cpTab === 'plan' && cpRoom === c.room) openPlan(c.room); else $('pl').hidden = true; paint();
     toast('Sent ' + n + (n === 1 ? ' day' : ' days') + ' to ' + nameOf(c) + '. Their calendar fills in next time they open the app.');
+    return true;
   }
   $('pl-go').addEventListener('click', () => { sendPlan().catch(e => toast('Couldn’t send: ' + e.message)); });
-  $('wk-open').addEventListener('click', openWk);
   $('wk-send-go').addEventListener('click', () => { sendWk().catch(e => toast('Couldn’t send: ' + e.message)); });
   $('wk-send-x').addEventListener('click', () => { $('wk-send').hidden = true; });
 
@@ -1037,11 +1175,12 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   }
   function lwSeg(id, items, on, pick){ const g = $(id); g.replaceChildren(...items.map(([v, t]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', String(on(v))); b.addEventListener('click', () => pick(v)); return b; })); }
   function openLift(room){
-    const c = clients.find(k => k.room === room); if(!c) return;
-    if(!(c.ph || []).length){ toast(nameOf(c) + ' joined with an old coach link: invite them again to set their weights.'); return; }
-    if(!myName()){ toast('Type your name first: clients see who set their weights.'); $('me').focus(); return; }
+    const c = clients.find(k => k.room === room); if(!c) return false;
+    if(!(c.ph || []).length){ why('cp', nameOf(c) + ' joined with an old coach link: invite them again to set their weights.'); return false; }
+    if(!myName()){ needName('Type your name first: clients see who set their weights.', 'cp'); return false; }
     lwRoom = room; lwBase = liftBase(c); lwWork = JSON.parse(JSON.stringify(lwBase)); lwWho = 1;
-    lwFillKit(); paintLift(true); $('lw').hidden = false; $('lw').scrollIntoView({behavior: 'smooth', block: 'start'});
+    { const d = L(room).data; $('lw-kd').open = !(d && d.lf && d.lf.kt); }   // their kit folds away once their phone has listed it
+    lwFillKit(); paintLift(true); $('lw').hidden = false; return true;
   }
   function paintLift(full){
     const c = clients.find(k => k.room === lwRoom); if(!c){ $('lw').hidden = true; return; }
@@ -1107,17 +1246,22 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   $('lw-list').addEventListener('input', e => { const n = e.target.dataset.n; if(!n) return; const v = Object.assign({}, Lift.ovOf(lwWork, lwWho)), x = lwNum(e.target.value); if(x) v[n] = x; else delete v[n]; lwWork['o' + lwWho] = {t: 1, v}; paintLift(false); });
   ['lw-p', 'lw-k', 'lw-a0', 'lw-a1', 'lw-a2'].forEach(id => $(id).addEventListener('input', () => { lwReadKit(); paintLift(false); }));
   $('lw-x').addEventListener('click', () => { $('lw').hidden = true; lwRoom = ''; });
-  async function sendLift(){
-    const c = clients.find(k => k.room === lwRoom); if(!c) return;
-    if(!prof){ toast('Invite your clients first.'); return; }
-    if(lwReadKit()){ toast('Adjustable dumbbells: the lightest, the heaviest and the step, like 2.5, 24 and 2.5.'); return; }
-    const at = Date.now(), ch = {}, norm = (lf, k) => JSON.stringify((Lift.clean({[k]: {t: 1, v: lf[k] ? lf[k].v : null}})[k] || {}).v);
+  // what the working copy changes, stamped at
+  function liftDiff(at){
+    const ch = {}, norm = (lf, k) => JSON.stringify((Lift.clean({[k]: {t: 1, v: lf[k] ? lf[k].v : null}})[k] || {}).v);
     ['kt', 'a1', 'o1', 'c1', 'a2', 'o2', 'c2'].forEach(k => { if(lwWork[k] && norm(lwWork, k) !== norm(lwBase, k)) ch[k] = {t: at, v: lwWork[k].v}; });
     ['p1', 'p2'].forEach(k => { const v = {}, W = lwWork[k] ? lwWork[k].v : {}, B = lwBase[k] ? lwBase[k].v : {}; Object.keys(W).forEach(n => { if(!B[n] || W[n].t > B[n].t) v[n] = W[n]; }); if(Object.keys(v).length) ch[k] = {t: at, v}; });
-    const lf = Lift.clean(ch); if(!Object.keys(lf).length){ toast('Nothing changed yet. Type a weight first.'); return; }
+    return Lift.clean(ch);
+  }
+  async function sendLift(){
+    const c = clients.find(k => k.room === lwRoom); if(!c) return false;
+    if(!prof){ toast('Invite your clients first.'); return false; }
+    if(lwReadKit()){ toast('Adjustable dumbbells: the lightest, the heaviest and the step, like 2.5, 24 and 2.5.'); return false; }
+    const at = Date.now(), lf = liftDiff(at); if(!Object.keys(lf).length){ toast('Nothing changed yet. Type a weight first.'); return false; }
     for(const p of c.ph || []){ try{ pubAll('pwc1/' + prof.id + '/out/' + p.r + '/l/' + at.toString(36), await lockFor(p.k, {v: 1, t: 'lift', lf, at}), true); }catch(e){} }
-    c.lf = Lift.merge(c.lf || {}, lf); save(); $('lw').hidden = true; lwRoom = ''; paint();
+    c.lf = Lift.merge(c.lf || {}, lf); save(); lwRoom = ''; if(view === 'client' && cpTab === 'lift' && cpRoom === c.room) openLift(c.room); else $('lw').hidden = true; paint();
     toast('Sent to ' + nameOf(c) + '. Each move shows their weight next time their app is open.');
+    return true;
   }
   $('lw-go').addEventListener('click', () => { sendLift().catch(e => toast('Couldn’t send: ' + e.message)); });
 
@@ -1351,7 +1495,17 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 
   /* ---- wiring ---- */
   $('me').value = (() => { try{ return localStorage.getItem('pw.coachName') || ''; }catch(e){ return ''; } })();
-  $('me').addEventListener('change', e => { try{ localStorage.setItem('pw.coachName', e.target.value.replace(/\s+/g, ' ').trim().slice(0, 40)); }catch(x){} toast('Saved. Their screens show you by this name.'); });
+  function saveName(raw){
+    const v = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 40), same = v === myName();
+    if(!same){ try{ localStorage.setItem('pw.coachName', v); }catch(x){} toast(v ? 'Saved. Their screens show you by this name.' : 'Name cleared.'); }
+    $('me').value = v; if(prof && !$('inv-box').hidden) setT($('inv-url'), inviteUrl()); paint();
+    if(v && nameFrom && view === 'menu' && mnPg === 'name'){ nameFrom = false; history.back(); }   // sent here to type it: back to what needed it
+  }
+  $('me').addEventListener('change', e => saveName(e.target.value));
+  $('me').addEventListener('keydown', e => { if(e.key === 'Enter') saveName(e.target.value); });
+  $('me-go').addEventListener('click', () => saveName($('me').value));
+  const me0 = () => { const v = $('me0-in').value.trim(); if(!v){ toast('Type the name your clients know you by.'); $('me0-in').focus(); return; } saveName(v); $('me0-in').value = ''; };
+  $('me0-go').addEventListener('click', me0); $('me0-in').addEventListener('keydown', e => { if(e.key === 'Enter') me0(); });
   // Video relay (TURN): the board's call page uses it, and hands it to the client's phones with each call. Kept either as Metered's
   // credentials address (fetched at call time) or as the servers themselves, read from Metered's snippet or a username and password.
   const relayUrl = v => { v = String(v || '').trim(); if(!v) return '';
@@ -1398,19 +1552,108 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   $('busy').setAttribute('aria-pressed', String(busyOn));
   $('busy').addEventListener('click', () => { busyOn = !busyOn; LS.set('pw.coachBusy', busyOn); $('busy').setAttribute('aria-pressed', String(busyOn)); paint();
     toast(busyOn ? 'Busy: the Ask to look in buttons are hidden. You still see who’s working out.' : 'Ask to look in is back on the cards.'); });
-  $('edit').addEventListener('click', () => { const on = document.body.classList.toggle('edit'); setT($('edit'), on ? 'Done' : 'Edit'); });
   $('add-go').addEventListener('click', () => { if(add($('add-link').value, $('add-name').value.trim())){ $('add-link').value = ''; $('add-name').value = ''; } });
-  $('inv').addEventListener('click', () => { showInvite().catch(e => toast('Couldn’t make your invite link: ' + e.message)); });
+  $('inv').addEventListener('click', () => openMenu('cl'));
   $('inv-x').addEventListener('click', () => { $('inv-box').hidden = true; });
   $('inv-copy').addEventListener('click', copyInvite);
   $('inv-share').addEventListener('click', async () => { const url = inviteUrl();
     try{ if(navigator.share){ await navigator.share({title: 'Train with me', text: myName() + ' invites you to train together in Projector Workouts:', url}); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
     copyInvite(); });
-  $('me').addEventListener('change', () => { if(prof && !$('inv-box').hidden) setT($('inv-url'), inviteUrl()); });
   $('add-link').addEventListener('keydown', e => { if(e.key === 'Enter') $('add-go').click(); });
-  window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end};
+
+  /* ---- pages: the board, one client's page (Overview, Plan, Weights, Meals) and the menu. Each page opened is one step for the Back button,
+     kept in history.state as {v, room, tab, pg, d: how many steps in, mb: the step the menu opened from}. The call and the builder are iframes
+     and never move in the page: hiding a page leaves them loaded. ---- */
+  let nameFrom = false, leaveAct = null, navD = 0, navMb = 0, mnFrom = 'board';
+  const TABS = ['ov', 'plan', 'lift', 'meals'];
+  const PG = {name: 'mn-name', cl: 'mn-cl', wk: 'wk', vr: 'vr', keep: 'keep'}, PGT = {name: 'Your name', cl: 'Clients', wk: 'Workouts', vr: 'Video calls', keep: 'Keep this board safe'};
+  function why(where, t, nameBtn){ $(where + '-why').hidden = !t; setT($(where + '-why-t'), t || ''); $(where + '-why-go').hidden = !nameBtn; }
+  // no name yet: off to Your name, and back once it's typed. Coming back to the page without one, it says so in place.
+  function needName(msg, where){ if(popping){ why(where, msg, true); return; } toast(msg); nameFrom = true; openMenu('name'); }
+  // unsent edits on the open Plan or Weights tab
+  function dirty(){
+    if(view !== 'client') return '';
+    if(cpTab === 'plan' && plRoom && plRoom === cpRoom && $('pl-days').querySelector('select.ch')) return 'plan';
+    if(cpTab === 'lift' && lwRoom && lwRoom === cpRoom && Object.keys(liftDiff(Date.now())).length) return 'lift';
+    return '';
+  }
+  // act now, or once the coach has sent or discarded what they changed
+  function leave(act){
+    const d = dirty(); if(!d){ act(); return; }
+    const c = clients.find(k => k.room === cpRoom); leaveAct = act;
+    setT($('lv-h'), d === 'plan' ? 'Your plan isn’t sent yet' : 'Your weights aren’t sent yet');
+    setT($('lv-p'), 'What you changed for ' + (c ? nameOf(c) : 'them') + ' is only on this board so far. Send it now, or discard it?');
+    setT($('lv-send'), d === 'plan' ? 'Send plan' : 'Send weights');
+    $('lv').hidden = false; $('lv-send').focus();
+  }
+  const lvShut = () => { $('lv').hidden = true; const a = leaveAct; leaveAct = null; return a; };
+  $('lv-stay').addEventListener('click', () => { lvShut(); });
+  $('lv-drop').addEventListener('click', () => { const a = lvShut(); plRoom = ''; lwRoom = ''; if(a) a(); });
+  $('lv-send').addEventListener('click', async () => { const d = dirty(); let ok = false;
+    try{ ok = d === 'plan' ? await sendPlan() : d === 'lift' ? await sendLift() : true; }catch(e){ toast('Couldn’t send: ' + e.message); }
+    if(!ok){ lvShut(); return; } const a = lvShut(); if(a) a(); });
+  function apply(st){
+    st = st || {v: 'board', d: 0};
+    let v = st.v === 'client' || st.v === 'menu' ? st.v : 'board';
+    const room = v === 'client' && clients.some(c => c.room === st.room) ? st.room : '';
+    if(v === 'client' && !room) v = 'board';
+    const was = view + cpRoom + mnPg;
+    view = v; cpRoom = room; cpTab = v === 'client' && TABS.includes(st.tab) ? st.tab : 'ov'; mnPg = v === 'menu' && PG[st.pg] ? st.pg : '';
+    navD = st.d | 0; navMb = st.mb | 0; mnFrom = st.from || 'board';
+    if(!(view === 'client' && cpTab === 'plan' && plRoom === cpRoom)){ plRoom = ''; $('pl').hidden = true; }
+    if(!(view === 'client' && cpTab === 'lift' && lwRoom === cpRoom)){ lwRoom = ''; $('lw').hidden = true; }
+    if(!(view === 'menu' && mnPg === 'name')) nameFrom = false;
+    document.body.dataset.v = view;
+    $('cp').hidden = view !== 'client'; $('mn').hidden = view !== 'menu';
+    $('mn-open').setAttribute('aria-expanded', String(view === 'menu'));
+    why('cp', ''); why('mn', '');
+    TABS.forEach(t => $('cp-t-' + t).setAttribute('aria-selected', String(t === cpTab)));
+    $('cp-ov').hidden = cpTab !== 'ov'; $('cp-ml').hidden = cpTab !== 'meals'; $('cp-ml').dataset.sig = ''; $('cp-ov').querySelector('.hist').dataset.h = '';
+    $('mn-list').hidden = !(view === 'menu' && !mnPg);
+    Object.keys(PG).forEach(k => { $(PG[k]).hidden = mnPg !== k; });
+    setT($('mn-h'), PGT[mnPg] || 'Menu'); setT($('mn-back'), mnPg && mnFrom === 'menu' ? '‹ Menu' : mnFrom === 'client' ? '‹ Back' : '‹ Board');
+    if(view + cpRoom + mnPg !== was && !(view === 'client' && window.innerWidth >= 900)) window.scrollTo(0, 0);
+    paint();
+    // what a page needs as it opens
+    if(view === 'client' && cpTab === 'plan' && plRoom !== cpRoom) openPlan(cpRoom);
+    else if(view === 'client' && cpTab === 'lift' && lwRoom !== cpRoom) openLift(cpRoom);
+    else if(view === 'menu' && mnPg === 'wk') openWk();
+    else if(view === 'menu' && mnPg === 'cl') showInvite().catch(e => toast('Couldn’t make your invite link: ' + e.message));
+    else if(view === 'menu' && mnPg === 'name' && !myName()) setTimeout(() => $('me').focus(), 60);
+  }
+  const cur = () => ({v: view, room: cpRoom, tab: cpTab, pg: mnPg, d: navD, mb: navMb, from: mnFrom});
+  function go(st, push){ leave(() => { st.d = push ? navD + 1 : navD; if(st.mb == null) st.mb = navMb; if(push) history.pushState(st, ''); else history.replaceState(st, ''); apply(st); }); }
+  function openClient(room){ if(view === 'client' && room === cpRoom) return; go({v: 'client', room, tab: view === 'client' ? cpTab : 'ov'}, view !== 'client'); }
+  function setTab(t){ if(t !== cpTab) go(Object.assign(cur(), {tab: t}), false); }
+  function openMenu(pg){ go({v: 'menu', pg: pg || '', mb: view === 'menu' ? navMb : navD, from: view === 'menu' ? (mnPg ? mnFrom : 'menu') : view}, true); }
+  function back(){ leave(() => { if(navD > 0) history.back(); else { history.replaceState({v: 'board', d: 0}, ''); apply({v: 'board', d: 0}); } }); }
+  function toBoard(){ if(navD > 0) history.go(-navD); else apply({v: 'board', d: 0}); }
+  addEventListener('popstate', e => {
+    const st = e.state || {v: 'board', d: 0};
+    if(dirty()){ const here = cur(); history.pushState(here, ''); leave(() => history.back()); return; }   // Back with unsent edits: ask first
+    if(!$('lv').hidden) lvShut();
+    popping = true; try{ apply(st); } finally { popping = false; }
+  });
+  function paintMenu(){
+    setT($('mn-s-wk'), wks.length ? wks.length + (wks.length === 1 ? ' workout' : ' workouts') + ' of your own. Build more, or send them' : 'Build workouts from single moves and send them to clients');
+    setT($('mn-s-cl'), (clients.length ? clients.length + (clients.length === 1 ? ' client' : ' clients') + ' · ' : '') + 'Your invite link, or add someone by their code');
+    setT($('mn-s-vr'), vrNow() ? 'Relay on: look-in video gets through any network' : 'No relay yet: look-in video may not get through');
+    setT($('mn-s-name'), myName() || 'Not set yet');
+  }
+  $('mn-open').addEventListener('click', () => { if(view !== 'menu'){ openMenu(''); return; } const n = navD - navMb; if(n > 0) history.go(-n); else apply({v: 'board', d: 0}); });
+  $('mn-list').addEventListener('click', e => { const b = e.target.closest('button[data-pg]'); if(b) openMenu(b.dataset.pg); });
+  $('mn-back').addEventListener('click', back); $('cp-back').addEventListener('click', back);
+  $('cp-tabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if(b) setTab(b.dataset.t); });
+  ['cp-why-go', 'mn-why-go'].forEach(id => $(id).addEventListener('click', () => { nameFrom = true; openMenu('name'); }));
+  $('cp-ov').querySelector('.go').addEventListener('click', () => { if(cpRoom) call(cpRoom); });
+  $('cp-ov').querySelector('.food').addEventListener('click', () => { if(!cpRoom) return; viewing = cpRoom; viewId = ''; show(); });
+  $('cp-rn').addEventListener('click', () => { const c = clients.find(k => k.room === cpRoom); if(!c) return; const v = prompt('What do you call them?', nameOf(c)); if(v == null) return; c.nm = v.replace(/\s+/g, ' ').trim().slice(0, 30); save(); paint(); });
+  $('cp-rm').addEventListener('click', () => { const c = clients.find(k => k.room === cpRoom); if(!c || !confirmRm(c)) return; delete $('cp-rm').dataset.arm; tellOff(c); drop1(c.room); });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !$('lv').hidden) lvShut(); });
+  window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end, get view(){ return cur(); }, openClient, setTab, openMenu, back, dirty};
   // opened from a coach link's "Add to my coach board": the room arrives in the address
   { const m = /[#&]add=([a-z0-9-]{4,24})/i.exec(location.hash || ''); if(m){ add(location.hash, ''); try{ history.replaceState(null, '', location.pathname); }catch(e){} } }
+  try{ history.replaceState({v: 'board', d: 0}, ''); }catch(e){} apply({v: 'board', d: 0});
   connect(); paint(); setInterval(paint, 1000);
 })();
 </script>
