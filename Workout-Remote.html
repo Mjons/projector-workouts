@@ -505,6 +505,21 @@ body.fc-on{overflow:hidden}
 .fc-duel{margin:0;display:grid;gap:2px;font-weight:600} .fc-duel:empty{display:none} .fc-duel span{color:var(--muted);font-weight:500}
 .lw .set input{flex:1 1 9em;min-width:0;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font:600 1rem var(--body)}
 .lw .lw-adj{display:flex;gap:6px;flex:1 1 12em} .lw .lw-adj input{flex:1 1 0;width:0}
+/* tours */
+.tour{position:fixed;inset:0;z-index:2147483000;pointer-events:none}
+.tour[hidden]{display:none!important}
+.tour-hole{position:fixed;border-radius:14px;box-shadow:0 0 0 3px var(--amber),0 0 0 200vmax rgba(4,7,13,.74);pointer-events:none;transition:left .2s,top .2s,width .2s,height .2s}
+.tour-blk{position:fixed;pointer-events:auto}
+.tour[data-c="1"] .tour-lid{background:rgba(4,7,13,.74)}
+.tour-box{position:fixed;pointer-events:auto;display:grid;gap:8px;padding:14px 16px;border-radius:18px;background:var(--panel);border:1px solid var(--amber);box-shadow:0 14px 40px #000c;color:var(--text);outline:none;transition:opacity .15s}
+.tour[data-busy] .tour-box{opacity:.35}
+.tour-n{margin:0;font:700 .74rem var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--amber)}
+.tour-t{margin:0;font:500 1.02rem/1.42 var(--body);color:var(--text)}
+.tour-h{margin:0;font:600 .86rem/1.3 var(--body);color:var(--muted)}
+.tour-b{display:flex;gap:8px;margin-top:2px}
+.tour-b button{min-height:42px;padding:0 16px;border-radius:12px;font:700 .95rem var(--body);letter-spacing:0;text-transform:none;background:var(--raise);border:1px solid var(--line);color:var(--text)}
+.tour-b .tour-go{margin-left:auto;background:var(--amber);color:var(--ink);border-color:transparent}
+.tour-b .tour-go[data-tap="1"]{background:var(--raise);color:var(--text);border-color:var(--line)}
 .nt-l{margin:0;padding:0;list-style:none;display:grid;gap:8px} .nt-l li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:start;padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
 .nt-l li[data-k="i"]{border-color:var(--amber)} .nt-l li[data-k="i"] p{color:var(--amber);font-weight:700} .nt-l p{margin:0;overflow-wrap:anywhere} .nt-l small{color:var(--muted)}
 .nt-l button{grid-column:2;grid-row:1 / span 2;min-height:36px;padding:0 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line);font:600 .85rem var(--body)}
@@ -816,6 +831,10 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <h3 class="set-sub">Linking phones</h3>
     <div class="set"><label for="pair-code">Pairing code</label><div class="pair"><input id="pair-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24"><button id="pair-save">Save</button></div></div>
     <div class="set" id="set-qr" hidden><span>Scan to add a remote</span><div class="pr-qr sm" id="set-qr-el"></div></div>
+    <h3 class="set-sub">Tours</h3>
+    <div class="set"><span>Getting started</span><div class="pair"><button id="tut-b" type="button">Show me around</button></div></div>
+    <div class="set"><span>Advanced tour</span><div class="pair"><button id="tut-a" type="button">Go deeper</button></div></div>
+    <p class="note">Short guided walks over the app: each lights up one thing at a time, and on some steps you tap it yourself. Getting started takes about a minute. The advanced tour goes through every page: your plan, building workouts, music, your coach, form check and more.</p>
   </section>
   </div>
 </main>
@@ -6986,6 +7005,145 @@ if(NAV_ON){
   navEl('lk-snap').addEventListener('click', () => { navTo('coach'); navEl('meal-snap').click(); });
   setInterval(() => { if(curView === 'home' && navPg === 'home' && !document.hidden) paintLinks(); }, 2000);
 } else document.querySelectorAll('#v-home>.pg[hidden]').forEach(el => { el.hidden = false; });
+/* ---------- Tours: a guided walk over the real app, for someone who has never seen it. Each step lights up one thing and says what it
+   does; on some steps you tap it yourself and the tour goes on when you do. Skip ends it at any step. Steps: {t: the words (or a function),
+   at: what to light up (a selector or a function; none: the words in the middle), tap: go on when it's tapped, use: it can be used (typed in) but the tour waits for done or Next, hint: a line under the words, go: run first (open a page),
+   skip: leave the step out when true, done: go on as soon as true}. A step whose thing can't be found is left out. ---------- */
+const Tour = (() => {
+  let run = null, raf = 0, last = '', tapT = 0;
+  const root = document.createElement('div'); root.className = 'tour'; root.hidden = true;
+  root.innerHTML = '<div class="tour-hole"></div><div class="tour-blk"></div><div class="tour-blk"></div><div class="tour-blk"></div><div class="tour-blk"></div><div class="tour-blk tour-lid"></div>'
+    + '<div class="tour-box" role="dialog" aria-modal="true" aria-labelledby="tour-t" tabindex="-1"><p class="tour-n"></p><p class="tour-t" id="tour-t"></p><p class="tour-h" hidden></p>'
+    + '<div class="tour-b"><button type="button" class="tour-skip">Skip tour</button><button type="button" class="tour-go">Next</button></div></div>';
+  const q = s => root.querySelector(s), hole = q('.tour-hole'), blk = root.querySelectorAll('.tour-blk'), box = q('.tour-box');
+  const vis = el => { if(!el || !el.isConnected || !el.getClientRects().length) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const find = at => { let el = null; try{ el = typeof at === 'function' ? at() : document.querySelector(at); }catch(e){} return vis(el) ? el : null; };
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const live = s => { try{ return !(s.skip && s.skip()); }catch(e){ return true; } };
+  const put = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = Math.max(0, w) + 'px'; el.style.height = Math.max(0, h) + 'px'; };
+  function frame(){
+    raf = requestAnimationFrame(frame); if(!run || !run.ready) return;
+    if(run.guard && !run.guard()){ end(false); return; }
+    const s = run.steps[run.i], el = run.el;
+    try{ if(s.done && s.done()){ next(); return; } }catch(e){}
+    if(el && !vis(el)){ if(!run.gone) run.gone = Date.now(); else if(Date.now() - run.gone > 1500) next(); return; }   // what it pointed at went away: carry on
+    run.gone = 0;
+    const W = innerWidth, H = innerHeight, r = el ? el.getBoundingClientRect() : null, p = 6;
+    const x = r ? Math.round(Math.max(2, r.left - p)) : 0, y = r ? Math.round(Math.max(2, r.top - p)) : 0;
+    const w = r ? Math.round(Math.min(W - 2, r.right + p)) - x : 0, h = r ? Math.round(Math.min(H - 2, r.bottom + p)) - y : 0;
+    const bw = Math.min(360, W - 24); box.style.width = bw + 'px'; const bh = box.offsetHeight;
+    const k = [W, H, x, y, w, h, bh].join(); if(k === last) return; last = k;
+    root.dataset.c = r ? '0' : '1'; hole.hidden = !r;
+    if(r){ put(hole, x, y, w, h); put(blk[0], 0, 0, W, y); put(blk[1], 0, y + h, W, H - y - h); put(blk[2], 0, y, x, h); put(blk[3], x + w, y, W - x - w, h); put(blk[4], x, y, w, h); }
+    else { [0, 1, 2, 3].forEach(j => put(blk[j], 0, 0, 0, 0)); put(blk[4], 0, 0, W, H); }
+    blk[4].hidden = !!(r && (s.tap || s.use));   // a tap step (or one to type in): the lit-up thing can be used; nothing else can
+    const by = !r ? Math.max(12, (H - bh) / 2) : H - (y + h) >= bh + 24 ? y + h + 12 : y >= bh + 24 ? y - bh - 12 : H - bh - 12;
+    const bx = r ? Math.min(W - bw - 12, Math.max(12, x + w / 2 - bw / 2)) : (W - bw) / 2;
+    box.style.left = Math.round(bx) + 'px'; box.style.top = Math.round(by) + 'px';
+  }
+  async function show(i){
+    if(!run) return; const my = ++run.seq; run.ready = false; clearTimeout(tapT); root.dataset.busy = '1';
+    while(i < run.steps.length && !live(run.steps[i])) i++;
+    if(i >= run.steps.length){ end(true); return; }
+    run.i = i; const s = run.steps[i]; run.shown.add(i);
+    if(s.go){ try{ await s.go(); }catch(e){} if(!run || run.seq !== my) return; }
+    let el = null;
+    if(s.at){ const t0 = Date.now(); while(!(el = find(s.at))){ if(Date.now() - t0 > 2500){ show(i + 1); return; } await pause(120); if(!run || run.seq !== my) return; }
+      try{ el.scrollIntoView({block: 'center', inline: 'nearest'}); }catch(e){} await pause(80); if(!run || run.seq !== my) return; }
+    const n = run.steps.filter((x, j) => run.shown.has(j) || live(x)), at = n.indexOf(s), end1 = at === n.length - 1;   // a step once shown keeps its place in the count
+    q('.tour-n').textContent = run.name + ' · ' + (at + 1) + ' of ' + n.length;
+    q('.tour-t').textContent = typeof s.t === 'function' ? s.t() : s.t;
+    const hint = q('.tour-h'); hint.hidden = !(s.tap || s.hint); hint.textContent = s.hint || (s.tap ? 'Tap the lit-up spot to go on.' : '');
+    const go = q('.tour-go'); go.textContent = end1 ? 'Done' : 'Next'; go.dataset.tap = s.tap && !end1 ? '1' : ''; q('.tour-skip').hidden = end1;
+    run.el = el; run.gone = 0; last = ''; delete root.dataset.busy; run.ready = true;
+    try{ (s.tap ? box : go).focus({preventScroll: true}); }catch(e){}
+  }
+  const next = () => { if(run) show(run.i + 1); };
+  function end(done){
+    if(!run) return; const r = run; run = null; cancelAnimationFrame(raf); clearTimeout(tapT); root.hidden = true;
+    try{ if(r.fin) r.fin(done); }catch(e){} try{ if(r.onEnd) r.onEnd(done); }catch(e){}
+  }
+  function start(name, steps, o){
+    if(run) end(false);
+    if(!root.isConnected) document.body.appendChild(root);
+    run = Object.assign({name, steps, i: 0, seq: 0, el: null, shown: new Set()}, o || {}); root.hidden = false; last = '';
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); show(0);
+  }
+  q('.tour-go').addEventListener('click', next);
+  q('.tour-skip').addEventListener('click', () => end(false));
+  document.addEventListener('keydown', e => { if(run && e.key === 'Escape') end(false); });
+  // a tap on the lit-up thing does what it always does, then the tour goes on
+  document.addEventListener('click', e => { if(!run || !run.ready) return; const s = run.steps[run.i]; if(!s.tap || !run.el || !run.el.contains(e.target)) return;
+    const my = run.seq; clearTimeout(tapT); tapT = setTimeout(() => { if(run && run.seq === my) next(); }, s.after || 450); }, true);
+  return {start, stop: () => end(false), on: () => !!run, step: () => run ? {i: run.i, t: q('.tour-t').textContent, n: q('.tour-n').textContent, ready: !!run.ready} : null};
+})();
+/* The remote's two tours. Getting started opens by itself the first time this phone opens the app (someone who has already worked out
+   with it isn't new, so they aren't shown it). Both are in Settings → Tours. Only on Home: a session starting ends a tour. Never on the big
+   screen, and never in the coach board's frames (NAV_ON is off there). */
+const Tours = (() => {
+  if(!NAV_ON) return {start(){}};
+  const el = navEl, pause = ms => new Promise(r => setTimeout(r, ms));
+  const seen = () => { const t = LS.get('pw.tut', {}); return t && typeof t === 'object' && !Array.isArray(t) ? t : {}; };
+  const mark = k => { const t = seen(); t[k] = Date.now(); LS.set('pw.tut', t); };
+  const shut = async () => { if(!el('nav').hidden) navMenu(false, true); if(!el('bd').hidden){ el('bd-x').click(); await pause(200); } };
+  const home = async () => { await shut(); if(navPg !== 'home'){ navHome(); await pause(400); } };
+  const page = async p => { await shut(); if(navPg !== p){ navTo(p); await pause(350); } };
+  const up = id => { const e = el(id); return !!e && e.getClientRects().length > 0; };
+  const tile = () => Array.from(el('hm-tiles').querySelectorAll('.tile')).find(b => b.id !== 'tile-cardio' && b.getAttribute('aria-pressed') !== 'true') || null;
+  const builder = async tab => { await page('home'); if(el('bd').hidden){ el(tab === 'build' ? 'bd-open-b' : 'bd-open-m').click(); await pause(350); } el('bd-t-' + tab).click(); await pause(250); };
+  const newBtn = () => Array.from(document.querySelectorAll('#bd-list button')).find(b => /New workout/.test(b.textContent)) || null;
+  const coach = () => withCoach();
+  const BASIC = [
+    {go: home, t: 'Welcome! This phone is your remote. Workouts play on a big screen, like a TV, a laptop or a projector, and you run them from here. This takes about a minute.'},
+    {at: () => up('pr') ? el('pr') : el('hm-link'), t: () => screenLinked() ? 'Your big screen is linked, and this says so. Whatever you start here plays there.'
+      : 'To link a big screen, open the Screen page on the TV or laptop and point this phone’s camera at the code it shows. No big screen? Workouts play right here on the phone.'},
+    {at: tile, tap: true, t: 'These are your workouts. Tap this one to see what’s in it.'},
+    {at: '#pv-blocks', t: 'Here’s what’s in it, in order: each part of the workout with its moves.'},
+    {at: '#pv-quick', t: 'Change it here: bodyweight or dumbbells, how long it runs, and one player or two. Your choice stays for next time.'},
+    {at: '#pv-go', t: () => screenLinked() ? 'Start puts it on the big screen, and this phone becomes the remote: pause, skip, back and more. Start whenever you’re ready, after the tour.'
+      : 'Start plays it. With a big screen linked it plays there and this phone becomes the remote; without one it plays right here. Start whenever you’re ready, after the tour.'},
+    {at: '#hm-links', t: 'Your pages: plan your week, music, your coach, building your own workouts, settings and more.'},
+    {at: '#nav-open', tap: true, t: 'The same pages are in this menu, from anywhere in the app. Tap it.'},
+    {at: '.nav-it[data-pg="set"]', t: 'Settings has this tour again, and an advanced tour that goes through every page. Have a good workout!'}
+  ];
+  const ADV = [
+    {go: home, t: 'The advanced tour goes through every page and what it does. Skip any time; it’s in Settings → Tours whenever you want it again.'},
+    {go: home, at: '#tile-cardio', t: 'Cardio: ride a bike or row through 3D courses, racing the AI or each other. It needs a Bluetooth bike sensor or a Concept2 rower.'},
+    {go: () => page('plan'), at: '#cal-lib', t: 'Plan: your routines. Drag one onto a day, or tap it and then tap the days. Two a day at most.'},
+    {at: '#cal-grid', t: 'Your days. Home shows what’s on today and what’s next. If you have a coach, the days they plan for you land here too, and you can still move them.'},
+    {go: () => builder('moves'), at: '#bd-q', t: 'Every move in the app. Search by name, body part or kit: try “dumbbell lunge”. The buttons below filter by kind.'},
+    {at: '#bd-grid', t: 'Tap a move to see it done, with an easier and a harder version.'},
+    {go: () => builder('build'), at: newBtn, t: 'Make your own workouts: circuits, supersets and single moves, each move timed or by reps. Yours show up on Home with the others.'},
+    {go: () => page('music'), at: '#mu-add', t: 'Music: paste a YouTube link to add a song or a playlist, or add songs from this phone. Make playlists for your workouts.'},
+    {go: () => page('coach'), at: '#meals', skip: () => !coach() || el('meals').hidden, t: 'For your coach: snap a meal or log a weigh-in. They’re locked so only your coach can open them.'},
+    {at: '#nt', skip: () => !coach(), t: 'Notes with your coach: an injury, an allergy, a week away. You both see the list, and an injury stays on top.'},
+    {at: '#lw', skip: () => !coach(), t: 'Your weights: list what you have at home, so the weight your coach sets for each move is one you can grab.'},
+    {go: () => page('coach'), at: '#cj-in', skip: () => coach(), t: 'Got an invite link from a coach? Paste it here to join them. They can then plan your days, set your weights and send workouts.'},
+    {go: () => page('coach'), at: () => el('set-look-1').closest('.set'), t: 'Coach may ask to look in: when it’s on, your coach can ask to watch during a workout. They only see you if you tap Yes, each time.'},
+    {go: () => page('form'), at: '#fc-open', t: 'Form check: film a set with the camera and get a score out of 100, with tips. In a workout, Film form on the remote does it for each set.'},
+    {go: () => page('chars'), at: '#kit-pv', t: 'Characters: dress up the two figures on the big screen. Tap the picture to see their celebrations.'},
+    {go: () => page('set'), at: () => el('hear-seg').closest('.set'), t: 'Voice commands: say pause, resume, skip, back or plus during a workout, hands free. It listens on the phone only.'},
+    {at: () => el('nm-1').closest('.set'), t: 'Your names, as the big screen shows them.'},
+    {at: () => el('pair-code').closest('.set'), t: 'The pairing code links this phone to its big screen. Another phone with the same code is a second remote.'},
+    {go: home, t: 'During a workout this phone is the remote: Pause, Back, Skip, +15 seconds and End. On a reps move, Skip turns into Done: tap it when your reps are in. With a coach, after a weighted move it asks how the weight felt, and your answer sets the next one.'}
+  ];
+  const guard = () => curView === 'home';
+  function start(k){
+    const adv = k === 'a';
+    Tour.start(adv ? 'Advanced tour' : 'Getting started', adv ? ADV : BASIC, {guard, onEnd: () => mark(k), fin: () => { if(adv) home(); else if(!el('nav').hidden) navMenu(false); }});
+  }
+  el('tut-b').addEventListener('click', () => start('b'));
+  el('tut-a').addEventListener('click', () => start('a'));
+  // the first open on this phone
+  if(!seen().b){
+    if(logs.length) mark('b');
+    else { const tick = () => { if(seen().b || Tour.on()) return;
+        if(curView === 'home' && navPg === 'home' && el('nav').hidden && el('cj').hidden && el('bd').hidden && !document.hidden && tile()){ start('b'); return; }
+        setTimeout(tick, 1500); };
+      setTimeout(tick, 1800); }
+  }
+  return {start};
+})();
 function renderHome(){
   const key = curKey(), S = SESS[key], nw = nextKey('w'), ns = nextKey('s'), tp = todayPlan();
   setT(E['hm-role'], ROLE === 'remote' ? 'Remote' : 'Big screen');
@@ -8342,7 +8500,7 @@ if(ROLE === 'remote'){
 }
 requestAnimationFrame(thumbFrame);
 setupPair(); dressKit(); showView(); renderHome(); autoArm();
-window.__pw = {build, SESS, meals: Meals, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
+window.__pw = {build, SESS, meals: Meals, tour: Tour, tours: Tours, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
 })();
 </script>
 </body>

@@ -68,6 +68,22 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .hist .sum{color:var(--text)}
 .hist .more{min-height:30px;padding:0 10px;justify-self:start;font-size:.78rem;border-radius:9px}
 .acts{display:flex;gap:8px;margin-top:4px} .acts .pri{flex:1}
+/* tours */
+.tour{position:fixed;inset:0;z-index:2147483000;pointer-events:none}
+.tour[hidden]{display:none!important}
+.tour-hole{position:fixed;border-radius:14px;box-shadow:0 0 0 3px var(--amber),0 0 0 200vmax rgba(4,7,13,.74);pointer-events:none;transition:left .2s,top .2s,width .2s,height .2s}
+.tour-blk{position:fixed;pointer-events:auto}
+.tour[data-c="1"] .tour-lid{background:rgba(4,7,13,.74)}
+.tour-box{position:fixed;pointer-events:auto;display:grid;gap:8px;padding:14px 16px;border-radius:18px;background:var(--card);border:1px solid var(--amber);box-shadow:0 14px 40px #000c;color:var(--text);outline:none;transition:opacity .15s}
+.tour[data-busy] .tour-box{opacity:.35}
+.tour-n{margin:0;font:700 .74rem var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--amber)}
+.tour-t{margin:0;font:500 1.02rem/1.42 var(--body);color:var(--text)}
+.tour-h{margin:0;font:600 .86rem/1.3 var(--body);color:var(--muted)}
+.tour-b{display:flex;gap:8px;margin-top:2px}
+.tour-b button{min-height:42px;padding:0 16px;border-radius:12px;font:700 .95rem var(--body);letter-spacing:0;text-transform:none;background:var(--raise);border:1px solid var(--line);color:var(--text)}
+.tour-b .tour-go{margin-left:auto;background:var(--amber);color:var(--ink);border-color:transparent}
+.tour-b .tour-go[data-tap="1"]{background:var(--raise);color:var(--text);border-color:var(--line)}
+#help{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px} #help p{margin:0;color:var(--muted);font-size:.9rem} #help .row{display:flex;gap:8px;flex-wrap:wrap}
 /* notes */
 .nts{display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:var(--ink);border:1px solid var(--line)}
 .nts-h{display:flex;justify-content:space-between;align-items:center;gap:8px} .nts-h b{font:800 1rem var(--display);letter-spacing:.1em;text-transform:uppercase}
@@ -298,8 +314,14 @@ body[data-v="menu"] #bd-col{display:none}
         <button data-pg="vr"><b>Video calls</b><span id="mn-s-vr"></span></button>
         <button data-pg="keep"><b>Keep this board safe</b><span>Move it to another phone, or save a backup</span></button>
         <button data-pg="name"><b>Your name</b><span id="mn-s-name"></span></button>
+        <button data-pg="help"><b>Help and tours</b><span>Getting started, and an advanced tour of the whole board</span></button>
       </nav>
       <div class="why" id="mn-why" hidden><p id="mn-why-t"></p><button class="pri" id="mn-why-go" hidden>Add your name</button></div>
+      <section id="help" class="mn-pg" hidden aria-label="Help and tours">
+        <p>Short guided walks over the board. Each lights up one thing at a time, and on some steps you tap it yourself.</p>
+        <div class="row"><button class="pri" id="tut-b">Getting started</button><button id="tut-a">Advanced tour</button></div>
+        <p>Getting started takes about a minute: your name, inviting clients, their cards and pages. The advanced tour goes through workouts, plans, weights, meals, looking in, video calls and backups.</p>
+      </section>
       <section id="mn-name" class="mn-pg" hidden aria-label="Your name">
         <b>Your name</b>
         <p>Your clients see it on their screens, and on the invites, plans, weights and workouts you send.</p>
@@ -1694,7 +1716,7 @@ body[data-v="menu"] #bd-col{display:none}
      and never move in the page: hiding a page leaves them loaded. ---- */
   let nameFrom = false, leaveAct = null, navD = 0, navMb = 0, mnFrom = 'board';
   const TABS = ['ov', 'plan', 'lift', 'meals'];
-  const PG = {name: 'mn-name', cl: 'mn-cl', wk: 'wk', vr: 'vr', keep: 'keep'}, PGT = {name: 'Your name', cl: 'Clients', wk: 'Workouts', vr: 'Video calls', keep: 'Keep this board safe'};
+  const PG = {name: 'mn-name', cl: 'mn-cl', wk: 'wk', vr: 'vr', keep: 'keep', help: 'help'}, PGT = {name: 'Your name', cl: 'Clients', wk: 'Workouts', vr: 'Video calls', keep: 'Keep this board safe', help: 'Help and tours'};
   function why(where, t, nameBtn){ $(where + '-why').hidden = !t; setT($(where + '-why-t'), t || ''); $(where + '-why-go').hidden = !nameBtn; }
   // no name yet: off to Your name, and back once it's typed. Coming back to the page without one, it says so in place.
   function needName(msg, where){ if(popping){ why(where, msg, true); return; } toast(msg); nameFrom = true; openMenu('name'); }
@@ -1736,7 +1758,7 @@ body[data-v="menu"] #bd-col{display:none}
     $('mn-open').setAttribute('aria-expanded', String(view === 'menu'));
     why('cp', ''); why('mn', ''); slShut();
     TABS.forEach(t => $('cp-t-' + t).setAttribute('aria-selected', String(t === cpTab)));
-    $('cp-ov').hidden = cpTab !== 'ov'; $('cp-ml').hidden = cpTab !== 'meals'; $('cp-ml').dataset.sig = ''; $('cp-ov').querySelector('.hist').dataset.h = '';
+    $('cp-ov').hidden = cpTab !== 'ov'; $('cp-ml').hidden = cpTab !== 'meals'; delete $('cp-ml').dataset.sig; $('cp-ov').querySelector('.hist').dataset.h = '';
     $('mn-list').hidden = !(view === 'menu' && !mnPg);
     Object.keys(PG).forEach(k => { $(PG[k]).hidden = mnPg !== k; });
     setT($('mn-h'), PGT[mnPg] || 'Menu'); setT($('mn-back'), mnPg && mnFrom === 'menu' ? '‹ Menu' : mnFrom === 'client' ? '‹ Back' : '‹ Board');
@@ -1782,7 +1804,128 @@ body[data-v="menu"] #bd-col{display:none}
   $('cp-rn').addEventListener('click', () => { const c = clients.find(k => k.room === cpRoom); if(!c) return; const v = prompt('What do you call them?', nameOf(c)); if(v == null) return; c.nm = v.replace(/\s+/g, ' ').trim().slice(0, 30); save(); paint(); });
   $('cp-rm').addEventListener('click', () => { const c = clients.find(k => k.room === cpRoom); if(!c || !confirmRm(c)) return; delete $('cp-rm').dataset.arm; tellOff(c); drop1(c.room); });
   document.addEventListener('keydown', e => { if(e.key === 'Escape' && !$('lv').hidden) lvShut(); });
-  window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end, get view(){ return cur(); }, openClient, setTab, openMenu, back, dirty};
+  /* ---------- Tours: a guided walk over the real app, for someone who has never seen it. Each step lights up one thing and says what it
+     does; on some steps you tap it yourself and the tour goes on when you do. Skip ends it at any step. Steps: {t: the words (or a function),
+     at: what to light up (a selector or a function; none: the words in the middle), tap: go on when it's tapped, use: it can be used (typed in) but the tour waits for done or Next, hint: a line under the words, go: run first (open a page),
+     skip: leave the step out when true, done: go on as soon as true}. A step whose thing can't be found is left out. ---------- */
+  const Tour = (() => {
+    let run = null, raf = 0, last = '', tapT = 0;
+    const root = document.createElement('div'); root.className = 'tour'; root.hidden = true;
+    root.innerHTML = '<div class="tour-hole"></div><div class="tour-blk"></div><div class="tour-blk"></div><div class="tour-blk"></div><div class="tour-blk"></div><div class="tour-blk tour-lid"></div>'
+      + '<div class="tour-box" role="dialog" aria-modal="true" aria-labelledby="tour-t" tabindex="-1"><p class="tour-n"></p><p class="tour-t" id="tour-t"></p><p class="tour-h" hidden></p>'
+      + '<div class="tour-b"><button type="button" class="tour-skip">Skip tour</button><button type="button" class="tour-go">Next</button></div></div>';
+    const q = s => root.querySelector(s), hole = q('.tour-hole'), blk = root.querySelectorAll('.tour-blk'), box = q('.tour-box');
+    const vis = el => { if(!el || !el.isConnected || !el.getClientRects().length) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const find = at => { let el = null; try{ el = typeof at === 'function' ? at() : document.querySelector(at); }catch(e){} return vis(el) ? el : null; };
+    const pause = ms => new Promise(r => setTimeout(r, ms));
+    const live = s => { try{ return !(s.skip && s.skip()); }catch(e){ return true; } };
+    const put = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = Math.max(0, w) + 'px'; el.style.height = Math.max(0, h) + 'px'; };
+    function frame(){
+      raf = requestAnimationFrame(frame); if(!run || !run.ready) return;
+      if(run.guard && !run.guard()){ end(false); return; }
+      const s = run.steps[run.i], el = run.el;
+      try{ if(s.done && s.done()){ next(); return; } }catch(e){}
+      if(el && !vis(el)){ if(!run.gone) run.gone = Date.now(); else if(Date.now() - run.gone > 1500) next(); return; }   // what it pointed at went away: carry on
+      run.gone = 0;
+      const W = innerWidth, H = innerHeight, r = el ? el.getBoundingClientRect() : null, p = 6;
+      const x = r ? Math.round(Math.max(2, r.left - p)) : 0, y = r ? Math.round(Math.max(2, r.top - p)) : 0;
+      const w = r ? Math.round(Math.min(W - 2, r.right + p)) - x : 0, h = r ? Math.round(Math.min(H - 2, r.bottom + p)) - y : 0;
+      const bw = Math.min(360, W - 24); box.style.width = bw + 'px'; const bh = box.offsetHeight;
+      const k = [W, H, x, y, w, h, bh].join(); if(k === last) return; last = k;
+      root.dataset.c = r ? '0' : '1'; hole.hidden = !r;
+      if(r){ put(hole, x, y, w, h); put(blk[0], 0, 0, W, y); put(blk[1], 0, y + h, W, H - y - h); put(blk[2], 0, y, x, h); put(blk[3], x + w, y, W - x - w, h); put(blk[4], x, y, w, h); }
+      else { [0, 1, 2, 3].forEach(j => put(blk[j], 0, 0, 0, 0)); put(blk[4], 0, 0, W, H); }
+      blk[4].hidden = !!(r && (s.tap || s.use));   // a tap step (or one to type in): the lit-up thing can be used; nothing else can
+      const by = !r ? Math.max(12, (H - bh) / 2) : H - (y + h) >= bh + 24 ? y + h + 12 : y >= bh + 24 ? y - bh - 12 : H - bh - 12;
+      const bx = r ? Math.min(W - bw - 12, Math.max(12, x + w / 2 - bw / 2)) : (W - bw) / 2;
+      box.style.left = Math.round(bx) + 'px'; box.style.top = Math.round(by) + 'px';
+    }
+    async function show(i){
+      if(!run) return; const my = ++run.seq; run.ready = false; clearTimeout(tapT); root.dataset.busy = '1';
+      while(i < run.steps.length && !live(run.steps[i])) i++;
+      if(i >= run.steps.length){ end(true); return; }
+      run.i = i; const s = run.steps[i]; run.shown.add(i);
+      if(s.go){ try{ await s.go(); }catch(e){} if(!run || run.seq !== my) return; }
+      let el = null;
+      if(s.at){ const t0 = Date.now(); while(!(el = find(s.at))){ if(Date.now() - t0 > 2500){ show(i + 1); return; } await pause(120); if(!run || run.seq !== my) return; }
+        try{ el.scrollIntoView({block: 'center', inline: 'nearest'}); }catch(e){} await pause(80); if(!run || run.seq !== my) return; }
+      const n = run.steps.filter((x, j) => run.shown.has(j) || live(x)), at = n.indexOf(s), end1 = at === n.length - 1;   // a step once shown keeps its place in the count
+      q('.tour-n').textContent = run.name + ' · ' + (at + 1) + ' of ' + n.length;
+      q('.tour-t').textContent = typeof s.t === 'function' ? s.t() : s.t;
+      const hint = q('.tour-h'); hint.hidden = !(s.tap || s.hint); hint.textContent = s.hint || (s.tap ? 'Tap the lit-up spot to go on.' : '');
+      const go = q('.tour-go'); go.textContent = end1 ? 'Done' : 'Next'; go.dataset.tap = s.tap && !end1 ? '1' : ''; q('.tour-skip').hidden = end1;
+      run.el = el; run.gone = 0; last = ''; delete root.dataset.busy; run.ready = true;
+      try{ (s.tap ? box : go).focus({preventScroll: true}); }catch(e){}
+    }
+    const next = () => { if(run) show(run.i + 1); };
+    function end(done){
+      if(!run) return; const r = run; run = null; cancelAnimationFrame(raf); clearTimeout(tapT); root.hidden = true;
+      try{ if(r.fin) r.fin(done); }catch(e){} try{ if(r.onEnd) r.onEnd(done); }catch(e){}
+    }
+    function start(name, steps, o){
+      if(run) end(false);
+      if(!root.isConnected) document.body.appendChild(root);
+      run = Object.assign({name, steps, i: 0, seq: 0, el: null, shown: new Set()}, o || {}); root.hidden = false; last = '';
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); show(0);
+    }
+    q('.tour-go').addEventListener('click', next);
+    q('.tour-skip').addEventListener('click', () => end(false));
+    document.addEventListener('keydown', e => { if(run && e.key === 'Escape') end(false); });
+    // a tap on the lit-up thing does what it always does, then the tour goes on
+    document.addEventListener('click', e => { if(!run || !run.ready) return; const s = run.steps[run.i]; if(!s.tap || !run.el || !run.el.contains(e.target)) return;
+      const my = run.seq; clearTimeout(tapT); tapT = setTimeout(() => { if(run && run.seq === my) next(); }, s.after || 450); }, true);
+    return {start, stop: () => end(false), on: () => !!run, step: () => run ? {i: run.i, t: q('.tour-t').textContent, n: q('.tour-n').textContent, ready: !!run.ready} : null};
+  })();
+  /* ---- the board's two tours. Getting started opens by itself on a new board (one with no name and no clients yet); both are under
+     Menu → Help and tours. The steps about a client's page use the first client, or say what's there when there is none yet. ---- */
+  const Tours = (() => {
+    const pause = ms => new Promise(r => setTimeout(r, ms));
+    const seen = () => { const t = LS.get('pw.tut', {}); return t && typeof t === 'object' && !Array.isArray(t) ? t : {}; };
+    const mark = k => { const t = seen(); t[k] = Date.now(); LS.set('pw.tut', t); };
+    const board = async () => { if(view !== 'board'){ toBoard(); await pause(350); } };
+    const menu = async pg => { if(!(view === 'menu' && mnPg === pg)){ openMenu(pg); await pause(350); } };
+    const linked1 = c => !!c && (c.ph || []).length > 0;   // joined from the invite link: Plan and Weights work for them
+      const first = () => clients.slice().sort((a, b) => linked1(b) - linked1(a) || nameOf(a).localeCompare(nameOf(b)))[0], linked = () => linked1(first());
+    const client = async tab => { const c = first(); if(!c) return; if(!(view === 'client' && cpRoom === c.room)){ openClient(c.room); await pause(350); } if(tab && cpTab !== tab){ setTab(tab); await pause(450); } };
+    const none = () => !clients.length;
+    const BASIC = [
+      {go: board, t: 'Welcome to your coach board. Everyone you coach shows up here, live: who is working out right now, what they’re on, and how their week is going. This takes about a minute.'},
+      {go: board, at: '#me0', use: true, hint: 'It goes on by itself once your name is saved.', skip: () => !!myName(), done: () => !!myName(), t: 'First, your name. Your clients see it when they join, and on the plans and workouts you send. Type it and tap Save.'},
+      {go: board, at: '#inv', tap: true, t: 'Invite your clients from here. Tap it for your invite link.'},
+      {go: () => menu('cl'), at: '#inv-box', t: 'Send this link to your clients by text, email or a group chat. When someone taps it, an Accept card shows up on your board. Accept, and they’re yours.'},
+      {go: board, at: '#empty', skip: () => !none(), t: 'Your clients’ cards show up here once they join. Each card shows what they’re doing right now, and you tap it to open their page.'},
+      {go: board, at: () => cards[first().room], skip: none, tap: true, t: 'Each client gets a card: what they’re doing right now, live. Tap it to open their page.'},
+      {go: () => client('ov'), at: '#cp-tabs', skip: none, t: 'Their page has four parts: an Overview of how they’re doing, a Plan for their days, their Weights, and the Meals they send you.'},
+      {go: () => client('ov'), at: '#cp-nt', skip: none, t: 'Notes you share with them: an injury, an allergy, a week away. They can add notes from their phone too, and an injury stays on top.'},
+      {at: '#mn-open', tap: true, t: 'Your workouts, your clients, video calls and backups are in the menu. Tap it.'},
+      {go: () => menu(''), at: '#mn-list [data-pg="help"]', t: 'Help and tours has this tour again, and an advanced one that goes through every part of the board. You’re all set.'}
+    ];
+    const ADV = [
+      {go: board, t: 'The advanced tour goes through every part of the board. Skip any time; it’s under Menu → Help and tours whenever you want it again.'},
+      {go: () => menu('wk'), at: '#wk-f', t: 'Workouts: build your own from every move in the app, as circuits, supersets and single moves, each move timed or by reps. Then send them to clients.'},
+      {go: () => menu('cl'), at: '#mn-cls', t: 'Clients: everyone on your board, with your invite link.'},
+      {at: '#add', t: 'Someone who can’t use your link can send you their coach link or pairing code from their app (Coach → Invite a coach). Paste it here to add them.'},
+      {go: () => client('ov'), at: () => $('cp-ov').querySelector('.acts'), skip: none, t: 'Ask to look in: while they work out, you can ask to join with camera and voice. Their phone asks them, and nothing happens without their Yes.'},
+      {go: () => client('plan'), at: '#pl', skip: () => !linked(), t: 'Plan: pick what they do each day, two things a day at most. Send plan puts it in their calendar, and they can still move a day.'},
+      {go: () => client('lift'), at: '#lw-an', skip: () => !linked(), t: 'Weights: for each kind of move, type a starting weight they can lift 12 to 15 times. The app works out every other move from it, rounded to the weights they own, and moves it up or down as they say how it felt.'},
+      {go: () => client('meals'), at: '#cp-ml', skip: none, t: 'Meals: their meal photos and weigh-ins wait here until you tap Got it, which deletes them from their phone too.'},
+      {go: board, skip: linked, t: () => none() ? 'Once a client joins, their page has an Overview with Ask to look in, a Plan for their days, their Weights, and the Meals they send you. Run this tour again then to see each part.'
+        : nameOf(first()) + ' was added by their code, so their Plan and Weights open once they join from your invite link. Then you plan their days and set their starting weights there.'},
+      {go: board, at: '#busy', t: 'Busy hides every Ask to look in button, for when you can’t take a call.'},
+      {go: () => menu('vr'), at: '#vr', t: 'Video calls: set up a relay once, so look-in video gets through any network. Your clients set nothing.'},
+      {go: () => menu('keep'), at: '#keep', t: 'Your board lives on this phone only. Move it to a new phone, or save a backup file locked with a password.'}
+    ];
+    function start(k){ const adv = k === 'a'; Tour.start(adv ? 'Advanced tour' : 'Getting started', adv ? ADV : BASIC, {onEnd: () => mark(k), fin: () => { if(adv) board(); }}); }
+    $('tut-b').addEventListener('click', () => start('b'));
+    $('tut-a').addEventListener('click', () => start('a'));
+    // a new board: no name and no clients. A coach who already has either isn't new.
+    if(!seen().b){
+      if(clients.length || myName()) mark('b');
+      else { const tick = () => { if(seen().b || Tour.on()) return; if(view === 'board' && $('take').hidden && !document.hidden){ start('b'); return; } setTimeout(tick, 1500); }; setTimeout(tick, 1500); }
+    }
+    return {start};
+  })();
+  window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end, get view(){ return cur(); }, openClient, setTab, openMenu, back, dirty, tour: Tours, Tour};
   // opened from a coach link's "Add to my coach board": the room arrives in the address
   { const m = /[#&]add=([a-z0-9-]{4,24})/i.exec(location.hash || ''); if(m){ add(location.hash, ''); try{ history.replaceState(null, '', location.pathname); }catch(e){} } }
   try{ history.replaceState({v: 'board', d: 0}, ''); }catch(e){} apply({v: 'board', d: 0});
