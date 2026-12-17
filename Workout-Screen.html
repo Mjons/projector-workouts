@@ -3991,6 +3991,11 @@ const Music = (() => {
   let vol = typeof sv.vol === 'number' ? Math.max(0, Math.min(100, Math.round(sv.vol))) : 60, shuf = !!sv.sh, curId = typeof sv.id === 'string' ? sv.id : '';
   let curPl = typeof sv.pl === 'string' ? sv.pl : '', viewPl = String(LS.get('pw.mupl', '') || ''), newPl = '', newAt = 0, delArm = 0;
   let mode = '', playing = false, title = '', err = '', errN = 0, want = false, fails = 0;
+  /* Music carries across a change of page (workout app to cardio and back) and a reload. While something is loaded, what it is and how far in
+     is noted every second in this tab's own storage (pw.mu.now); the page that opens next takes it up from there. The cardio page does the same.
+     intent: music is meant to be playing (set by play, cleared by pause, stop or a failure). pend: where to pick a track up from. */
+  const NOW = 'pw.mu.now';
+  let intent = false, pend = null, lastPos = 0, lastIdx = 0, resumed = false, stalls = 0, wdPos = -1, wdMove = 0, loadAt = 0, offl = false;
   let yt = null, ytReady = false, ytAsked = false, ytThen = null, fresh = false;
   let audio = null, url = '', db = null, filesReady = false; const files = new Map();
   let gain = 1, gainTo = 1, gainT = 0, duckT = 0, sig = '', lastEn = null;
@@ -4026,7 +4031,32 @@ const Music = (() => {
   function changed(){ paint(); if(SCREEN){ pushState(); paintLink(); } }
   function saveLib(){ sig = ''; saveData(true); paint(); }
   function warn(msg){ err = msg; errN++; toast(msg); changed(); }
-  function fail(msg){ mode = ''; playing = false; warn(msg); }
+  function fail(msg){ mode = ''; playing = false; intent = false; offl = false; note(); warn(msg); }
+  function note(){
+    if(!SCREEN) return;
+    try{ sessionStorage.setItem(NOW, JSON.stringify({id: curId, pl: curPl, on: intent ? 1 : 0, pos: Math.round(lastPos * 10) / 10, idx: lastIdx, at: Date.now()})); }catch(e){}
+  }
+  function taken(){ try{ const o = JSON.parse(sessionStorage.getItem(NOW) || 'null'); if(o && typeof o.id === 'string' && item(o.id) && Date.now() - o.at < 3600000) return o; }catch(e){} return null; }
+  /* Every second: note where the music is, and if it is meant to be playing but is not moving, get it going again.
+     A nudge after 10 seconds, the same track loaded again where it was after 30, the next track after 60, then a message. (An advert before a video can hold it still for a while, hence the patience.) */
+  function watch(){
+    if(!SCREEN) return;
+    const now = Date.now();
+    if(mode === 'f' && audio && !audio.paused){ lastPos = audio.currentTime || 0; lastIdx = 0; }
+    if(mode === 'y' && ytReady && !fresh){ try{ const s = yt.getPlayerState(), p = Number(yt.getCurrentTime()) || 0;
+      if(s === 1 && p !== wdPos){ wdPos = p; wdMove = now; lastPos = p; lastIdx = Math.max(0, Number(yt.getPlaylistIndex()) || 0); if(now - loadAt > 20000) stalls = 0; } else if(s === 0 || s === 2) wdMove = now; }catch(e){} }
+    if(mode || intent || want) note();
+    if(!armed || !intent || mode !== 'y' || !ytReady || document.hidden){ if(mode !== 'y') stalls = 0; return; }
+    const still = now - Math.max(wdMove, loadAt), pool = (list(curPl) || pls[0]).it.map(item).filter(playable);
+    if(navigator.onLine === false){ if(still > 12000 && !offl){ offl = true; playing = false; warn('The big screen is offline. The music comes back when it reconnects.'); } return; }
+    if(offl){ offl = false; err = ''; if(still > 3000){ pend = {id: curId, pos: lastPos, idx: lastIdx}; play(curId, curPl); } else changed(); return; }   // back online: pick it up where it was
+    if(still < (stalls === 0 ? 10000 : stalls === 1 ? 20000 : 30000)) return;
+    stalls++; wdMove = now; const n = stalls;
+    if(n === 1){ try{ yt.playVideo(); }catch(e){} }
+    else if(n === 2){ pend = {id: curId, pos: lastPos, idx: lastIdx}; play(curId, curPl); stalls = n; }
+    else if(n === 3 && pool.length > 1){ toast('That track stopped responding, so the next one is on.'); advance(1); stalls = n; }
+    else { stalls = 0; fail('YouTube stopped responding. Press play to try again.'); }
+  }
   function setPlaying(p){ if(p){ err = ''; fails = 0; } if(playing !== p){ playing = p; changed(); } }
 
   /* volume: one setting, turned down for a moment while the coach talks */
@@ -4065,14 +4095,15 @@ const Music = (() => {
     if(s === 1){
       if(fresh){
         fresh = false;
-        if(it && it.k === 'l'){ try{ yt.setLoop(true); if(shuf){ yt.setShuffle(true); const n = (yt.getPlaylist() || []).length; if(n > 1) yt.playVideoAt(Math.floor(Math.random() * n)); } }catch(e){} }
+        if(it && it.k === 'l'){ try{ yt.setLoop(true); if(shuf){ yt.setShuffle(true); const n = (yt.getPlaylist() || []).length; if(n > 1 && !resumed) yt.playVideoAt(Math.floor(Math.random() * n)); } }catch(e){} }
       }
+      intent = true; offl = false;
       let t = ''; try{ t = String((yt.getVideoData() || {}).title || '').slice(0, 70); }catch(e){}
       const was = title; if(t) title = t;
       if(t && it && !it.t && it.k === 'v'){ it.t = t; saveLib(); }
       applyVol();
       if(playing){ if(title !== was) changed(); } else setPlaying(true);
-    } else if(s === 2) setPlaying(false);
+    } else if(s === 2){ intent = false; setPlaying(false); note(); }   // paused, here or on the video itself
     else if(s === 0 && it && it.k === 'v') advance(1);   // a playlist loops by itself
   }
   function ytError(c){
@@ -4081,11 +4112,12 @@ const Music = (() => {
     if(it && it.k === 'l' && fails < 4 && c !== 153){ try{ yt.nextVideo(); return; }catch(e){} }
     fail(c === 101 || c === 150 ? 'That video’s owner doesn’t allow it to play outside YouTube. Try another one.' : c === 100 ? 'That video is private or has been removed.' : c === 153 ? 'YouTube refused to play on this page.' : 'YouTube couldn’t play that.');
   }
-  function playYt(it){
+  function playYt(it, from){   // from: pick it up where it was (a change of page, a reload, a stall)
     if(!HTTP){ fail(NOWEB); return; }
     if(audio){ try{ audio.pause(); }catch(e){} }
-    mode = 'y'; fresh = true; fails = 0; title = label(it); tile(true);
-    ytLoad(() => { try{ if(it.k === 'l') yt.loadPlaylist({list: it.r, listType: 'playlist', index: 0}); else yt.loadVideoById(it.r); }catch(e){ fail('YouTube didn’t load.'); } });
+    mode = 'y'; fresh = true; fails = 0; title = label(it); tile(true); resumed = !!from; intent = true;
+    const at = from && from.pos > 2 ? from.pos : 0, ix = from ? from.idx || 0 : 0;
+    ytLoad(() => { try{ loadAt = Date.now(); if(it.k === 'l') yt.loadPlaylist({list: it.r, listType: 'playlist', index: ix, startSeconds: at}); else if(at) yt.loadVideoById({videoId: it.r, startSeconds: at}); else yt.loadVideoById(it.r); }catch(e){ fail('YouTube didn’t load.'); } });
   }
   function lookup(it){
     const page = it.k === 'l' ? 'https://www.youtube.com/playlist?list=' + it.r : 'https://www.youtube.com/watch?v=' + it.r;
@@ -4173,18 +4205,19 @@ const Music = (() => {
   function player(){
     if(audio) return audio;
     audio = new Audio(); audio.preload = 'auto';
-    audio.addEventListener('playing', () => { if(mode === 'f') setPlaying(true); });
-    audio.addEventListener('pause', () => { if(mode === 'f' && !audio.ended) setPlaying(false); });
+    audio.addEventListener('playing', () => { if(mode === 'f'){ intent = true; setPlaying(true); } });
+    audio.addEventListener('pause', () => { if(mode === 'f' && !audio.ended){ intent = false; setPlaying(false); note(); } });
     audio.addEventListener('ended', () => { if(mode === 'f') advance(1); });
     audio.addEventListener('error', () => { if(mode === 'f' && url && audio.src === url) fail('That file wouldn’t play on this phone.'); });
     return audio;
   }
-  function playFile(it){
+  function playFile(it, from){
     const f = files.get(it.id); if(!f){ fail('That file isn’t on this phone any more. Add it again.'); return; }
     if(ytReady){ try{ yt.stopVideo(); }catch(e){} }
     tile(false); mode = 'f'; title = label(it);
     const a = player(); if(url) URL.revokeObjectURL(url);
-    const my = url = URL.createObjectURL(f); a.src = my; applyVol();
+    const my = url = URL.createObjectURL(f); a.src = my; applyVol(); intent = true;
+    if(from && from.pos > 2){ const p0 = from.pos; a.addEventListener('loadedmetadata', () => { if(url === my && p0 < (a.duration || 0) - 3){ try{ a.currentTime = p0; }catch(e){} } }, {once: true}); }
     const p = a.play(); if(p && p.catch) p.catch(() => { if(mode === 'f' && url === my && a.paused) fail('The big screen blocked the sound. Tap it once, then press play again.'); });
   }
   const hash = s => { let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
@@ -4212,6 +4245,7 @@ const Music = (() => {
       try{ const q = db.transaction('files').objectStore('files').openCursor(); q.onsuccess = () => { const c = q.result; if(!c){ res(); return; } if(c.value instanceof Blob) files.set(String(c.key), c.value); c.continue(); }; q.onerror = () => res(); }catch(e){ res(); }
     });
     filesReady = true; sync();
+    if(want && armed){ if(item(curId)) play(curId); else want = false; }   // a file that was playing before this page opened
   }
   // The files on this phone decide which file entries exist; the rest of the list comes from wherever it was saved.
   function sync(){
@@ -4229,9 +4263,12 @@ const Music = (() => {
     const it = item(id) || item(curId) || item((list(curPl) || pls[0]).it[0]) || lib[0];
     if(!it){ warn(HTTP ? 'Add a YouTube link or some audio files first.' : 'Add some audio files on the big screen first.'); return; }
     curId = it.id; curPl = home(it.id, pl); keep();
-    if(!armed){ want = true; title = label(it); fail('Tap the big screen once to turn on sound.'); return; }
-    want = false; err = ''; playing = false;   // true again once sound is really coming out
-    if(it.k === 'f') playFile(it); else playYt(it);
+    if(!armed){ want = true; title = label(it); fail('Tap the big screen once to turn on sound.'); intent = true; return; }   // still wanted: it starts with the tap
+    if(it.k === 'f' && SCREEN && !filesReady){ want = true; intent = true; return; }   // the saved files are still being read: restore() starts it
+    const from = pend && pend.id === it.id ? pend : null; pend = null;
+    want = false; err = ''; playing = false; offl = false;   // true again once sound is really coming out
+    lastPos = from ? from.pos : 0; lastIdx = from ? from.idx || 0 : 0; wdPos = -1; loadAt = wdMove = Date.now(); stalls = 0;
+    if(it.k === 'f') playFile(it, from); else playYt(it, from);
     changed();
   }
   // Next and previous stay inside the playlist that is playing.
@@ -4274,12 +4311,12 @@ const Music = (() => {
     advance(dir);
   }
   function toggle(){
-    if(armed && mode === 'f' && audio && url){ if(audio.paused){ const p = audio.play(); if(p && p.catch) p.catch(() => {}); } else audio.pause(); return; }
-    if(armed && mode === 'y' && ytReady){ try{ const s = yt.getPlayerState(); if(s === 1 || s === 3) yt.pauseVideo(); else yt.playVideo(); return; }catch(e){} }
-    play(curId);   // nothing loaded yet: the last thing played, or the top of the list
+    if(armed && mode === 'f' && audio && url){ if(audio.paused){ intent = true; const p = audio.play(); if(p && p.catch) p.catch(() => {}); } else { intent = false; audio.pause(); } return; }
+    if(armed && mode === 'y' && ytReady){ try{ const s = yt.getPlayerState(); if(s === 1 || s === 3){ intent = false; if(offl){ offl = false; err = ''; changed(); } yt.pauseVideo(); note(); } else { intent = true; loadAt = wdMove = Date.now(); stalls = 0; yt.playVideo(); } return; }catch(e){} }
+    play(curId);   // nothing loaded yet: the last thing played (from where it stopped, if this page took it over), or the top of the list
   }
   function halt(){
-    mode = ''; playing = false;
+    mode = ''; playing = false; intent = false; offl = false; lastPos = 0; lastIdx = 0; note();
     try{ if(audio){ audio.pause(); audio.removeAttribute('src'); audio.load(); } }catch(e){}
     try{ if(ytReady) yt.stopVideo(); }catch(e){}
     if(url){ URL.revokeObjectURL(url); url = ''; }
@@ -4464,6 +4501,10 @@ const Music = (() => {
   const c0 = item(curId); if(c0) title = label(c0); else curId = '';
   let dirty = SCREEN && lib.length > 0 && !pls.length;   // music saved before playlists existed: file it under the first one and say so
   tidy(); seed();
+  // Music that was on when the last page closed (the cardio page, or this one before a reload): it starts again from the same place as soon as sound is on.
+  if(SCREEN){ const o = taken(); if(o){ curId = o.id; if(list(o.pl) && holds(o.pl, o.id)) curPl = o.pl; else curPl = home(o.id, curPl); title = label(item(o.id));
+    pend = {id: o.id, pos: Number(o.pos) || 0, idx: Number(o.idx) || 0}; lastPos = pend.pos; lastIdx = pend.idx; if(o.on && Date.now() - o.at < 1200000){ want = true; intent = true; } }
+    setInterval(watch, 1000); }
   // Marked as done once this phone holds real saved data and a little time has passed, so a saved list arriving from the link in the first moments can't swallow it.
   if(SCREEN && HTTP && !seeded){ const mark = () => { if(dataT > 1){ seeded = true; LS.set('pw.seed', 2); } else setTimeout(mark, 15000); }; setTimeout(mark, 15000); }
   if(SCREEN) restore();

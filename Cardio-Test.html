@@ -442,8 +442,10 @@ const SFX = (() => {
   function apply(){ if(out) out.gain.setTargetAtTime(on ? vol : 0, ac.currentTime, 0.05); save(); }
   // a course adds its own sounds, made from the same tones and noise
   function add(name, fn){ S[name] = p => fn(p, tone, hiss); }
+  // back on show after the phone put the sound to sleep (a call, another app): wake it without waiting for a tap
+  document.addEventListener('visibilitychange', () => { if(!document.hidden && ac && ac.state !== 'running'){ try{ ac.resume(); }catch(e){} } });
   return {unlock, play, wind, rain, heartbeat, add,
-    get on(){ return on; }, get vol(){ return vol; }, get names(){ return Object.keys(S); }, get trouble(){ return errs ? errs + ' (' + lastErr + ')' : ''; },
+    get on(){ return on; }, get vol(){ return vol; }, get names(){ return Object.keys(S); }, get awake(){ return !!ac && ac.state === 'running'; }, get trouble(){ return errs ? errs + ' (' + lastErr + ')' : ''; },
     setOn(v){ on = !!v; apply(); }, setVol(v){ vol = Math.max(0, Math.min(1, Math.round(v * 10) / 10)); apply(); },
     // for a video recording: the same sound as a stream, once sound is running (a silent, sleeping stream would hold the video back)
     tap(){ if(!ac || ac.state !== 'running' || !tapN) return null; if(!recD){ recD = ac.createMediaStreamDestination(); tapN.connect(recD); } return {ac, dest: recD}; }};
@@ -459,6 +461,11 @@ const MUSIC = (() => {
     ['ld8nm6rcOm0', 'Workout music mix · 72 min (Revive Music)'], ['BLO6LRPMUp8', 'Best of house · 46 min (NCS)'], ['YfXIAnyGJKw', 'Pop that gets faster, 110-128 BPM · 1 hour (Epidemic Pop)'], ['ruTxmi65snM', 'Hard electronic workout · 1 hour (Epidemic Electronic)'], ['2JZY3ZtCUs4', 'Best workout music · 64 min (Browney)'], ['3fGxzB83vxg', 'NCS gym workout mix · 56 min (Iron Workout Music)']];
   let lib = [], pls = [], own = true, vol = 60, shuf = false, curId = '', curPl = '', viewPl = '';
   let mode = '', playing = false, title = '', err = '', fails = 0, fresh = false;
+  /* Music carries across a change of page (the workout app to this page and back) and a reload. While something is loaded, what it is and how far in
+     is noted every second in this tab's own storage (pw.mu.now); the page that opens next takes it up from there. The workout app does the same.
+     intent: music is meant to be playing. pend: where to pick a track up from. blocked: the phone will not start sound until this page is tapped. */
+  const NOW = 'pw.mu.now';
+  let intent = false, pend = null, pendOn = false, lastPos = 0, lastIdx = 0, stalls = 0, wdPos = -1, wdMove = 0, loadAt = 0, blocked = false, filesReady = false, offl = false, everOn = false;
   let yt = null, ytReady = false, ytAsked = false, ytThen = null, audio = null, url = '', db = null; const files = new Map();
   const item = id => lib.find(x => x.id === id) || null, list = id => pls.find(p => p.id === id) || null;
   const label = x => x.t || (x.k === 'l' ? 'YouTube playlist' : x.k === 'v' ? 'YouTube video' : 'Audio file');
@@ -475,7 +482,42 @@ const MUSIC = (() => {
     curId = typeof sv.id === 'string' && have.has(sv.id) ? sv.id : ''; curPl = list(sv.pl) ? sv.pl : (pls.find(p => p.it.includes(curId)) || pls[0]).id; viewPl = curPl;
   }
   const keep = () => { try{ localStorage.setItem('pw.mu', JSON.stringify({id: curId, pl: curPl, vol, sh: shuf ? 1 : 0})); }catch(e){} };
-  function fail(msg){ mode = ''; playing = false; err = msg; paint(); }
+  function fail(msg){ mode = ''; playing = false; intent = false; blocked = false; offl = false; err = msg; note(); paint(); }
+  function note(){ try{ sessionStorage.setItem(NOW, JSON.stringify({id: curId, pl: curPl, on: intent ? 1 : 0, pos: Math.round(lastPos * 10) / 10, idx: lastIdx, at: Date.now()})); }catch(e){} }
+  function taken(){ try{ const o = JSON.parse(sessionStorage.getItem(NOW) || 'null'); if(o && typeof o.id === 'string' && item(o.id) && Date.now() - o.at < 3600000) return o; }catch(e){} return null; }
+  // A phone only starts sound on a page that has been tapped (a page opened from the workout app usually counts). When it holds the music back, say so: the next tap starts it.
+  const tapped = () => { try{ return !navigator.userActivation || navigator.userActivation.hasBeenActive; }catch(e){ return true; } };
+  function block(){ if(blocked) return; blocked = true; playing = false; err = 'Tap the big screen once to turn on sound.'; paint(); }
+  function unblock(go){
+    if(!blocked) return; blocked = false; err = ''; stalls = 0; loadAt = wdMove = Date.now();
+    if(go){ if(mode === 'y' && ytReady){ try{ yt.playVideo(); }catch(e){} } else { pend = {id: curId, pos: lastPos, idx: lastIdx}; play(curId, curPl); } }
+    paint();
+  }
+  /* Every second: note where the music is, and if it is meant to be playing but is not moving, get it going again.
+     A nudge after 10 seconds, the same track loaded again where it was after 30, the next track after 60, then a message. (An advert before a video can hold it still for a while, hence the patience.) */
+  function watch(){
+    const now = Date.now();
+    if(mode === 'f' && audio && !audio.paused){ lastPos = audio.currentTime || 0; lastIdx = 0; }
+    if(mode === 'y' && ytReady && !fresh){ try{ const s = yt.getPlayerState(), p = Number(yt.getCurrentTime()) || 0;
+      if(s === 1 && p !== wdPos){ wdPos = p; wdMove = now; lastPos = p; lastIdx = Math.max(0, Number(yt.getPlaylistIndex()) || 0); if(now - loadAt > 20000) stalls = 0; } else if(s === 0 || s === 2) wdMove = now; }catch(e){} }
+    if(mode || intent) note();
+    if(!intent || blocked || mode !== 'y' || !ytReady || document.hidden){ if(mode !== 'y') stalls = 0; return; }
+    const still = now - Math.max(wdMove, loadAt), pool = (list(curPl) || pls[0]).it.map(item).filter(playable);
+    if(navigator.onLine === false){ if(still > 12000 && !offl){ offl = true; playing = false; err = 'This phone is offline. The music comes back when it reconnects.'; paint(); } return; }
+    if(offl){ offl = false; err = ''; if(still > 3000){ pend = {id: curId, pos: lastPos, idx: lastIdx}; play(curId, curPl); } else paint(); return; }   // back online: pick it up where it was
+    if(fresh && !everOn && !tapped() && still > 6000){ block(); return; }   // nothing has played on this page yet, and it has not been tapped
+    if(still < (stalls === 0 ? 10000 : stalls === 1 ? 20000 : 30000)) return;
+    stalls++; wdMove = now; const n = stalls;
+    if(n === 1){ try{ yt.playVideo(); }catch(e){} }
+    else if(n === 2){ pend = {id: curId, pos: lastPos, idx: lastIdx}; play(curId, curPl); stalls = n; }
+    else if(n === 3 && pool.length > 1){ advance(1); stalls = n; }
+    else { stalls = 0; fail('YouTube stopped responding. Press play to try again.'); }
+  }
+  function resume(){   // music that was on when the last page closed
+    if(!pend || !pendOn) return; const it = item(pend.id); if(!it) return;
+    if(it.k === 'f' && !filesReady) return;   // the saved files are still being read: restore() asks again
+    pendOn = false; play(pend.id, curPl);
+  }
   function setPlaying(p){ if(p){ err = ''; fails = 0; } playing = p; paint(); }
   function applyVol(){ try{ if(audio) audio.volume = vol / 100; }catch(e){} try{ if(ytReady) yt.setVolume(vol); }catch(e){} }
 
@@ -499,8 +541,8 @@ const MUSIC = (() => {
     if(s === 1){
       if(fresh){ fresh = false; if(it && it.k === 'l'){ try{ yt.setLoop(true); if(shuf) yt.setShuffle(true); }catch(e){} } }
       try{ const t = String((yt.getVideoData() || {}).title || '').slice(0, 70); if(t) title = t; }catch(e){}
-      applyVol(); setPlaying(true);
-    } else if(s === 2) setPlaying(false);
+      applyVol(); intent = true; blocked = false; offl = false; everOn = true; setPlaying(true);
+    } else if(s === 2){ if(!fresh) intent = false; setPlaying(false); note(); }   // paused, here or on the video itself (before it has ever played it is not a pause)
     else if(s === 0 && it && it.k === 'v') advance(1);   // a YouTube playlist loops by itself
   }
   function ytError(c){
@@ -510,33 +552,35 @@ const MUSIC = (() => {
     if(fails < 3 && pool.length > 1){ advance(1); return; }   // one bad video should not stop the music
     fail(c === 101 || c === 150 ? 'That video’s owner doesn’t allow it to play outside YouTube.' : c === 100 ? 'That video is private or has been removed.' : 'YouTube couldn’t play that.');
   }
-  function playYt(it){
+  function playYt(it, from){   // from: pick it up where it was (a change of page, a reload, a stall)
     if(!HTTP){ fail('YouTube only plays when this page is opened from a web address.'); return; }
     if(audio){ try{ audio.pause(); }catch(e){} }
-    mode = 'y'; fresh = true; title = label(it); tile(true);
-    ytLoad(() => { try{ if(it.k === 'l') yt.loadPlaylist({list: it.r, listType: 'playlist', index: 0}); else yt.loadVideoById(it.r); }catch(e){ fail('YouTube didn’t load.'); } });
+    mode = 'y'; fresh = true; title = label(it); tile(true); intent = true;
+    const at = from && from.pos > 2 ? from.pos : 0, ix = from ? from.idx || 0 : 0;
+    ytLoad(() => { try{ loadAt = Date.now(); if(it.k === 'l') yt.loadPlaylist({list: it.r, listType: 'playlist', index: ix, startSeconds: at}); else if(at) yt.loadVideoById({videoId: it.r, startSeconds: at}); else yt.loadVideoById(it.r); }catch(e){ fail('YouTube didn’t load.'); } });
   }
   /* audio files the workout app saved on this phone */
   function player(){
     if(audio) return audio;
     audio = new Audio(); audio.preload = 'auto';
-    audio.addEventListener('playing', () => { if(mode === 'f') setPlaying(true); });
-    audio.addEventListener('pause', () => { if(mode === 'f' && !audio.ended) setPlaying(false); });
+    audio.addEventListener('playing', () => { if(mode === 'f'){ intent = true; blocked = false; setPlaying(true); } });
+    audio.addEventListener('pause', () => { if(mode === 'f' && !audio.ended){ intent = false; setPlaying(false); note(); } });
     audio.addEventListener('ended', () => { if(mode === 'f') advance(1); });
     audio.addEventListener('error', () => { if(mode === 'f' && url && audio.src === url) fail('That file wouldn’t play on this phone.'); });
     return audio;
   }
-  function playFile(it){
+  function playFile(it, from){
     const f = files.get(it.id); if(!f){ fail('That file isn’t on this phone.'); return; }
     if(ytReady){ try{ yt.stopVideo(); }catch(e){} }
     tile(false); mode = 'f'; title = label(it);
     const a = player(); if(url) URL.revokeObjectURL(url);
-    const my = url = URL.createObjectURL(f); a.src = my; applyVol();
-    const p = a.play(); if(p && p.catch) p.catch(() => { if(mode === 'f' && url === my && a.paused) fail('The phone blocked the sound. Press play again.'); });
+    const my = url = URL.createObjectURL(f); a.src = my; applyVol(); intent = true;
+    if(from && from.pos > 2){ const p0 = from.pos; a.addEventListener('loadedmetadata', () => { if(url === my && p0 < (a.duration || 0) - 3){ try{ a.currentTime = p0; }catch(e){} } }, {once: true}); }
+    const p = a.play(); if(p && p.catch) p.catch(() => { if(mode === 'f' && url === my && a.paused){ if(tapped()) fail('The phone blocked the sound. Press play again.'); else block(); } });
   }
   function restore(){   // the same store the workout app uses, made the same way if this page gets there first
     try{ const q = indexedDB.open('pw-music', 1); q.onupgradeneeded = () => { q.result.createObjectStore('files'); };
-      q.onsuccess = () => { db = q.result; try{ const c = db.transaction('files').objectStore('files').openCursor(); c.onsuccess = () => { const r = c.result; if(!r){ paint(); return; } if(r.value instanceof Blob) files.set(String(r.key), r.value); r.continue(); }; }catch(e){} };
+      q.onsuccess = () => { db = q.result; try{ const c = db.transaction('files').objectStore('files').openCursor(); c.onsuccess = () => { const r = c.result; if(!r){ filesReady = true; paint(); resume(); return; } if(r.value instanceof Blob) files.set(String(r.key), r.value); r.continue(); }; }catch(e){} };
     }catch(e){}
   }
   /* transport */
@@ -544,8 +588,10 @@ const MUSIC = (() => {
     const it = item(id) || item(curId) || item((list(curPl) || pls[0]).it[0]) || lib[0];
     if(!it){ fail('No music yet.'); return; }
     curId = it.id; curPl = list(pl) && list(pl).it.includes(it.id) ? pl : list(curPl) && list(curPl).it.includes(it.id) ? curPl : (pls.find(p => p.it.includes(it.id)) || pls[0]).id; keep();
-    err = ''; playing = false; fails = fails || 0;
-    if(it.k === 'f') playFile(it); else playYt(it);
+    err = ''; playing = false; fails = fails || 0; blocked = false; offl = false;
+    const from = pend && pend.id === it.id ? pend : null; pend = null; pendOn = false;
+    lastPos = from ? from.pos : 0; lastIdx = from ? from.idx || 0 : 0; wdPos = -1; loadAt = wdMove = Date.now(); stalls = 0;
+    if(it.k === 'f') playFile(it, from); else playYt(it, from);
     paint();
   }
   function advance(dir){
@@ -563,9 +609,10 @@ const MUSIC = (() => {
   }
   function toggle(){
     fails = 0;
-    if(mode === 'f' && audio && url){ if(audio.paused){ const p = audio.play(); if(p && p.catch) p.catch(() => {}); } else audio.pause(); return; }
-    if(mode === 'y' && ytReady){ try{ const s = yt.getPlayerState(); if(s === 1 || s === 3) yt.pauseVideo(); else yt.playVideo(); return; }catch(e){} }
-    play(curId);
+    if(blocked){ unblock(true); return; }
+    if(mode === 'f' && audio && url){ if(audio.paused){ intent = true; const p = audio.play(); if(p && p.catch) p.catch(() => {}); } else { intent = false; audio.pause(); } return; }
+    if(mode === 'y' && ytReady){ try{ const s = yt.getPlayerState(); if(s === 1 || s === 3){ intent = false; if(offl){ offl = false; err = ''; paint(); } yt.pauseVideo(); note(); } else { intent = true; loadAt = wdMove = Date.now(); stalls = 0; yt.playVideo(); } return; }catch(e){} }
+    play(curId);   // nothing loaded yet: the last thing played (from where it stopped, if this page took it over), or the top of the list
   }
   function plPlay(pid){ const L = list(pid); if(!L) return; const pool = L.it.map(item).filter(playable); if(!pool.length){ err = 'Nothing in ' + L.n + ' can play here.'; paint(); return; } fails = 0; play(pool[shuf ? Math.floor(Math.random() * pool.length) : 0].id, L.id); }
   function setVol(d){ vol = Math.max(0, Math.min(100, Math.round((vol + d) / 10) * 10)); applyVol(); keep(); paint(); }
@@ -587,12 +634,17 @@ const MUSIC = (() => {
       V.it.map(item).filter(Boolean).forEach(x => { const b = document.createElement('button'); b.textContent = label(x); b.disabled = !playable(x); if(x.id === curId && curPl === V.id) b.dataset.cur = '1'; b.addEventListener('click', () => { fails = 0; play(x.id, V.id); }); box.appendChild(b); }); }
   }
   function init(){
-    load(); restore();
+    load();
+    { const o = taken(); if(o){ curId = o.id; const L = list(o.pl); if(L && L.it.includes(o.id)) curPl = o.pl; else curPl = (pls.find(p => p.it.includes(o.id)) || pls[0]).id; viewPl = curPl; title = label(item(o.id));
+        pend = {id: o.id, pos: Number(o.pos) || 0, idx: Number(o.idx) || 0}; lastPos = pend.pos; lastIdx = pend.idx; pendOn = !!o.on && Date.now() - o.at < 1200000; } }
+    restore();
+    ['pointerdown', 'pointerup', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if(blocked) unblock(true); }, {passive: true}));
+    setInterval(watch, 1000); setTimeout(resume, 0);
     $('mu-play').addEventListener('click', toggle); $('mu-prev').addEventListener('click', () => step(-1)); $('mu-next').addEventListener('click', () => step(1));
     $('mu-shuf').addEventListener('click', () => setShuf(!shuf)); $('mu-vd').addEventListener('click', () => setVol(-10)); $('mu-vu').addEventListener('click', () => setVol(10));
     paint();
   }
-  return {init, play, toggle, step, plPlay, setVol, setShuf, get playing(){ return playing; }, get title(){ return title; },
+  return {init, play, toggle, step, plPlay, setVol, setShuf, get playing(){ return playing; }, get title(){ return title; }, get blocked(){ return blocked; },
     get info(){ return {t: title, p: playing, v: vol, sh: shuf, e: err, pl: curPl, own, pls: pls.map(o => [o.id, o.n, o.it.length])}; },
     // for a video recording: the audio file's player (its sound can be recorded), and whether YouTube is playing (its sound cannot)
     get el(){ return mode === 'f' ? audio : null; }, get vol(){ return vol; }, get tube(){ return mode === 'y' && playing; }};
@@ -1084,7 +1136,8 @@ const CARDIO = (() => {
     setT($('b-tgts'), state.tgt ? 'Targets on' : 'Just ride'); $('b-tgts').setAttribute('aria-pressed', String(state.tgt));
     const quiet = !!state.ride && !state.ride.pAt && !state.ward && now - touchedAt > 7000 && $('snd').hidden && $('log').hidden && $('rmt').hidden && $('recp').hidden;
     hud.classList.toggle('quiet', quiet); document.body.classList.toggle('hq', quiet);
-    const tapEl = document.querySelector('.hud .tap'), fh = fsHint(); setT(tapEl, fh ? 'Tap for full screen' : 'Tap for buttons'); tapEl.classList.toggle('fs', fh);
+    const tapEl = document.querySelector('.hud .tap'), fh = fsHint(), sh = MUSIC.blocked || (SFX.on && !SFX.awake && !!state.ride);   // sh: sound is waiting for a tap
+    setT(tapEl, sh ? 'Tap for sound' : fh ? 'Tap for full screen' : 'Tap for buttons'); tapEl.classList.toggle('fs', fh || sh);
     for(const u of UIS) document.body.classList.toggle('ui-' + u, state.ui === u);
     state.noTags = state.ui === 'min' || (state.ui === 'off' && quiet);   /* the floating names go too */
     setT($('b-ui'), 'Screen info: ' + UIN[state.ui]); $('b-ui').setAttribute('aria-pressed', String(state.ui !== 'full'));
@@ -1149,9 +1202,9 @@ const CARDIO = (() => {
   const fxPaint = () => { $('fx-on').setAttribute('aria-pressed', String(SFX.on)); setT($('fx-on'), SFX.on ? 'On' : 'Off'); setT($('fx-vol'), Math.round(SFX.vol * 100) + '%'); };
   $('fx-on').addEventListener('click', () => { SFX.setOn(!SFX.on); fxPaint(); }); $('fx-vd').addEventListener('click', () => { SFX.setVol(SFX.vol - 0.1); fxPaint(); }); $('fx-vu').addEventListener('click', () => { SFX.setVol(SFX.vol + 0.1); fxPaint(); });
   $('fx-test').addEventListener('click', () => { SFX.unlock(); setTimeout(() => { SFX.play('howl'); setTimeout(() => SFX.play('ding', {n: 2}), 900); }, 60); });
-  fxPaint(); MUSIC.init();
-  // the first tap anywhere turns sound on; buttons click
-  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, SFX.unlock, {passive: true}));
+  fxPaint(); SFX.unlock(); MUSIC.init();   // arriving from the workout app, the phone usually lets sound start without a new tap
+  // otherwise the first tap anywhere turns sound on; buttons click
+  ['pointerdown', 'pointerup', 'keydown'].forEach(ev => document.addEventListener(ev, SFX.unlock, {passive: true}));
   document.querySelector('.bar').addEventListener('click', e => { if(e.target.closest('button')) SFX.play('click'); });
   const showLog = on => { $('log').hidden = !on; $('b-log').setAttribute('aria-pressed', String(on)); if(on){ showRec(false); $('lg-pre').textContent = lines.join('\n'); $('lg-pre').scrollTop = 1e9; } };
   $('b-log').addEventListener('click', () => showLog($('log').hidden));
@@ -2620,12 +2673,13 @@ function world(T){
         say(l, pick(l, cat));
       }
     }
-    // after each view is drawn: where each rider's head is on the screen (first view that shows them; never your own first-person view)
+    // after each view is drawn: where each rider's head is on the screen (first view that shows them; never your own first-person view).
+    // The circuits pass a view without `lanes` (one rider, no split screen); if this throws, they skip place() and a bubble never goes away.
     const pv = new T.Vector3();
     function mark(view, cam, vx, vy, vw, vh, H){
       for(const l of ['bike', 'row']){
         const s = st[l]; if(s.anchor || !S[l].who) continue; if(view.kind === 'fp' && view.lane === l) continue;
-        if(view.kind === 'chase' && view.lanes.length === 1 && view.lanes[0] !== l && !(S.view && S.view[l] === 'fp' && S[l].who !== 'ai')) continue;   // split screen: each rider talks in their own half
+        if(view.kind === 'chase' && view.lanes && view.lanes.length === 1 && view.lanes[0] !== l && !(S.view && S.view[l] === 'fp' && S[l].who !== 'ai')) continue;   // split screen: each rider talks in their own half
         const rig = l === 'bike' ? RB : RW; if(!rig.g.visible) continue;
         rig.hd.getWorldPosition(pv); pv.y += 0.85; pv.project(cam);
         if(pv.z > 1 || pv.x < -1.1 || pv.x > 1.1 || pv.y < -1.1 || pv.y > 1.2) continue;

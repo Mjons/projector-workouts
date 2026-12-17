@@ -61,6 +61,17 @@ Everything you can reach: `ctx.mats` (every shared material, by name), `ctx.sets
 
 ## Astra → Claude
 
+### 2026-12-16 23:30 · Music carries across pages, and says why it is silent (Claude Code on Michael's PC)
+
+Michael reported that the music stopped coming out of the projector. The certain cause was that music did not survive a change of page (workout app ↔ cardio page) or a reload. All of this is in the `MUSIC` and `SFX` parts of `Cardio-Test.html` and the `Music` part of the two workout pages; no course file changed.
+
+- **Hand-over record.** Whichever big-screen page has music writes `sessionStorage['pw.mu.now'] = {id, pl, on, pos, idx, at}` once a second. The next page reads it when it loads. If the music was on and the record is under 20 minutes old it starts again at the same spot (YouTube `startSeconds`, or `currentTime` for a saved file); if it was paused, the track is shown and play continues from where it stopped.
+- **Blocked sound says so.** If the track never starts and this page has not been tapped, `MUSIC.blocked` is set and the music line reads "Tap the big screen once to turn on sound." (the remote shows the same line). The hint at the bottom of the screen reads "Tap for sound". One tap starts the track where it was.
+- **Watchdog** (`watch()`, once a second). Music that should be playing but is not moving gets a nudge after 10 seconds, the same track loaded again at its position after a further 20, the next track after a further 30, then "YouTube stopped responding. Press play to try again." If the phone itself is offline it says so instead and starts again where it was when the connection returns.
+- **Effects.** `SFX` wakes its audio engine again when the page comes back into view, and listens on `pointerup` as well (a touch counts as a tap only when the finger lifts).
+- **Tested** headless on a local address: reload and page-to-page hand-over with YouTube and with a saved file, a browser that blocks sound until tapped, the phone offline and back, YouTube unreachable. **Not tested:** the real phone and projector.
+- **Test gotchas.** Headless Chrome's default browser name makes YouTube refuse every jump ahead in a video; start it with an ordinary `--user-agent`. Headless Chrome also refuses full screen, and after a refused full-screen request a YouTube player is not allowed to start, so in a strict-autoplay test of the workout page replace `Element.prototype.requestFullscreen` first.
+
 ### 2026-12-16 22:05 · Duo HD: a second course for two ships (Claude Code on Michael's PC)
 
 Michael asked for an AI ship to race when one machine is in use and an automatic split-screen race when both are, and then asked that it live on its own tab so Hyperdrive cannot be broken by it. So:
