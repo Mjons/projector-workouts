@@ -246,6 +246,7 @@ body.m-hyper .bar #b-bike,body.m-hyper .bar #b-row{display:block!important}   /*
     <div class="tabs" role="tablist" aria-label="Ride">
       <button role="tab" data-mode="duo" aria-selected="true">Duo</button>
       <button role="tab" data-mode="bike" aria-selected="false">Bike circuit</button>
+      <button role="tab" data-mode="prismduo" aria-selected="false">Prism Duo</button>
       <button role="tab" data-mode="row" aria-selected="false">Rower circuit</button>
       <button role="tab" data-mode="hyper" aria-selected="false">Hyperdrive</button>
       <button role="tab" data-mode="duohd" aria-selected="false">Duo HD</button>
@@ -747,7 +748,7 @@ const CARDIO = (() => {
   const HD = m => m === 'hyper' || m === 'duohd' || m === 'fathom';   // the two courses that take either machine
   const hyperMv = {b: false, r: false, bAt: 0, rAt: 0, bOn: 0, rOn: 0};
   const linkWas = {bike: false, row: false}, linkAt = {bike: 0, row: 0};   // for the "connected" banner   // moving now, and when each machine last started moving
-  const CIRC_LANE = {row: 'row', bike: 'bike', get hyper(){ return hyperLane(); }, get duohd(){ return hyperLane(); }, get fathom(){ return hyperLane(); }};
+  const CIRC_LANE = {row: 'row', bike: 'bike', prismduo: 'bike', get hyper(){ return hyperLane(); }, get duohd(){ return hyperLane(); }, get fathom(){ return hyperLane(); }};
   function hyperLane(){ const B = state.bike, R = state.row, now = performance.now(), bm = B.on && (meter.value(now) > 10 || B.watts > 20), rm = R.on && R.live && R.live.rowing && R.live.speed > 0.3 && now - R.live.at < 4000;
     if(bm && !hyperMv.b) hyperMv.bAt = now; hyperMv.b = bm; if(rm && !hyperMv.r) hyperMv.rAt = now; hyperMv.r = rm;
     if(bm) hyperMv.bOn = now; if(rm) hyperMv.rOn = now;
@@ -778,7 +779,7 @@ const CARDIO = (() => {
     if(l !== hyperLast) log('Hyperdrive: switched to the ' + nm);
     hyperLast = l; hyperHold = performance.now() + 10000;
   }
-  const CIRC_NAME = {bike: 'Prism Run', row: 'Ember River', hyper: 'Hyperdrive', duohd: 'Duo HD', fathom: 'Fathom'};
+  const CIRC_NAME = {bike: 'Prism Run', prismduo: 'Prism Duo', row: 'Ember River', hyper: 'Hyperdrive', duohd: 'Duo HD', fathom: 'Fathom'};
   /* ---- log ---- */
   const lines = [], seen = {};
   function log(s){
@@ -1009,10 +1010,34 @@ const CARDIO = (() => {
     stopRide('finished');
   }
 
+  /* Prism Duo: one person or two. Both machines moving together for 5 s (with real strokes on the rower; 10 s if it sends none) is two people, until one
+     has been still for 20 s. Otherwise it is one person on the machine they started on last, and the other vehicle is put away: to swap, get off one and onto the other. */
+  const pdMv = {two: false, both: 0, b: false, r: false, bAt: 0, rAt: 0, bOn: 0, rOn: 0, last: 'bike'};
+  function prismLanes(now){
+    const B = state.bike, R = state.row;
+    if(!B.on && !R.on){ pdMv.two = false; return state.demo ? 'both' : 'none'; }
+    if(B.on !== R.on){ pdMv.two = false; pdMv.last = B.on ? 'bike' : 'row'; return pdMv.last; }
+    const bm = meter.value(now) > 10 || B.watts > 20, rm = !!(R.live && R.live.rowing && R.live.speed > 0.3 && now - R.live.at < 4000);
+    if(bm && !pdMv.b) pdMv.bAt = now; if(rm && !pdMv.r) pdMv.rAt = now; pdMv.b = bm; pdMv.r = rm; if(bm) pdMv.bOn = now; if(rm) pdMv.rOn = now;
+    const strokes = R.catchAt > 0, both = bm && rm && (!strokes || now - R.catchAt < 6500);   // a flywheel spinning down after you get off takes no strokes
+    if(both){ if(!pdMv.both) pdMv.both = now; } else pdMv.both = 0;
+    if(!pdMv.two && pdMv.both && now - pdMv.both > (strokes ? 5000 : 10000)){ pdMv.two = true; log('Prism Duo: both machines in use, two riders'); }
+    else if(pdMv.two && (now - pdMv.bOn > 20000 || now - pdMv.rOn > 20000)){ pdMv.two = false; pdMv.last = pdMv.bOn >= pdMv.rOn ? 'bike' : 'row'; log('Prism Duo: one rider again'); }
+    if(pdMv.two) return 'both';
+    if(bm !== rm) pdMv.last = bm ? 'bike' : 'row';
+    else if(bm && !both) pdMv.last = pdMv.bAt > pdMv.rAt ? 'bike' : 'row';   // both moving but no strokes (the flywheel spinning down): the one you started last. With strokes it may be a second person: nobody is moved
+    return pdMv.last;
+  }
+
   /* ---- who is in each lane ---- */
   // One player with both machines connected: you are on whichever one you used last, and the AI rides the other.
   let soloLane = '', usedB = -1e9, usedR = -1e9;
   function seat(now){
+    if(state.mode === 'prismduo'){   // Prism Duo: two people, or one person on whichever machine they are using (prismLanes); no AI
+      const use = prismLanes(now);
+      for(const k of ['bike', 'row']) state[k].who = use === 'both' || use === k ? (state[k].on ? 'you' : state.demo ? 'demo' : '') : '';
+      for(const k of ['bike', 'row']){ const n = castOf(k); state[k].label = n >= 0 ? CAST[n].n : k === 'bike' ? 'Bike' : 'Rower'; }
+      return; }
     if(CIRC_LANE[state.mode]){   // a circuit: one person on one machine, nobody else
       const l = CIRC_LANE[state.mode], o = l === 'bike' ? 'row' : 'bike', L = state[l];
       if(HD(state.mode)){ const one = state.bike.on || state.row.on;   // Hyperdrive: both Connect buttons show until a machine is connected, then just that one
@@ -1056,7 +1081,9 @@ const CARDIO = (() => {
   // which of the two is on a lane: in a race of two, the bike goes to one and the rower to the other; riding alone against the AI, it is the solo rider
   function castOf(l){ const L = state[l], O = state[l === 'bike' ? 'row' : 'bike']; if(!L.who || L.who === 'ai') return -1;
     if(O.who === 'ai' || !O.who) return state.cast.solo; return l === 'bike' ? state.cast.bike : 1 - state.cast.bike; }
-  const castLine = () => state.players === 1 || state.mode !== 'duo' ? 'Rider: ' + CAST[state.cast.solo].n : CAST[state.cast.bike].n + ' bike · ' + CAST[1 - state.cast.bike].n + ' row';
+  // two named people: the duo ride with two players, or Prism Duo with both machines in use
+  const twoCast = () => state.mode === 'duo' ? state.players !== 1 : state.mode === 'prismduo' && !!state.bike.who && !!state.row.who;
+  const castLine = () => !twoCast() ? 'Rider: ' + CAST[state.cast.solo].n : CAST[state.cast.bike].n + ' bike · ' + CAST[1 - state.cast.bike].n + ' row';
   /* who sits on which machine: a person (0 or 1) or 'ai'. Two people means a race of two; a person and the AI means riding solo */
   function seatsNow(){
     const both = (b, r) => ({b, r});
@@ -1081,7 +1108,7 @@ const CARDIO = (() => {
     if(need.length) note('Connect the ' + need.join(' and the ') + ' for that.');
   }
   function swapSeats(){ const n = seatsNow(); setSeats(n.r, n.b); }
-  function swapCast(){ if(state.players === 1 || state.mode !== 'duo') state.cast.solo = 1 - state.cast.solo; else state.cast.bike = 1 - state.cast.bike; save(); log('Riders: ' + castLine()); }
+  function swapCast(){ if(!twoCast()) state.cast.solo = 1 - state.cast.solo; else state.cast.bike = 1 - state.cast.bike; save(); log('Riders: ' + castLine()); }
 
   /* ---- the wardrobe: change outfits from the remote while the ride waits; saved back to the workout app ---- */
   const KEYS = ['s','c','h','e','n','w','f','b','t','p','hs','hc'], KIT_ORDER = [0, 1, 10, 11, 8, 9, 2, 3, 4, 5, 6, 7];
@@ -1218,17 +1245,17 @@ const CARDIO = (() => {
     else if(R0 && c.count > 0){ setT($('seg-name'), String(Math.ceil(c.count))); setT($('seg-sub'), 'Get ready · ' + c.name); }
     else if(!R0 && res){ setT($('seg-name'), 'Finish'); setT($('seg-sub'), res.text); }
     else { setT($('seg-name'), c.sec.name + (c.seg ? ' · ' + c.seg.n : ''));
-      setT($('seg-sub'), c.fork ? `Fork in ${c.fork.metres} m · ${c.fork.side==='left'?'←':'→'} ${c.fork[c.fork.side]} · choose on remote` : R0 ? (c.sec.say || (Math.max(0, Math.round(c.sec.left)) + ' m to go')) + ' · next: ' + c.next : (state.mode === 'bike' ? 'Free riding' : 'Free rowing') + ' · press Start for a timed ride'); }
+      setT($('seg-sub'), c.fork ? `Fork in ${c.fork.metres} m · ${c.fork.side==='left'?'←':'→'} ${c.fork[c.fork.side]} · choose on remote` : R0 ? (c.sec.say || (Math.max(0, Math.round(c.sec.left)) + ' m to go')) + ' · next: ' + c.next : (state.mode === 'bike' || state.mode === 'prismduo' ? 'Free riding' : 'Free rowing') + ' · press Start for a timed ride'); }
     setT($('lp-name'), c.name); setT($('lp-lap'), 'Lap ' + c.lap); setT($('lp-t'), clock(c.lapT)); setT($('lp-best'), c.best ? clock(c.best) : '–'); setT($('lp-sub'), c.last ? 'Last ' + clock(c.last) : R0 ? 'First lap' : 'Not timing');
   }
   function setMode(m){
-    if(!['duo', 'row', 'bike', 'hyper', 'duohd', 'fathom'].includes(m) || m === state.mode) return;
+    if(!['duo', 'row', 'bike', 'prismduo', 'hyper', 'duohd', 'fathom'].includes(m) || m === state.mode) return;
     if(state.ride) stopRide(); state.mode = m; state.circ = null; state.result = null; state.seg = null;
     document.body.classList.toggle('circ', m !== 'duo'); document.body.classList.toggle('circ-row', m === 'row'); document.body.classList.toggle('circ-bike', m === 'bike');
     // the bike circuit: the bike's card moves to the right, where the rower's sits, since the lap card takes the left
-    const bc = $('bk-card'); if(m === 'bike' || HD(m)) $('rw-card').before(bc); else document.querySelector('.col.l').appendChild(bc);
+    const bc = $('bk-card'); if(m === 'bike' || m === 'prismduo' || HD(m)) $('rw-card').before(bc); else document.querySelector('.col.l').appendChild(bc);
     document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mode === m)));
-    save(); log('Ride: ' + (m === 'duo' ? 'Duo' : m === 'bike' ? 'Bike circuit' : m === 'hyper' ? 'Hyperdrive' : m === 'duohd' ? 'Duo HD' : m === 'fathom' ? 'Fathom' : 'Rower circuit'));
+    save(); log('Ride: ' + (m === 'duo' ? 'Duo' : m === 'bike' ? 'Bike circuit' : m === 'prismduo' ? 'Prism Duo' : m === 'hyper' ? 'Hyperdrive' : m === 'duohd' ? 'Duo HD' : m === 'fathom' ? 'Fathom' : 'Rower circuit'));
   }
   /* during a ride the buttons fade after a few seconds, so nothing sits over the picture on the projector; a tap anywhere brings them back */
   const hud = document.querySelector('.hud'); let touchedAt = performance.now(), hush = 0;
@@ -1249,7 +1276,7 @@ const CARDIO = (() => {
   const CAMS = ['chase', 'fp', 'cine'], CAMN = {chase: 'chase', fp: '1st person', cine: 'cinematic'}, nextCam = c => CAMS[(CAMS.indexOf(c) + 1) % CAMS.length];
   const SHIP_IDS = ['pod', 'shark', 'tub'];
   const save = () => { try{ localStorage.setItem('cardio-test', JSON.stringify({players: state.players, rival: state.rival, level: state.level, view: state.view, cast: state.cast, mode: state.mode, tgt: state.tgt, ui: state.ui, ship: state.ship, bob: state.bob})); }catch(e){} };
-  try{ const v = JSON.parse(localStorage.getItem('cardio-test') || 'null'); if(v){ if(UIS.includes(v.ui)) state.ui = v.ui; if(v.mode === 'row' || v.mode === 'bike' || v.mode === 'hyper' || v.mode === 'duohd' || v.mode === 'fathom') savedMode = v.mode; if(v.tgt === false) state.tgt = false; if(v.bob === true) state.bob = true; if(SHIP_IDS.includes(v.ship)) state.ship = v.ship; if(v.players === 1 || v.players === 2) state.players = v.players; if(RIVAL[v.rival]) state.rival = v.rival; if(v.level){ for(const k of ['bike', 'row']) if(LEVELS.includes(v.level[k])) state.level[k] = v.level[k]; } if(v.view){ for(const k of ['bike', 'row']) if(CAMS.includes(v.view[k])) state.view[k] = v.view[k]; } if(v.cast){ for(const k of ['bike', 'solo']) if(v.cast[k] === 0 || v.cast[k] === 1) state.cast[k] = v.cast[k]; } } }catch(e){}
+  try{ const v = JSON.parse(localStorage.getItem('cardio-test') || 'null'); if(v){ if(UIS.includes(v.ui)) state.ui = v.ui; if(v.mode === 'row' || v.mode === 'bike' || v.mode === 'prismduo' || v.mode === 'hyper' || v.mode === 'duohd' || v.mode === 'fathom') savedMode = v.mode; if(v.tgt === false) state.tgt = false; if(v.bob === true) state.bob = true; if(SHIP_IDS.includes(v.ship)) state.ship = v.ship; if(v.players === 1 || v.players === 2) state.players = v.players; if(RIVAL[v.rival]) state.rival = v.rival; if(v.level){ for(const k of ['bike', 'row']) if(LEVELS.includes(v.level[k])) state.level[k] = v.level[k]; } if(v.view){ for(const k of ['bike', 'row']) if(CAMS.includes(v.view[k])) state.view[k] = v.view[k]; } if(v.cast){ for(const k of ['bike', 'solo']) if(v.cast[k] === 0 || v.cast[k] === 1) state.cast[k] = v.cast[k]; } } }catch(e){}
   const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   $('b-players').addEventListener('click', () => { state.players = state.players === 1 ? 2 : 1; save(); log('Players: ' + state.players); });
   $('b-cast').addEventListener('click', swapCast);
@@ -1342,7 +1369,8 @@ const CARDIO = (() => {
       let yl = pad, yr = pad; const circ = state.mode !== 'duo', cc = state.circ;
       if(circ && cc){ const mp = $('mmap'); yl = card(false, yl, {c: '#ff7a2e', title: shown('lp-name'), tag: shown('lp-lap'), px: 6.6, big: shown('lp-t') || '0:00', l1: 'Best ' + (shown('lp-best') || '–'), l2: shown('lp-sub'), map: mp && mp.width && mp.offsetParent !== null ? mp : null}); }
       const tall = H > W, second = o => { if(tall) yl = card(false, yl, o); else yr = card(true, yr, o); };   // an upright screen has room for one column of cards
-      if(circ) second(lane(CIRC_LANE[state.mode] || 'row'));
+      if(state.mode === 'prismduo'){ if(state.bike.who) second(lane('bike')); if(state.row.who) second(lane('row')); }
+      else if(circ) second(lane(CIRC_LANE[state.mode] || 'row'));
       else { if(state.bike.who) yl = card(false, yl, lane('bike')); if(state.row.who) second(lane('row')); }
       // the middle: sector or segment, the gap, what is chasing, the event of the moment (on an upright screen it goes under the cards, as on the screen itself)
       let y = W >= H ? pad : Math.max(yl, yr); const mid = (a, b, colA, pa, pb, fill, line) => { const maxW = W * (W >= H ? 0.4 : 0.86); a = String(a || '').toUpperCase(); b = String(b || '').toUpperCase();
@@ -1686,7 +1714,7 @@ const CARDIO = (() => {
       case 'rival': if(RIVAL[m.v]){ state.rival = m.v; save(); } break;
       case 'lvl': if((m.m === 'bike' || m.m === 'row') && (m.d === 1 || m.d === -1)) lvl(m.m, m.d); break;
       case 'ui': if(UIS.includes(m.v)){ state.ui = m.v; save(); log('Screen info: ' + UIN[state.ui]); } break;
-      case 'bikeFork': if(state.mode==='bike') CARDIO.world?.circ.cur?.api.chooseFork?.(m.lap,m.fork,m.side); break;
+      case 'bikeFork': if(state.mode==='bike' || state.mode==='prismduo') CARDIO.world?.circ.cur?.api.chooseFork?.(m.lap,m.fork,m.side); break;
       case 'view': if((m.m === 'bike' || m.m === 'row') && CAMS.includes(m.v)){ state.view[m.m] = m.v; save(); } break;
       case 'demo': $('b-demo').click(); break;
       case 'cast': swapCast(); break;
@@ -3543,19 +3571,21 @@ function world(T){
   const kit = {T, R, S, CARDIO, scene, boat, floats: rFloats, sternWheel, boatEye, tags: [RB.tag, RW.tag], poseBoat, rowStep, bike, poseBike, bikeStep, bOwn, RW, rOwn, dressTick, CHAT, sfx, banner, A, quad, sculpt, ball, tube, barrel, spike, dot, coat, shade, tint, eyePair, hide, fur, membrane, glowM, knee, dotTex, mesh, M, part, SPH, CYL, BOX, GS,
     flash(v){ flashT = Math.max(flashT, v); }, get quality(){ return quality; }, get clock(){ return clock; }};
   const CIRC = (() => {
-    const FILES = {row: 'cardio/ember-river.js', bike: 'cardio/prism-run.js', hyper: 'cardio/hyperdrive.js', duohd: 'cardio/hyperdrive-duo.js', fathom: 'cardio/fathom.js'}, built = {}, failed = {}; let cur = null, loading = null;
+    // Prism Duo is Prism Run's own file: the two tabs share one built course (built and failed are kept by file), and the course reads S.mode on enter
+    const FILES = {row: 'cardio/ember-river.js', bike: 'cardio/prism-run.js', prismduo: 'cardio/prism-run.js', hyper: 'cardio/hyperdrive.js', duohd: 'cardio/hyperdrive-duo.js', fathom: 'cardio/fathom.js'}, built = {}, failed = {}; let cur = null, loading = null;
     const busy = $('loading');
     function frame(dt, now){
       const m = FILES[S.mode] ? S.mode : '';
       if(cur && cur.mode !== m){ try{ cur.leave(); }catch(e){ CARDIO.log('Course leave error: ' + e.message); } cur = null; S.circ = null; }
       if(!m){ busy.hidden = true; return false; }
       if(!cur){
-        if(built[m]){ cur = built[m]; try{ cur.enter(); }catch(e){ CARDIO.log('Course enter error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } }
+        const f = FILES[m];
+        if(built[f]){ cur = built[f]; cur.mode = m; try{ cur.enter(); }catch(e){ CARDIO.log('Course enter error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } }
         else {
-          if(failed[m]){ busy.hidden = true; return false; }
+          if(failed[f]){ busy.hidden = true; return false; }
           busy.hidden = false;
-          if(!loading){ const t0 = performance.now(); loading = import(new URL(FILES[m], location.href).href).then(mod => { const c = mod.default(kit); c.mode = m; built[m] = c; CARDIO.log('Course built in ' + Math.round(performance.now() - t0) + ' ms'); })
-            .catch(e => { failed[m] = 1; CARDIO.log('Course failed to load: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); note('The course could not load. Showing the Duo ride instead.'); }).finally(() => { loading = null; }); }
+          if(!loading){ const t0 = performance.now(); loading = import(new URL(f, location.href).href).then(mod => { const c = mod.default(kit); c.mode = m; built[f] = c; CARDIO.log('Course built in ' + Math.round(performance.now() - t0) + ' ms'); })
+            .catch(e => { failed[f] = 1; CARDIO.log('Course failed to load: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); note('The course could not load. Showing the Duo ride instead.'); }).finally(() => { loading = null; }); }
           R.setScissorTest(false); R.setViewport(0, 0, cv.clientWidth, cv.clientHeight); R.setClearColor(0x0b1220); R.clear(); R.setScissorTest(true); return true;
         }
       }

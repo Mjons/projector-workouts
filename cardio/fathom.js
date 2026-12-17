@@ -469,7 +469,9 @@ export default function fathom(kit){
     kelp: ['It’s a cathedral.', 'Light through the kelp. Gorgeous.'],
     lions: ['Sea lions! Show-offs.', 'They’re doing loops round me.'],
     octo: ['Octopus! Three hearts, that one.', 'Look at it unfold.'],
-    court: ['They’re all talking at once.', 'Their colours are copying me!'],
+    court: ['They’re all talking at once.', 'Their colours are copying me!', 'That patch of sand just got up!'],
+    courtHunt: ['It had tentacles hidden in there!', 'That crab never saw it coming.'],
+    courtInk: ['It went white, then it was gone!', 'It left an ink copy of itself.'],
     edge: ['Over the edge…', 'That’s a long way down.'],
     slide: ['The slope’s moving!', 'Go go go!'],
     escaped: ['Out of the dust!', 'Made it.'],
@@ -664,7 +666,7 @@ export default function fathom(kit){
     reefFish(); }
   // a swarm of little swimming crabs paddling just under the surface, claws up; the ones in your way scuttle aside
   function crabScene(){ let t = 0; const sC = 440, tq = new T.Quaternion(), eu = new T.Euler(), r0 = mkRnd(53), cr = Array.from({length: 110}, () => ({ds: (r0() - 0.5) * 150, o: (r0() - 0.5) * 22, y: -0.35 - r0() * 2.6, ph: r0() * TAU, sp: 0.4 + r0() * 0.8, sc: 0.75 + r0() * 0.6}));
-    crabs.visible = true;
+    crabs.count = 110; crabs.visible = true;
     act(dt => { t += dt; const s = riderS(), cp = craft.position;
       cr.forEach((c, i) => { const ss = sC + c.ds + Math.sin(t * 0.2 + c.ph) * 3, p = at3(ss, c.o + Math.sin(t * 0.3 * c.sp + c.ph) * 1.5, 0, Qa); let x = p.x, z = p.z, y = c.y + Math.sin(t * c.sp * 1.6 + c.ph) * 0.18;
         const dx = x - cp.x, dz = z - cp.z, d = Math.hypot(dx, dz), push = Math.max(0, 5 - d); if(push > 0 && cp.y > y - 3.5){ x += dx / (d + 0.01) * push; z += dz / (d + 0.01) * push; y = Math.min(-0.25, y + push * 0.15); }
@@ -791,17 +793,55 @@ export default function fathom(kit){
     act(dt => { t += dt; const s = riderS(), ss = Math.max(AT.octo + t * 4, s + 3 - Math.max(0, t - 10) * 3), o = 7 + Math.sin(t * 0.3) * 0.8, p = at3(ss, o, 0, Qa), y = floorAt(ss, o, p.x, p.z) ?? HEIGHT(ss) - 10;
       place(octo, ss, o, y - HEIGHT(ss) + 3.5 + Math.sin(t * 0.6), 1, -0.15, Math.sin(t * 0.4) * 0.1, -0.2); if(t > 1.5 && !said.has('octo')){ said.add('octo'); spotted('gpo'); say('octo'); }
       if(t > 22){ octo.visible = false; return false; } }); }
-  // 5 · Cuttlefish Court: forty giant cuttlefish facing you, their skin rolling with your effort and copying your craft's colours
+  /* 5 · Cuttlefish Court. Sixty giant cuttlefish, and each stretch of the court shows something else they can do:
+     hiders flat on the sand, sand-coloured and spiky, that take colour and rise as you come; the court itself, where a big male flares his arms beside a female and
+     squares up to a rival, while a small male dressed as a female creeps in on her other side; hunters that shoot two hidden tentacles at a crab; and, beside your lane,
+     ones that go white with two false eyes, then leave a blob of ink and jet off backward. The loose ones still roll their bands with your effort and copy your
+     craft's colour. Each animal's mood goes to the chip through the herd's moodA (pattern from, pattern to, how far, moving bands) and moodB (skin spikes, arm flare,
+     tentacle strike, flattening); see animalMat in fathom-life.js. */
   let cutK = 0;
-  function courtScene(){ kit.banner('Cuttlefish Court', 'Hundreds of cuttlefish showing off', 'gold'); say('court', 4); cuttles.visible = true; let t = 0; const tq = new T.Quaternion(), eu = new T.Euler(), cu = cuttles.material.userData.u;
-    const spots_ = Array.from({length: 60}, (_, i) => ({s: AT.court - 200 + i * 6.5 + rr(-2, 2), o: (i % 2 ? 1 : -1) * rr(3.2, 11), up: rr(-1.6, 0.9), ph: rr(0, TAU)}));
-    spot(cuttles, 3, 40);
-    act(dt => { t += dt; const s = riderS(); cutK = lerp(cutK, 1, Math.min(1, dt * 0.5));
-      spots_.forEach((c, i) => { const p = at3(c.s, c.o, c.up + Math.sin(t * 0.8 + c.ph) * 0.25, Qa); const toR = Math.atan2(-(craft.position.x - p.x), -(craft.position.z - p.z)), near = smooth(60, 15, Math.abs(ahead(s, c.s)));
-        frameAt(c.s, 0, Qb); const along = track.yawOf(Qb.tx, Qb.tz) + (c.o > 0 ? 1 : -1) * 0.9; eu.set(0, lerp(along, toR, near), Math.sin(t + c.ph) * 0.06, 'YXZ'); tq.setFromEuler(eu); herdSet(cuttles, i, p.x, p.y, p.z, tq, 1.1 + (i % 5) * 0.12); });
-      herdDone(cuttles); cu.uSkinC.value.lerpColors(new T.Color(0xf4f4f0), mats.glow.emissive, 0.5 + 0.5 * Math.sin(t * 0.3));
+  function courtScene(){ kit.banner('Cuttlefish Court', 'Hundreds of cuttlefish showing off', 'gold'); say('court', 4); cuttles.visible = true; let t = 0, huntSaid = 0, inkSaid = 0;
+    const tq = new T.Quaternion(), eu = new T.Euler(), cu = cuttles.material.userData.u, mA = cuttles.userData.moodA, mB = cuttles.userData.moodB, pale = new T.Color(0xf4f4f0), cs = [], WS = VIS(cuttles.userData.len), HUNT_O = 7;
+    const add = o => cs.push(Object.assign({up: 0, ph: rr(0, TAU), sc: 1.3, sd: o.o > 0 ? 1 : -1, pa: 1, pb: 1, k: 1}, o));
+    for(let i = 0; i < 10; i++) add({kind: 'hide', s: 4520 + i * 9 + rr(-2, 2), o: (i % 2 ? 1 : -1) * rr(2.4, 5.5), sc: rr(1.4, 1.8), hid: i % 3 ? 0 : 1, up: rr(-0.5, 1.6)});
+    for(let g = 0; g < 6; g++){ const sd = g % 2 ? 1 : -1, s = 4612 + g * 24 + rr(-3, 3), o = sd * rr(4, 6.5), up = rr(0.2, 2.2), ph = rr(0, TAU);
+      add({kind: 'her', s, o, up, sc: 1.4, ph}); add({kind: 'guard', s: s + 0.3, o: o + sd * 2.2, up: up + 0.2, sc: 2, ph}); add({kind: 'rival', s: s - 0.5, o: o + sd * 6.5, up: up + 0.4, sc: 1.9, ph}); add({kind: 'sneak', s: s - 1, o: o - sd * 2.6, up: up - 0.6, sc: 1.15, ph, sd}); }
+    for(let i = 0; i < 14; i++) add({kind: 'loose', s: 4600 + i * 11 + rr(-3, 3), o: (i % 2 ? -1 : 1) * rr(3, 12), up: rr(-1, 3), sc: 1.3 + (i % 5) * 0.14});
+    for(let i = 0; i < 5; i++) add({kind: 'hunt', s: 4762 + i * 17, o: (i % 2 ? 1 : -1) * HUNT_O, up: 0.6 + (i % 3) * 0.4, sc: 1.8, go: -1, crab: i});
+    for(let i = 0; i < 7; i++) add({kind: 'ink', s: 4905 + i * 13, o: (i % 2 ? 1 : -1) * rr(2.8, 5), up: rr(1.2, 2.8), sc: 1.6, go: -1, pa: 3, pb: 3});   // beside your lane, where the rider does not hide them
+    const pat = (c, id) => { if(c.pb === id) return; if(c.k > 0.5) c.pa = c.pb; c.pb = id; c.k = 0; };   // take on a pattern: the skin gets there in a fifth of a second
+    const turn = (a, b, k) => a + (((b - a) % TAU + TAU + Math.PI) % TAU - Math.PI) * k, CYCLE = [3, 2, 3, 1];
+    crabs.count = 5; crabs.visible = true; spot(cuttles, 3, 40);
+    act(dt => { t += dt; const s = riderS(), cp = craft.position; cutK = lerp(cutK, 1, Math.min(1, dt * 0.5));
+      cs.forEach((c, i) => { const come = -past(c.s, s), sd = c.sd;   // metres until you reach it
+        let ss = c.s, o = c.o, up = c.up + Math.sin(t * 0.8 + c.ph) * 0.2, yaw = 0, pitch = 0, roll = Math.sin(t + c.ph) * 0.06, cloud = 0, spk = 0, flare = 0, strike = 0, flat = 0, faceR = 0, y = null;
+        if(c.kind === 'hide'){ const show = smooth(30, 8, come); if(c.fl == null){ const q = at3(c.s, c.o, 0, Qa); c.fl = (floorAt(c.s, c.o, q.x, q.z) ?? q.y - 5.5) + 0.3; }
+          pat(c, show < 0.35 ? c.hid : 3); spk = 1 - show; flat = 0.6 * (1 - show); cloud = show * 0.8; flare = show * 0.3; faceR = smooth(0.3, 1, show); y = lerp(c.fl, HEIGHT(c.s) + up, show); roll *= show; }
+        else if(c.kind === 'her'){ pat(c, 1); spk = 0.35; }
+        else if(c.kind === 'guard'){ pat(c, 3); cloud = 1; flare = 0.7 + 0.2 * Math.sin(t * 2.3 + c.ph); flat = 0.5; roll += sd * 0.22; }
+        else if(c.kind === 'rival'){ pat(c, 3); cloud = 1; flare = 0.75 + 0.2 * Math.sin(t * 2 + c.ph + 2); flat = 0.5; roll -= sd * 0.22; o += sd * Math.sin(t * 0.9 + c.ph) * 1.1; }
+        else if(c.kind === 'sneak'){ pat(c, 1); spk = 0.2; o += sd * 1.4 * (0.5 + 0.5 * Math.sin(t * 0.6 + c.ph)); }
+        else if(c.kind === 'loose'){ const id = CYCLE[Math.floor(t * 0.4 + c.ph) % 4]; pat(c, id); cloud = id === 3 ? 0.8 : 0.25; faceR = smooth(60, 15, Math.abs(come)); flare = faceR * 0.35; spk = id === 1 ? 0.8 : 0; }
+        else if(c.kind === 'hunt'){ const creep = smooth(50, 20, come); if(c.go < 0 && come < 17){ c.go = 0; if(!huntSaid++){ kit.banner('The strike', 'Two hidden tentacles, out and back in a blink', 'cute'); say('courtHunt', 0.5); } } if(c.go >= 0) c.go += dt;
+          const g = c.go; strike = g < 0 ? 0 : g < 0.12 ? g / 0.12 : g < 0.4 ? 1 : 1 - smooth(0.4, 0.95, g); pat(c, g > 0.95 ? 3 : 1); cloud = g > 0.95 ? 0.3 : creep * 0.7; flare = g > 0.95 ? 0 : creep * 0.4;   // slower than life (a real strike is over in a blink), so it can be seen o += sd * 1.2 * (1 - creep); roll = 0; up = c.up;
+          // its crab: paddling on the spot until the clubs land, then hauled in to the arms
+          const W = c.sc * WS, far = 1.13 * W, held = g >= 0.12, dist = held ? (0.378 + 0.75 * strike) * W : far, q = at3(c.s, sd * (HUNT_O - dist), c.up - 0.05 + (held ? 0 : Math.sin(t * 2.2 + c.ph) * 0.1), Qa);
+          eu.set(-0.5, c.ph + (held ? 0 : t * 0.6), held ? 0.6 : Math.sin(t * 1.4 + c.ph) * 0.25, 'YXZ'); tq.setFromEuler(eu); herdSet(crabs, c.crab, q.x, q.y, q.z, tq, g > 0.9 ? 0.001 : 0.26); }
+        else { const sc0 = smooth(32, 23, come); if(c.go < 0 && come < 9){ c.go = 0; const q = at3(c.s, c.o, c.up, Qa);
+            for(let k = 0; k < 22; k++) ink.add(q.x + rr(-0.6, 0.6), q.y + rr(-0.4, 0.5), q.z + rr(-0.6, 0.6), rr(-0.35, 0.35), rr(-0.1, 0.4), rr(-0.35, 0.35), rr(3, 4.5), 0.9, 2.4, 0.9);
+            if(!inkSaid++){ kit.banner('Ink and away', 'White with fright, then gone backward', 'cute'); say('courtInk', 0.5); sfx.play('fa-bubble', {vol: 1.2}); } }
+          if(c.go >= 0) c.go += dt; const g = Math.max(0, c.go), j = 1 - Math.pow(1 - Math.min(1, g / 1.4), 2);
+          pat(c, c.go > 3 ? 3 : c.go >= 0 ? 0 : sc0 > 0.3 ? 4 : 3); flat = c.go >= 0 ? 0 : sc0; flare = c.go >= 0 ? 0 : sc0 * 0.5; cloud = c.go < 0 ? (1 - sc0) * 0.7 : 0; faceR = 1; ss += j * 9; o += sd * j * 17; up += j * 4; roll *= 1 - sc0; pitch = c.go >= 0 ? -0.2 : -0.55 * sc0; }   // startled, it tips its back at you, so you get the false eyes
+        const p = at3(ss, o, up, Qa), along = track.yawOf(p.tx, p.tz);
+        if(c.kind === 'hunt') yaw = track.yawOf(-sd * p.rx, -sd * p.rz);
+        else if(c.kind === 'her' || c.kind === 'guard' || c.kind === 'sneak') yaw = along + Math.PI - sd * 0.4 + Math.sin(t * 0.5 + c.ph) * 0.1;
+        else if(c.kind === 'rival') yaw = along - sd * 0.4 + Math.sin(t * 0.5 + c.ph) * 0.1;
+        else yaw = turn(along + sd * 0.9, Math.atan2(-(cp.x - p.x), -(cp.z - p.z)), faceR);
+        c.k = Math.min(1, c.k + dt * 5); eu.set(pitch, yaw, roll, 'YXZ'); tq.setFromEuler(eu); herdSet(cuttles, i, p.x, y ?? p.y, p.z, tq, c.sc);
+        mA.setXYZW(i, c.pa, c.pb, c.k, cloud); mB.setXYZW(i, spk, flare, strike, flat); });
+      mA.needsUpdate = mB.needsUpdate = true; herdDone(cuttles); herdDone(crabs); cu.uSkinC.value.lerpColors(pale, mats.glow.emissive, 0.5 + 0.5 * Math.sin(t * 0.3));
       if(t > 3 && !said.has('cuttle')){ said.add('cuttle'); spotted('cuttle'); }
-      if(s > 5150){ cuttles.visible = false; return false; } }); }
+      if(s > 5150){ cuttles.visible = false; crabs.visible = false; crabs.count = 110; return false; } }); }
   // 6 · the Wall: hammerheads overhead, silhouettes against the light
   // another day on the Wall: a whale shark cruising along the open side; tuck in behind it and it pulls you along
   function whaleSharkScene(){ let t = 0, met = -1; const s0 = AT.edge + 320; whaleShark.visible = true;

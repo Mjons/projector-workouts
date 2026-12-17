@@ -65,7 +65,7 @@ export function makeEarth({T, R, quality = () => 2, radius = 300}){
   const group = new T.Group(), tilt = new T.Group(), spin = new T.Group();
   tilt.rotation.z = 23.4 * Math.PI / 180; group.add(tilt); tilt.add(spin);
   const base = new URL('./earth/', import.meta.url).href, load = new T.TextureLoader();
-  let left = 2; const ready = () => { if(--left === 0) group.visible = true; };
+  let left = 2, loaded = false, hidden = false; const ready = () => { if(--left === 0){ loaded = true; group.visible = !hidden; } };
   group.visible = false;
   const day = load.load(base + 'earth-day.jpg', ready, undefined, () => {}); day.colorSpace = T.SRGBColorSpace; day.anisotropy = 4;
   const mask = load.load(base + 'earth-mask.png', ready, undefined, () => {});
@@ -79,12 +79,13 @@ export function makeEarth({T, R, quality = () => 2, radius = 300}){
   fsScene.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({uniforms: flowU, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: FLOW_FS})));
 
-  const U = {uDay: {value: day}, uMask: {value: mask}, uFlow: {value: rt.texture}, uFS: {value: new T.Vector2(FW, FH)}, uT: {value: 0}, uSun: {value: new T.Vector3(1, 0, 0)}, uStreak: {value: q >= 2 ? 1 : 0}};
+  const U = {uDay: {value: day}, uMask: {value: mask}, uFlow: {value: rt.texture}, uFS: {value: new T.Vector2(FW, FH)}, uT: {value: 0}, uSun: {value: new T.Vector3(1, 0, 0)}, uStreak: {value: q >= 2 ? 1 : 0}, uDoom: {value: 0}};
   const earthMat = new T.ShaderMaterial({uniforms: U,
-    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vW;
-      void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform sampler2D uDay, uMask, uFlow; uniform vec2 uFS; uniform float uT, uStreak; uniform vec3 uSun;
-      varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj;
+      void main(){ vUv = uv; vObj = normalize(position); vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform sampler2D uDay, uMask, uFlow; uniform vec2 uFS; uniform float uT, uStreak, uDoom; uniform vec3 uSun;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj;
+      vec3 h33(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
       float hash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
       float psiT(vec2 ij){ vec4 c = texture2D(uFlow, (ij + 0.5) / uFS); return (c.r * 255.0 + c.g) / 255.0 * 12.0 - 6.0; }
@@ -128,10 +129,17 @@ export function makeEarth({T, R, quality = () => 2, radius = 300}){
         col *= 0.06 + 0.98 * dayK * (0.55 + 0.45 * smoothstep(-0.1, 0.7, ndl));
         vec2 tg = vec2(lon, lat) * 3.2, tc = floor(tg);
         float town = (1.0 - sea) * step(0.93, hash(tc)) * smoothstep(0.3, 0.05, length(fract(tg) - 0.5 - 0.3 * (vec2(hash(tc + 5.0), hash(tc + 9.0)) - 0.5))) * 0.7 * smoothstep(-55.0, -30.0, lat) * (1.0 - smoothstep(62.0, 70.0, lat)) * (1.0 - smoothstep(0.55, 0.8, dayC.r + dayC.g * 0.3));
+        town *= 1.0 - uDoom;
         col += vec3(1.0, 0.72, 0.35) * town * (1.0 - dayK) * (0.6 + 0.4 * sin(uT * 3.0 + lon * 7.0 + lat * 3.0));
         col += vec3(1.0, 0.92, 0.75) * pow(max(dot(reflect(-L, n), V), 0.0), 140.0) * sea * 0.25 * dayK;
         float fr = pow(1.0 - max(dot(n, V), 0.0), 3.0);
-        col += vec3(0.25, 0.5, 1.0) * fr * (0.15 + 0.55 * dayK);
+        col += mix(vec3(0.25, 0.5, 1.0), vec3(1.0, 0.3, 0.08), uDoom) * fr * (0.15 + 0.55 * dayK);
+        // the end of the world: the crust breaks into plates, fire shows in the cracks and spreads, the lights go out
+        if(uDoom > 0.001){ vec3 P = vObj * 5.5, ci = floor(P), cf = fract(P); float f1 = 9.0, f2 = 9.0;
+          for(int x = -1; x <= 1; x++) for(int y = -1; y <= 1; y++) for(int z = -1; z <= 1; z++){ vec3 o = vec3(float(x), float(y), float(z)); float d = length(o + h33(ci + o) - cf); if(d < f1){ f2 = f1; f1 = d; } else if(d < f2) f2 = d; }
+          float e = f2 - f1, wide = 0.02 + 0.16 * uDoom * uDoom, crack = (1.0 - smoothstep(0.0, wide, e)) * smoothstep(0.0, 0.25, uDoom);
+          float heat = 0.75 + 0.25 * sin(uT * 4.0 + f1 * 20.0);
+          col = col * (1.0 - 0.6 * uDoom) + vec3(1.0, 0.36, 0.05) * crack * (1.6 + 2.4 * uDoom) * heat + vec3(0.5, 0.06, 0.0) * uDoom * uDoom * 0.35 * (1.0 - smoothstep(0.0, 0.5, e)); }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -140,10 +148,10 @@ export function makeEarth({T, R, quality = () => 2, radius = 300}){
   const earth = new T.Mesh(new T.SphereGeometry(radius, SEG[0], SEG[1]), earthMat); spin.add(earth);
 
   // clouds: thin and drifting, a little faster than the ground
-  const cloudU = {uT: {value: 0}, uSun: U.uSun};
+  const cloudU = {uT: {value: 0}, uSun: U.uSun, uDoom: U.uDoom};
   const clouds = new T.Mesh(new T.SphereGeometry(radius * 1.012, SEG[0], SEG[1]), new T.ShaderMaterial({uniforms: cloudU, transparent: true, depthWrite: false,
     vertexShader: 'varying vec3 vP; varying vec3 vN; void main(){ vP = normalize(position); vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uT; uniform vec3 uSun; varying vec3 vP; varying vec3 vN;
+    fragmentShader: `uniform float uT, uDoom; uniform vec3 uSun; varying vec3 vP; varying vec3 vN;
       float h3(vec3 p){ p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
@@ -153,19 +161,19 @@ export function makeEarth({T, R, quality = () => 2, radius = 300}){
         vec3 w = p * 3.0 + vec3(fbm(p * 2.0 + uT * 0.01), fbm(p * 2.0 + 9.0), 0.0) * 1.1;
         float lat = abs(vP.y), d = smoothstep(0.58, 0.74, fbm(vec3(w.x * 1.7, w.y * 4.2, w.z * 1.7) + vec3(0.0, uT * 0.004, 0.0))) * (0.35 + 0.65 * smoothstep(0.15, 0.6, lat));
         float l = smoothstep(-0.15, 0.4, dot(normalize(vN), normalize(uSun)));
-        gl_FragColor = vec4(vec3(0.95, 0.97, 1.0) * (0.12 + 0.95 * l), d * 0.6);
+        gl_FragColor = vec4(mix(vec3(0.95, 0.97, 1.0), vec3(0.35, 0.2, 0.15), uDoom) * (0.12 + 0.95 * l), d * 0.6 * (1.0 - 0.7 * uDoom));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`}));
   clouds.renderOrder = 1; spin.add(clouds);
 
   // the air: a soft blue halo round the edge, breathing slowly
-  const haloU = {uK: {value: 1}};
+  const haloU = {uK: {value: 1}, uDoom: U.uDoom};
   const halo = new T.Mesh(new T.SphereGeometry(radius * 1.05, 64, 40), new T.ShaderMaterial({uniforms: haloU, side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
     // seen from outside, the back of this shell: 0 at its own edge, strongest where it meets the Earth's edge (cos = 0.305 for a shell 1.05 times as big)
-    fragmentShader: `uniform float uK; varying vec3 vN; varying vec3 vV;
-      void main(){ float x = -dot(normalize(vN), normalize(vV)), i = pow(smoothstep(0.0, 0.305, x), 2.4); gl_FragColor = vec4(vec3(0.18, 0.45, 1.0) * i * 0.9 * uK, i * uK);
+    fragmentShader: `uniform float uK, uDoom; varying vec3 vN; varying vec3 vV;
+      void main(){ float x = -dot(normalize(vN), normalize(vV)), i = pow(smoothstep(0.0, 0.305, x), 2.4); gl_FragColor = vec4(mix(vec3(0.18, 0.45, 1.0), vec3(1.0, 0.25, 0.05), uDoom) * i * 0.9 * uK * (1.0 + uDoom), i * uK);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`}));
@@ -182,6 +190,11 @@ export function makeEarth({T, R, quality = () => 2, radius = 300}){
   const frustum = new T.Frustum(), PM = new T.Matrix4(), SPH = new T.Sphere();
   let tick = 0;
   return {group, radius, face,
+    get loaded(){ return loaded; },
+    // 0: alive. Up to 1: the crust cracks and burns (the World-Eater's doing)
+    doom(k){ U.uDoom.value = k; },
+    // taken out of the sky, or put back
+    hide(h){ hidden = !!h; group.visible = loaded && !hidden; },
     // turn: extra spin (radians); sun: world direction to the light
     update(t, turn, sun, cam){
       spin.rotation.y = spin0 + turn; U.uT.value = t; cloudU.uT.value = t; flowU.uT.value = t; if(sun) U.uSun.value.copy(sun).normalize();
