@@ -454,9 +454,24 @@ export function dress(ctx){
 const STREAK = {canyon: 0xffe2c0, river: 0xd8ffee, scrap: 0xffc4dc, shelter: 0xffd29a, dunes: 0xffe0b0, hollow: 0x9ffff0, hyper: 0xd0c0ff};
 const DUST = {canyon: 0xd9a07c, scrap: 0xc08a78, shelter: 0xb07a78, dunes: 0xf0b070, river: 0xdff4f0};
 
+/* A split screen (two riders racing) calls tick once for each picture, with info.view (0, 1) and info.views (2).
+   Each rider can be in a different part of the lap, so everything that eases toward "where you are" is kept apart for each picture. */
+const VIEW_U = ['hdNight', 'hdShade', 'hdWet', 'hdDune', 'hdStorm', 'hdWaterY', 'hdRim', 'hdBoost', 'hdSunAmt', 'hdSunSize'];
+function viewKeep(state, mats, i, put){
+  const u = state.u, all = state.views || (state.views = []); let v = all[i];
+  if(put){ if(!v) v = all[i] = {n: {}, sunDir: u.hdSunDir.value.clone(), sunCol: u.hdSunCol.value.clone(), lightDir: state.lightDir.clone(), dust: state.dust ? state.dust.clone() : null, streak: mats.streak?.color ? mats.streak.color.clone() : null};
+    for(const k of VIEW_U) v.n[k] = u[k].value; v.sunDir.copy(u.hdSunDir.value); v.sunCol.copy(u.hdSunCol.value); v.lightDir.copy(state.lightDir); v.sunKey = state.sunKey; v.sunAmt = state.sunAmt; v.blur = state.blur;
+    if(v.dust) v.dust.copy(state.dust); if(v.streak) v.streak.copy(mats.streak.color); return; }
+  if(!v) return;
+  for(const k of VIEW_U) u[k].value = v.n[k]; u.hdSunDir.value.copy(v.sunDir); u.hdSunCol.value.copy(v.sunCol); state.lightDir.copy(v.lightDir); state.sunKey = v.sunKey; state.sunAmt = v.sunAmt; state.blur = v.blur;
+  if(v.dust) state.dust.copy(v.dust); if(v.streak) mats.streak.color.copy(v.streak);
+}
+
 export function tick(ctx, info){
   const state = scenes.get(ctx.scene);
   if(!state) return;
+  const many = (info.views || 1) > 1, vi = info.view || 0;
+  if(many) viewKeep(state, ctx.mats || {}, vi, false); else state.views = null;
   const {u, trails} = state, dt = Math.max(0, info.dt || 0), mats = ctx.mats || {}, ease = r => 1 - Math.exp(-dt * r);
   const q2 = ctx.kit.quality >= 2, sec = info.section, sp = SUN[sec] || SUN.canyon;
   u.hdDetail.value = q2 ? 1 : 0;
@@ -489,14 +504,14 @@ export function tick(ctx, info){
   // the sky's light on everything takes a little of the sky's own colour
   if(ctx.hemi && u.hdTop.value) ctx.hemi.color.setHex(0xcfe3ff).lerp(u.hdTop.value, 0.3 + 0.35 * u.hdNight.value).multiplyScalar(1 + 0.5 * u.hdNight.value);
   // the lights: hotter than white while the glow is on, their own colours when it is off
-  state.postOn = q2 && !!state.post;
+  state.postOn = q2 && !!state.post && !info.plain;   // plain: the course draws this picture itself (one half of a split screen), with no glow pass
   for(const k of Object.keys(state.base)) mats[k].color.copy(state.base[k]).multiplyScalar(state.postOn ? HOT[k] : 1);
   // a warning light on every wrecked tank, added to each strip of ground as it streams in
   if(state.beacon && mats.tank && (state.n = (state.n + 1) % 20) === 0) for(const g of ctx.scene.children) if(g.isGroup && !g.userData.hdBeacons){
     const tanks = g.children.find(c => c.isInstancedMesh && c.material === mats.tank); if(tanks){ g.userData.hdBeacons = 1; beacons(ctx.T, g, tanks, mats.beacon, state.beacon); } }
   if(state.dust && DUST[sec]) state.dust.lerp(state.col.set(DUST[sec]), ease(2));
   if(mats.streak?.color) mats.streak.color.lerp(state.col.set(STREAK[sec] || FX.streak), ease(2));
-  if(ctx.sets?.engLight) ctx.sets.engLight.intensity *= 0.3;   // the course sets it afresh every frame
+  if(!vi) for(const l of ctx.sets?.engLights || [ctx.sets?.engLight]) if(l) l.intensity *= 0.3;   // the course sets them afresh every frame (there are two ships)
   if(u.hdWarp.value > 0.3) for(const m of ctx.sets?.moons || []) m.visible = false;   // no pale moons hanging in the warp (the course shows them again each frame)
   // speed: the edges smear from about 500 km/h, more under boost; side-on shots from the cinematic camera don't
   let ahead = 1;
@@ -504,7 +519,8 @@ export function tick(ctx, info){
   const fast = Math.min(1, Math.max(0, ((info.speed || 0) - 60) / 90));
   state.blur += ((POST.blur * fast + (POST.blurBoost - POST.blur) * u.hdBoost.value) * ahead - state.blur) * ease(4);
   state.tunnel.visible = q2 && u.hdWarp.value > 0.005;
-  trails.update(dt, (q2 ? 1 : 0) * ahead * Math.max(u.hdWarp.value, u.hdBoost.value * 0.85));
+  trails.update(many ? dt / info.views : dt, (q2 && !info.plain ? 1 : 0) * ahead * Math.max(u.hdWarp.value, u.hdBoost.value * 0.85));
+  if(many) viewKeep(state, ctx.mats || {}, vi, true);
 }
 
 // At full quality the look draws the frame itself (returns true); otherwise the course draws it the plain way.

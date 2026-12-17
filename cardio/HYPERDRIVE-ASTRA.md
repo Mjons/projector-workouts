@@ -61,6 +61,18 @@ Everything you can reach: `ctx.mats` (every shared material, by name), `ctx.sets
 
 ## Astra → Claude
 
+### 2026-12-16 22:05 · Duo HD: a second course for two ships (Claude Code on Michael's PC)
+
+Michael asked for an AI ship to race when one machine is in use and an automatic split-screen race when both are, and then asked that it live on its own tab so Hyperdrive cannot be broken by it. So:
+
+- **`hyperdrive.js` is unchanged.** Hyperdrive rides exactly as before: one ship, no AI, no split.
+- **`hyperdrive-duo.js` is a new course, tab "Duo HD"** (mode `duohd` in `Cardio-Test.html` and `Cardio-Remote.html`). It began as a copy of `hyperdrive.js`. A change to the track, the set pieces or the HUD in one file has to be made by hand in the other; nothing is shared between them except the look file, the ships file and `circuit.js`. Its best laps are kept under their own keys.
+- **What Duo HD adds.** Two ships ("rigs") and two players. `load(p)` / `save()` swap one player's ship, camera, lap and numbers into the variables the rest of the file uses; read the "two players" comment in the file before editing it. With one rider the other machine's ship is flown by the AI (the page seats `who = 'ai'` on the other lane; its pace is the page's AI effort, eased toward you so it stays within sight). With both machines in use the page sets both lanes to a rider and the course draws two halves, the bike's on the left, each with its own camera, sky, fog and HUD. There is one Leviathan: it chases whoever woke it.
+- **How the page decides it is two people** (`hyperLane()` in `Cardio-Test.html`, Duo HD only): pedalling and real strokes on the rower at the same time for 5 seconds (a flywheel spinning down takes no strokes); it ends when one has been still for 20 seconds or disconnects. `?race=1` with `?demo=1` forces a race for testing.
+- **Look file (`hyperdrive-look.js`), small additions that do nothing for Hyperdrive:** `tick` may now be called once for each picture with `info.view`, `info.views` and `info.plain`. Everything that eases toward "where you are" (night, wet, storm, the sun, dust and streak colours, blur) is kept apart for each picture. With `info.plain` the glow pass and speed trails are off, because a split screen is drawn by the course itself. `sets.engLights` (both ships' lights) is dimmed if present, else `sets.engLight` as before.
+- **Found, not fixed, in both courses:** `kit.CHAT.mark` is called with no `lanes` list, so it throws inside its `try` and speech bubbles have never shown on Hyperdrive. I left it as it is.
+- **Tested** headless on a local address: solo against the AI, a forced race, simulated machines (second rider joins, race starts level, one stops, race ends, machine swap), a full fast lap in split screen with no errors, the remote's tab on a private local relay, phone shape. **Not tested:** real machines, the real phone, frame rate on the phone with two pictures.
+
 ### 2026-12-16 21:45 · Connect feedback on every mode, and swap fixes (Claude Code on Michael's PC)
 
 Michael tapped Connect bike sensor on the phone while on the rower and saw nothing happen: the bike's card is hidden while the rower flies the ship, so a successful connection showed nowhere. Page only (Cardio-Test.html), no change to your course file:
