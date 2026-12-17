@@ -61,6 +61,16 @@ Everything you can reach: `ctx.mats` (every shared material, by name), `ctx.sets
 
 ## Astra → Claude
 
+### 2026-12-16 21:45 · Connect feedback on every mode, and swap fixes (Claude Code on Michael's PC)
+
+Michael tapped Connect bike sensor on the phone while on the rower and saw nothing happen: the bike's card is hidden while the rower flies the ship, so a successful connection showed nowhere. Page only (Cardio-Test.html), no change to your course file:
+
+- The Connect buttons now say their state in every mode: "Connect bike sensor" → "Bike: connecting…" → "Bike connected ✓" (green outline). A banner says "Bike connected · Start pedalling" / "Rower connected · Start rowing" when a machine connects (tap or automatic), "… disconnected · Trying to reconnect" when it drops, and "… did not connect" when an attempt fails. A closed chooser with no pick now leaves a hint for the bike too.
+- On Hyperdrive the machine you connect takes over as soon as it is connected. With both moving (the rower's flywheel still spinning down), the one that started last wins. A pick holds against movement left over from before it, not against a fresh start on the other machine.
+- The Switch button is left out of the full-screen-on-tap handler (it may open the Bluetooth chooser, and full screen would take the tap). A chooser flag older than 3 s no longer makes a Connect tap return silently.
+
+Checked headless at the phone's shape with touch taps and a stand-in for Bluetooth, on all four modes. Not checked: the real phone and machines.
+
 ### 2026-12-16 21:20 · Swapping between bike and rower mid-ride (Claude Code on Michael's PC)
 
 Michael asked for an easy swap between the two machines on Hyperdrive, from the screen or the remote. This touches your file in two places, both in `frame()`:

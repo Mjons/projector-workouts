@@ -69,6 +69,7 @@ body.ui-off.hq .top,body.ui-off.hq .say,body.ui-off.hq #gauge,body.ui-off.hq .ga
 .bar button.pri{background:var(--amber);color:var(--ink);border-color:transparent}
 .bar button[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
 .bar button:disabled{opacity:.45;cursor:default}
+.bar button[data-on="1"]{border-color:#4fd18b;color:#bff3d6}   /* a connected machine's button */
 #evt{opacity:0;transform:translateY(-8px) scale(.96);transition:opacity .35s,transform .35s;text-align:center;padding:calc(var(--u)*.8) calc(var(--u)*2.4);border-radius:calc(var(--u)*1.8);background:color-mix(in srgb,var(--ink) 66%,transparent);border:1px solid var(--line);backdrop-filter:blur(5px)}
 #evt.show{opacity:1;transform:none}
 #evt b{display:block;font:800 clamp(1.15rem,calc(var(--u)*4.8),2.7rem)/1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--ok)}
@@ -616,10 +617,14 @@ const CARDIO = (() => {
      You can also pick one, from the Switch button here or from the remote; a pick holds for a few seconds so it does not flip straight back.
      Pedalling is read from the sensor itself (its cadence, or its power if it sends no cadence): B.rpm is only kept up to date while the bike is the machine in use. */
   let hyperLast = 'row', hyperHold = 0, hyperWant = '', hyperWantAt = 0, hyperNote = '';
-  const CIRC_LANE = {row: 'row', bike: 'bike', get hyper(){ const B = state.bike, R = state.row, now = performance.now(), bm = B.on && (meter.value(now) > 10 || B.watts > 20), rm = R.on && R.live && R.live.rowing && now - R.live.at < 4000;
+  const hyperMv = {b: false, r: false, bAt: 0, rAt: 0};
+  const linkWas = {bike: false, row: false}, linkAt = {bike: 0, row: 0};   // for the "connected" banner   // moving now, and when each machine last started moving
+  const CIRC_LANE = {row: 'row', bike: 'bike', get hyper(){ const B = state.bike, R = state.row, now = performance.now(), bm = B.on && (meter.value(now) > 10 || B.watts > 20), rm = R.on && R.live && R.live.rowing && R.live.speed > 0.3 && now - R.live.at < 4000;
+    if(bm && !hyperMv.b) hyperMv.bAt = now; hyperMv.b = bm; if(rm && !hyperMv.r) hyperMv.rAt = now; hyperMv.r = rm;
     if(hyperWant && state[hyperWant].on){ if(now - hyperWantAt < 120000){ hyperLast = hyperWant; hyperHold = now + 10000; } hyperWant = ''; if(hyperNote && $('note').textContent === hyperNote) note(''); hyperNote = ''; }   // the machine you asked for has just been connected
     if(B.on !== R.on){ if(now > hyperHold || !(state[hyperLast].on || state.demo)) hyperLast = B.on ? 'bike' : 'row'; }
-    else if(now > hyperHold){ if(bm && !rm) hyperLast = 'bike'; else if(rm && !bm) hyperLast = 'row'; }
+    else { const want = bm && (!rm || hyperMv.bAt > hyperMv.rAt) ? 'bike' : rm && (!bm || hyperMv.rAt > hyperMv.bAt) ? 'row' : '';   // both moving (the rower's flywheel is still spinning down): the one you started last
+      if(want && want !== hyperLast && (now > hyperHold || (want === 'bike' ? hyperMv.bAt : hyperMv.rAt) > hyperHold - 10000)) hyperLast = want; }   // a pick holds against movement left over from before it, not against a fresh start
     return hyperLast; }};
   function hyperPick(l, here){   // ride this machine on Hyperdrive. here: the tap was on this screen, so it may open the Bluetooth chooser
     if(state.mode !== 'hyper' || (l !== 'bike' && l !== 'row')) return;
@@ -691,11 +696,11 @@ const CARDIO = (() => {
     if(!navigator.bluetooth){ note(noBt()); return; }
     const brief = t => { note(t); setTimeout(() => { if($('note').textContent === t) note(''); }, 6000); };
     const lane = k === rowK ? 'row' : 'bike';
-    if(k.picking) return;   /* its chooser is already open */
+    if(k.picking && Date.now() - (k.pickAt || 0) < 3000) return;   /* its chooser has only just opened. Later than that, a tap that reaches the page means no chooser is showing: open it again */
     claim(); bikeK.gone = rowK.gone = false;
     hold[lane] = Date.now() + 60000;   /* the chooser is opening: nothing automatic underneath it */
     if(!healthy()) k.cancel(); else k.stop();
-    k.picking = true;
+    k.picking = true; k.pickAt = Date.now();
     try{
       let dev; try{ dev = await navigator.bluetooth.requestDevice(opts); } finally { k.picking = false; }   /* first thing after the tap: phones only open the chooser straight from a tap */
       if(k.dev && dev.id === k.dev.id && dev.gatt.connected && healthy()){ hold[lane] = 0; log(label + ': already connected'); brief(label + ' is already connected.'); return; }
@@ -704,8 +709,9 @@ const CARDIO = (() => {
     }catch(e){
       hold[lane] = Date.now() + (e.name === 'NotFoundError' ? 8000 : 15000);
       log(label + ' connect failed: ' + e.message);
-      if(e.name !== 'NotFoundError'){ note(label + ': ' + e.message + (lane === 'row' && /15 s|attempt failed|GATT/i.test(e.message) ? '. Turn the PM5 off and on, close other tabs and rowing apps, then try again.' : '')); if(k.dev && !k.busy) k.again(); }   /* it didn't connect: keep trying by itself */
-      else { if(lane === 'row' && !(k.dev && k.dev.gatt.connected)) note(heldNote()); if(k.dev && !k.dev.gatt.connected && !k.busy) k.again(); }   /* chooser closed: carry on with the retries */
+      if(e.name !== 'NotFoundError'){ { const W = CARDIO.world; if(W && W.banner) W.banner(label + ' did not connect', /gesture/i.test(e.message) ? 'Tap its Connect button once more' : 'Wake it up, then tap its Connect button', 'scary'); }
+        note(label + ': ' + e.message + (lane === 'row' && /15 s|attempt failed|GATT/i.test(e.message) ? '. Turn the PM5 off and on, close other tabs and rowing apps, then try again.' : '')); if(k.dev && !k.busy) k.again(); }   /* it didn't connect: keep trying by itself */
+      else { if(lane === 'row' && !(k.dev && k.dev.gatt.connected)) note(heldNote()); else if(lane === 'bike' && !state.bike.on) note('Not seeing the bike sensor in the list? Turn the pedals to wake it, and close any other app or tab linked to it. Then tap Connect bike sensor again.'); if(k.dev && !k.dev.gatt.connected && !k.busy) k.again(); }   /* chooser closed: carry on with the retries */
     }
   }
 
@@ -1040,6 +1046,11 @@ const CARDIO = (() => {
     }
     const rideWord = state.mode === 'duo' ? ' test ride' : ' ride';
     setT($('b-ride'), (state.ride ? 'Stop' : 'Start') + rideWord); $('b-pause').hidden = !state.ride; setT($('b-pause'), state.ride && state.ride.pAt ? 'Resume' : 'Pause');
+    setT($('b-bike'), B.on ? 'Bike connected ✓' : bikeK.status ? 'Bike: ' + bikeK.status + '…' : 'Connect bike sensor'); setT($('b-row'), R.on ? 'Rower connected ✓' : rowK.status ? 'Rower: ' + rowK.status + '…' : 'Connect rower');
+    $('b-bike').dataset.on = B.on ? '1' : '0'; $('b-row').dataset.on = R.on ? '1' : '0';
+    for(const [k, L, nm, go] of [['bike', B, 'Bike', 'Start pedalling'], ['row', R, 'Rower', 'Start rowing']]){ if(!!L.on === linkWas[k]) continue; linkWas[k] = !!L.on; const W = CARDIO.world;
+      if(L.on){ linkAt[k] = now; if(W && W.banner) W.banner(nm + ' connected', go, 'gold'); SFX.play('sparkle'); }
+      else if(now - linkAt[k] > 5000 && W && W.banner) W.banner(nm + ' disconnected', 'Trying to reconnect', 'scary'); }
     { const hy = state.mode === 'hyper', o = hyperLast === 'bike' ? 'row' : 'bike'; document.body.classList.toggle('m-hyper', hy);   /* Hyperdrive: one tap moves you to the other machine */
       $('b-mach').hidden = !(hy && (state.demo || state.bike.on || state.row.on)); if(hy) setT($('b-mach'), 'Switch to ' + (o === 'bike' ? 'bike' : 'rower') + ' ⇄'); }
     setT($('b-tgts'), state.tgt ? 'Targets on' : 'Just ride'); $('b-tgts').setAttribute('aria-pressed', String(state.tgt));
@@ -1081,6 +1092,7 @@ const CARDIO = (() => {
   $('b-bike').addEventListener('click', connectBike);
   $('b-row').addEventListener('click', connectRower);
   $('b-mach').addEventListener('click', () => hyperPick(hyperLast === 'bike' ? 'row' : 'bike', true));
+  for(const l of ['bike', 'row']) $(l === 'bike' ? 'b-bike' : 'b-row').addEventListener('click', () => { if(state.mode === 'hyper' && !state[l].on){ hyperWant = l; hyperWantAt = performance.now(); } });   /* Hyperdrive: the machine you connect takes over as soon as it is connected */
   $('b-ride').addEventListener('click', () => { if(state.ride) stopRide(); else startRide(); });
   // settings stay put between visits
   let savedMode = 'duo';
@@ -1512,7 +1524,7 @@ const CARDIO = (() => {
   try{ fsWanted = sessionStorage.getItem('pw.fs') === '1'; }catch(e){}
   document.addEventListener('pointerup', e => {   /* a touch only counts as a tap when the finger lifts: full screen asked on touch-down is refused */
     if(!fsCan() || !(fsWanted || e.pointerType === 'touch')) return;
-    if(e.target && e.target.closest && e.target.closest('#b-bike,#b-row,#lg-copy,#rc-list')) return;
+    if(e.target && e.target.closest && e.target.closest('#b-bike,#b-row,#b-mach,#lg-copy,#rc-list')) return;
     fsWanted = true; const el = document.documentElement;
     try{ const p = el.requestFullscreen({navigationUI: 'hide'}); if(p && p.then) p.then(() => { if(innerWidth <= innerHeight) return; try{ const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(o && o.catch) o.catch(() => {}); }catch(e){} }).catch(() => {}); }catch(e){}
   }, true);
