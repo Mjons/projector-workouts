@@ -1349,11 +1349,12 @@ function build(key, c){
       });
     } else { const f0 = pick(cs[0].ms[0]); add('ready', 10, 'Get ready', f0, 'First move', cs[0].name, [PH.ready, nextUp(f0.n)]); }
     // a single move: a rest before it, then its sets, each as long as set, with a rest between
-    const sets = (m0, n, W, rs, lead, name) => {
-      const m = pick(m0), lw = W > 50 ? {lw: 1} : null;   // lw: sets this long take a weight one step lighter
+    const sets = (m0, n, W, rs, lead, name, rp) => {
+      // lw: sets this long take a weight one step lighter. rp: a rep range instead, with the seconds as a time limit; the weight follows the reps
+      const m = pick(m0), lw = rp && !m.st ? {rp: rp.slice()} : W > 50 ? {lw: 1} : null, wl = lw && lw.rp ? (rp[0] === rp[1] ? rp[0] : rp[0] + '–' + rp[1]) + ' reps' : undefined;
       add('break', lead, 'Rest', {n: m.n, cue: 'Catch your breath. ' + m.n + ' is next.', fig: m.n}, 'Get set', name, [PH.rest, nextUp(m.n)], lw);
       for(let k = 1; k <= n; k++){
-        act1(m, W, n > 1 ? 'Set ' + k + ' of ' + n : 'One set', name, k === 1 ? [nm(m.n), {c: m.cue}, m.st ? null : PH.go] : [k === n ? 'Last set.' : null, PH.go], Object.assign({rnd: k}, lw));
+        act1(m, W, n > 1 ? 'Set ' + k + ' of ' + n : 'One set', name, k === 1 ? [nm(m.n), {c: m.cue}, m.st ? null : PH.go] : [k === n ? 'Last set.' : null, PH.go], Object.assign({rnd: k}, lw), wl);
         if(k < n) add('rest', rs, 'Rest', Object.assign({}, m, {cue: 'Rest. Set ' + (k + 1) + ' is next.'}), 'Set ' + (k + 1) + ' of ' + n, name, [PH.rest], Object.assign({rnd: k + 1}, lw));
       }
     };
@@ -1373,7 +1374,7 @@ function build(key, c){
         });
       }
     };
-    if(cs) cs.forEach(x => x.k === 's' ? sets(x.ms[0], x.r, x.on, x.rb, x.br, x.name) : circuit(x.name, x.ms, x.r, x.on, x.off, x.br, x.rb, false, x.su));
+    if(cs) cs.forEach(x => x.k === 's' ? sets(x.ms[0], x.r, x.on, x.rb, x.br, x.name, x.rp) : circuit(x.name, x.ms, x.r, x.on, x.off, x.br, x.rb, false, x.su));
     else {
       const W = P.on || 40, Rs = P.off || 20, rb = P.rb || 45;
       circuit('Circuit 1', S.b1, R[0], W, Rs, 30, rb);
@@ -1449,7 +1450,7 @@ function outline(key, c){
     const w = S.cw, s = x => x === 1 ? '' : 's';
     return [].concat(w.wu ? [end('Warm-up', w.wb || WU_STD, WARMUP)] : [],
       (ci => w.cs.map(x => { const ms = x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv);
-        if(x.k === 's') return ms[0] ? {t: ms[0].n, note: x.r + ' set' + s(x.r) + ', ' + x.on + ' seconds' + (ms[0].sd ? ' each side' : '') + (x.r > 1 ? ', ' + x.rb + ' rest between' : ''), m: [pick(ms[0])]} : null;
+        if(x.k === 's') return ms[0] ? Object.assign({t: ms[0].n, note: x.r + ' set' + s(x.r) + (x.rp ? ' of ' + (x.rp[0] === x.rp[1] ? x.rp[0] : x.rp[0] + '–' + x.rp[1]) + ' reps, up to ' + x.on + ' seconds' : ', ' + x.on + ' seconds') + (ms[0].sd ? ' each side' : '') + (x.r > 1 ? ', ' + x.rb + ' rest between' : ''), m: [pick(ms[0])]}, x.rp ? {rp: x.rp} : null) : null;
         return {t: x.f ? 'Finisher' : 'Circuit ' + (++ci), note: x.r + ' round' + s(x.r) + ', ' + x.on + ' on and ' + x.off + ' off' + (x.r > 1 ? ', ' + x.rb + ' between rounds' : ''), m: ms.map(pick)}; }).filter(Boolean))(0),
       w.cd ? [end('Cool-down', w.cb || CD_STD, COOL_ST)] : []);
   }
@@ -1638,7 +1639,9 @@ const Lift = (() => {
   /* One person's weight for a move, or null when it takes none: {w, n, u, grip, g: a first guess, set: the coach's own number, easy: even the lightest
      is too heavy, hard: past the heaviest they own, up/dn: the weight it was before it last changed, back: a step lighter after two weeks away, band: a band level instead, none: nothing they own fits,
      about: no kit listed yet}. n is the weight before the coach's nudge and the session's own steps (o.long: sets longer than 50 seconds, a step
-     lighter; o.ws: the workout's step, -1 to 1); answers are about n. */
+     lighter; o.ws: the workout's step, -1 to 1; o.rp: a rep range [least, most], which replaces long: see repSteps); answers are about n. */
+  // the anchor is for about 12 to 15 lifts: a lower rep target takes a heavier weight, a higher one a lighter, in steps of what they own
+  const repSteps = rp => { const t = rp[1]; return t <= 6 ? 2 : t <= 10 ? 1 : t <= 15 ? 0 : -1; };
   function weigh(lf, who, name, o){
     o = o || {};
     const m = has(T, name) ? T[name] : null; if(!m || !any(lf, who)) return null;
@@ -1660,7 +1663,7 @@ const Lift = (() => {
     if(i < 0) return Object.assign(r, k.b.length ? {band: band(t, u, k.b)} : {none: 1});
     if(e && e.u && (o.now || Date.now()) - e.u > GAP && i > 0){ i--; r.back = 1; }
     r.n = L[i];
-    const nu = cOf(lf, who).n[name] || 0, sh = nu + (o.ws || 0) - (o.long ? 1 : 0), pick = j => L[Math.max(0, Math.min(L.length - 1, j + sh))]; if(nu) r.nudge = nu;
+    const nu = cOf(lf, who).n[name] || 0, sh = nu + (o.ws || 0) + (o.rp ? repSteps(o.rp) : o.long ? -1 : 0), pick = j => L[Math.max(0, Math.min(L.length - 1, j + sh))]; if(nu) r.nudge = nu;
     r.w = pick(i);
     // changed by their answer or the app since they last did it: say so, once, from what they would have had before
     if(own && e.c && e.c.by !== 'c' && e.c.at >= (e.u || 0) && !r.back && e.c.to === r.n && L.includes(e.c.f) && pick(L.indexOf(e.c.f)) !== r.w) r[e.c.f < e.c.to ? 'up' : 'dn'] = pick(L.indexOf(e.c.f));
@@ -1683,8 +1686,10 @@ const Lift = (() => {
   const put = (lf, who, name, x, at) => { const v = Object.assign({}, pOf(lf, who)); v[name] = x; return Object.assign({}, lf, {['p' + who]: {t: at, v}}); };
   /* An answer after a move's last set, about the weight they had (n, from weigh): 'l' too light, 'r' about right, 'h' too heavy.
      Too heavy: a step down at once. Too light: a step up. Both go two steps after a first guess (g). About right twice in a row: a step up.
-     Never past what they own; nothing up while the coach holds the move or its pattern; the coach's own number for a move never moves. */
-  function answer(lf, who, name, ans, n, g, at){
+     Never past what they own; nothing up while the coach holds the move or its pattern; the coach's own number for a move never moves.
+     reps: a move done for a rep range, where 'l' means the top of the range in every set (a step up: double progression) and 'r' within it
+     (no streak: the reps go up first). */
+  function answer(lf, who, name, ans, n, g, at, reps){
     const m = has(T, name) ? T[name] : null, a = m && anchor(lf, who, m[0]); if(!m || !a || !/^[lrh]$/.test(ans)) return lf;
     const e = pOf(lf, who)[name] || {}, own = grown(e, a), x = {t: at, u: at, h: ((e.h || '') + ans).slice(-3)};
     if(e.c) x.c = e.c;
@@ -1694,7 +1699,7 @@ const Lift = (() => {
     if(ans === 'h') j = Math.max(0, i - (g ? 2 : 1));
     else if(!held(lf, who, name)){
       if(ans === 'l') j = Math.min(L.length - 1, i + (g ? 2 : 1));
-      else { rr = (own ? e.rr || 0 : 0) + 1; if(rr >= 2 && i < L.length - 1) j = i + 1; }
+      else if(!reps){ rr = (own ? e.rr || 0 : 0) + 1; if(rr >= 2 && i < L.length - 1) j = i + 1; }
     }
     if(j !== i){ x.c = {f: L[i], to: L[j], by: ans === 'r' ? 'a' : 'k', at, y: ans}; rr = 0; }
     if(rr) x.rr = Math.min(2, rr);
@@ -1732,7 +1737,9 @@ function cleanCW(a){
     const ti = txt(w.ti, 40) || 'My workout', by = txt(w.by, 30);
     if(w.del){ out.push({id: w.id, at: w.at, ti, by, del: 1}); return; }
     const cs = (Array.isArray(w.cs) ? w.cs : []).slice(0, CW_MAX.cs).map((c, i) => c && Array.isArray(c.n) ? c.k === 's'
-      ? {k: 's', n: c.n.filter(x => typeof x === 'string' && MOVES.has(x)).slice(0, 1), r: num(c.r, 1, CW_MAX.s, 3), on: num(c.on, 10, 180, 40), off: 0, rb: num(c.rb, 0, 180, 30), br: num(c.br, 0, 300, 20), su: 0, f: 0}
+      ? Object.assign({k: 's', n: c.n.filter(x => typeof x === 'string' && MOVES.has(x)).slice(0, 1), r: num(c.r, 1, CW_MAX.s, 3), on: num(c.on, 10, 180, 40), off: 0, rb: num(c.rb, 0, 180, 30), br: num(c.br, 0, 300, 20), su: 0, f: 0},
+        (() => { const n0 = c.n.find(x => typeof x === 'string' && MOVES.has(x)), a = Array.isArray(c.rp) ? c.rp.slice(0, 2).map(x => num(x, 1, 50, 0)) : null;   // rp: reps, least and most; the seconds become a time limit
+          return n0 && !MOVES.get(n0).st && a && a.length === 2 && a[0] && a[1] >= a[0] ? {rp: a} : null; })())
       : {n: c.n.filter(x => typeof x === 'string' && MOVES.has(x)).slice(0, CW_MAX.n),
       r: num(c.r, 1, CW_MAX.r, 3), on: num(c.on, 10, 120, 40), off: num(c.off, 0, 90, 20), rb: num(c.rb, 0, 180, 45), br: num(c.br, 0, 300, i ? 60 : 30), su: num(c.su, 0, 60, 30), f: c.f ? 1 : 0} : null)
       .filter(c => c && c.n.length);
@@ -4195,9 +4202,9 @@ function liftWho(name, alt, rnd, fl){
 // a workout's own step for every weight in it (the coach's lighter or heavier day), -1 to 1
 const liftWs = key => { const S = SESS[key || (run && run.key)]; return S && S.cw && S.cw.ls || 0; };
 // The weight line for a move: each person doing it, their own number.
-function liftFor(name, alt, rnd, fl, long, key){
+function liftFor(name, alt, rnd, fl, long, key, rp){
   if(!name || !withCoach()) return null;
-  return Lift.line(lift, liftWho(name, alt, rnd, fl), {long, ws: liftWs(key)});
+  return Lift.line(lift, liftWho(name, alt, rnd, fl), {long, ws: liftWs(key), rp});
 }
 /* How did it feel: after a loaded move's last set, each person who did 10 seconds of it or more gets one question, on the big screen between sets
    and on the phone. The answer moves their weight (see Lift.answer); no answer changes nothing. A question waits 30 minutes at most. */
@@ -4205,21 +4212,22 @@ let askQ = [], askNote = null;
 const askDone = new Set();   // the phone: answers sent, hidden while the screen catches up
 function liftAsk(to){   // to: the step starting now (past the end when the session is over)
   if(!run || ROLE !== 'screen' || !withCoach()) return;
-  const last = {}, did = {}, lw = {};
+  const last = {}, did = {}, lw = {}, rp = {}, qrp = {};
   run.steps.forEach((s, i) => { if(s.k !== 'work' && s.k !== 'hold') return;
-    liftWho(s.name, s.alt, s.rnd, s.fl).forEach(p => { if(!own(Lift.T, p.name)) return; const k = p.who + '|' + p.name; last[k] = i; lw[k] = !!s.lw; did[k] = (did[k] || 0) + (run.got[i] || 0); }); });
+    liftWho(s.name, s.alt, s.rnd, s.fl).forEach(p => { if(!own(Lift.T, p.name)) return; const k = p.who + '|' + p.name; last[k] = i; lw[k] = !!s.lw; rp[k] = s.rp; did[k] = (did[k] || 0) + (run.got[i] || 0); }); });
   const first = !run.lq; if(first) run.lq = {};   // a session picked up again: whatever was over before is not asked again
   const at = Date.now(), q = {}; let lf = lift;
   Object.keys(last).forEach(k => {
     if(run.lq[k] || last[k] >= to) return; run.lq[k] = 1;
     if(first || did[k] < 10) return;
-    const who = Number(k.charAt(0)), name = k.slice(2), r = Lift.weigh(lift, who, name, {long: lw[k], ws: liftWs()});
+    const who = Number(k.charAt(0)), name = k.slice(2), r = Lift.weigh(lift, who, name, {long: lw[k], ws: liftWs(), rp: rp[k]});
     lf = Lift.used(lf, who, name, at);
     if(!r || r.w == null || r.about || r.band != null || r.none) return;
     lf = Lift.note(lf, who, name, at, r.w, '', r.u);   // into the 60-day record; the answer fills it in
+    if(rp[k]) qrp[name] = rp[k];
     (q[name] || (q[name] = [])).push({who, nm: pNm(cfg, who), t: Lift.say(r), n: r.n, g: r.g ? 1 : 0, w: r.w, u: r.u});
   });
-  Object.keys(q).forEach(name => askQ.push({id: Math.random().toString(36).slice(2, 9), mv: name, at, ps: q[name]}));
+  Object.keys(q).forEach(name => askQ.push(Object.assign({id: Math.random().toString(36).slice(2, 9), mv: name, at, ps: q[name]}, qrp[name] ? {rp: qrp[name]} : null)));
   if(lf !== lift) takeLift(lf);
   paintAsk();
 }
@@ -4235,7 +4243,7 @@ function liftAnswer(id, who, a){
   const p = q.ps.find(x => x.who === who); if(!p && !(who === 0 && a === 's')) return;
   q.ps = who === 0 ? [] : q.ps.filter(x => x !== p);
   if(p && a !== 's'){
-    takeLift(Lift.note(Lift.answer(lift, who, q.mv, a, p.n, p.g, Date.now()), who, q.mv, q.at, p.w, a, p.u));
+    takeLift(Lift.note(Lift.answer(lift, who, q.mv, a, p.n, p.g, Date.now(), !!q.rp), who, q.mv, q.at, p.w, a, p.u));
     const r = Lift.weigh(lift, who, q.mv), nm = cfg.pl === '1' ? '' : p.nm + ': ';
     askNote = {at: Date.now(), t: nm + (r && r.n > p.n ? 'up to ' + Lift.say(Object.assign({}, r, {w: r.n})) + ' next time' : r && r.n < p.n ? 'down to ' + Lift.say(Object.assign({}, r, {w: r.n})) + ' next time'
       : a === 'l' && Lift.held(lift, who, q.mv) ? 'noted. Your coach is keeping this one where it is.' : 'noted')};
@@ -4252,7 +4260,8 @@ function paintAsk(){
     const x = scr.st.aq; note = str(scr.st.an);
     if(x && typeof x === 'object' && typeof x.id === 'string' && typeof x.mv === 'string' && Array.isArray(x.ps)){
       const ps = x.ps.slice(0, 2).filter(p => p && (p.who === 1 || p.who === 2) && !askDone.has(x.id + '|' + p.who)).map(p => ({who: p.who, nm: str(p.nm), t: str(p.t)}));
-      if(ps.length && !askDone.has(x.id + '|0')) q = {id: x.id, mv: str(x.mv), ps};
+      const rp = Array.isArray(x.rp) && x.rp.length === 2 && x.rp.every(n => Number.isInteger(n) && n > 0 && n <= 50) ? x.rp : null;
+      if(ps.length && !askDone.has(x.id + '|0')) q = Object.assign({id: x.id, mv: str(x.mv), ps}, rp ? {rp} : null);
     }
   }
   const sig = q ? JSON.stringify(q) + note : note ? 'n|' + note : '';
@@ -4261,10 +4270,12 @@ function paintAsk(){
   const mk = (t, c, x) => { const e = document.createElement(t); if(c) e.className = c; if(x != null) e.textContent = x; return e; };
   const go = (who, a) => { if(ROLE === 'screen'){ liftAnswer(q.id, who, a); return; } askDone.add(q.id + '|' + who); send('fb', {q: q.id, who, a}); paintAsk(); };
   if(q){
-    box.appendChild(mk('h3', '', 'How did ' + q.mv + ' feel?'));
+    const rp = q.rp;   // a rep set asks about the reps: the top of the range every set, within it, or short of it
+    box.appendChild(mk('h3', '', rp ? q.mv + ': ' + rp[1] + ' reps every set?' : 'How did ' + q.mv + ' feel?'));
+    const AN = rp ? [['l', rp[1] + ' every set'], ['r', rp[0] < rp[1] ? rp[0] + ' to ' + rp[1] : 'Some sets short'], ['h', 'Under ' + rp[0]]] : [['l', 'Too light'], ['r', 'About right'], ['h', 'Too heavy']];
     q.ps.forEach(p => { const d = mk('div', 'fb-p'), l = mk('p'), g = mk('div', 'fb-b');
       if(cfg.pl !== '1' && p.nm){ l.appendChild(mk('b', '', p.nm)); l.append(' · '); } l.append(p.t);
-      [['l', 'Too light'], ['r', 'About right'], ['h', 'Too heavy']].forEach(([a, t]) => { const b = mk('button', '', t); b.type = 'button'; b.dataset.a = a; b.addEventListener('click', () => { buzz(); go(p.who, a); }); g.appendChild(b); });
+      AN.forEach(([a, t]) => { const b = mk('button', '', t); b.type = 'button'; b.dataset.a = a; b.addEventListener('click', () => { buzz(); go(p.who, a); }); g.appendChild(b); });
       d.append(l, g); box.appendChild(d); });
   }
   if(note) box.appendChild(mk('p', 'fb-note', note));
@@ -6158,10 +6169,18 @@ const Build = (() => {
     if(one){   // a single move: which one, how many sets, how long, the rests
       const mv = c.n[0] && MOVES.get(c.n[0]), st = !!(mv && mv.st);
       d.appendChild(mk('p', 'note', mv ? (st ? 'Stretch' : 'Move') + ' on its own' + (mv.mv.sd ? ', held on each side in turn' : '') + '.' : 'Pick the move or stretch to do on its own.'));
-      const nums = mk('div', 'bd-nums');
-      [['r', 'Sets', 1, CW_MAX.s], ['on', st ? 'Hold, seconds' + (mv.mv.sd ? ' (each side)' : '') : 'Length of a set, seconds', 10, 180], ['rb', 'Rest between sets', 0, 180], ['br', i ? 'Rest before it' : 'Rest before it (after warm-up)', 0, 300]].forEach(([k, lab, lo, hi]) => {
-        const l = mk('label', '', lab), n = mk('input'); n.type = 'number'; n.inputMode = 'numeric'; n.min = lo; n.max = hi; n.value = c[k]; n.disabled = ro;
-        n.addEventListener('change', () => { const v = Math.round(Number(n.value)); c[k] = Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : c[k]; n.value = c[k]; setT(el('bd-ed').querySelector('.tot'), 'About ' + minsOf(ed) + ' min'); });
+      // reps: a target range for each set, with the seconds as a time limit (they tap Done when the reps are in)
+      const reps = !!(mv && !st && Array.isArray(c.rp));
+      if(mv && !st && (!ro || reps)){ const l = mk('label', 'tg'), cb = mk('input'); cb.type = 'checkbox'; cb.checked = reps; cb.disabled = ro;
+        cb.addEventListener('change', () => { if(cb.checked){ c.rp = [8, 12]; c.on = Math.max(c.on, 60); } else delete c.rp; paint(); }); l.append(cb, 'Count reps (the seconds become a time limit)'); d.appendChild(l); }
+      const nums = mk('div', 'bd-nums'), get = k => k === 'rp0' ? c.rp[0] : k === 'rp1' ? c.rp[1] : c[k];
+      const put = (k, v) => { if(k === 'rp0'){ c.rp[0] = v; if(c.rp[1] < v) c.rp[1] = v; } else if(k === 'rp1'){ c.rp[1] = v; if(c.rp[0] > v) c.rp[0] = v; } else c[k] = v; };
+      [['r', 'Sets', 1, CW_MAX.s]].concat(reps ? [['rp0', 'Reps, at least', 1, 50], ['rp1', 'Reps, at most', 1, 50]] : [],
+        [['on', st ? 'Hold, seconds' + (mv.mv.sd ? ' (each side)' : '') : reps ? 'Time limit, seconds' : 'Length of a set, seconds', 10, 180], ['rb', 'Rest between sets', 0, 180], ['br', i ? 'Rest before it' : 'Rest before it (after warm-up)', 0, 300]]).forEach(([k, lab, lo, hi]) => {
+        const l = mk('label', '', lab), n = mk('input'); n.type = 'number'; n.inputMode = 'numeric'; n.min = lo; n.max = hi; n.value = get(k); n.disabled = ro; n.dataset.k = k;
+        n.addEventListener('change', () => { const v = Math.round(Number(n.value)); if(Number.isFinite(v)) put(k, Math.max(lo, Math.min(hi, v))); n.value = get(k);
+          if(k === 'rp0' || k === 'rp1') nums.querySelectorAll('input[data-k^="rp"]').forEach(x => { x.value = get(x.dataset.k); });
+          setT(el('bd-ed').querySelector('.tot'), 'About ' + minsOf(ed) + ' min'); });
         l.appendChild(n); nums.appendChild(l); });
       d.appendChild(nums);
       const p = mk('div', 'pair');
@@ -6371,7 +6390,7 @@ function pushState(){
       ctx:(s.blk ? s.blk + ' · ' : '') + s.ctx, nx:s.nxLab + ': ' + s.nx, sh:s.alt ? shareOf(s).a + ': ' + s.alt.a + ' · ' + shareOf(s).b + ': ' + s.alt.b : (s.kit ? s.kit.map(k => k.n).join(' · ') : ''),
       rem:Math.round(run.paused ? run.remain : Math.max(0, run.endAt - Date.now())), d:run.dur, p:run.paused ? 1 : 0,
       el:Math.round(elapsed()), tot:run.total * 1000};
-    const ld = s.k === 'setup' ? null : liftFor(s.name, s.alt, s.rnd, s.fl, s.lw); if(ld) st.ld = ld.t;
+    const ld = s.k === 'setup' ? null : liftFor(s.name, s.alt, s.rnd, s.fl, s.lw, undefined, s.rp); if(ld) st.ld = ld.t; if(s.rp) st.rp = 1;
   } else st = {on:0, sid:SID, v:++ver, ack, armed:armed ? 1 : 0};
   if(toCardio) st.cardio = 1;
   if(run){ const d = duelLine(duelOf(runForms())); if(d) st.fd = d; }
@@ -6502,7 +6521,7 @@ function renderHome(){
       d.className = 'pv-blk' + (blocks.length === 1 ? ' one' : ''); h.textContent = bk.t + ' '; n.textContent = bk.note; h.appendChild(n); g.className = 'pv-moves';
       bk.m.forEach(it => {
         const name = it.n, f = document.createElement('figure'), cv = document.createElement('canvas'), c = document.createElement('figcaption');
-        const ld = liftFor(name, null, 1, 0, false, key); f.className = 'mv'; c.textContent = name + (it.share ? ' (take turns)' : '') + (ld ? ' · ' + ld.t : ''); f.append(cv, c); g.appendChild(f);
+        const ld = liftFor(name, null, 1, 0, false, key, bk.rp); f.className = 'mv'; c.textContent = name + (it.share ? ' (take turns)' : '') + (ld ? ' · ' + ld.t : ''); f.append(cv, c); g.appendChild(f);
         if(FIGURE.has(name)){ thumbs.push({cv, name}); if(io) io.observe(cv); else cv.__vis = true; }
       });
       d.append(h, g); E['pv-blocks'].appendChild(d);
@@ -6735,6 +6754,7 @@ function remoteTick(){
   E['v-pad'].dataset.phase = own(PHC, st.k) && st.k !== 'done' ? st.k : 'rest';
   setT(E['pd-ttl'], str(st.ttl)); setT(E['pd-phase'], str(st.lab)); setT(E['pd-name'], str(st.nm));
   { const l = document.getElementById('pd-load'); setT(l, str(st.ld)); l.hidden = !st.ld; }
+  setT(document.getElementById('pd-skip'), st.rp && st.k === 'work' ? 'Done' : 'Skip');   // a rep set ends when the reps are in
   setT(E['pd-ctx'], str(st.ctx)); setT(E['pd-next'], str(st.nx)); setT(E['pd-share'], str(st.sh)); E['pd-share'].hidden = !st.sh;
   { const dEl = document.getElementById('pd-duel'); setT(dEl, st.fd ? 'Form: ' + str(st.fd) : ''); dEl.hidden = !st.fd; }
   const dt = st.p ? 0 : Math.max(0, Date.now() - scr.at);
@@ -6769,7 +6789,7 @@ function paintStep(){
   E['v-stage'].dataset.phase = s.k;
   setT(E['st-where'], run.title + (s.blk ? ' · ' + s.blk : '') + ' · ' + s.ctx);
   setT(E['st-phase'], s.lab); setT(E['st-name'], s.name); setT(E['st-cue'], s.cue);
-  { const ld = s.k === 'setup' ? null : liftFor(s.name, s.alt, s.rnd, s.fl, s.lw), el = E['st-load'], sig = ld ? ld.t + '|' + ld.n : '';
+  { const ld = s.k === 'setup' ? null : liftFor(s.name, s.alt, s.rnd, s.fl, s.lw, undefined, s.rp), el = E['st-load'], sig = ld ? ld.t + '|' + ld.n : '';
     el.hidden = !ld; if(el.dataset.s !== sig){ el.dataset.s = sig; el.replaceChildren(); if(ld){ el.append(ld.t); if(ld.n){ const sm = document.createElement('small'); sm.textContent = ld.n; el.appendChild(sm); } } } }
   const alt = (el, lab, txt, col) => { el.replaceChildren(); if(!txt) return; const b = document.createElement('b'); b.textContent = lab; if(col) b.style.color = col; el.append(b, txt); };
   alt(E['st-easy'], s.tg ? 'Target' : 'Easier', s.tg || s.easy, s.tg ? '#ffc44d' : ''); alt(E['st-hard'], s.ch ? 'Chain' : 'Harder', s.ch || s.hard, s.ch ? '#56d2e2' : ''); alt(E['st-pair'], 'Swap', s.alt ? (run.type === 's' ? 'You trade stations at the swap.' : 'You trade places every round.') : '');
@@ -6816,7 +6836,8 @@ function noteStep(){
   const sp = Math.min(s.d * 1000, run.dur - (run.paused ? run.remain : Math.max(0, run.endAt - Date.now())));
   run.got[run.idx] = Math.max(run.got[run.idx] || 0, Math.round(sp / 1000));
 }
-function workDone(r){ let all = 0, did = 0; r.steps.forEach((s, i) => { if(s.k === 'work' || s.k === 'hold'){ all += s.d; did += Math.min(s.d, r.got[i] || 0); } }); return all ? did / all : 1; }
+// a rep set ends when the reps are in (Done), so 10 seconds or more of one counts as all of it
+function workDone(r){ let all = 0, did = 0; r.steps.forEach((s, i) => { if(s.k === 'work' || s.k === 'hold'){ const g = r.got[i] || 0; all += s.d; did += s.rp && g >= Math.min(10, s.d) ? s.d : Math.min(s.d, g); } }); return all ? did / all : 1; }
 function gotoStep(i){
   if(!run) return;
   noteStep(); liftAsk(i);

@@ -355,7 +355,9 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     /* One person's weight for a move, or null when it takes none: {w, n, u, grip, g: a first guess, set: the coach's own number, easy: even the lightest
        is too heavy, hard: past the heaviest they own, up/dn: the weight it was before it last changed, back: a step lighter after two weeks away, band: a band level instead, none: nothing they own fits,
        about: no kit listed yet}. n is the weight before the coach's nudge and the session's own steps (o.long: sets longer than 50 seconds, a step
-       lighter; o.ws: the workout's step, -1 to 1); answers are about n. */
+       lighter; o.ws: the workout's step, -1 to 1; o.rp: a rep range [least, most], which replaces long: see repSteps); answers are about n. */
+    // the anchor is for about 12 to 15 lifts: a lower rep target takes a heavier weight, a higher one a lighter, in steps of what they own
+    const repSteps = rp => { const t = rp[1]; return t <= 6 ? 2 : t <= 10 ? 1 : t <= 15 ? 0 : -1; };
     function weigh(lf, who, name, o){
       o = o || {};
       const m = has(T, name) ? T[name] : null; if(!m || !any(lf, who)) return null;
@@ -377,7 +379,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       if(i < 0) return Object.assign(r, k.b.length ? {band: band(t, u, k.b)} : {none: 1});
       if(e && e.u && (o.now || Date.now()) - e.u > GAP && i > 0){ i--; r.back = 1; }
       r.n = L[i];
-      const nu = cOf(lf, who).n[name] || 0, sh = nu + (o.ws || 0) - (o.long ? 1 : 0), pick = j => L[Math.max(0, Math.min(L.length - 1, j + sh))]; if(nu) r.nudge = nu;
+      const nu = cOf(lf, who).n[name] || 0, sh = nu + (o.ws || 0) + (o.rp ? repSteps(o.rp) : o.long ? -1 : 0), pick = j => L[Math.max(0, Math.min(L.length - 1, j + sh))]; if(nu) r.nudge = nu;
       r.w = pick(i);
       // changed by their answer or the app since they last did it: say so, once, from what they would have had before
       if(own && e.c && e.c.by !== 'c' && e.c.at >= (e.u || 0) && !r.back && e.c.to === r.n && L.includes(e.c.f) && pick(L.indexOf(e.c.f)) !== r.w) r[e.c.f < e.c.to ? 'up' : 'dn'] = pick(L.indexOf(e.c.f));
@@ -400,8 +402,10 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     const put = (lf, who, name, x, at) => { const v = Object.assign({}, pOf(lf, who)); v[name] = x; return Object.assign({}, lf, {['p' + who]: {t: at, v}}); };
     /* An answer after a move's last set, about the weight they had (n, from weigh): 'l' too light, 'r' about right, 'h' too heavy.
        Too heavy: a step down at once. Too light: a step up. Both go two steps after a first guess (g). About right twice in a row: a step up.
-       Never past what they own; nothing up while the coach holds the move or its pattern; the coach's own number for a move never moves. */
-    function answer(lf, who, name, ans, n, g, at){
+       Never past what they own; nothing up while the coach holds the move or its pattern; the coach's own number for a move never moves.
+       reps: a move done for a rep range, where 'l' means the top of the range in every set (a step up: double progression) and 'r' within it
+       (no streak: the reps go up first). */
+    function answer(lf, who, name, ans, n, g, at, reps){
       const m = has(T, name) ? T[name] : null, a = m && anchor(lf, who, m[0]); if(!m || !a || !/^[lrh]$/.test(ans)) return lf;
       const e = pOf(lf, who)[name] || {}, own = grown(e, a), x = {t: at, u: at, h: ((e.h || '') + ans).slice(-3)};
       if(e.c) x.c = e.c;
@@ -411,7 +415,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       if(ans === 'h') j = Math.max(0, i - (g ? 2 : 1));
       else if(!held(lf, who, name)){
         if(ans === 'l') j = Math.min(L.length - 1, i + (g ? 2 : 1));
-        else { rr = (own ? e.rr || 0 : 0) + 1; if(rr >= 2 && i < L.length - 1) j = i + 1; }
+        else if(!reps){ rr = (own ? e.rr || 0 : 0) + 1; if(rr >= 2 && i < L.length - 1) j = i + 1; }
       }
       if(j !== i){ x.c = {f: L[i], to: L[j], by: ans === 'r' ? 'a' : 'k', at, y: ans}; rr = 0; }
       if(rr) x.rr = Math.min(2, rr);
