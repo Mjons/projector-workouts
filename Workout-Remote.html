@@ -72,11 +72,13 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
   body[data-role="screen"] .hd .eyebrow{display:none} body[data-role="screen"] h1{font-size:1.25rem;margin:0}
   body[data-role="screen"] .week{flex-basis:auto;margin-left:auto;font-size:.8rem;gap:4px 16px}
   body[data-role="screen"] .chip{padding:5px 10px;font-size:.78rem}
-  body[data-role="screen"] .tiles{grid-template-columns:repeat(var(--n,9),minmax(0,1fr));gap:5px}
-  body[data-role="screen"] .tile{padding:6px 8px;border-left-width:4px;border-radius:12px;gap:2px}
-  body[data-role="screen"] .tile i{font-size:.58rem} body[data-role="screen"] .tile b{font-size:.9rem} body[data-role="screen"] .tile span{font-size:.7rem}
+  /* two rows: workouts on top, stretch, care and cardio below, so each tile is wide enough for its name */
+  body[data-role="screen"] .tiles{grid-template-columns:repeat(var(--c,12),minmax(0,1fr));gap:6px 5px}
+  body[data-role="screen"] .tile[data-row="1"]{grid-row:1} body[data-role="screen"] .tile[data-row="2"]{grid-row:2}
+  body[data-role="screen"] .tile{padding:6px 8px 7px;border-left-width:4px;border-radius:12px;gap:3px}
+  body[data-role="screen"] .tile i{display:none} body[data-role="screen"] .tile{container-type:inline-size} body[data-role="screen"] .tile b{font-size:min(1.25rem,22cqi);line-height:1.04} body[data-role="screen"] .tile span{font-size:clamp(.66rem,1.05vw,.86rem)}
   body[data-role="screen"] .tile span u{display:none}
-  body[data-role="screen"] .tile em{top:auto;bottom:5px;right:5px;font-size:.54rem;padding:3px 5px}
+  body[data-role="screen"] .tile em{position:static;order:-1;justify-self:start;font-size:.56rem;padding:3px 6px}   /* NEXT / TODAY sits above the name */
   body[data-role="screen"] .prev{grid-template-columns:minmax(0,1fr) auto auto;gap:1px 16px;padding:9px 14px 10px;border-radius:16px}
   body[data-role="screen"] .prev>*{grid-column:1} body[data-role="screen"] .prev h2{font-size:1.5rem}
   body[data-role="screen"] .prev .eyebrow{display:none} body[data-role="screen"] .prev .sub{font-size:.8rem;line-height:1.3}
@@ -6060,6 +6062,15 @@ function paintKit(ts){
 /* ---------- home ---------- */
 function dots(n, of){ let s = ''; for(let i = 0; i < Math.max(of, n); i++) s += i < n ? '●' : '○'; return s; }
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { e.target.__vis = e.isIntersecting; }), {rootMargin: '150px'}) : null;
+// Big screen: a name with a word too long for its tile gets a smaller font, just enough to fit. Again when the font arrives or the screen turns.
+const TILE_MQ = matchMedia('(orientation:landscape) and (min-width:700px)');
+function fitTiles(force){
+  const host = E['hm-tiles']; if(!host || ROLE !== 'screen') return;
+  const sig = TILE_MQ.matches + '|' + host.clientWidth + '|' + MENU.join(); if(!force && host.dataset.fit === sig) return; host.dataset.fit = sig;
+  host.querySelectorAll('.tile b').forEach(b => { b.style.fontSize = ''; if(!TILE_MQ.matches) return; const t = b.parentElement, cs = getComputedStyle(t), room = t.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if(b.scrollWidth > room + .5) b.style.fontSize = (parseFloat(getComputedStyle(b).fontSize) * room / b.scrollWidth * .98).toFixed(2) + 'px'; });
+}
+window.addEventListener('resize', () => fitTiles()); if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitTiles(true));
 function pickSession(k){
   sel = k; renderHome();
   if(ROLE === 'remote' && screenLinked()) send('peek', {key: k});
@@ -6069,16 +6080,18 @@ function renderHome(){
   setT(E['hm-role'], ROLE === 'remote' ? 'Remote' : 'Big screen');
   const host = E['hm-tiles'];
   if(host.dataset.sig !== MENU.join()){ host.dataset.sig = MENU.join(); host.replaceChildren(); } if(!host.firstChild) MENU.forEach(k => {
-    const b = document.createElement('button'); b.className = 'tile'; b.id = 'tile-' + k; b.dataset.phase = SESS[k].type === 's' ? 'hold' : 'work';
+    const b = document.createElement('button'); b.className = 'tile'; b.id = 'tile-' + k; b.dataset.phase = SESS[k].type === 's' ? 'hold' : 'work'; b.dataset.row = SESS[k].type === 's' ? '2' : '1';
     b.append(document.createElement('i'), document.createElement('b'), document.createElement('span'));
     b.addEventListener('click', () => pickSession(k)); host.appendChild(b);
   });
   if(!E['hm-tiles'].querySelector('#tile-cardio')){   // cardio lives on its own page; the tile takes both phones there
     const b = document.createElement('button'), i = document.createElement('i'), t = document.createElement('b'), sp = document.createElement('span');
-    b.className = 'tile'; b.id = 'tile-cardio'; b.dataset.phase = 'ready'; i.textContent = 'Cardio'; t.textContent = 'Bike + row'; { const u = document.createElement('u'); u.style.textDecoration = 'none'; u.textContent = 'Race the AI or each other · '; sp.append(u, 'your pace'); }
+    b.className = 'tile'; b.id = 'tile-cardio'; b.dataset.phase = 'ready'; b.dataset.row = '2'; i.textContent = 'Cardio'; t.textContent = 'Bike + row'; { const u = document.createElement('u'); u.style.textDecoration = 'none'; u.textContent = 'Race the AI or each other · '; sp.append(u, 'your pace'); }
     b.append(i, t, sp); b.addEventListener('click', goCardio); host.appendChild(b);
   }
   host.style.setProperty('--n', MENU.length + 1);
+  { const s = MENU.filter(k => SESS[k].type === 's').length + 1; host.style.setProperty('--c', Math.max(s, MENU.length + 1 - s)); }   // columns for the big screen's two rows
+  fitTiles();
   MENU.forEach(k => {
     const b = document.getElementById('tile-' + k), T = SESS[k];
     b.setAttribute('aria-pressed', String(k === key));
