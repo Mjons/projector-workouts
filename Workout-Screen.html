@@ -1394,6 +1394,25 @@ function outline(key, c){
   return [{t:S.unit ? S.unit + 's' : 'Poses', note:P.length + ' ' + u + 's' + (sided ? ', ' + sided + ' of them on both sides' : '') + (duo ? ', ' + duo + ' with your partner' : ''), m:P.map(p => ({n:p[0], share:c.pl !== '1' && !!(p[4] && p[4].alt)}))}];
 }
 const gearOf = (key, c) => { const g = SESS[key].gear; return typeof g === 'string' ? g : (g ? g[c.equip] || g.bw : ''); };
+/* Moves that are in no session yet, only in the Moves library: their chips, and what they're done with. */
+const EXTRA = [
+  [['Upper body', 'Pull'], 'db', M('Hammer curls', 'Weights at your sides, palms facing in, elbows pinned. Curl up, lower slowly.', 'Lighter weight', 'Slow 3-second lower')],
+  [['Upper body', 'Push'], 'db', M('Lateral raises', 'Weights at your sides, soft elbows. Raise them out to shoulder height, lower slowly.', 'Lighter weight, or bend your elbows', 'Pause 1 second at the top')],
+  [['Upper body', 'Push'], 'db', M('Front raises', 'Arms long, thumbs up. Raise the weights in front to shoulder height, lower slowly.', 'Lighter weight, or one arm at a time', 'Pause 1 second at the top')],
+  [['Upper body', 'Pull'], 'db', M('Dumbbell shrugs', 'Weights at your sides, arms long. Shoulders up to your ears, hold, then lower.', 'Lighter weight', 'Hold each squeeze 2 seconds')],
+  [['Upper body', 'Pull'], 'db', M('Upright rows', 'Weights in front of your thighs. Pull them up to your chest, elbows lead and go high.', 'Lighter weight, stop at your ribs', 'Slow 3-second lower')],
+  [['Upper body', 'Push'], 'db', M('Skull crushers', 'On the bench, arms straight up. Bend only at the elbows, weights to your forehead, press back up.', 'Lighter weight, or on the floor', 'Slow 3-second lower')],
+  [['Lower body', 'Legs'], 'db', M('Dumbbell step-ups', 'Weights at your sides. Whole foot on the bench, drive up through that heel. Switch legs halfway.', 'No weights, or a lower step', 'Slow 3-second lower', {sw:true})],
+  [['Full body'], 'db', M("Farmer's march", 'Heavy weights at your sides, chest tall. March on the spot, knees to hip height.', 'Lighter weights', 'Heavier weights, slower march')],
+  [['Lower body', 'Legs'], 'trx', M('TRX squats', 'Face the anchor, hold the handles, arms long. Sit back and down, then stand tall.', 'Lean on the straps more', 'Pause 2 seconds at the bottom')],
+  [['Upper body', 'Pull'], 'trx', M('TRX biceps curls', 'Lean back, palms up, body straight. Curl your hands to your forehead, elbows stay high.', 'Stand more upright', 'Walk your feet forward')],
+  [['Upper body', 'Pull'], 'trx', M('TRX Y raises', 'Lean back, arms long. Lift them into a Y overhead and squeeze your shoulder blades.', 'Stand more upright', 'Walk your feet forward')],
+  [['Upper body', 'Pull'], 'trx', M('TRX face pulls', 'Lean back, palms down. Pull the handles to your ears, elbows high and wide.', 'Stand more upright', 'Walk your feet forward')],
+  [['Upper body', 'Push'], 'trx', M('TRX triceps extensions', 'Face away from the anchor, arms long in front. Bend only at the elbows, hands to your forehead, press back.', 'Stand more upright', 'Walk your feet back')],
+  [['Lower body', 'Legs'], 'trx', M('TRX reverse lunges', 'Face the anchor, hold the handles. Long step back, front heel heavy. Alternate legs.', 'Lean on the straps more', 'Add a knee drive on the way up')],
+  [['Lower body', 'Legs'], 'trx', M('TRX hamstring curls', 'On your back, heels in the foot cradles. Lift your hips, pull your heels in, push back out.', 'Keep your hips down', 'One leg at a time')],
+  [['Full body', 'High intensity'], 'trx', M('TRX mountain climbers', 'Feet in the foot cradles, plank on your hands. Drive one knee in, then the other.', 'Slower pace', 'Faster, hips level')]
+];
 /* ---------- Custom workouts ----------
    Made from the moves above, by you or your coach. Each circuit sets its own moves, rounds, work, rest between moves, rest between rounds,
    the break before it and its set-up time; the warm-up and the cool-down can each be left out. They join SESS under keys like 'u1a2b3c',
@@ -1421,10 +1440,12 @@ const MOVES = (() => {   // every workout move once, by its bodyweight name: the
   // the warm-up's moves and the cool-down's stretches
   WARMUP.forEach(x => { if(!m.has(x.n)) m.set(x.n, {mv: x, tags: ['Warm-up'], ins: ['Warm-up'], wu: 1}); });
   COOL.forEach(x => { if(!m.has(x.n)) m.set(x.n, {mv: Object.assign({}, x, {st: 1, sd: 0}), tags: ['Cool-down'], ins: ['Cool-down'], st: 1}); });
-  // equipment: what the move is done with, read from its name and cue
+  // moves only in the library
+  EXTRA.forEach(([tags, eq, x]) => { if(!m.has(x.n)) m.set(x.n, {mv: x, tags: tags.slice(), ins: [], xeq: eq}); });
+  // equipment: what the move is done with, read from its name and cue, or set above
   const DB = /dumbbell|\bweights?\b|goblet/i, DB_ALSO = ['Biceps curls', 'Triceps kickbacks'];
   m.forEach((e, n) => { e.eq = []; if(e.st) return; const t = n + ' ' + (e.mv.cue || '');
-    if(e.dbv || DB.test(t) || DB_ALSO.includes(n)) e.eq.push('db'); if(/\bTRX\b/.test(t)) e.eq.push('trx'); if(/kettlebell/i.test(t)) e.eq.push('kb'); });
+    if(e.dbv || e.xeq === 'db' || DB.test(t) || DB_ALSO.includes(n)) e.eq.push('db'); if(e.xeq === 'trx' || /\bTRX\b/.test(t)) e.eq.push('trx'); if(/kettlebell/i.test(t)) e.eq.push('kb'); });
   return m;
 })();
 const CW_KEY = /^u[a-z0-9]{6}$/, CW_MAX = {cs: 20, n: 12, r: 4, s: 10};   // blocks, moves in a circuit, rounds of a circuit, sets of a single move
@@ -1683,6 +1704,7 @@ const fstand = o => Object.assign({hip:[0,95.6], la:[-8,9], lb:[8,9]}, o);
 const altF = (stand, k) => ({keys:[stand, k, mf(k)], seq:[[1,.9,.3],[0,.8,.15],[2,.9,.3],[0,.8,.15]]});
 const run = (k, d) => ({keys:[k, sw(k)], seq:[[0,d,.03],[1,d,.03]]});
 const two = (a, b, t) => ({keys:[a, b], seq:[[1,t[0],t[1]],[0,t[2],t[3]]]});
+const TS = (x, y) => J => [['strap', x, y, J.AA.H[0], J.AA.H[1]]];   // a TRX strap from its anchor to the near hand
 const RO = x => J => [['roller', x + J.hip[0]*.5, 7.5, 7.5]];  // the body slides over it, so it travels half as far
 const BAR = 214;   // the door bar: high enough to hang from with the feet just off the floor
 const DP = shH => { const phi = Math.asin((shH-62)/136.5); return {hip:[-66+86.5*Math.cos(phi), 62+86.5*Math.sin(phi)], t:90-phi/R, la:[-66,62], fa:172, aa:[70,4], hd:-10}; };   // a plank with the feet up on a chair
@@ -1822,6 +1844,22 @@ const LIB = {
   'Bench dips': Object.assign({hot:'arm', props:[['box',-56,-8,45]]}, two({hip:[-6,52], t:-7, la:[52,8], aa:[-14,49]}, {hip:[-2,26], t:-7, la:[52,8], aa:[-14,49]}, [1.1,.2,.9,.25])),
   'Dumbbell chest flys': Object.assign({v:'f', top:1, hot:'chest', db:['a','b']}, two({hip:[0,60], laf:[184,182], tha:.9, sha:.35, aaf:[268,272]}, {hip:[0,60], laf:[184,182], tha:.9, sha:.35, aaf:[268,272], ars:.2}, [1.2,.3,1.1,.25])),
   'TRX chest press': Object.assign({hot:'chest arm', g:'line', dyn:J => [['strap', -60, 205, J.AA.H[0], J.AA.H[1]]]}, two({hip:[36.8,86.8], t:25, la:[0,14], fa:140, aa:[104,110]}, {hip:[55.9,74.6], t:40, la:[0,14], fa:140, aa:[98,98]}, [1.0,.2,.9,.3])),
+  // library-only moves: dumbbells
+  'Front raises': Object.assign({hot:'delt', db:['a','b']}, two(st({aaw:[178,176]}), st({aaw:[92,88]}), [.9,.3,1.1,.2])),
+  'Dumbbell shrugs': Object.assign({hot:'delt back', db:['a','b']}, two(st({aaw:[180,178]}), st({aaw:[180,178], so:[0,12]}), [.6,.6,.8,.2])),
+  'Upright rows': Object.assign({hot:'delt back', db:['a','b']}, two(st({aa:[4,90], ea:1}), st({aa:[12,140], ea:1}), [.9,.3,1.0,.2])),
+  'Skull crushers': Object.assign({hot:'arm', db:['a','b'], props:[['box',-86,8,42]]}, two({shp:[-50,53], t:270, la:[40,8], aaw:[-8,-8]}, {shp:[-50,53], t:270, la:[40,8], aaw:[-8,-112]}, [1.1,.2,.9,.3])),
+  'Dumbbell step-ups': Object.assign({hot:'thigh glute', db:['a','b'], props:[['box',14,66,40]]}, two(Object.assign({hip:[-4,90], t:14, la:[40,48], lb:[-18,8], fb:105}, HANG), Object.assign({hip:[38,131], t:4, la:[40,48], lb:[28,52], fb:105}, HANG), [1.0,.3,1.0,.3])),
+  "Farmer's march": Object.assign({hot:'core arm', db:['a','b']}, run({hip:[0,95], t:2, laf:[122,184], lbf:[180,180], fa:100, aaw:[180,178]}, .5)),
+  // library-only moves: TRX
+  'TRX squats': Object.assign({hot:'thigh glute', dyn:TS(80,205)}, two(st({aa:[56,134]}), {hip:[-26,44], t:18, la:[0,8], aa:[42,100]}, [1.3,.25,1.0,.3])),
+  'TRX biceps curls': Object.assign({hot:'arm', g:'line', dyn:TS(70,205)}, two({hip:[-49.3,78.4], t:-35, la:[0,8], fa:60, aaw:[60,60]}, {hip:[-40.4,83.9], t:-28, la:[0,8], fa:60, aaw:[58,-50]}, [.9,.4,1.0,.2])),
+  'TRX Y raises': Object.assign({hot:'delt back', g:'line', dyn:TS(40,250)}, two({hip:[-49.3,78.4], t:-35, la:[0,8], fa:60, aaw:[60,60]}, {hip:[-29.4,88.8], t:-20, la:[0,8], fa:60, aaw:[16,16]}, [1.0,.4,1.0,.2])),
+  'TRX face pulls': Object.assign({hot:'delt back', g:'line', dyn:TS(70,205)}, two({hip:[-49.3,78.4], t:-35, la:[0,8], fa:60, aaw:[60,60]}, {hip:[-40.4,83.9], t:-28, la:[0,8], fa:60, aaw:[72,-71]}, [.9,.4,1.0,.2])),
+  'TRX triceps extensions': Object.assign({hot:'arm', g:'line', dyn:TS(-60,205)}, two({hip:[36.8,86.8], t:25, la:[0,14], fa:140, aaw:[55,55]}, {hip:[40,85], t:32, la:[0,14], fa:140, aaw:[30,165]}, [1.0,.2,.9,.3])),
+  'TRX reverse lunges': Object.assign({hot:'thigh glute', dyn:TS(80,205)}, alt(st({lb:[0,8], aar:[45,-12]}), LUNGE({aar:[45,-12]}))),
+  'TRX hamstring curls': Object.assign({hot:'thigh glute', dyn:J => [['strap', 96, 205, J.LA.A[0], J.LA.A[1]]]}, two(sup({t:256, hd:16, la:[84,42], fa:25, aaw:[96,92]}), sup({t:240, hd:30, la:[42,48], fa:25, aaw:[96,92]}), [1.0,.3,1.2,.2])),
+  'TRX mountain climbers': {hot:'core thigh', dyn:J => [['strap', -96, 205, J.LB.A[0], J.LB.A[1]], ['strap', -96, 205, J.LA.A[0], J.LA.A[1]]], keys:[{hip:[10.6,52.6], t:81.5, aa:[64,4], la:[-6,40], fa:150, lb:[-74,40], fb:172}, {hip:[10.6,52.6], t:81.5, aa:[64,4], la:[-74,40], fa:172, lb:[-6,40], fb:150}], seq:[[0,.3,.05],[1,.3,.05]]},
   'Triceps kickbacks': Object.assign({hot:'arm', g:'spine', db:['a','b']}, two({hip:[-16,88], t:65, la:[0,8], aaw:[246,172]}, {hip:[-16,88], t:65, la:[0,8], aaw:[246,252]}, [.8,.4,.9,.2])),
   'Dumbbell pullovers': Object.assign({hot:'back chest', db:['g'], props:[['box',-86,8,42]]}, two({shp:[-50,53], t:270, la:[40,8], aaw:[-6,4]}, {shp:[-50,53], t:270, la:[40,8], aaw:[-74,-92]}, [1.2,.3,1.1,.3])),
   'Hammer curls': {hot:'arm', db:['a','b'], keys:[st({aaw:[178,176], abw:[178,176]}), st({aaw:[172,26], abw:[178,176]}), st({aaw:[178,176], abw:[172,26]})], seq:[[1,.6,.3],[0,.6,.1],[2,.6,.3],[0,.6,.1]]},
@@ -5384,7 +5422,7 @@ const Build = (() => {
   function sheet(n){
     const e = MOVES.get(n), sh = el('bd-mv'), m = e.mv; sh.dataset.n = FIGURE.has(n) ? n : ''; sh.dataset.k = e.st ? 'st' : 'ex'; el('bd-mv-cv').hidden = !FIGURE.has(n);
     setT(el('bd-mv-h'), n); setT(el('bd-mv-cue'), m.cue || '');
-    setT(el('bd-mv-more'), [e.st ? (m.sd ? 'A stretch, held on each side in turn' : 'A stretch, held') : '', m.easy ? 'Easier: ' + m.easy : '', m.hard ? 'Harder: ' + m.hard : '', m.tg ? 'Target: ' + m.tg : '', dbN(e) ? 'With dumbbells: ' + dbN(e) : '', e.of ? 'The dumbbell version of ' + e.of : '', e.eq.includes('trx') ? 'On the TRX' : '', 'In ' + e.ins.join(', ')].filter(Boolean).join(' · '));
+    setT(el('bd-mv-more'), [e.st ? (m.sd ? 'A stretch, held on each side in turn' : 'A stretch, held') : '', m.easy ? 'Easier: ' + m.easy : '', m.hard ? 'Harder: ' + m.hard : '', m.tg ? 'Target: ' + m.tg : '', dbN(e) ? 'With dumbbells: ' + dbN(e) : '', e.of ? 'The dumbbell version of ' + e.of : '', e.eq.includes('trx') ? 'On the TRX' : '', e.ins.length ? 'In ' + e.ins.join(', ') : 'In the library, not in a routine yet'].filter(Boolean).join(' · '));
     const acts = el('bd-mv-acts'); acts.replaceChildren();
     if(ed && !ed.ro){
       ed.cs.forEach((c, i) => { if(c.k === 's') return; const b = mk('button', 'pri', 'Add to ' + cName(i)); b.type = 'button'; b.addEventListener('click', () => { pickC = i; addMove(n); sh.hidden = true; }); acts.appendChild(b); });
