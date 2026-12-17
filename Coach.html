@@ -109,6 +109,11 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .lwr li b{color:var(--text);font-weight:600} .lwr li[data-a="r"]{border-color:#74e0a466} .lwr li[data-a="l"]{border-color:#ffc44d88} .lwr li[data-a="h"]{border-color:#ff5a4a88}
 .lwr li i{font-style:normal;margin-left:4px} .lwr li[data-a="r"] i{color:var(--ok)} .lwr li[data-a="l"] i{color:var(--amber)} .lwr li[data-a="h"] i{color:var(--bad)}
 #lw-rl{display:grid;margin-top:4px;max-height:min(60dvh,620px);overflow:auto;padding-right:4px}
+.lst-box{display:grid;gap:2px} .lst-box h4{margin:10px 0 2px;font:800 1rem var(--display);letter-spacing:.06em;text-transform:uppercase}
+.lst{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.lst>div{display:grid;gap:2px;min-width:0} .lst b{font-weight:700} .lst small{color:var(--muted);font-weight:500} .lst span{color:var(--muted);font-variant-numeric:tabular-nums}
+.lst-sp{color:var(--amber);overflow:visible;flex:none}
+.lst-h{margin:10px 0 2px;font:700 .8rem var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)} .lst-og{margin:0;padding-left:1.1em;display:grid;gap:4px;color:var(--muted)} .lst-og b{color:var(--text)}
 .lwm span{color:var(--amber)} .lwm span.g{color:var(--muted)} .lwm input{min-height:34px;padding:0 8px}
 .lwm .lwx{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:.78rem;margin:-2px 0 6px}
 .lwx button{min-height:30px;padding:0 9px;font-size:.78rem} .lwx button[aria-pressed="true"],.lwa button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
@@ -184,6 +189,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     </div>
     <div class="seg" id="lw-who" role="group" aria-label="Whose weights" hidden></div>
     <div id="lw-an"></div>
+    <details id="lw-st"><summary>Strength, last 60 days</summary><p>A pattern’s level is the weight of its anchor move, worked out from every move they did in it. The last point is today; hover a point for its day.</p><div class="lst-box" id="lw-stv"></div></details>
     <details id="lw-rec"><summary id="lw-rs">Last 60 days</summary><p>Each loaded move they did, oldest first: the weight they had and how it felt. ✓ about right · ↑ too light · ↓ too heavy · – no answer.</p><div id="lw-rl"></div></details>
     <details id="lw-mv"><summary>Every loaded move</summary><p>What each move comes to. Type a number to set that move yourself; clear it to go back to the formula.</p><div id="lw-list"></div></details>
     <div class="row"><button class="pri" id="lw-go">Send weights</button></div>
@@ -249,7 +255,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
      the number should match what's printed on it); everything else belongs to each person.
      Parts, each {t: when it was set, v}: kt the kit; a1/a2 the coach's anchors; o1/o2 the coach's own number for a move; c1/c2 the coach's nudges
      ({n: {move: steps}}) and holds ({h: [moves and patterns]}); p1/p2 how each move has grown ({move: {w, b, h, rr, u, t, c}}); r1/r2 the lift record, 60 days of
-     [when, move, weight, answer, unit]. The newest copy of a part wins everywhere; p1/p2 go move by move, and r1/r2 keep every entry from both sides. The ratios are starting points, to tune: see "The formula" in
+     [when, move, weight, answer, unit, base weight]. The newest copy of a part wins everywhere; p1/p2 go move by move, and r1/r2 keep every entry from both sides. The ratios are starting points, to tune: see "The formula" in
      Claude outputs/lift-recommendations.md. ---------- */
   const Lift = (() => {
     const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
@@ -296,11 +302,12 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       if(when(e.u)) x.u = when(e.u);
       const c = obj(e.c); if(num(c.f) && num(c.to) && when(c.at) && /^[akc]$/.test(c.by)) x.c = {f: num(c.f), to: num(c.to), by: c.by, at: when(c.at), y: /^[lrhu]$/.test(c.y) ? c.y : ''};
       r[n] = x; }); return r; };
-    // the lift record: [when, move, the weight they had, how it felt ('' no answer, l, r, h), unit], oldest first, 60 days and 300 entries at most
+    // the lift record: [when, move, the weight they had, how it felt ('' no answer, l, r, h), unit, the base weight before nudges and rep steps],
+    // oldest first, 60 days and 300 entries at most
     const KEEP = 60 * 864e5, RMAX = 300, rkey = e => e[0] + '|' + e[1];
     const trimR = a => { const t = Date.now() - KEEP; return a.filter(e => e[0] > t).sort((x, y) => x[0] - y[0] || (x[1] < y[1] ? -1 : 1)).slice(-RMAX); };
     const cleanR = v => { const m = new Map(); (Array.isArray(v) ? v : []).forEach(e => { if(!Array.isArray(e)) return; const at = when(e[0]), w = num(e[2]);
-      if(!at || typeof e[1] !== 'string' || !has(T, e[1]) || !w) return; const x = [at, e[1], w, /^[lrh]$/.test(e[3]) ? e[3] : '', e[4] === 'lb' ? 'lb' : 'kg'], o = m.get(rkey(x)); if(!o || (!o[3] && x[3])) m.set(rkey(x), x); });
+      if(!at || typeof e[1] !== 'string' || !has(T, e[1]) || !w) return; const x = [at, e[1], w, /^[lrh]$/.test(e[3]) ? e[3] : '', e[4] === 'lb' ? 'lb' : 'kg'].concat(num(e[5]) ? [num(e[5])] : []), o = m.get(rkey(x)); if(!o || (!o[3] && x[3])) m.set(rkey(x), x); });
       return trimR([...m.values()]); };
     const PARTS = [['kt', cleanKit], ['a1', cleanAn], ['o1', cleanOv], ['c1', cleanC], ['p1', cleanP], ['r1', cleanR], ['a2', cleanAn], ['o2', cleanOv], ['c2', cleanC], ['p2', cleanP], ['r2', cleanR]];
     const EACH = {p1: 1, p2: 1}, LOG = {r1: 1, r2: 1};   // merged move by move; every entry kept
@@ -425,11 +432,60 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     // done, with no answer: only when, for the two-weeks-away step
     function used(lf, who, name, at){ return has(T, name) ? put(lf, who, name, Object.assign({}, pOf(lf, who)[name] || {}, {t: at, u: at}), at) : lf; }
     // into the record: what they had on a move done at 'at', and later how it felt (the same entry, answered)
-    function note(lf, who, name, at, w, a, u){
+    function note(lf, who, name, at, w, a, u, n){
       if(!has(T, name) || !num(w)) return lf; const k = 'r' + who, o = lf[k] ? lf[k].v : [];
-      return Object.assign({}, lf, {[k]: {t: Math.max(at, lf[k] ? lf[k].t : 0), v: cleanR(o.filter(e => !(e[0] === at && e[1] === name)).concat([[at, name, w, a || '', u]]))}});
+      return Object.assign({}, lf, {[k]: {t: Math.max(at, lf[k] ? lf[k].t : 0), v: cleanR(o.filter(e => !(e[0] === at && e[1] === name)).concat([[at, name, w, a || '', u].concat(num(n) ? [n] : [])]))}});
     }
     const rOf = (lf, who) => (lf['r' + who] || {}).v || [];
+    /* Strength over the 60 days, a pattern at a time. Each loaded move's base weight is turned into its pattern's anchor weight (weight ÷ ratio);
+       a day's level is the middle of that day's moves, and the last point is today, from each move's weight now. In the kit's unit. */
+    const med = a => { a = a.slice().sort((x, y) => x - y); const h = a.length >> 1; return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; };
+    function levels(lf, who, now){
+      const u = kit(lf).u, cv = (w, eu) => eu === u ? w : u === 'lb' ? w * LB : w / LB, P = pOf(lf, who), R = rOf(lf, who), out = [];
+      PAT.forEach(p => {
+        const days = new Map();
+        R.forEach(e => { if(T[e[1]][0] !== p[0]) return; const k = new Date(e[0]).toDateString(); if(!days.has(k)) days.set(k, {t: 0, v: []}); const x = days.get(k); x.t = Math.max(x.t, e[0]); x.v.push(cv(e[5] || e[2], e[4]) / T[e[1]][2]); });
+        if(!days.size) return;
+        const pts = [...days.values()].sort((a, b) => a.t - b.t).map(x => [x.t, med(x.v)]), a = anchor(lf, who, p[0]);
+        const cur = Object.keys(P).filter(n => T[n][0] === p[0] && grown(P[n], a)).map(n => P[n].w / T[n][2]);
+        if(cur.length) pts.push([Math.max(now || Date.now(), pts[pts.length - 1][0]), med(cur)]);
+        out.push({p: p[0], name: p[1], mv: p[2], pts: pts.map(([t, v]) => [t, r2(v)])});
+      });
+      return out;
+    }
+    // moves they did in the 60 days that are now past the heaviest they own: time for the harder version
+    function outgrown(lf, who){
+      return [...new Set(rOf(lf, who).map(e => e[1]))].map(n => ({name: n, r: weigh(lf, who, n)})).filter(x => x.r && x.r.hard && x.r.w != null).map(x => ({name: x.name, w: x.r.n}));
+    }
+    // a pattern's level as a step line (it holds until it changes), a session to a step, the last point (today) marked; each point names its day and level
+    function spark(pts, u, name){
+      const NS = 'http://www.w3.org/2000/svg', W = 132, H = 34, P = 5, svg = document.createElementNS(NS, 'svg'), mk = (t, a) => { const e = document.createElementNS(NS, t); Object.keys(a).forEach(k => e.setAttribute(k, a[k])); return e; };
+      const N = pts.length, lo = Math.min(...pts.map(q => q[1])), hi = Math.max(...pts.map(q => q[1]));
+      const X = i => N > 1 ? P + (W - 2 * P) * i / (N - 1) : W / 2, Y = v => hi > lo ? H - P - (H - 2 * P) * (v - lo) / (hi - lo) : H / 2;
+      const day = t => new Date(t).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('class', 'lst-sp'); svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', name + ': ' + pts.map(q => day(q[0]) + ' ' + n1(q[1]) + ' ' + u).join(', '));
+      let d = 'M' + X(0).toFixed(1) + ' ' + Y(pts[0][1]).toFixed(1); pts.slice(1).forEach((q, i) => { d += 'H' + X(i + 1).toFixed(1) + 'V' + Y(q[1]).toFixed(1); });
+      if(pts.length === 1) d += 'h0.01';
+      svg.appendChild(mk('path', {d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}));
+      const l = pts[pts.length - 1]; svg.appendChild(mk('circle', {cx: X(N - 1), cy: Y(l[1]), r: 4, fill: 'currentColor', stroke: 'var(--card, #111a2b)', 'stroke-width': 2}));
+      pts.forEach((q, i) => { const c = mk('circle', {cx: X(i), cy: Y(q[1]), r: 9, fill: 'transparent'}), ti = mk('title', {}); ti.textContent = day(q[0]) + ': ' + n1(q[1]) + ' ' + u; c.appendChild(ti); svg.appendChild(c); });
+      return svg;
+    }
+    /* The strength view, the same on the phone and the board: a row a pattern (its level then and now, the change, the line), then the moves
+       outgrown. you: the phone's wording; harder(name): the move's harder version, where the page knows it. Returns elements, or [] with nothing yet. */
+    function view(lf, who, you, harder){
+      const u = kit(lf).u, out = [], el = (t, c, x) => { const e = document.createElement(t); if(c) e.className = c; if(x != null) e.textContent = x; return e; };
+      levels(lf, who).forEach(x => { const f = x.pts[0][1], l = x.pts[x.pts.length - 1][1], ch = Math.round(100 * (l - f) / f), d = el('div', 'lst'), h = el('div'), b = el('b', '', x.name);
+        b.appendChild(el('small', '', ' as ' + x.mv.charAt(0).toLowerCase() + x.mv.slice(1)));
+        h.append(b, el('span', '', (Math.abs(l - f) < 0.05 ? n1(l) : n1(f) + ' → ' + n1(l)) + ' ' + u + (ch ? ' · ' + (ch > 0 ? '+' : '−') + Math.abs(ch) + '%' : '')));
+        d.append(h, spark(x.pts, u, x.name)); out.push(d); });
+      const og = outgrown(lf, who);
+      if(og.length){ const ul = el('ul', 'lst-og'); og.forEach(o => { const li = el('li'), b = el('b', '', o.name), hc = harder ? harder(o.name) : '';
+        li.append(b, (you ? ' is at the heaviest you own (' : ' is at the heaviest they own (') + n1(o.w) + ' ' + u + ').' + (hc ? ' Harder: ' + hc : you ? ' Try the harder version.' : ''));
+        ul.appendChild(li); }); out.push(el('h5', 'lst-h', you ? 'Moves you’ve outgrown' : 'Moves they’ve outgrown'), ul); }
+      return out;
+    }
     // the coach takes back the last change on a move
     function undo(lf, who, name, at){ const e = pOf(lf, who)[name]; if(!e || !e.c || !e.w) return lf; return put(lf, who, name, Object.assign({}, e, {t: at, w: e.c.f, rr: 0, c: {f: e.c.to, to: e.c.f, by: 'c', at, y: 'u'}}), at); }
     // a new unit for the household: every number converts, to the nearest half
@@ -441,7 +497,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       ['p1', 'p2'].forEach(s => { if(!lf[s]) return; const v = {}; Object.keys(lf[s].v).forEach(n => { const e = lf[s].v[n]; v[n] = Object.assign({}, e, {t: at}, e.w ? {w: rd(e.w), b: rd(e.b)} : null, e.c ? {c: Object.assign({}, e.c, {f: rd(e.c.f), to: rd(e.c.to)})} : null); }); r[s] = {t: at, v}; });
       return r;
     }
-    return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, cOf, pOf, any, held, weigh, say, line, answer, used, undo, note, rOf, convert, n1};
+    return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, cOf, pOf, any, held, weigh, say, line, answer, used, undo, note, rOf, levels, outgrown, view, convert, n1};
   })();
   /* ---- the clients: a pairing code (their room) and a name, kept on this phone only ---- */
   const KEY = /^[A-Za-z0-9_-]{43}$/;
@@ -967,6 +1023,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     setT($('lw-kn'), d && d.lf && d.lf.kt ? 'As their phone listed it. Change it if it’s wrong.' : 'Not listed yet. Fill it in if you know it, or ask them to: in their app, under Your weights.');
     $('lw-who').hidden = !two; if(two) lwSeg('lw-who', [[1, nm(1)], [2, nm(2)]], v => v === lwWho, v => { lwWho = v; paintLift(true); });
     if(full){
+      { const v = Lift.view(lwWork, lwWho, false); if(!v.length){ const p = document.createElement('p'); p.textContent = 'Nothing yet. Each pattern shows up once they’ve done a loaded move in it.'; v.push(p); } $('lw-stv').replaceChildren(...v); }
       // the lift record: one row a move, most recent first, each time it was done in order
       const rec = Lift.rOf(lwWork, lwWho), by = new Map(), A = {r: '✓', l: '↑', h: '↓', '': '–'}, F = {r: 'about right', l: 'too light', h: 'too heavy', '': 'no answer'};
       rec.forEach(e => { if(!by.has(e[1])) by.set(e[1], []); by.get(e[1]).push(e); });
