@@ -271,7 +271,7 @@ body.m-hyper .bar #b-bike,body.m-hyper .bar #b-row{display:block!important}   /*
     <h3>Music</h3>
     <p id="mu-line">Nothing playing</p>
     <div class="sn-row"><button id="mu-prev">Prev</button><button id="mu-play" class="pri">Play</button><button id="mu-next">Next</button><button id="mu-shuf" aria-pressed="false">Shuffle</button></div>
-    <div class="sn-row"><button id="mu-vd">Vol −</button><span id="mu-vol">60%</span><button id="mu-vu">Vol +</button><button id="mu-big">Big video</button></div>
+    <div class="sn-row"><button id="mu-vd">Vol −</button><span id="mu-vol">60%</span><button id="mu-vu">Vol +</button><button id="mu-big">Video: small</button></div>
     <div id="mu-pls"></div>
     <div id="mu-list"></div>
     <p class="sn-hint" id="mu-hint"></p>
@@ -471,7 +471,8 @@ const MUSIC = (() => {
      is noted every second in this tab's own storage (pw.mu.now); the page that opens next takes it up from there. The workout app does the same.
      intent: music is meant to be playing. pend: where to pick a track up from. blocked: the phone will not start sound until this page is tapped. */
   const NOW = 'pw.mu.now';
-  let intent = false, pend = null, pendOn = false, lastPos = 0, lastIdx = 0, stalls = 0, wdPos = -1, wdMove = 0, loadAt = 0, blocked = false, filesReady = false, offl = false, everOn = false, big = false, bigTill = 0, smallTill = 0;
+  let intent = false, pend = null, pendOn = false, lastPos = 0, lastIdx = 0, stalls = 0, wdPos = -1, wdMove = 0, loadAt = 0, blocked = false, filesReady = false, offl = false, everOn = false, big = false, bigTill = 0, smallTill = 0, vsz = 0, cur = 0;
+  try{ vsz = localStorage.getItem('pw.mu.vid') === '1' ? 1 : 0; }catch(e){}   // the size the video rests at: 0 small, 1 medium (kept on this phone)
   let yt = null, ytReady = false, ytAsked = false, ytThen = null, audio = null, url = '', db = null; const files = new Map();
   const item = id => lib.find(x => x.id === id) || null, list = id => pls.find(p => p.id === id) || null;
   const label = x => x.t || (x.k === 'l' ? 'YouTube playlist' : x.k === 'v' ? 'YouTube video' : 'Audio file');
@@ -520,22 +521,34 @@ const MUSIC = (() => {
     else if(n === 3 && pool.length > 1){ advance(1); stalls = n; }
     else { stalls = 0; fail('YouTube stopped responding. Press play to try again.'); }
   }
-  /* The video is big while music that should be playing has not moved for 4 seconds (an advert holds the track still; so does a phone that wants a tap),
-     and for 30 seconds when the remote or the Sound panel asks. This page cannot press Skip itself: YouTube only takes that tap on the video. */
+  /* Three sizes: small in the corner, medium on the right, big in the middle. The video button steps small → medium → big → small.
+     Small and medium stay as chosen. Big lasts 30 seconds (or until a tap beside it), then the video goes back to its resting size.
+     It is also big while music that should be playing has not moved for 4 seconds (an advert holds the track still; so does a phone that wants a tap).
+     This page cannot press Skip itself: YouTube only takes that tap on the video. */
+  const VSZ = ['Video: small', 'Video: medium', 'Video: big'];
   function size(now){
     const held = intent && mode === 'y' && ytReady && !document.hidden && navigator.onLine !== false && now - Math.max(wdMove, loadAt) > 4000;
-    const b = mode === 'y' && (now < bigTill || (held && now > smallTill));
-    if(b !== big){ big = b; $('mu-big').textContent = big ? 'Small video' : 'Big video'; }
+    const c = mode !== 'y' ? vsz : now < bigTill || (held && now > smallTill) ? 2 : vsz;
+    if(c !== cur){ cur = c; big = c === 2; }
+    $('mu-big').textContent = VSZ[cur];
     place();
   }
-  function setBig(){ const now = Date.now(); if(big){ bigTill = 0; smallTill = now + 20000; } else { bigTill = now + 30000; smallTill = 0; } size(now); }
+  function setBig(){
+    const now = Date.now();
+    if(cur === 0){ vsz = 1; bigTill = 0; }   // small → medium
+    else if(cur === 1){ bigTill = now + 30000; smallTill = 0; }   // medium → big for a while
+    else { vsz = 0; bigTill = 0; smallTill = now + 20000; }   // big → small (and stay small through an advert for 20 seconds)
+    try{ localStorage.setItem('pw.mu.vid', String(vsz)); }catch(e){}
+    size(now);
+  }
   function place(){
     const t = $('mu-yt'); if(t.hidden) return;
     const W = innerWidth, H = innerHeight; let h, x, y;
-    if(big){ h = Math.min(H * 0.78, W * 0.78 * 9 / 16); x = (W - h * 16 / 9) / 2; y = (H - h) / 2; }
+    if(cur === 2){ h = Math.min(H * 0.78, W * 0.78 * 9 / 16); x = (W - h * 16 / 9) / 2; y = (H - h) / 2; }
     else { const r = $('mu-slot').getBoundingClientRect();
       if(r.width > 0){ h = r.height; x = r.left; y = r.top; }
-      else { h = Math.max(54, Math.min(150, H * 0.15)); x = W - h * 16 / 9 - Math.max(8, W * 0.024); y = H * 0.24; } }   // no column on this course: the right edge, under the lap strip
+      else { h = Math.max(54, Math.min(150, H * 0.15)); x = W - h * 16 / 9 - Math.max(8, W * 0.024); y = H * 0.24; }   // no column on this course: the right edge, under the lap strip
+      if(cur === 1){ const right = x + h * 16 / 9, m = Math.min(H * 0.4, W * 0.32 * 9 / 16, H - y - Math.max(30, H * 0.2)); if(m > h){ h = m; x = right - h * 16 / 9; } } }   // medium: grows left and down from the same top right corner, clear of the bottom HUD
     t.style.left = Math.round(x) + 'px'; t.style.top = Math.round(y) + 'px'; t.style.height = Math.round(h) + 'px'; t.classList.toggle('big', big);
   }
   function resume(){   // music that was on when the last page closed
@@ -547,7 +560,7 @@ const MUSIC = (() => {
   function applyVol(){ try{ if(audio) audio.volume = vol / 100; }catch(e){} try{ if(ytReady) yt.setVolume(vol); }catch(e){} }
 
   /* YouTube: the player sits in a small tile in the corner of the screen */
-  const tile = on => { $('mu-yt').hidden = $('mu-slot').hidden = !on; if(!on){ big = false; bigTill = 0; } place(); };
+  const tile = on => { $('mu-yt').hidden = $('mu-slot').hidden = !on; if(!on){ big = false; bigTill = 0; cur = vsz; } place(); };
   function ytLoad(then){
     if(ytReady){ ytThen = null; then(); return; }
     ytThen = then; if(ytAsked) return; ytAsked = true;
@@ -672,7 +685,7 @@ const MUSIC = (() => {
     paint();
   }
   return {init, play, toggle, step, plPlay, setVol, setShuf, setBig, get playing(){ return playing; }, get title(){ return title; }, get blocked(){ return blocked; },
-    get info(){ return {t: title, p: playing, v: vol, sh: shuf, e: err, pl: curPl, own, b: big ? 1 : 0, yt: mode === 'y' ? 1 : 0, pls: pls.map(o => [o.id, o.n, o.it.length])}; },
+    get info(){ return {t: title, p: playing, v: vol, sh: shuf, e: err, pl: curPl, own, b: big ? 1 : 0, vs: cur, yt: mode === 'y' ? 1 : 0, pls: pls.map(o => [o.id, o.n, o.it.length])}; },
     // for a video recording: the audio file's player (its sound can be recorded), and whether YouTube is playing (its sound cannot)
     get el(){ return mode === 'f' ? audio : null; }, get vol(){ return vol; }, get tube(){ return mode === 'y' && playing; }};
 })();
