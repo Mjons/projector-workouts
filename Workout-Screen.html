@@ -507,6 +507,22 @@ body.fc-on{overflow:hidden}
 .lw .lw-adj{display:flex;gap:6px;flex:1 1 12em} .lw .lw-adj input{flex:1 1 0;width:0}
 .lw .hseg{flex-wrap:wrap} .lw-sum{margin:0;padding:0;list-style:none;display:grid;gap:6px} .lw-sum li{color:var(--muted)} .lw-sum b{color:var(--text)}
 #lw-save{min-height:48px;border-radius:14px;background:var(--amber);color:var(--ink);font:800 1rem var(--display);letter-spacing:.08em;text-transform:uppercase}
+/* how did it feel: one question after a loaded move's last set */
+#fbq{position:fixed;z-index:16;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:min(calc(100vw - 24px),30em);display:grid;gap:.6em;padding:.9em 1em;border-radius:18px;
+  background:var(--panel);border:1px solid var(--line);border-left:8px solid var(--amber);box-shadow:0 18px 60px rgba(0,0,0,.6);font-size:16px;animation:fbIn .35s ease-out}
+body[data-role="screen"] #fbq{font-size:clamp(10px,2.2vh,24px);width:min(50vw,44em);right:2vw;bottom:2.5vh;padding:.7em .9em;gap:.45em}
+body[data-role="screen"] .fb-p{grid-template-columns:minmax(0,1fr) 26em;align-items:center} body[data-role="screen"] #fbq button{min-height:2.5em}
+body[data-role="screen"] #fbq .fb-skip{position:absolute;top:.5em;right:.9em;min-height:0}
+@keyframes fbIn{from{opacity:0;transform:translateY(16px)}}
+#fbq h3{margin:0;font:800 1.2em/1.1 var(--display);letter-spacing:.03em;text-transform:uppercase}
+.fb-p{display:grid;gap:.4em} .fb-p p{margin:0;font-weight:600;color:var(--muted)} .fb-p p b{color:var(--text)}
+.fb-b{display:grid;grid-template-columns:repeat(3,1fr);gap:.45em}
+#fbq button{min-height:2.9em;padding:0 .4em;border-radius:.75em;background:var(--raise);border:1px solid var(--line);font:700 .9em/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--text)}
+#fbq .fb-b button:active{background:var(--amber);color:var(--ink)}
+#fbq .fb-skip{justify-self:end;min-height:2.4em;background:none;border:0;color:var(--muted);text-decoration:underline;text-transform:none;letter-spacing:0;font:600 .9em var(--body)}
+.fb-note{margin:0;font-weight:700;color:var(--amber)}
+.bd-ls{display:grid;gap:4px} .bd-ls>span{font:600 .78rem var(--body);color:var(--muted)} .bd-ls>div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.bd-ed .bd-ls button{padding:0 6px;font-size:.8rem} .bd-ed .bd-ls button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
 .wt-row{display:flex;gap:8px;align-items:stretch} .wt-row input{flex:1 1 6em;min-width:0;min-height:52px;font:700 1.2rem var(--body,system-ui)} .wt-row .hseg{flex:0 0 auto} .wt-row button{min-height:52px}
 .meals .meal-snap,.meals .meal-go{min-height:52px;border-radius:14px;background:var(--amber,#ffc44d);color:var(--ink,#0b1220);font:800 1.05rem var(--display);letter-spacing:.08em;text-transform:uppercase;border:0}
 .meal-form{display:grid;gap:10px;justify-items:start}
@@ -817,6 +833,7 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
   </div>
 </section>
 <div id="fm" hidden role="status" aria-live="polite"><p class="eyebrow" id="fm-who"></p><div class="fm-row"><b id="fm-score"></b><div><h3 id="fm-name"></h3><span id="fm-grade"></span></div><span class="fm-badge" id="fm-badge" hidden></span></div><p id="fm-call"></p><p id="fm-tip"></p><p id="fm-tip2"></p></div>
+<section id="fbq" hidden aria-live="polite" aria-label="How did it feel?"></section>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>"use strict";var mqtt=(()=>{var Io=Object.defineProperty;var _y=Object.getOwnPropertyDescriptor;var wy=Object.getOwnPropertyNames;var vy=Object.prototype.hasOwnProperty;var je=(t,e)=>()=>(t&&(e=t(t=0)),e);var H=(t,e)=>()=>(e||t((e={exports:{}}).exports,e),e.exports),Tr=(t,e)=>{for(var r in e)Io(t,r,{get:e[r],enumerable:!0})},Sy=(t,e,r,n)=>{if(e&&typeof e=="object"||typeof e=="function")for(let i of wy(e))!vy.call(t,i)&&i!==r&&Io(t,i,{get:()=>e[i],enumerable:!(n=_y(e,i))||n.enumerable});return t};var ge=t=>Sy(Io({},"__esModule",{value:!0}),t);var x=je(()=>{});function To(t){throw new Error("Node.js process "+t+" is not supported by JSPM core outside of Node.js")}function Ey(){!Or||!sr||(Or=!1,sr.length?vt=sr.concat(vt):si=-1,vt.length&&rl())}function rl(){if(!Or){var t=setTimeout(Ey,0);Or=!0;for(var e=vt.length;e;){for(sr=vt,vt=[];++si<e;)sr&&sr[si].run();si=-1,e=vt.length}sr=null,Or=!1,clearTimeout(t)}}function Ay(t){var e=new Array(arguments.length-1);if(arguments.length>1)for(var r=1;r<arguments.length;r++)e[r-1]=arguments[r];vt.push(new nl(t,e)),vt.length===1&&!Or&&setTimeout(rl,0)}function nl(t,e){this.fun=t,this.array=e}function Le(){}function vl(t){To("_linkedBinding")}function Il(t){To("dlopen")}function xl(){return[]}function Pl(){return[]}function Ll(t,e){if(!t)throw new Error(e||"assertion error")}function Fl(){return!1}function nc(){return jt.now()/1e3}function ai(t){var e=Math.floor((Date.now()-jt.now())*.001),r=jt.now()*.001,n=Math.floor(r)+e,i=Math.floor(r%1*1e9);return t&&(n=n-t[0],i=i-t[1],i<0&&(n--,i+=Po)),[n,i]}function St(){return Oo}function gc(t){return[]}var vt,Or,sr,si,il,ol,sl,al,ul,ll,cl,fl,dl,hl,pl,gl,yl,bl,ml,_l,wl,Sl,El,Al,Tl,Ol,ui,Rl,kl,Cl,Ml,Bl,Nl,ql,Dl,Ul,jl,$l,Wl,Vl,Hl,zl,Gl,Ql,Kl,Yl,Jl,Xl,Zl,ec,tc,rc,jt,xo,Po,ic,oc,sc,ac,uc,lc,cc,fc,dc,hc,pc,Oo,Ro=je(()=>{x();T();P();vt=[],Or=!1,si=-1;nl.prototype.run=function(){this.fun.apply(null,this.array)};il="browser",ol="x64",sl="browser",al={PATH:"/usr/bin",LANG:typeof navigator<"u"?navigator.language+".UTF-8":void 0,PWD:"/",HOME:"/home",TMP:"/tmp"},ul=["/usr/bin/node"],ll=[],cl="v16.8.0",fl={},dl=function(t,e){console.warn((e?e+": ":"")+t)},hl=function(t){To("binding")},pl=function(t){return 0},gl=function(){return"/"},yl=function(t){},bl={name:"node",sourceUrl:"",headersUrl:"",libUrl:""};ml=!0,_l=Le,wl=[];Sl={},El=!1,Al={};Tl=Le,Ol=Le,ui=function(){return{}},Rl=ui,kl=ui,Cl=Le,Ml=Le,Bl=Le,Nl={};ql={inspector:!1,debug:!1,uv:!1,ipv6:!1,tls_alpn:!1,tls_sni:!1,tls_ocsp:!1,tls:!1,cached_builtins:!0},Dl=Le,Ul=Le;jl=Le,$l=Le,Wl=Le,Vl=Le,Hl=Le,zl=void 0,Gl=void 0,Ql=void 0,Kl=Le,Yl=2,Jl=1,Xl="/bin/usr/node",Zl=9229,ec="node",tc=[],rc=Le,jt={now:typeof performance<"u"?performance.now.bind(performance):void 0,timing:typeof performance<"u"?performance.timing:void 0};jt.now===void 0&&(xo=Date.now(),jt.timing&&jt.timing.navigationStart&&(xo=jt.timing.navigationStart),jt.now=()=>Date.now()-xo);Po=1e9;ai.bigint=function(t){var e=ai(t);return typeof BigInt>"u"?e[0]*Po+e[1]:BigInt(e[0]*Po)+BigInt(e[1])};ic=10,oc={},sc=0;ac=St,uc=St,lc=St,cc=St,fc=St,dc=Le,hc=St,pc=St;Oo={version:cl,versions:fl,arch:ol,platform:sl,browser:ml,release:bl,_rawDebug:_l,moduleLoadList:wl,binding:hl,_linkedBinding:vl,_events:oc,_eventsCount:sc,_maxListeners:ic,on:St,addListener:ac,once:uc,off:lc,removeListener:cc,removeAllListeners:fc,emit:dc,prependListener:hc,prependOnceListener:pc,listeners:gc,domain:Sl,_exiting:El,config:Al,dlopen:Il,uptime:nc,_getActiveRequests:xl,_getActiveHandles:Pl,reallyExit:Tl,_kill:Ol,cpuUsage:ui,resourceUsage:Rl,memoryUsage:kl,kill:Cl,exit:Ml,openStdin:Bl,allowedNodeEnvironmentFlags:Nl,assert:Ll,features:ql,_fatalExceptions:Dl,setUncaughtExceptionCaptureCallback:Ul,hasUncaughtExceptionCaptureCallback:Fl,emitWarning:dl,nextTick:Ay,_tickCallback:jl,_debugProcess:$l,_debugEnd:Wl,_startProfilerIdleNotifier:Vl,_stopProfilerIdleNotifier:Hl,stdout:zl,stdin:Ql,stderr:Gl,abort:Kl,umask:pl,chdir:yl,cwd:gl,env:al,title:il,argv:ul,execArgv:ll,pid:Yl,ppid:Jl,execPath:Xl,debugPort:Zl,hrtime:ai,argv0:ec,_preload_modules:tc,setSourceMapsEnabled:rc}});var L={};Tr(L,{_debugEnd:()=>Wl,_debugProcess:()=>$l,_events:()=>oc,_eventsCount:()=>sc,_exiting:()=>El,_fatalExceptions:()=>Dl,_getActiveHandles:()=>Pl,_getActiveRequests:()=>xl,_kill:()=>Ol,_linkedBinding:()=>vl,_maxListeners:()=>ic,_preload_modules:()=>tc,_rawDebug:()=>_l,_startProfilerIdleNotifier:()=>Vl,_stopProfilerIdleNotifier:()=>Hl,_tickCallback:()=>jl,abort:()=>Kl,addListener:()=>ac,allowedNodeEnvironmentFlags:()=>Nl,arch:()=>ol,argv:()=>ul,argv0:()=>ec,assert:()=>Ll,binding:()=>hl,browser:()=>ml,chdir:()=>yl,config:()=>Al,cpuUsage:()=>ui,cwd:()=>gl,debugPort:()=>Zl,default:()=>xy,dlopen:()=>Il,domain:()=>Sl,emit:()=>dc,emitWarning:()=>dl,env:()=>al,execArgv:()=>ll,execPath:()=>Xl,exit:()=>Ml,features:()=>ql,hasUncaughtExceptionCaptureCallback:()=>Fl,hrtime:()=>ai,kill:()=>Cl,listeners:()=>gc,memoryUsage:()=>kl,moduleLoadList:()=>wl,nextTick:()=>yc,off:()=>lc,on:()=>St,once:()=>uc,openStdin:()=>Bl,pid:()=>Yl,platform:()=>sl,ppid:()=>Jl,prependListener:()=>hc,prependOnceListener:()=>pc,reallyExit:()=>Tl,release:()=>bl,removeAllListeners:()=>fc,removeListener:()=>cc,resourceUsage:()=>Rl,setSourceMapsEnabled:()=>rc,setUncaughtExceptionCaptureCallback:()=>Ul,stderr:()=>Gl,stdin:()=>Ql,stdout:()=>zl,title:()=>il,umask:()=>pl,uptime:()=>nc,version:()=>cl,versions:()=>fl});function yc(t,...e){Iy(()=>t(...e))}var Iy,xy,Et=je(()=>{x();T();P();Ro();Ro();Iy=typeof queueMicrotask=="function"?queueMicrotask:t=>setTimeout(t,0);xy={...Oo,nextTick:yc}});var P=je(()=>{Et()});function Py(){if(bc)return an;bc=!0,an.byteLength=u,an.toByteArray=f,an.fromByteArray=m;for(var t=[],e=[],r=typeof Uint8Array<"u"?Uint8Array:Array,n="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",i=0,s=n.length;i<s;++i)t[i]=n[i],e[n.charCodeAt(i)]=i;e[45]=62,e[95]=63;function o(g){var I=g.length;if(I%4>0)throw new Error("Invalid string. Length must be a multiple of 4");var S=g.indexOf("=");S===-1&&(S=I);var b=S===I?0:4-S%4;return[S,b]}function u(g){var I=o(g),S=I[0],b=I[1];return(S+b)*3/4-b}function c(g,I,S){return(I+S)*3/4-S}function f(g){var I,S=o(g),b=S[0],_=S[1],w=new r(c(g,b,_)),R=0,A=_>0?b-4:b,y;for(y=0;y<A;y+=4)I=e[g.charCodeAt(y)]<<18|e[g.charCodeAt(y+1)]<<12|e[g.charCodeAt(y+2)]<<6|e[g.charCodeAt(y+3)],w[R++]=I>>16&255,w[R++]=I>>8&255,w[R++]=I&255;return _===2&&(I=e[g.charCodeAt(y)]<<2|e[g.charCodeAt(y+1)]>>4,w[R++]=I&255),_===1&&(I=e[g.charCodeAt(y)]<<10|e[g.charCodeAt(y+1)]<<4|e[g.charCodeAt(y+2)]>>2,w[R++]=I>>8&255,w[R++]=I&255),w}function d(g){return t[g>>18&63]+t[g>>12&63]+t[g>>6&63]+t[g&63]}function h(g,I,S){for(var b,_=[],w=I;w<S;w+=3)b=(g[w]<<16&16711680)+(g[w+1]<<8&65280)+(g[w+2]&255),_.push(d(b));return _.join("")}function m(g){for(var I,S=g.length,b=S%3,_=[],w=16383,R=0,A=S-b;R<A;R+=w)_.push(h(g,R,R+w>A?A:R+w));return b===1?(I=g[S-1],_.push(t[I>>2]+t[I<<4&63]+"==")):b===2&&(I=(g[S-2]<<8)+g[S-1],_.push(t[I>>10]+t[I>>4&63]+t[I<<2&63]+"=")),_.join("")}return an}function Ty(){if(mc)return li;mc=!0;return li.read=function(t,e,r,n,i){var s,o,u=i*8-n-1,c=(1<<u)-1,f=c>>1,d=-7,h=r?i-1:0,m=r?-1:1,g=t[e+h];for(h+=m,s=g&(1<<-d)-1,g>>=-d,d+=u;d>0;s=s*256+t[e+h],h+=m,d-=8);for(o=s&(1<<-d)-1,s>>=-d,d+=n;d>0;o=o*256+t[e+h],h+=m,d-=8);if(s===0)s=1-f;else{if(s===c)return o?NaN:(g?-1:1)*(1/0);o=o+Math.pow(2,n),s=s-f}return(g?-1:1)*o*Math.pow(2,s-n)},li.write=function(t,e,r,n,i,s){var o,u,c,f=s*8-i-1,d=(1<<f)-1,h=d>>1,m=i===23?Math.pow(2,-24)-Math.pow(2,-77):0,g=n?0:s-1,I=n?1:-1,S=e<0||e===0&&1/e<0?1:0;for(e=Math.abs(e),isNaN(e)||e===1/0?(u=isNaN(e)?1:0,o=d):(o=Math.floor(Math.log(e)/Math.LN2),e*(c=Math.pow(2,-o))<1&&(o--,c*=2),o+h>=1?e+=m/c:e+=m*Math.pow(2,1-h),e*c>=2&&(o++,c/=2),o+h>=d?(u=0,o=d):o+h>=1?(u=(e*c-1)*Math.pow(2,i),o=o+h):(u=e*Math.pow(2,h-1)*Math.pow(2,i),o=0));i>=8;t[r+g]=u&255,g+=I,u/=256,i-=8);for(o=o<<i|u,f+=i;f>0;t[r+g]=o&255,g+=I,o/=256,f-=8);t[r+g-I]|=S*128},li}function wc(){if(_c)return ar;_c=!0;let t=Py(),e=Ty(),r=typeof Symbol=="function"&&typeof Symbol.for=="function"?Symbol.for("nodejs.util.inspect.custom"):null;ar.Buffer=o,ar.SlowBuffer=_,ar.INSPECT_MAX_BYTES=50;let n=2147483647;ar.kMaxLength=n,o.TYPED_ARRAY_SUPPORT=i(),!o.TYPED_ARRAY_SUPPORT&&typeof console<"u"&&typeof console.error=="function"&&console.error("This browser lacks typed array (Uint8Array) support which is required by `buffer` v5.x. Use `buffer` v4.x if you require old browser support.");function i(){try{let p=new Uint8Array(1),a={foo:function(){return 42}};return Object.setPrototypeOf(a,Uint8Array.prototype),Object.setPrototypeOf(p,a),p.foo()===42}catch{return!1}}Object.defineProperty(o.prototype,"parent",{enumerable:!0,get:function(){if(o.isBuffer(this))return this.buffer}}),Object.defineProperty(o.prototype,"offset",{enumerable:!0,get:function(){if(o.isBuffer(this))return this.byteOffset}});function s(p){if(p>n)throw new RangeError('The value "'+p+'" is invalid for option "size"');let a=new Uint8Array(p);return Object.setPrototypeOf(a,o.prototype),a}function o(p,a,l){if(typeof p=="number"){if(typeof a=="string")throw new TypeError('The "string" argument must be of type string. Received type number');return d(p)}return u(p,a,l)}o.poolSize=8192;function u(p,a,l){if(typeof p=="string")return h(p,a);if(ArrayBuffer.isView(p))return g(p);if(p==null)throw new TypeError("The first argument must be one of type string, Buffer, ArrayBuffer, Array, or Array-like Object. Received type "+typeof p);if(Ye(p,ArrayBuffer)||p&&Ye(p.buffer,ArrayBuffer)||typeof SharedArrayBuffer<"u"&&(Ye(p,SharedArrayBuffer)||p&&Ye(p.buffer,SharedArrayBuffer)))return I(p,a,l);if(typeof p=="number")throw new TypeError('The "value" argument must not be of type number. Received type number');let E=p.valueOf&&p.valueOf();if(E!=null&&E!==p)return o.from(E,a,l);let C=S(p);if(C)return C;if(typeof Symbol<"u"&&Symbol.toPrimitive!=null&&typeof p[Symbol.toPrimitive]=="function")return o.from(p[Symbol.toPrimitive]("string"),a,l);throw new TypeError("The first argument must be one of type string, Buffer, ArrayBuffer, Array, or Array-like Object. Received type "+typeof p)}o.from=function(p,a,l){return u(p,a,l)},Object.setPrototypeOf(o.prototype,Uint8Array.prototype),Object.setPrototypeOf(o,Uint8Array);function c(p){if(typeof p!="number")throw new TypeError('"size" argument must be of type number');if(p<0)throw new RangeError('The value "'+p+'" is invalid for option "size"')}function f(p,a,l){return c(p),p<=0?s(p):a!==void 0?typeof l=="string"?s(p).fill(a,l):s(p).fill(a):s(p)}o.alloc=function(p,a,l){return f(p,a,l)};function d(p){return c(p),s(p<0?0:b(p)|0)}o.allocUnsafe=function(p){return d(p)},o.allocUnsafeSlow=function(p){return d(p)};function h(p,a){if((typeof a!="string"||a==="")&&(a="utf8"),!o.isEncoding(a))throw new TypeError("Unknown encoding: "+a);let l=w(p,a)|0,E=s(l),C=E.write(p,a);return C!==l&&(E=E.slice(0,C)),E}function m(p){let a=p.length<0?0:b(p.length)|0,l=s(a);for(let E=0;E<a;E+=1)l[E]=p[E]&255;return l}function g(p){if(Ye(p,Uint8Array)){let a=new Uint8Array(p);return I(a.buffer,a.byteOffset,a.byteLength)}return m(p)}function I(p,a,l){if(a<0||p.byteLength<a)throw new RangeError('"offset" is outside of buffer bounds');if(p.byteLength<a+(l||0))throw new RangeError('"length" is outside of buffer bounds');let E;return a===void 0&&l===void 0?E=new Uint8Array(p):l===void 0?E=new Uint8Array(p,a):E=new Uint8Array(p,a,l),Object.setPrototypeOf(E,o.prototype),E}function S(p){if(o.isBuffer(p)){let a=b(p.length)|0,l=s(a);return l.length===0||p.copy(l,0,0,a),l}if(p.length!==void 0)return typeof p.length!="number"||on(p.length)?s(0):m(p);if(p.type==="Buffer"&&Array.isArray(p.data))return m(p.data)}function b(p){if(p>=n)throw new RangeError("Attempt to allocate Buffer larger than maximum size: 0x"+n.toString(16)+" bytes");return p|0}function _(p){return+p!=p&&(p=0),o.alloc(+p)}o.isBuffer=function(a){return a!=null&&a._isBuffer===!0&&a!==o.prototype},o.compare=function(a,l){if(Ye(a,Uint8Array)&&(a=o.from(a,a.offset,a.byteLength)),Ye(l,Uint8Array)&&(l=o.from(l,l.offset,l.byteLength)),!o.isBuffer(a)||!o.isBuffer(l))throw new TypeError('The "buf1", "buf2" arguments must be one of type Buffer or Uint8Array');if(a===l)return 0;let E=a.length,C=l.length;for(let N=0,F=Math.min(E,C);N<F;++N)if(a[N]!==l[N]){E=a[N],C=l[N];break}return E<C?-1:C<E?1:0},o.isEncoding=function(a){switch(String(a).toLowerCase()){case"hex":case"utf8":case"utf-8":case"ascii":case"latin1":case"binary":case"base64":case"ucs2":case"ucs-2":case"utf16le":case"utf-16le":return!0;default:return!1}},o.concat=function(a,l){if(!Array.isArray(a))throw new TypeError('"list" argument must be an Array of Buffers');if(a.length===0)return o.alloc(0);let E;if(l===void 0)for(l=0,E=0;E<a.length;++E)l+=a[E].length;let C=o.allocUnsafe(l),N=0;for(E=0;E<a.length;++E){let F=a[E];if(Ye(F,Uint8Array))N+F.length>C.length?(o.isBuffer(F)||(F=o.from(F)),F.copy(C,N)):Uint8Array.prototype.set.call(C,F,N);else if(o.isBuffer(F))F.copy(C,N);else throw new TypeError('"list" argument must be an Array of Buffers');N+=F.length}return C};function w(p,a){if(o.isBuffer(p))return p.length;if(ArrayBuffer.isView(p)||Ye(p,ArrayBuffer))return p.byteLength;if(typeof p!="string")throw new TypeError('The "string" argument must be one of type string, Buffer, or ArrayBuffer. Received type '+typeof p);let l=p.length,E=arguments.length>2&&arguments[2]===!0;if(!E&&l===0)return 0;let C=!1;for(;;)switch(a){case"ascii":case"latin1":case"binary":return l;case"utf8":case"utf-8":return _t(p).length;case"ucs2":case"ucs-2":case"utf16le":case"utf-16le":return l*2;case"hex":return l>>>1;case"base64":return ni(p).length;default:if(C)return E?-1:_t(p).length;a=(""+a).toLowerCase(),C=!0}}o.byteLength=w;function R(p,a,l){let E=!1;if((a===void 0||a<0)&&(a=0),a>this.length||((l===void 0||l>this.length)&&(l=this.length),l<=0)||(l>>>=0,a>>>=0,l<=a))return"";for(p||(p="utf8");;)switch(p){case"hex":return V(this,a,l);case"utf8":case"utf-8":return W(this,a,l);case"ascii":return ee(this,a,l);case"latin1":case"binary":return z(this,a,l);case"base64":return U(this,a,l);case"ucs2":case"ucs-2":case"utf16le":case"utf-16le":return te(this,a,l);default:if(E)throw new TypeError("Unknown encoding: "+p);p=(p+"").toLowerCase(),E=!0}}o.prototype._isBuffer=!0;function A(p,a,l){let E=p[a];p[a]=p[l],p[l]=E}o.prototype.swap16=function(){let a=this.length;if(a%2!==0)throw new RangeError("Buffer size must be a multiple of 16-bits");for(let l=0;l<a;l+=2)A(this,l,l+1);return this},o.prototype.swap32=function(){let a=this.length;if(a%4!==0)throw new RangeError("Buffer size must be a multiple of 32-bits");for(let l=0;l<a;l+=4)A(this,l,l+3),A(this,l+1,l+2);return this},o.prototype.swap64=function(){let a=this.length;if(a%8!==0)throw new RangeError("Buffer size must be a multiple of 64-bits");for(let l=0;l<a;l+=8)A(this,l,l+7),A(this,l+1,l+6),A(this,l+2,l+5),A(this,l+3,l+4);return this},o.prototype.toString=function(){let a=this.length;return a===0?"":arguments.length===0?W(this,0,a):R.apply(this,arguments)},o.prototype.toLocaleString=o.prototype.toString,o.prototype.equals=function(a){if(!o.isBuffer(a))throw new TypeError("Argument must be a Buffer");return this===a?!0:o.compare(this,a)===0},o.prototype.inspect=function(){let a="",l=ar.INSPECT_MAX_BYTES;return a=this.toString("hex",0,l).replace(/(.{2})/g,"$1 ").trim(),this.length>l&&(a+=" ... "),"<Buffer "+a+">"},r&&(o.prototype[r]=o.prototype.inspect),o.prototype.compare=function(a,l,E,C,N){if(Ye(a,Uint8Array)&&(a=o.from(a,a.offset,a.byteLength)),!o.isBuffer(a))throw new TypeError('The "target" argument must be one of type Buffer or Uint8Array. Received type '+typeof a);if(l===void 0&&(l=0),E===void 0&&(E=a?a.length:0),C===void 0&&(C=0),N===void 0&&(N=this.length),l<0||E>a.length||C<0||N>this.length)throw new RangeError("out of range index");if(C>=N&&l>=E)return 0;if(C>=N)return-1;if(l>=E)return 1;if(l>>>=0,E>>>=0,C>>>=0,N>>>=0,this===a)return 0;let F=N-C,k=E-l,M=Math.min(F,k),re=this.slice(C,N),ie=a.slice(l,E);for(let oe=0;oe<M;++oe)if(re[oe]!==ie[oe]){F=re[oe],k=ie[oe];break}return F<k?-1:k<F?1:0};function y(p,a,l,E,C){if(p.length===0)return-1;if(typeof l=="string"?(E=l,l=0):l>2147483647?l=2147483647:l<-2147483648&&(l=-2147483648),l=+l,on(l)&&(l=C?0:p.length-1),l<0&&(l=p.length+l),l>=p.length){if(C)return-1;l=p.length-1}else if(l<0)if(C)l=0;else return-1;if(typeof a=="string"&&(a=o.from(a,E)),o.isBuffer(a))return a.length===0?-1:O(p,a,l,E,C);if(typeof a=="number")return a=a&255,typeof Uint8Array.prototype.indexOf=="function"?C?Uint8Array.prototype.indexOf.call(p,a,l):Uint8Array.prototype.lastIndexOf.call(p,a,l):O(p,[a],l,E,C);throw new TypeError("val must be string, number or Buffer")}function O(p,a,l,E,C){let N=1,F=p.length,k=a.length;if(E!==void 0&&(E=String(E).toLowerCase(),E==="ucs2"||E==="ucs-2"||E==="utf16le"||E==="utf-16le")){if(p.length<2||a.length<2)return-1;N=2,F/=2,k/=2,l/=2}function M(ie,oe){return N===1?ie[oe]:ie.readUInt16BE(oe*N)}let re;if(C){let ie=-1;for(re=l;re<F;re++)if(M(p,re)===M(a,ie===-1?0:re-ie)){if(ie===-1&&(ie=re),re-ie+1===k)return ie*N}else ie!==-1&&(re-=re-ie),ie=-1}else for(l+k>F&&(l=F-k),re=l;re>=0;re--){let ie=!0;for(let oe=0;oe<k;oe++)if(M(p,re+oe)!==M(a,oe)){ie=!1;break}if(ie)return re}return-1}o.prototype.includes=function(a,l,E){return this.indexOf(a,l,E)!==-1},o.prototype.indexOf=function(a,l,E){return y(this,a,l,E,!0)},o.prototype.lastIndexOf=function(a,l,E){return y(this,a,l,E,!1)};function v(p,a,l,E){l=Number(l)||0;let C=p.length-l;E?(E=Number(E),E>C&&(E=C)):E=C;let N=a.length;E>N/2&&(E=N/2);let F;for(F=0;F<E;++F){let k=parseInt(a.substr(F*2,2),16);if(on(k))return F;p[l+F]=k}return F}function B(p,a,l,E){return Ir(_t(a,p.length-l),p,l,E)}function D(p,a,l,E){return Ir(wt(a),p,l,E)}function q(p,a,l,E){return Ir(ni(a),p,l,E)}function K(p,a,l,E){return Ir(nn(a,p.length-l),p,l,E)}o.prototype.write=function(a,l,E,C){if(l===void 0)C="utf8",E=this.length,l=0;else if(E===void 0&&typeof l=="string")C=l,E=this.length,l=0;else if(isFinite(l))l=l>>>0,isFinite(E)?(E=E>>>0,C===void 0&&(C="utf8")):(C=E,E=void 0);else throw new Error("Buffer.write(string, encoding, offset[, length]) is no longer supported");let N=this.length-l;if((E===void 0||E>N)&&(E=N),a.length>0&&(E<0||l<0)||l>this.length)throw new RangeError("Attempt to write outside buffer bounds");C||(C="utf8");let F=!1;for(;;)switch(C){case"hex":return v(this,a,l,E);case"utf8":case"utf-8":return B(this,a,l,E);case"ascii":case"latin1":case"binary":return D(this,a,l,E);case"base64":return q(this,a,l,E);case"ucs2":case"ucs-2":case"utf16le":case"utf-16le":return K(this,a,l,E);default:if(F)throw new TypeError("Unknown encoding: "+C);C=(""+C).toLowerCase(),F=!0}},o.prototype.toJSON=function(){return{type:"Buffer",data:Array.prototype.slice.call(this._arr||this,0)}};function U(p,a,l){return a===0&&l===p.length?t.fromByteArray(p):t.fromByteArray(p.slice(a,l))}function W(p,a,l){l=Math.min(p.length,l);let E=[],C=a;for(;C<l;){let N=p[C],F=null,k=N>239?4:N>223?3:N>191?2:1;if(C+k<=l){let M,re,ie,oe;switch(k){case 1:N<128&&(F=N);break;case 2:M=p[C+1],(M&192)===128&&(oe=(N&31)<<6|M&63,oe>127&&(F=oe));break;case 3:M=p[C+1],re=p[C+2],(M&192)===128&&(re&192)===128&&(oe=(N&15)<<12|(M&63)<<6|re&63,oe>2047&&(oe<55296||oe>57343)&&(F=oe));break;case 4:M=p[C+1],re=p[C+2],ie=p[C+3],(M&192)===128&&(re&192)===128&&(ie&192)===128&&(oe=(N&15)<<18|(M&63)<<12|(re&63)<<6|ie&63,oe>65535&&oe<1114112&&(F=oe))}}F===null?(F=65533,k=1):F>65535&&(F-=65536,E.push(F>>>10&1023|55296),F=56320|F&1023),E.push(F),C+=k}return J(E)}let G=4096;function J(p){let a=p.length;if(a<=G)return String.fromCharCode.apply(String,p);let l="",E=0;for(;E<a;)l+=String.fromCharCode.apply(String,p.slice(E,E+=G));return l}function ee(p,a,l){let E="";l=Math.min(p.length,l);for(let C=a;C<l;++C)E+=String.fromCharCode(p[C]&127);return E}function z(p,a,l){let E="";l=Math.min(p.length,l);for(let C=a;C<l;++C)E+=String.fromCharCode(p[C]);return E}function V(p,a,l){let E=p.length;(!a||a<0)&&(a=0),(!l||l<0||l>E)&&(l=E);let C="";for(let N=a;N<l;++N)C+=yo[p[N]];return C}function te(p,a,l){let E=p.slice(a,l),C="";for(let N=0;N<E.length-1;N+=2)C+=String.fromCharCode(E[N]+E[N+1]*256);return C}o.prototype.slice=function(a,l){let E=this.length;a=~~a,l=l===void 0?E:~~l,a<0?(a+=E,a<0&&(a=0)):a>E&&(a=E),l<0?(l+=E,l<0&&(l=0)):l>E&&(l=E),l<a&&(l=a);let C=this.subarray(a,l);return Object.setPrototypeOf(C,o.prototype),C};function Y(p,a,l){if(p%1!==0||p<0)throw new RangeError("offset is not uint");if(p+a>l)throw new RangeError("Trying to access beyond buffer length")}o.prototype.readUintLE=o.prototype.readUIntLE=function(a,l,E){a=a>>>0,l=l>>>0,E||Y(a,l,this.length);let C=this[a],N=1,F=0;for(;++F<l&&(N*=256);)C+=this[a+F]*N;return C},o.prototype.readUintBE=o.prototype.readUIntBE=function(a,l,E){a=a>>>0,l=l>>>0,E||Y(a,l,this.length);let C=this[a+--l],N=1;for(;l>0&&(N*=256);)C+=this[a+--l]*N;return C},o.prototype.readUint8=o.prototype.readUInt8=function(a,l){return a=a>>>0,l||Y(a,1,this.length),this[a]},o.prototype.readUint16LE=o.prototype.readUInt16LE=function(a,l){return a=a>>>0,l||Y(a,2,this.length),this[a]|this[a+1]<<8},o.prototype.readUint16BE=o.prototype.readUInt16BE=function(a,l){return a=a>>>0,l||Y(a,2,this.length),this[a]<<8|this[a+1]},o.prototype.readUint32LE=o.prototype.readUInt32LE=function(a,l){return a=a>>>0,l||Y(a,4,this.length),(this[a]|this[a+1]<<8|this[a+2]<<16)+this[a+3]*16777216},o.prototype.readUint32BE=o.prototype.readUInt32BE=function(a,l){return a=a>>>0,l||Y(a,4,this.length),this[a]*16777216+(this[a+1]<<16|this[a+2]<<8|this[a+3])},o.prototype.readBigUInt64LE=nt(function(a){a=a>>>0,xe(a,"offset");let l=this[a],E=this[a+7];(l===void 0||E===void 0)&&rt(a,this.length-8);let C=l+this[++a]*2**8+this[++a]*2**16+this[++a]*2**24,N=this[++a]+this[++a]*2**8+this[++a]*2**16+E*2**24;return BigInt(C)+(BigInt(N)<<BigInt(32))}),o.prototype.readBigUInt64BE=nt(function(a){a=a>>>0,xe(a,"offset");let l=this[a],E=this[a+7];(l===void 0||E===void 0)&&rt(a,this.length-8);let C=l*2**24+this[++a]*2**16+this[++a]*2**8+this[++a],N=this[++a]*2**24+this[++a]*2**16+this[++a]*2**8+E;return(BigInt(C)<<BigInt(32))+BigInt(N)}),o.prototype.readIntLE=function(a,l,E){a=a>>>0,l=l>>>0,E||Y(a,l,this.length);let C=this[a],N=1,F=0;for(;++F<l&&(N*=256);)C+=this[a+F]*N;return N*=128,C>=N&&(C-=Math.pow(2,8*l)),C},o.prototype.readIntBE=function(a,l,E){a=a>>>0,l=l>>>0,E||Y(a,l,this.length);let C=l,N=1,F=this[a+--C];for(;C>0&&(N*=256);)F+=this[a+--C]*N;return N*=128,F>=N&&(F-=Math.pow(2,8*l)),F},o.prototype.readInt8=function(a,l){return a=a>>>0,l||Y(a,1,this.length),this[a]&128?(255-this[a]+1)*-1:this[a]},o.prototype.readInt16LE=function(a,l){a=a>>>0,l||Y(a,2,this.length);let E=this[a]|this[a+1]<<8;return E&32768?E|4294901760:E},o.prototype.readInt16BE=function(a,l){a=a>>>0,l||Y(a,2,this.length);let E=this[a+1]|this[a]<<8;return E&32768?E|4294901760:E},o.prototype.readInt32LE=function(a,l){return a=a>>>0,l||Y(a,4,this.length),this[a]|this[a+1]<<8|this[a+2]<<16|this[a+3]<<24},o.prototype.readInt32BE=function(a,l){return a=a>>>0,l||Y(a,4,this.length),this[a]<<24|this[a+1]<<16|this[a+2]<<8|this[a+3]},o.prototype.readBigInt64LE=nt(function(a){a=a>>>0,xe(a,"offset");let l=this[a],E=this[a+7];(l===void 0||E===void 0)&&rt(a,this.length-8);let C=this[a+4]+this[a+5]*2**8+this[a+6]*2**16+(E<<24);return(BigInt(C)<<BigInt(32))+BigInt(l+this[++a]*2**8+this[++a]*2**16+this[++a]*2**24)}),o.prototype.readBigInt64BE=nt(function(a){a=a>>>0,xe(a,"offset");let l=this[a],E=this[a+7];(l===void 0||E===void 0)&&rt(a,this.length-8);let C=(l<<24)+this[++a]*2**16+this[++a]*2**8+this[++a];return(BigInt(C)<<BigInt(32))+BigInt(this[++a]*2**24+this[++a]*2**16+this[++a]*2**8+E)}),o.prototype.readFloatLE=function(a,l){return a=a>>>0,l||Y(a,4,this.length),e.read(this,a,!0,23,4)},o.prototype.readFloatBE=function(a,l){return a=a>>>0,l||Y(a,4,this.length),e.read(this,a,!1,23,4)},o.prototype.readDoubleLE=function(a,l){return a=a>>>0,l||Y(a,8,this.length),e.read(this,a,!0,52,8)},o.prototype.readDoubleBE=function(a,l){return a=a>>>0,l||Y(a,8,this.length),e.read(this,a,!1,52,8)};function X(p,a,l,E,C,N){if(!o.isBuffer(p))throw new TypeError('"buffer" argument must be a Buffer instance');if(a>C||a<N)throw new RangeError('"value" argument is out of bounds');if(l+E>p.length)throw new RangeError("Index out of range")}o.prototype.writeUintLE=o.prototype.writeUIntLE=function(a,l,E,C){if(a=+a,l=l>>>0,E=E>>>0,!C){let k=Math.pow(2,8*E)-1;X(this,a,l,E,k,0)}let N=1,F=0;for(this[l]=a&255;++F<E&&(N*=256);)this[l+F]=a/N&255;return l+E},o.prototype.writeUintBE=o.prototype.writeUIntBE=function(a,l,E,C){if(a=+a,l=l>>>0,E=E>>>0,!C){let k=Math.pow(2,8*E)-1;X(this,a,l,E,k,0)}let N=E-1,F=1;for(this[l+N]=a&255;--N>=0&&(F*=256);)this[l+N]=a/F&255;return l+E},o.prototype.writeUint8=o.prototype.writeUInt8=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,1,255,0),this[l]=a&255,l+1},o.prototype.writeUint16LE=o.prototype.writeUInt16LE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,2,65535,0),this[l]=a&255,this[l+1]=a>>>8,l+2},o.prototype.writeUint16BE=o.prototype.writeUInt16BE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,2,65535,0),this[l]=a>>>8,this[l+1]=a&255,l+2},o.prototype.writeUint32LE=o.prototype.writeUInt32LE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,4,4294967295,0),this[l+3]=a>>>24,this[l+2]=a>>>16,this[l+1]=a>>>8,this[l]=a&255,l+4},o.prototype.writeUint32BE=o.prototype.writeUInt32BE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,4,4294967295,0),this[l]=a>>>24,this[l+1]=a>>>16,this[l+2]=a>>>8,this[l+3]=a&255,l+4};function ce(p,a,l,E,C){Te(a,E,C,p,l,7);let N=Number(a&BigInt(4294967295));p[l++]=N,N=N>>8,p[l++]=N,N=N>>8,p[l++]=N,N=N>>8,p[l++]=N;let F=Number(a>>BigInt(32)&BigInt(4294967295));return p[l++]=F,F=F>>8,p[l++]=F,F=F>>8,p[l++]=F,F=F>>8,p[l++]=F,l}function Z(p,a,l,E,C){Te(a,E,C,p,l,7);let N=Number(a&BigInt(4294967295));p[l+7]=N,N=N>>8,p[l+6]=N,N=N>>8,p[l+5]=N,N=N>>8,p[l+4]=N;let F=Number(a>>BigInt(32)&BigInt(4294967295));return p[l+3]=F,F=F>>8,p[l+2]=F,F=F>>8,p[l+1]=F,F=F>>8,p[l]=F,l+8}o.prototype.writeBigUInt64LE=nt(function(a,l=0){return ce(this,a,l,BigInt(0),BigInt("0xffffffffffffffff"))}),o.prototype.writeBigUInt64BE=nt(function(a,l=0){return Z(this,a,l,BigInt(0),BigInt("0xffffffffffffffff"))}),o.prototype.writeIntLE=function(a,l,E,C){if(a=+a,l=l>>>0,!C){let M=Math.pow(2,8*E-1);X(this,a,l,E,M-1,-M)}let N=0,F=1,k=0;for(this[l]=a&255;++N<E&&(F*=256);)a<0&&k===0&&this[l+N-1]!==0&&(k=1),this[l+N]=(a/F>>0)-k&255;return l+E},o.prototype.writeIntBE=function(a,l,E,C){if(a=+a,l=l>>>0,!C){let M=Math.pow(2,8*E-1);X(this,a,l,E,M-1,-M)}let N=E-1,F=1,k=0;for(this[l+N]=a&255;--N>=0&&(F*=256);)a<0&&k===0&&this[l+N+1]!==0&&(k=1),this[l+N]=(a/F>>0)-k&255;return l+E},o.prototype.writeInt8=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,1,127,-128),a<0&&(a=255+a+1),this[l]=a&255,l+1},o.prototype.writeInt16LE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,2,32767,-32768),this[l]=a&255,this[l+1]=a>>>8,l+2},o.prototype.writeInt16BE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,2,32767,-32768),this[l]=a>>>8,this[l+1]=a&255,l+2},o.prototype.writeInt32LE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,4,2147483647,-2147483648),this[l]=a&255,this[l+1]=a>>>8,this[l+2]=a>>>16,this[l+3]=a>>>24,l+4},o.prototype.writeInt32BE=function(a,l,E){return a=+a,l=l>>>0,E||X(this,a,l,4,2147483647,-2147483648),a<0&&(a=4294967295+a+1),this[l]=a>>>24,this[l+1]=a>>>16,this[l+2]=a>>>8,this[l+3]=a&255,l+4},o.prototype.writeBigInt64LE=nt(function(a,l=0){return ce(this,a,l,-BigInt("0x8000000000000000"),BigInt("0x7fffffffffffffff"))}),o.prototype.writeBigInt64BE=nt(function(a,l=0){return Z(this,a,l,-BigInt("0x8000000000000000"),BigInt("0x7fffffffffffffff"))});function ne(p,a,l,E,C,N){if(l+E>p.length)throw new RangeError("Index out of range");if(l<0)throw new RangeError("Index out of range")}function de(p,a,l,E,C){return a=+a,l=l>>>0,C||ne(p,a,l,4),e.write(p,a,l,E,23,4),l+4}o.prototype.writeFloatLE=function(a,l,E){return de(this,a,l,!0,E)},o.prototype.writeFloatBE=function(a,l,E){return de(this,a,l,!1,E)};function me(p,a,l,E,C){return a=+a,l=l>>>0,C||ne(p,a,l,8),e.write(p,a,l,E,52,8),l+8}o.prototype.writeDoubleLE=function(a,l,E){return me(this,a,l,!0,E)},o.prototype.writeDoubleBE=function(a,l,E){return me(this,a,l,!1,E)},o.prototype.copy=function(a,l,E,C){if(!o.isBuffer(a))throw new TypeError("argument should be a Buffer");if(E||(E=0),!C&&C!==0&&(C=this.length),l>=a.length&&(l=a.length),l||(l=0),C>0&&C<E&&(C=E),C===E||a.length===0||this.length===0)return 0;if(l<0)throw new RangeError("targetStart out of bounds");if(E<0||E>=this.length)throw new RangeError("Index out of range");if(C<0)throw new RangeError("sourceEnd out of bounds");C>this.length&&(C=this.length),a.length-l<C-E&&(C=a.length-l+E);let N=C-E;return this===a&&typeof Uint8Array.prototype.copyWithin=="function"?this.copyWithin(l,E,C):Uint8Array.prototype.set.call(a,this.subarray(E,C),l),N},o.prototype.fill=function(a,l,E,C){if(typeof a=="string"){if(typeof l=="string"?(C=l,l=0,E=this.length):typeof E=="string"&&(C=E,E=this.length),C!==void 0&&typeof C!="string")throw new TypeError("encoding must be a string");if(typeof C=="string"&&!o.isEncoding(C))throw new TypeError("Unknown encoding: "+C);if(a.length===1){let F=a.charCodeAt(0);(C==="utf8"&&F<128||C==="latin1")&&(a=F)}}else typeof a=="number"?a=a&255:typeof a=="boolean"&&(a=Number(a));if(l<0||this.length<l||this.length<E)throw new RangeError("Out of range index");if(E<=l)return this;l=l>>>0,E=E===void 0?this.length:E>>>0,a||(a=0);let N;if(typeof a=="number")for(N=l;N<E;++N)this[N]=a;else{let F=o.isBuffer(a)?a:o.from(a,C),k=F.length;if(k===0)throw new TypeError('The value "'+a+'" is invalid for argument "value"');for(N=0;N<E-l;++N)this[N+l]=F[N%k]}return this};let ye={};function Ae(p,a,l){ye[p]=class extends l{constructor(){super(),Object.defineProperty(this,"message",{value:a.apply(this,arguments),writable:!0,configurable:!0}),this.name=`${this.name} [${p}]`,this.stack,delete this.name}get code(){return p}set code(C){Object.defineProperty(this,"code",{configurable:!0,enumerable:!0,value:C,writable:!0})}toString(){return`${this.name} [${p}]: ${this.message}`}}}Ae("ERR_BUFFER_OUT_OF_BOUNDS",function(p){return p?`${p} is outside of buffer bounds`:"Attempt to access memory outside buffer bounds"},RangeError),Ae("ERR_INVALID_ARG_TYPE",function(p,a){return`The "${p}" argument must be of type number. Received type ${typeof a}`},TypeError),Ae("ERR_OUT_OF_RANGE",function(p,a,l){let E=`The value of "${p}" is out of range.`,C=l;return Number.isInteger(l)&&Math.abs(l)>2**32?C=we(String(l)):typeof l=="bigint"&&(C=String(l),(l>BigInt(2)**BigInt(32)||l<-(BigInt(2)**BigInt(32)))&&(C=we(C)),C+="n"),E+=` It must be ${a}. Received ${C}`,E},RangeError);function we(p){let a="",l=p.length,E=p[0]==="-"?1:0;for(;l>=E+4;l-=3)a=`_${p.slice(l-3,l)}${a}`;return`${p.slice(0,l)}${a}`}function ve(p,a,l){xe(a,"offset"),(p[a]===void 0||p[a+l]===void 0)&&rt(a,p.length-(l+1))}function Te(p,a,l,E,C,N){if(p>l||p<a){let F=typeof a=="bigint"?"n":"",k;throw a===0||a===BigInt(0)?k=`>= 0${F} and < 2${F} ** ${(N+1)*8}${F}`:k=`>= -(2${F} ** ${(N+1)*8-1}${F}) and < 2 ** ${(N+1)*8-1}${F}`,new ye.ERR_OUT_OF_RANGE("value",k,p)}ve(E,C,N)}function xe(p,a){if(typeof p!="number")throw new ye.ERR_INVALID_ARG_TYPE(a,"number",p)}function rt(p,a,l){throw Math.floor(p)!==p?(xe(p,l),new ye.ERR_OUT_OF_RANGE("offset","an integer",p)):a<0?new ye.ERR_BUFFER_OUT_OF_BOUNDS:new ye.ERR_OUT_OF_RANGE("offset",`>= 0 and <= ${a}`,p)}let Oe=/[^+/0-9A-Za-z-_]/g;function Me(p){if(p=p.split("=")[0],p=p.trim().replace(Oe,""),p.length<2)return"";for(;p.length%4!==0;)p=p+"=";return p}function _t(p,a){a=a||1/0;let l,E=p.length,C=null,N=[];for(let F=0;F<E;++F){if(l=p.charCodeAt(F),l>55295&&l<57344){if(!C){if(l>56319){(a-=3)>-1&&N.push(239,191,189);continue}else if(F+1===E){(a-=3)>-1&&N.push(239,191,189);continue}C=l;continue}if(l<56320){(a-=3)>-1&&N.push(239,191,189),C=l;continue}l=(C-55296<<10|l-56320)+65536}else C&&(a-=3)>-1&&N.push(239,191,189);if(C=null,l<128){if((a-=1)<0)break;N.push(l)}else if(l<2048){if((a-=2)<0)break;N.push(l>>6|192,l&63|128)}else if(l<65536){if((a-=3)<0)break;N.push(l>>12|224,l>>6&63|128,l&63|128)}else if(l<1114112){if((a-=4)<0)break;N.push(l>>18|240,l>>12&63|128,l>>6&63|128,l&63|128)}else throw new Error("Invalid code point")}return N}function wt(p){let a=[];for(let l=0;l<p.length;++l)a.push(p.charCodeAt(l)&255);return a}function nn(p,a){let l,E,C,N=[];for(let F=0;F<p.length&&!((a-=2)<0);++F)l=p.charCodeAt(F),E=l>>8,C=l%256,N.push(C),N.push(E);return N}function ni(p){return t.toByteArray(Me(p))}function Ir(p,a,l,E){let C;for(C=0;C<E&&!(C+l>=a.length||C>=p.length);++C)a[C+l]=p[C];return C}function Ye(p,a){return p instanceof a||p!=null&&p.constructor!=null&&p.constructor.name!=null&&p.constructor.name===a.name}function on(p){return p!==p}let yo=(function(){let p="0123456789abcdef",a=new Array(256);for(let l=0;l<16;++l){let E=l*16;for(let C=0;C<16;++C)a[E+C]=p[l]+p[C]}return a})();function nt(p){return typeof BigInt>"u"?bo:p}function bo(){throw new Error("BigInt not supported")}return ar}var an,bc,li,mc,ar,_c,vc=je(()=>{x();T();P();an={},bc=!1;li={},mc=!1;ar={},_c=!1});var Be={};Tr(Be,{Buffer:()=>$,INSPECT_MAX_BYTES:()=>Oy,default:()=>$t,kMaxLength:()=>Ry});var $t,$,Oy,Ry,Re=je(()=>{x();T();P();vc();$t=wc();$t.Buffer;$t.SlowBuffer;$t.INSPECT_MAX_BYTES;$t.kMaxLength;$=$t.Buffer,Oy=$t.INSPECT_MAX_BYTES,Ry=$t.kMaxLength});var T=je(()=>{Re()});var Ee=H((dx,Sc)=>{"use strict";x();T();P();var ko=class extends Error{constructor(e){if(!Array.isArray(e))throw new TypeError(`Expected input to be an Array, got ${typeof e}`);let r="";for(let n=0;n<e.length;n++)r+=`    ${e[n].stack}
@@ -1510,12 +1527,15 @@ const MOVES = (() => {   // every workout move once, by its bodyweight name: the
 })();
 /* ---------- Weights: how much each person lifts on every loaded move. The same code is in the workout app and on the coach board: keep them alike.
    The coach types one anchor weight per movement pattern, the weight for about 12 to 15 good lifts; every loaded move is that anchor times its ratio,
-   rounded to a weight the household owns. A pattern left blank is guessed from the others, 15% light, and says so. The kit and its unit belong to the
-   household (partners share one rack, and the number should match what's printed on it); the anchors, and the coach's own number for any single move,
-   belong to each person. Each part (kt, a1, o1, a2, o2) is {t: when it was set, v}, and the newest copy of a part wins everywhere.
-   The ratios are starting points, to tune: see "The formula" in Claude outputs/lift-recommendations.md. ---------- */
+   rounded to a weight the household owns. A pattern left blank is guessed from the others, 15% light, and says so. After each loaded move the people
+   who did it say how it felt, and the weight grows with them (see answer). The kit and its unit belong to the household (partners share one rack, and
+   the number should match what's printed on it); everything else belongs to each person.
+   Parts, each {t: when it was set, v}: kt the kit; a1/a2 the coach's anchors; o1/o2 the coach's own number for a move; c1/c2 the coach's nudges
+   ({n: {move: steps}}) and holds ({h: [moves and patterns]}); p1/p2 how each move has grown ({move: {w, b, h, rr, u, t, c}}). The newest copy of a
+   part wins everywhere, and of p1/p2 the newest copy of each move. The ratios are starting points, to tune: see "The formula" in
+   Claude outputs/lift-recommendations.md. ---------- */
 const Lift = (() => {
-  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   // pattern: key, name, anchor move, how the anchor is held (1 the one weight, 2 one in each hand), its share of a goblet squat (to guess a blank one)
   const PAT = [['sq', 'Squat', 'Goblet squats', 1, 1], ['hi', 'Hinge', 'Romanian deadlifts', 2, 0.75], ['lu', 'Lunge', 'Dumbbell reverse lunges', 2, 0.5],
     ['pu', 'Push', 'Dumbbell bench press', 2, 0.6], ['pl', 'Pull', 'Single-arm rows', 1, 0.75], ['ca', 'Carry', "Farmer's march", 2, 1], ['co', 'Core', 'Kettlebell halos', 1, 0.25]];
@@ -1534,37 +1554,67 @@ const Lift = (() => {
     "Farmer's march": ['ca', 2, 1], 'Dumbbell shrugs': ['ca', 2, 1],
     'Kettlebell halos': ['co', 1, 1]
   };
-  const BANDS = ['Light', 'Medium', 'Heavy', 'Extra heavy'], BAND_KG = [4, 8, 14], LB = 2.20462;
+  const BANDS = ['Light', 'Medium', 'Heavy', 'Extra heavy'], BAND_KG = [4, 8, 14], LB = 2.20462, GAP = 14 * 864e5;
   const num = x => { x = Math.round(Number(x) * 100) / 100; return Number.isFinite(x) && x > 0 && x <= 500 ? x : 0; };
   const when = x => { x = Number(x); return Number.isFinite(x) && x > 0 ? Math.round(x) : 0; };
+  const r2 = x => Math.round(x * 100) / 100;
   // what the household owns, in one unit: dumbbell pairs, an adjustable pair (lightest, heaviest, step), kettlebells (each one; two alike make a pair), band levels
   function cleanKit(v){
-    v = v && typeof v === 'object' ? v : {};
+    v = obj(v);
     const list = (a, n) => (Array.isArray(a) ? a : []).map(num).filter(Boolean).slice(0, n).sort((x, y) => x - y);
     const a = Array.isArray(v.a) && v.a.length === 3 ? v.a.map(num) : null;
     return {u: v.u === 'lb' ? 'lb' : 'kg', p: [...new Set(list(v.p, 30))], a: a && a.every(Boolean) && a[0] < a[1] && (a[1] - a[0]) / a[2] <= 200 ? a : null,
       k: list(v.k, 20), b: [0, 1, 2, 3].filter(i => Array.isArray(v.b) && v.b.includes(i))};
   }
-  const cleanAn = v => { const r = {}; v = v && typeof v === 'object' ? v : {}; PAT.forEach(p => { const x = num(v[p[0]]); if(x) r[p[0]] = x; }); return r; };
-  const cleanOv = v => { const r = {}; v = v && typeof v === 'object' ? v : {}; Object.keys(T).forEach(n => { const x = has(v, n) ? num(v[n]) : 0; if(x) r[n] = x; }); return r; };
+  const cleanAn = v => { const r = {}; v = obj(v); PAT.forEach(p => { const x = num(v[p[0]]); if(x) r[p[0]] = x; }); return r; };
+  const cleanOv = v => { const r = {}; v = obj(v); Object.keys(T).forEach(n => { const x = has(v, n) ? num(v[n]) : 0; if(x) r[n] = x; }); return r; };
+  const cleanC = v => { v = obj(v); const n = {}, nv = obj(v.n); Object.keys(T).forEach(k => { const x = has(nv, k) ? Math.round(Number(nv[k])) : 0; if(x && Math.abs(x) <= 3) n[k] = x; });
+    const h = (Array.isArray(v.h) ? v.h : []).filter(k => typeof k === 'string' && (has(T, k) || PAT.some(p => p[0] === k))); return {n, h: [...new Set(h)].slice(0, 60)}; };
+  // a move's growth: w the weight now, b the anchor it grew from, h the last answers (l light, r right, h heavy), rr About rights in a row,
+  // u when it was last done, t when this was written, c the last change {f from, to, by: a the app, k their own answer, c the coach; at, y: why}
+  const cleanP = v => { v = obj(v); const r = {}; Object.keys(T).forEach(n => { if(!has(v, n)) return; const e = obj(v[n]), t = when(e.t); if(!t) return; const x = {t};
+    if(num(e.w)){ x.w = num(e.w); x.b = num(e.b); }
+    if(typeof e.h === 'string' && e.h) x.h = e.h.replace(/[^lrh]/g, '').slice(-3);
+    const rr = Math.round(Number(e.rr)); if(rr === 1 || rr === 2) x.rr = rr;
+    if(when(e.u)) x.u = when(e.u);
+    const c = obj(e.c); if(num(c.f) && num(c.to) && when(c.at) && /^[akc]$/.test(c.by)) x.c = {f: num(c.f), to: num(c.to), by: c.by, at: when(c.at), y: /^[lrhu]$/.test(c.y) ? c.y : ''};
+    r[n] = x; }); return r; };
+  const PARTS = [['kt', cleanKit], ['a1', cleanAn], ['o1', cleanOv], ['c1', cleanC], ['p1', cleanP], ['a2', cleanAn], ['o2', cleanOv], ['c2', cleanC], ['p2', cleanP]];
+  const EACH = {p1: 1, p2: 1};   // merged move by move
   function clean(o){
     const r = {}; if(!o || typeof o !== 'object' || Array.isArray(o)) return r;
-    [['kt', cleanKit], ['a1', cleanAn], ['o1', cleanOv], ['a2', cleanAn], ['o2', cleanOv]].forEach(([k, f]) => { const s = o[k]; if(s && typeof s === 'object' && when(s.t)) r[k] = {t: when(s.t), v: f(s.v)}; });
+    PARTS.forEach(([k, f]) => { const s = o[k]; if(s && typeof s === 'object' && when(s.t)) r[k] = {t: when(s.t), v: f(s.v)}; });
     return r;
   }
-  // the newest copy of each part
-  function merge(a, b){ const r = Object.assign({}, a); Object.keys(b || {}).forEach(k => { if(!r[k] || b[k].t > r[k].t) r[k] = b[k]; }); return r; }
-  // the parts of a that b hasn't got yet
-  function newer(a, b){ const r = {}; Object.keys(a || {}).forEach(k => { if(!(b && b[k] && b[k].t >= a[k].t)) r[k] = a[k]; }); return r; }
+  // the newest copy of each part (of each move, in p1/p2)
+  function merge(a, b){
+    const r = Object.assign({}, a);
+    Object.keys(b || {}).forEach(k => {
+      if(EACH[k] && r[k]){ const v = Object.assign({}, r[k].v); Object.keys(b[k].v).forEach(n => { if(!v[n] || b[k].v[n].t > v[n].t) v[n] = b[k].v[n]; }); r[k] = {t: Math.max(r[k].t, b[k].t), v}; }
+      else if(!r[k] || b[k].t > r[k].t) r[k] = b[k];
+    });
+    return r;
+  }
+  // what a has that b hasn't got yet
+  function newer(a, b){
+    const r = {};
+    Object.keys(a || {}).forEach(k => {
+      if(EACH[k]){ const bv = b && b[k] ? b[k].v : {}, v = {}; Object.keys(a[k].v).forEach(n => { if(!(bv[n] && bv[n].t >= a[k].v[n].t)) v[n] = a[k].v[n]; }); if(Object.keys(v).length) r[k] = {t: a[k].t, v}; }
+      else if(!(b && b[k] && b[k].t >= a[k].t)) r[k] = a[k];
+    });
+    return r;
+  }
   const kit = lf => lf.kt ? lf.kt.v : cleanKit(null);
   const anOf = (lf, who) => (lf['a' + who] || {}).v || {}, ovOf = (lf, who) => (lf['o' + who] || {}).v || {};
+  const cOf = (lf, who) => (lf['c' + who] || {}).v || {n: {}, h: []}, pOf = (lf, who) => (lf['p' + who] || {}).v || {};
   const any = (lf, who) => Object.keys(anOf(lf, who)).length > 0 || Object.keys(ovOf(lf, who)).length > 0;
+  const held = (lf, who, name) => { const h = cOf(lf, who).h || []; return h.includes(name) || (has(T, name) && h.includes(T[name][0])); };
   const listed = k => k.p.length > 0 || !!k.a || k.k.length > 0 || k.b.length > 0;
   // what can be picked up for a move held one way, lightest first
   function loads(k, grip){
     const s = new Set(k.p);
     k.k.forEach((w, i) => { if(grip === 1 || k.k.indexOf(w) !== i) s.add(w); });   // a bell in each hand needs two alike
-    if(k.a) for(let w = k.a[0]; w <= k.a[1] + 1e-6; w += k.a[2]) s.add(Math.round(w * 100) / 100);
+    if(k.a) for(let w = k.a[0]; w <= k.a[1] + 1e-6; w += k.a[2]) s.add(r2(w));
     return [...s].sort((x, y) => x - y);
   }
   // a pattern's anchor: the coach's, or a cautious guess from the patterns they did fill in, the same half of the body first
@@ -1574,47 +1624,89 @@ const Lift = (() => {
     if(!src.length) return null;
     return {w: src.reduce((s, p) => s + an[p[0]] / p[4], 0) / src.length * PAT.find(p => p[0] === pat)[4] * 0.85, g: 1};
   }
+  // a move's own weight counts while its pattern's anchor is still the one it grew from: a new anchor from the coach starts the pattern again
+  const grown = (e, a) => !!(e && e.w && a && Math.abs((e.b || 0) - r2(a.w)) < 0.006);
   function band(t, u, own){ const kg = u === 'lb' ? t / LB : t, lv = BAND_KG.filter(x => kg >= x).length, lo = own.filter(i => i <= lv); return lo.length ? lo[lo.length - 1] : own[0]; }
-  /* One person's weight for a move, or null when it takes none: {w, u, grip, g: a first guess, set: the coach's own number, easy: even the lightest
-     is too heavy, hard: past the heaviest they own, band: a band level instead, none: nothing they own fits, about: no kit listed yet}.
-     long: sets longer than 50 seconds, one step lighter. */
-  function weigh(lf, who, name, long){
+  /* One person's weight for a move, or null when it takes none: {w, n, u, grip, g: a first guess, set: the coach's own number, easy: even the lightest
+     is too heavy, hard: past the heaviest they own, up/dn: the weight it was before it last changed, back: a step lighter after two weeks away, band: a band level instead, none: nothing they own fits,
+     about: no kit listed yet}. n is the weight before the coach's nudge and the session's own steps (o.long: sets longer than 50 seconds, a step
+     lighter; o.ws: the workout's step, -1 to 1); answers are about n. */
+  function weigh(lf, who, name, o){
+    o = o || {};
     const m = has(T, name) ? T[name] : null; if(!m || !any(lf, who)) return null;
     const k = kit(lf), u = k.u, grip = m[1], set = ovOf(lf, who)[name];
-    if(set) return {w: set, u, grip, set: 1};
+    if(set) return {w: set, n: set, u, grip, set: 1};
     const a = anchor(lf, who, m[0]); if(!a) return null;
-    const t = a.w * m[2], r = {u, grip, g: a.g};
-    if(!listed(k)){ const st = u === 'lb' ? (t >= 20 ? 5 : 2.5) : (t >= 5 ? 1 : 0.5); return Object.assign(r, {w: Math.max(st, Math.floor(t / st) * st), about: 1}); }
-    const L = loads(k, grip), ok = L.filter(w => w <= t * (a.g ? 1 : 1.05) + 1e-6);
+    const P = pOf(lf, who), e = P[name], own = grown(e, a);
+    let t = own ? e.w : a.w * m[2];
+    if(!own){   // a move not done yet starts as far along as the others in its pattern (the median, within 0.8 to 1.25)
+      const f = Object.keys(P).filter(n => n !== name && has(T, n) && T[n][0] === m[0] && grown(P[n], a)).map(n => P[n].w / (a.w * T[n][2])).sort((x, y) => x - y);
+      if(f.length) t *= Math.max(0.8, Math.min(1.25, f[(f.length - 1) >> 1]));
+    }
+    const r = {u, grip, g: a.g && !own ? 1 : 0};
+    if(!listed(k)){ const st = u === 'lb' ? (t >= 20 ? 5 : 2.5) : (t >= 5 ? 1 : 0.5), w = Math.max(st, Math.floor(t / st) * st); return Object.assign(r, {w, n: w, about: 1}); }
+    const L = loads(k, grip), ok = L.filter(w => w <= t * (own ? 1 : r.g ? 1 : 1.05) + 1e-6);
     let i = -1;
-    if(ok.length){ i = ok.length - 1; if(t > L[L.length - 1] * 1.15) r.hard = 1; }
+    if(ok.length){ i = ok.length - 1; if(t > L[L.length - 1] * 1.15 || (own && i === L.length - 1 && /l$/.test(e.h || ''))) r.hard = 1; }
     else if(L.length && L[0] <= t * 2){ i = 0; if(L[0] > t * 1.3) r.easy = 1; }
     if(i < 0) return Object.assign(r, k.b.length ? {band: band(t, u, k.b)} : {none: 1});
-    if(long && i > 0) i--;
-    return Object.assign(r, {w: L[i]});
+    if(e && e.u && (o.now || Date.now()) - e.u > GAP && i > 0){ i--; r.back = 1; }
+    r.n = L[i];
+    const nu = cOf(lf, who).n[name] || 0, sh = nu + (o.ws || 0) - (o.long ? 1 : 0), pick = j => L[Math.max(0, Math.min(L.length - 1, j + sh))]; if(nu) r.nudge = nu;
+    r.w = pick(i);
+    // changed by their answer or the app since they last did it: say so, once, from what they would have had before
+    if(own && e.c && e.c.by !== 'c' && e.c.at >= (e.u || 0) && !r.back && e.c.to === r.n && L.includes(e.c.f) && pick(L.indexOf(e.c.f)) !== r.w) r[e.c.f < e.c.to ? 'up' : 'dn'] = pick(L.indexOf(e.c.f));
+    return r;
   }
   const n1 = w => String(Math.round(w * 10) / 10);
   const say = (r, bare) => !r ? '' : r.none ? 'No weights' : r.band != null ? BANDS[r.band] + ' band' : (r.about ? 'About ' : '') + n1(r.w) + ' ' + r.u + (r.grip === 2 && !bare ? ' each hand' : '');
   /* The line under a move: "12 kg each hand", or a number each, "Dana 12 kg · Sam 8 kg each hand". ps: [{who, name, nm}], one per person there.
      Returns {t, n} (n: a short note, or '') or null when nobody there has a weight for it. */
-  function line(lf, ps, long){
-    const rs = ps.map(p => ({p, r: weigh(lf, p.who, p.name, long)})).filter(x => x.r); if(!rs.length) return null;
+  function line(lf, ps, o){
+    const rs = ps.map(p => ({p, r: weigh(lf, p.who, p.name, o)})).filter(x => x.r); if(!rs.length) return null;
     const named = ps.length > 1, pair = named && rs.every(x => x.r.grip === 2 && x.r.w != null && !x.r.about);
     const t = rs.map(x => (named ? x.p.nm + ' ' : '') + say(x.r, pair)).join(' · ') + (pair ? ' each hand' : '');
     const f = k => rs.some(x => x.r[k]), who = k => named ? ' for ' + rs.filter(x => x.r[k]).map(x => x.p.nm).join(' and ') : '';   // whose, when two train
     const n = f('about') ? 'Roughly: list the weights you own on your phone' : f('easy') ? 'The lightest you have' + who('easy') + ': slow it down, or take the easier version'
-      : f('hard') ? 'The heaviest you have' + who('hard') + ': try the harder version' : f('g') ? 'A first guess' + who('g') : '';
+      : f('hard') ? 'The heaviest you have' + who('hard') + ': try the harder version' : f('back') ? 'A step lighter after a break' + who('back')
+      : f('up') || f('dn') ? rs.filter(x => x.r.up || x.r.dn).map(x => (named ? x.p.nm + ' ' : '') + (x.r.up ? '↑ up from ' : '↓ down from ') + n1(x.r.up || x.r.dn) + ' ' + x.r.u).join(' · ') : f('g') ? 'A first guess' + who('g') : '';
     return {t, n};
   }
+  const put = (lf, who, name, x, at) => { const v = Object.assign({}, pOf(lf, who)); v[name] = x; return Object.assign({}, lf, {['p' + who]: {t: at, v}}); };
+  /* An answer after a move's last set, about the weight they had (n, from weigh): 'l' too light, 'r' about right, 'h' too heavy.
+     Too heavy: a step down at once. Too light: a step up. Both go two steps after a first guess (g). About right twice in a row: a step up.
+     Never past what they own; nothing up while the coach holds the move or its pattern; the coach's own number for a move never moves. */
+  function answer(lf, who, name, ans, n, g, at){
+    const m = has(T, name) ? T[name] : null, a = m && anchor(lf, who, m[0]); if(!m || !a || !/^[lrh]$/.test(ans)) return lf;
+    const e = pOf(lf, who)[name] || {}, own = grown(e, a), x = {t: at, u: at, h: ((e.h || '') + ans).slice(-3)};
+    if(e.c) x.c = e.c;
+    const L = loads(kit(lf), m[1]), i = L.indexOf(n);
+    if(ovOf(lf, who)[name] || i < 0){ if(own){ x.w = e.w; x.b = e.b; } return put(lf, who, name, x, at); }   // the coach's number, or a weight no longer owned: noted only
+    let j = i, rr = 0;
+    if(ans === 'h') j = Math.max(0, i - (g ? 2 : 1));
+    else if(!held(lf, who, name)){
+      if(ans === 'l') j = Math.min(L.length - 1, i + (g ? 2 : 1));
+      else { rr = (own ? e.rr || 0 : 0) + 1; if(rr >= 2 && i < L.length - 1) j = i + 1; }
+    }
+    if(j !== i){ x.c = {f: L[i], to: L[j], by: ans === 'r' ? 'a' : 'k', at, y: ans}; rr = 0; }
+    if(rr) x.rr = Math.min(2, rr);
+    x.w = L[j]; x.b = r2(a.w);
+    return put(lf, who, name, x, at);
+  }
+  // done, with no answer: only when, for the two-weeks-away step
+  function used(lf, who, name, at){ return has(T, name) ? put(lf, who, name, Object.assign({}, pOf(lf, who)[name] || {}, {t: at, u: at}), at) : lf; }
+  // the coach takes back the last change on a move
+  function undo(lf, who, name, at){ const e = pOf(lf, who)[name]; if(!e || !e.c || !e.w) return lf; return put(lf, who, name, Object.assign({}, e, {t: at, w: e.c.f, rr: 0, c: {f: e.c.to, to: e.c.f, by: 'c', at, y: 'u'}}), at); }
   // a new unit for the household: every number converts, to the nearest half
   function convert(lf, u, at){
     const r = Object.assign({}, lf), k = kit(lf); if(k.u === u) return r;
     const f = u === 'lb' ? LB : 1 / LB, rd = x => Math.max(0.5, Math.round(x * f * 2) / 2);
     r.kt = {t: at, v: cleanKit({u, p: k.p.map(rd), k: k.k.map(rd), b: k.b, a: k.a ? k.a.map(rd) : null})};
     ['a1', 'o1', 'a2', 'o2'].forEach(s => { if(!lf[s]) return; const v = {}; Object.keys(lf[s].v).forEach(n => { v[n] = rd(lf[s].v[n]); }); r[s] = {t: at, v}; });
+    ['p1', 'p2'].forEach(s => { if(!lf[s]) return; const v = {}; Object.keys(lf[s].v).forEach(n => { const e = lf[s].v[n]; v[n] = Object.assign({}, e, {t: at}, e.w ? {w: rd(e.w), b: rd(e.b)} : null, e.c ? {c: Object.assign({}, e.c, {f: rd(e.c.f), to: rd(e.c.to)})} : null); }); r[s] = {t: at, v}; });
     return r;
   }
-  return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, any, weigh, say, line, convert, n1};
+  return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, cOf, pOf, any, held, weigh, say, line, answer, used, undo, convert, n1};
 })();
 const CW_KEY = /^u[a-z0-9]{6}$/, CW_MAX = {cs: 20, n: 12, r: 4, s: 10};   // blocks, moves in a circuit, rounds of a circuit, sets of a single move
 function cleanCW(a){
@@ -1636,7 +1728,7 @@ function cleanCW(a){
       const n = b.n.filter(x => typeof x === 'string' && MOVES.has(x)).slice(0, CW_MAX.n); if(!n.length) return null;
       const o = {n, on: num(b.on, 10, 180, std.on), off: num(b.off, 0, 60, std.off)}; return JSON.stringify(o) === JSON.stringify(std) ? null : o; };
     const wb = end(w.wb, WU_STD), cb = end(w.cb, CD_STD);
-    out.push(Object.assign({id: w.id, at: w.at, ti, by, nt: txt(w.nt, 200), wu: w.wu === 0 ? 0 : 1, cd: w.cd === 0 ? 0 : 1, cs}, wb ? {wb} : null, cb ? {cb} : null));
+    out.push(Object.assign({id: w.id, at: w.at, ti, by, nt: txt(w.nt, 200), wu: w.wu === 0 ? 0 : 1, cd: w.cd === 0 ? 0 : 1, cs}, wb ? {wb} : null, cb ? {cb} : null, w.ls === 1 || w.ls === -1 ? {ls: w.ls} : null));
   });
   return out.slice(0, 60);
 }
@@ -4079,14 +4171,91 @@ function liftPush(){
   if(ROLE !== 'remote' || COACH || BUILDER || !screenLinked()) return;
   const n = Lift.newer(lift, liftScr); if(Object.keys(n).length) Link.pub('cmd', {id: 'l' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36), t: 'lift', lf: n}, false);
 }
-// The weight line for a move: each person doing it, their own number. On a shared station the partners do different moves.
-function liftFor(name, alt, rnd, fl, long){
-  if(!name || !withCoach()) return null;
+// Who does a move: each person there; on a shared station the partners do different moves.
+function liftWho(name, alt, rnd, fl){
   const P = (i, n) => ({who: i, nm: pNm(cfg, i), name: n});
-  if(cfg.pl === '1') return Lift.line(lift, [P(1, name)], long);
-  if(alt){ const a = ((rnd || 1) + (fl || 0)) % 2 === 0 ? 2 : 1; return Lift.line(lift, [P(a, name), P(3 - a, alt.n)], long); }
-  return Lift.line(lift, [P(1, name), P(2, name)], long);
+  if(cfg.pl === '1') return [P(1, name)];
+  if(alt){ const a = ((rnd || 1) + (fl || 0)) % 2 === 0 ? 2 : 1; return [P(a, name), P(3 - a, alt.n)]; }
+  return [P(1, name), P(2, name)];
 }
+// a workout's own step for every weight in it (the coach's lighter or heavier day), -1 to 1
+const liftWs = key => { const S = SESS[key || (run && run.key)]; return S && S.cw && S.cw.ls || 0; };
+// The weight line for a move: each person doing it, their own number.
+function liftFor(name, alt, rnd, fl, long, key){
+  if(!name || !withCoach()) return null;
+  return Lift.line(lift, liftWho(name, alt, rnd, fl), {long, ws: liftWs(key)});
+}
+/* How did it feel: after a loaded move's last set, each person who did 10 seconds of it or more gets one question, on the big screen between sets
+   and on the phone. The answer moves their weight (see Lift.answer); no answer changes nothing. A question waits 30 minutes at most. */
+let askQ = [], askNote = null;
+const askDone = new Set();   // the phone: answers sent, hidden while the screen catches up
+function liftAsk(to){   // to: the step starting now (past the end when the session is over)
+  if(!run || ROLE !== 'screen' || !withCoach()) return;
+  const last = {}, did = {}, lw = {};
+  run.steps.forEach((s, i) => { if(s.k !== 'work' && s.k !== 'hold') return;
+    liftWho(s.name, s.alt, s.rnd, s.fl).forEach(p => { if(!own(Lift.T, p.name)) return; const k = p.who + '|' + p.name; last[k] = i; lw[k] = !!s.lw; did[k] = (did[k] || 0) + (run.got[i] || 0); }); });
+  const first = !run.lq; if(first) run.lq = {};   // a session picked up again: whatever was over before is not asked again
+  const at = Date.now(), q = {}; let lf = lift;
+  Object.keys(last).forEach(k => {
+    if(run.lq[k] || last[k] >= to) return; run.lq[k] = 1;
+    if(first || did[k] < 10) return;
+    const who = Number(k.charAt(0)), name = k.slice(2), r = Lift.weigh(lift, who, name, {long: lw[k], ws: liftWs()});
+    lf = Lift.used(lf, who, name, at);
+    if(!r || r.w == null || r.about || r.band != null || r.none) return;
+    (q[name] || (q[name] = [])).push({who, nm: pNm(cfg, who), t: Lift.say(r), n: r.n, g: r.g ? 1 : 0});
+  });
+  Object.keys(q).forEach(name => askQ.push({id: Math.random().toString(36).slice(2, 9), mv: name, at, ps: q[name]}));
+  if(lf !== lift) takeLift(lf);
+  paintAsk();
+}
+// the question showing now; the screen holds it back while they lift
+function askNow(){
+  const t = Date.now(); askQ = askQ.filter(q => t - q.at < 1800000 && q.ps.length);
+  if(!askQ.length || (run && (run.steps[run.idx].k === 'work' || run.steps[run.idx].k === 'hold'))) return null;
+  return askQ[0];
+}
+// an answer: l too light, r about right, h too heavy, s skip (who 0 with s: the whole question)
+function liftAnswer(id, who, a){
+  const q = askQ.find(x => x.id === id); if(!q || !/^[lrhs]$/.test(a)) return;
+  const p = q.ps.find(x => x.who === who); if(!p && !(who === 0 && a === 's')) return;
+  q.ps = who === 0 ? [] : q.ps.filter(x => x !== p);
+  if(p && a !== 's'){
+    takeLift(Lift.answer(lift, who, q.mv, a, p.n, p.g, Date.now()));
+    const r = Lift.weigh(lift, who, q.mv), nm = cfg.pl === '1' ? '' : p.nm + ': ';
+    askNote = {at: Date.now(), t: nm + (r && r.n > p.n ? 'up to ' + Lift.say(Object.assign({}, r, {w: r.n})) + ' next time' : r && r.n < p.n ? 'down to ' + Lift.say(Object.assign({}, r, {w: r.n})) + ' next time'
+      : a === 'l' && Lift.held(lift, who, q.mv) ? 'noted. Your coach is keeping this one where it is.' : 'noted')};
+    askNote.t = askNote.t.charAt(0).toUpperCase() + askNote.t.slice(1);
+    setTimeout(() => { paintAsk(); pushState(); }, 5200);
+  }
+  paintAsk(); pushState();
+}
+function paintAsk(){
+  const box = document.getElementById('fbq'); if(!box) return;
+  let q = null, note = '';
+  if(ROLE === 'screen'){ q = askNow(); note = askNote && Date.now() - askNote.at < 5000 ? askNote.t : ''; }
+  else if(!COACH && !BUILDER && screenLinked() && scr.st){
+    const x = scr.st.aq; note = str(scr.st.an);
+    if(x && typeof x === 'object' && typeof x.id === 'string' && typeof x.mv === 'string' && Array.isArray(x.ps)){
+      const ps = x.ps.slice(0, 2).filter(p => p && (p.who === 1 || p.who === 2) && !askDone.has(x.id + '|' + p.who)).map(p => ({who: p.who, nm: str(p.nm), t: str(p.t)}));
+      if(ps.length && !askDone.has(x.id + '|0')) q = {id: x.id, mv: str(x.mv), ps};
+    }
+  }
+  const sig = q ? JSON.stringify(q) + note : note ? 'n|' + note : '';
+  if(box.dataset.s === sig) return; box.dataset.s = sig;
+  box.hidden = !sig; box.replaceChildren(); if(!sig) return;
+  const mk = (t, c, x) => { const e = document.createElement(t); if(c) e.className = c; if(x != null) e.textContent = x; return e; };
+  const go = (who, a) => { if(ROLE === 'screen'){ liftAnswer(q.id, who, a); return; } askDone.add(q.id + '|' + who); send('fb', {q: q.id, who, a}); paintAsk(); };
+  if(q){
+    box.appendChild(mk('h3', '', 'How did ' + q.mv + ' feel?'));
+    q.ps.forEach(p => { const d = mk('div', 'fb-p'), l = mk('p'), g = mk('div', 'fb-b');
+      if(cfg.pl !== '1' && p.nm){ l.appendChild(mk('b', '', p.nm)); l.append(' · '); } l.append(p.t);
+      [['l', 'Too light'], ['r', 'About right'], ['h', 'Too heavy']].forEach(([a, t]) => { const b = mk('button', '', t); b.type = 'button'; b.dataset.a = a; b.addEventListener('click', () => { buzz(); go(p.who, a); }); g.appendChild(b); });
+      d.append(l, g); box.appendChild(d); });
+  }
+  if(note) box.appendChild(mk('p', 'fb-note', note));
+  if(q){ const s = mk('button', 'fb-skip', 'Skip'); s.type = 'button'; s.addEventListener('click', () => go(0, 's')); box.appendChild(s); }
+}
+document.getElementById('fbq').addEventListener('click', e => e.stopPropagation());
 /* The show-up streak (the same code is in the workout app and on the coach board: keep them alike).
    Days: a day with any session (workout, stretch or a cardio ride) adds one; a planned day with none resets it; a day with neither changes nothing.
    Weeks, for clients who plan nothing: a week with three sessions or more adds one, a week with fewer resets it. Today and this week only ever add.
@@ -5922,6 +6091,10 @@ const Build = (() => {
     const ti = mk('input'); ti.maxLength = 40; ti.placeholder = 'Workout name'; ti.value = ed.ti; ti.disabled = ro; ti.addEventListener('input', () => { ed.ti = ti.value; });
     box.append(mk('p', 'tot', 'About ' + minsOf(ed) + ' min'), ti);
     if(ed.nt || !ro){ const nt = mk('input'); nt.maxLength = 200; nt.placeholder = BUILDER ? 'A note for your client (optional)' : 'A note (optional)'; nt.value = ed.nt || ''; nt.disabled = ro; nt.addEventListener('input', () => { ed.nt = nt.value; }); box.appendChild(nt); }
+    if((BUILDER || ed.ls) && ed.cs.some(c => c.n.some(n => own(Lift.T, n)))){   // the coach's lighter or heavier day: every weight in it, one step
+      const w = mk('div', 'bd-ls'), g = mk('div'); w.appendChild(mk('span', '', BUILDER ? 'Weights in this workout (each client’s own, moved one step)' : 'Weights in this workout, set by your coach'));
+      [[-1, 'A step lighter'], [0, 'As usual'], [1, 'A step heavier']].forEach(([v, t]) => { const b = mk('button', '', t); b.type = 'button'; b.disabled = ro || !BUILDER; b.setAttribute('aria-pressed', String((ed.ls || 0) === v)); b.addEventListener('click', () => { ed.ls = v; paint(); }); g.appendChild(b); });
+      w.appendChild(g); box.appendChild(w); }
     const tg = k => { const l = mk('label', 'tg'), c = mk('input'), s = mk('span', 'tg-t', ed[k] ? endNote(k) : END[k].t); s.dataset.k = k; c.type = 'checkbox'; c.checked = !!ed[k]; c.disabled = ro; c.addEventListener('change', () => { ed[k] = c.checked ? 1 : 0; paint(); }); l.append(c, s); return l; };
     box.append(tg('wu')); if(ed.wu) box.appendChild(ends('wu', ro));
     ed.cs.forEach((c, i) => box.appendChild(circ(c, i, ro)));
@@ -6187,6 +6360,7 @@ function pushState(){
   } else st = {on:0, sid:SID, v:++ver, ack, armed:armed ? 1 : 0};
   if(toCardio) st.cardio = 1;
   if(run){ const d = duelLine(duelOf(runForms())); if(d) st.fd = d; }
+  { const q = askNow(); if(q) st.aq = q; if(askNote && Date.now() - askNote.at < 5000) st.an = askNote.t; }
   st.mu = Music.state();
   Link.pub('state', st, true);
 }
@@ -6303,7 +6477,7 @@ function renderHome(){
   setT(E['pv-gear'], 'You need: ' + gearOf(key, cfg));
   { const nt = (S.notes || []).join('\n'), ul = E['pv-notes']; if(ul.dataset.t !== nt){ ul.dataset.t = nt; ul.replaceChildren(...(S.notes || []).map(x => { const li = document.createElement('li'); li.textContent = x; return li; })); } ul.hidden = !nt; }
   setT(E['pv-go'], 'Start ' + S.title);
-  const sig = key + '|' + cfg.equip + '|' + cfg.wLen + '|' + cfg.sLen + '|' + cfg.pl + '|' + liftSig() + '|' + withCoach() + '|' + cfg.p1 + '|' + cfg.p2;
+  const sig = key + '|' + cfg.equip + '|' + cfg.wLen + '|' + cfg.sLen + '|' + cfg.pl + '|' + liftSig() + '|' + withCoach() + '|' + liftWs(key) + '|' + cfg.p1 + '|' + cfg.p2;
   if(sig !== pvSig){
     pvSig = sig; if(io) thumbs.forEach(t => io.unobserve(t.cv));
     thumbs = []; E['pv-blocks'].replaceChildren();
@@ -6313,7 +6487,7 @@ function renderHome(){
       d.className = 'pv-blk' + (blocks.length === 1 ? ' one' : ''); h.textContent = bk.t + ' '; n.textContent = bk.note; h.appendChild(n); g.className = 'pv-moves';
       bk.m.forEach(it => {
         const name = it.n, f = document.createElement('figure'), cv = document.createElement('canvas'), c = document.createElement('figcaption');
-        const ld = liftFor(name, null, 1, 0, false); f.className = 'mv'; c.textContent = name + (it.share ? ' (take turns)' : '') + (ld ? ' · ' + ld.t : ''); f.append(cv, c); g.appendChild(f);
+        const ld = liftFor(name, null, 1, 0, false, key); f.className = 'mv'; c.textContent = name + (it.share ? ' (take turns)' : '') + (ld ? ' · ' + ld.t : ''); f.append(cv, c); g.appendChild(f);
         if(FIGURE.has(name)){ thumbs.push({cv, name}); if(io) io.observe(cv); else cv.__vis = true; }
       });
       d.append(h, g); E['pv-blocks'].appendChild(d);
@@ -6539,7 +6713,7 @@ function remoteTick(){
   showView();
   if(curView === 'home' && (was !== 'home' || linked !== remoteTick.linked)){ remoteTick.linked = linked; renderHome(); }
   E['v-pad'].classList.toggle('busy', !!pending || (curView === 'pad' && !linked));
-  Music.paint();
+  Music.paint(); paintAsk();
   if(curView !== 'pad' && wl && !pending){ try{ wl.release(); }catch(e){} wl = null; }
   const st = scr.st;
   if(curView !== 'pad' || !st) return;
@@ -6591,7 +6765,7 @@ function paintStep(){
   const b = document.createElement('b'); b.textContent = s.nx; E['st-next'].appendChild(b);
   E['st-over'].hidden = !run.paused;
   E['st-view'].hidden = !FIGURE.isTop(s.fig);
-  paintSetup(s);
+  paintSetup(s); paintAsk();
   fit();
 }
 function fit(){
@@ -6630,7 +6804,7 @@ function noteStep(){
 function workDone(r){ let all = 0, did = 0; r.steps.forEach((s, i) => { if(s.k === 'work' || s.k === 'hold'){ all += s.d; did += Math.min(s.d, r.got[i] || 0); } }); return all ? did / all : 1; }
 function gotoStep(i){
   if(!run) return;
-  noteStep();
+  noteStep(); liftAsk(i);
   if(i >= run.steps.length){ finish(true); return; }
   run.idx = Math.max(0, i);
   const s = run.steps[run.idx];
@@ -6684,7 +6858,7 @@ function extend(ms){
 function startRun(key, c, at, paused){
   clearTimeout(doneTimer); done = null;
   const use = Object.assign({}, DEF, cleanCfg(c || cfg)), b = build(key, use);
-  run = {key, type:SESS[key].type, title:SESS[key].title, steps:b.steps, total:b.total, idx:0, cfg:use, paused:false, at0:Date.now(), got:[]};
+  run = {key, type:SESS[key].type, title:SESS[key].title, steps:b.steps, total:b.total, idx:0, cfg:use, paused:false, at0:Date.now(), got:[]}; askQ = []; askNote = null;
   E['st-bar'].querySelectorAll('s').forEach(n => n.remove());
   let prev = b.steps[0].blk;
   b.steps.forEach(s => { if(s.blk !== prev){ prev = s.blk; const n = document.createElement('s'); n.style.left = (100 * s.t0 / b.total).toFixed(2) + '%'; E['st-bar'].appendChild(n); } });
@@ -6839,7 +7013,7 @@ function nextCheer(type){
 }
 function finish(natural){
   if(!run) return;
-  noteStep();
+  noteStep(); liftAsk(Infinity);
   const r = run, el = elapsed(), counted = natural || el / (r.total * 1000) >= 0.6, pc = Math.round(100 * workDone(r)), proper = natural && pc >= DONE_OK * 100;
   const min = Math.max(1, Math.round((natural ? r.total * 1000 : el) / 60000));
   run = null; saveRun(); clearTimeout(phaseFlash);
@@ -6880,7 +7054,7 @@ function finish(natural){
   if(proper){ beep(660, 0.18, 0.25); setTimeout(() => beep(880, 0.18, 0.25), 200); setTimeout(() => beep(1175, 0.5, 0.28), 400); }
   if(cheer) Voice.cheer(cheer.text.join(' ') + (dl.lead ? ' ' + pName(dl.lead) + ' wins the form duel!' : ''));
   else Voice.say([PH.ended]);
-  showView(); pushState();
+  paintAsk(); showView(); pushState();
   doneTimer = setTimeout(goHome, 120000);
 }
 function goHome(){ if(done) Voice.stop(); clearTimeout(doneTimer); done = null; uncrown(); showView(); pushState(); }
@@ -6928,6 +7102,7 @@ function handleCmd(c){
     case 'cfg': if(applyCfg(c.cfg)) saveData(true); break;
     case 'mu': Music.cmd(c); break;
     case 'form': takeForm(c.f); break;
+    case 'fb': if(typeof c.q === 'string') liftAnswer(c.q, Number(c.who) || 0, String(c.a)); break;
     case 'cardio': if(!run){ ack = c.id; goCardio(); return; } break;
     case 'peek': if(typeof c.key === 'string' && own(SESS, c.key) && !run){ sel = c.key; if(done) goHome(); else if(curView === 'home') renderHome(); try{ window.scrollTo(0, 0); }catch(e){} } break;
   }

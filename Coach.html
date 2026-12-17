@@ -98,13 +98,16 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .lw-kit .row input{width:5.5em}
 #lw .seg{display:inline-flex;gap:4px;flex-wrap:wrap} #lw .seg button{min-height:36px;padding:0 10px;font-size:.85rem} #lw .seg button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
 #lw-an{display:grid;gap:6px}
-.lwa{display:grid;grid-template-columns:minmax(0,1fr) 6em 2em;gap:8px;align-items:center} .lwa span{font:700 1.05rem var(--display);letter-spacing:.03em}
+.lwa{display:grid;grid-template-columns:minmax(0,1fr) 6em 2em auto;gap:8px;align-items:center} .lwa button{min-height:34px;padding:0 10px;font-size:.8rem} .lwa span{font:700 1.05rem var(--display);letter-spacing:.03em}
 .lwa small{display:block;font:500 .8rem var(--body);color:var(--muted);letter-spacing:0} .lwa i{font-style:normal;color:var(--muted)}
 #lw details summary{cursor:pointer;font:700 1rem var(--display);letter-spacing:.06em;text-transform:uppercase;min-height:36px}
 #lw-list{display:grid;gap:4px;margin-top:6px;max-height:min(60dvh,620px);overflow:auto;padding-right:4px}
 .lwh{font:700 .75rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:6px}
 .lwm{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 4.6em;gap:8px;align-items:center;font-size:.85rem} .lwm b{font-weight:600}
 .lwm span{color:var(--amber)} .lwm span.g{color:var(--muted)} .lwm input{min-height:34px;padding:0 8px}
+.lwm .lwx{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:.78rem;margin:-2px 0 6px}
+.lwx button{min-height:30px;padding:0 9px;font-size:.78rem} .lwx button[aria-pressed="true"],.lwa button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
+.lwx em{font-style:normal;color:var(--text)} .lwx .nu{min-width:4.2em;text-align:center;color:var(--amber);font-weight:700}
 #joins{display:grid;gap:8px} #joins b{font:800 1.2rem var(--display);letter-spacing:.03em}
 .food{background:#ffc44d22;color:var(--amber);border-color:#ffc44d66}
 #mv{position:fixed;inset:0;z-index:8;background:#0b1220ee;display:grid;place-items:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
@@ -235,12 +238,15 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 
   /* ---------- Weights: how much each person lifts on every loaded move. The same code is in the workout app and on the coach board: keep them alike.
      The coach types one anchor weight per movement pattern, the weight for about 12 to 15 good lifts; every loaded move is that anchor times its ratio,
-     rounded to a weight the household owns. A pattern left blank is guessed from the others, 15% light, and says so. The kit and its unit belong to the
-     household (partners share one rack, and the number should match what's printed on it); the anchors, and the coach's own number for any single move,
-     belong to each person. Each part (kt, a1, o1, a2, o2) is {t: when it was set, v}, and the newest copy of a part wins everywhere.
-     The ratios are starting points, to tune: see "The formula" in Claude outputs/lift-recommendations.md. ---------- */
+     rounded to a weight the household owns. A pattern left blank is guessed from the others, 15% light, and says so. After each loaded move the people
+     who did it say how it felt, and the weight grows with them (see answer). The kit and its unit belong to the household (partners share one rack, and
+     the number should match what's printed on it); everything else belongs to each person.
+     Parts, each {t: when it was set, v}: kt the kit; a1/a2 the coach's anchors; o1/o2 the coach's own number for a move; c1/c2 the coach's nudges
+     ({n: {move: steps}}) and holds ({h: [moves and patterns]}); p1/p2 how each move has grown ({move: {w, b, h, rr, u, t, c}}). The newest copy of a
+     part wins everywhere, and of p1/p2 the newest copy of each move. The ratios are starting points, to tune: see "The formula" in
+     Claude outputs/lift-recommendations.md. ---------- */
   const Lift = (() => {
-    const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
     // pattern: key, name, anchor move, how the anchor is held (1 the one weight, 2 one in each hand), its share of a goblet squat (to guess a blank one)
     const PAT = [['sq', 'Squat', 'Goblet squats', 1, 1], ['hi', 'Hinge', 'Romanian deadlifts', 2, 0.75], ['lu', 'Lunge', 'Dumbbell reverse lunges', 2, 0.5],
       ['pu', 'Push', 'Dumbbell bench press', 2, 0.6], ['pl', 'Pull', 'Single-arm rows', 1, 0.75], ['ca', 'Carry', "Farmer's march", 2, 1], ['co', 'Core', 'Kettlebell halos', 1, 0.25]];
@@ -259,37 +265,67 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       "Farmer's march": ['ca', 2, 1], 'Dumbbell shrugs': ['ca', 2, 1],
       'Kettlebell halos': ['co', 1, 1]
     };
-    const BANDS = ['Light', 'Medium', 'Heavy', 'Extra heavy'], BAND_KG = [4, 8, 14], LB = 2.20462;
+    const BANDS = ['Light', 'Medium', 'Heavy', 'Extra heavy'], BAND_KG = [4, 8, 14], LB = 2.20462, GAP = 14 * 864e5;
     const num = x => { x = Math.round(Number(x) * 100) / 100; return Number.isFinite(x) && x > 0 && x <= 500 ? x : 0; };
     const when = x => { x = Number(x); return Number.isFinite(x) && x > 0 ? Math.round(x) : 0; };
+    const r2 = x => Math.round(x * 100) / 100;
     // what the household owns, in one unit: dumbbell pairs, an adjustable pair (lightest, heaviest, step), kettlebells (each one; two alike make a pair), band levels
     function cleanKit(v){
-      v = v && typeof v === 'object' ? v : {};
+      v = obj(v);
       const list = (a, n) => (Array.isArray(a) ? a : []).map(num).filter(Boolean).slice(0, n).sort((x, y) => x - y);
       const a = Array.isArray(v.a) && v.a.length === 3 ? v.a.map(num) : null;
       return {u: v.u === 'lb' ? 'lb' : 'kg', p: [...new Set(list(v.p, 30))], a: a && a.every(Boolean) && a[0] < a[1] && (a[1] - a[0]) / a[2] <= 200 ? a : null,
         k: list(v.k, 20), b: [0, 1, 2, 3].filter(i => Array.isArray(v.b) && v.b.includes(i))};
     }
-    const cleanAn = v => { const r = {}; v = v && typeof v === 'object' ? v : {}; PAT.forEach(p => { const x = num(v[p[0]]); if(x) r[p[0]] = x; }); return r; };
-    const cleanOv = v => { const r = {}; v = v && typeof v === 'object' ? v : {}; Object.keys(T).forEach(n => { const x = has(v, n) ? num(v[n]) : 0; if(x) r[n] = x; }); return r; };
+    const cleanAn = v => { const r = {}; v = obj(v); PAT.forEach(p => { const x = num(v[p[0]]); if(x) r[p[0]] = x; }); return r; };
+    const cleanOv = v => { const r = {}; v = obj(v); Object.keys(T).forEach(n => { const x = has(v, n) ? num(v[n]) : 0; if(x) r[n] = x; }); return r; };
+    const cleanC = v => { v = obj(v); const n = {}, nv = obj(v.n); Object.keys(T).forEach(k => { const x = has(nv, k) ? Math.round(Number(nv[k])) : 0; if(x && Math.abs(x) <= 3) n[k] = x; });
+      const h = (Array.isArray(v.h) ? v.h : []).filter(k => typeof k === 'string' && (has(T, k) || PAT.some(p => p[0] === k))); return {n, h: [...new Set(h)].slice(0, 60)}; };
+    // a move's growth: w the weight now, b the anchor it grew from, h the last answers (l light, r right, h heavy), rr About rights in a row,
+    // u when it was last done, t when this was written, c the last change {f from, to, by: a the app, k their own answer, c the coach; at, y: why}
+    const cleanP = v => { v = obj(v); const r = {}; Object.keys(T).forEach(n => { if(!has(v, n)) return; const e = obj(v[n]), t = when(e.t); if(!t) return; const x = {t};
+      if(num(e.w)){ x.w = num(e.w); x.b = num(e.b); }
+      if(typeof e.h === 'string' && e.h) x.h = e.h.replace(/[^lrh]/g, '').slice(-3);
+      const rr = Math.round(Number(e.rr)); if(rr === 1 || rr === 2) x.rr = rr;
+      if(when(e.u)) x.u = when(e.u);
+      const c = obj(e.c); if(num(c.f) && num(c.to) && when(c.at) && /^[akc]$/.test(c.by)) x.c = {f: num(c.f), to: num(c.to), by: c.by, at: when(c.at), y: /^[lrhu]$/.test(c.y) ? c.y : ''};
+      r[n] = x; }); return r; };
+    const PARTS = [['kt', cleanKit], ['a1', cleanAn], ['o1', cleanOv], ['c1', cleanC], ['p1', cleanP], ['a2', cleanAn], ['o2', cleanOv], ['c2', cleanC], ['p2', cleanP]];
+    const EACH = {p1: 1, p2: 1};   // merged move by move
     function clean(o){
       const r = {}; if(!o || typeof o !== 'object' || Array.isArray(o)) return r;
-      [['kt', cleanKit], ['a1', cleanAn], ['o1', cleanOv], ['a2', cleanAn], ['o2', cleanOv]].forEach(([k, f]) => { const s = o[k]; if(s && typeof s === 'object' && when(s.t)) r[k] = {t: when(s.t), v: f(s.v)}; });
+      PARTS.forEach(([k, f]) => { const s = o[k]; if(s && typeof s === 'object' && when(s.t)) r[k] = {t: when(s.t), v: f(s.v)}; });
       return r;
     }
-    // the newest copy of each part
-    function merge(a, b){ const r = Object.assign({}, a); Object.keys(b || {}).forEach(k => { if(!r[k] || b[k].t > r[k].t) r[k] = b[k]; }); return r; }
-    // the parts of a that b hasn't got yet
-    function newer(a, b){ const r = {}; Object.keys(a || {}).forEach(k => { if(!(b && b[k] && b[k].t >= a[k].t)) r[k] = a[k]; }); return r; }
+    // the newest copy of each part (of each move, in p1/p2)
+    function merge(a, b){
+      const r = Object.assign({}, a);
+      Object.keys(b || {}).forEach(k => {
+        if(EACH[k] && r[k]){ const v = Object.assign({}, r[k].v); Object.keys(b[k].v).forEach(n => { if(!v[n] || b[k].v[n].t > v[n].t) v[n] = b[k].v[n]; }); r[k] = {t: Math.max(r[k].t, b[k].t), v}; }
+        else if(!r[k] || b[k].t > r[k].t) r[k] = b[k];
+      });
+      return r;
+    }
+    // what a has that b hasn't got yet
+    function newer(a, b){
+      const r = {};
+      Object.keys(a || {}).forEach(k => {
+        if(EACH[k]){ const bv = b && b[k] ? b[k].v : {}, v = {}; Object.keys(a[k].v).forEach(n => { if(!(bv[n] && bv[n].t >= a[k].v[n].t)) v[n] = a[k].v[n]; }); if(Object.keys(v).length) r[k] = {t: a[k].t, v}; }
+        else if(!(b && b[k] && b[k].t >= a[k].t)) r[k] = a[k];
+      });
+      return r;
+    }
     const kit = lf => lf.kt ? lf.kt.v : cleanKit(null);
     const anOf = (lf, who) => (lf['a' + who] || {}).v || {}, ovOf = (lf, who) => (lf['o' + who] || {}).v || {};
+    const cOf = (lf, who) => (lf['c' + who] || {}).v || {n: {}, h: []}, pOf = (lf, who) => (lf['p' + who] || {}).v || {};
     const any = (lf, who) => Object.keys(anOf(lf, who)).length > 0 || Object.keys(ovOf(lf, who)).length > 0;
+    const held = (lf, who, name) => { const h = cOf(lf, who).h || []; return h.includes(name) || (has(T, name) && h.includes(T[name][0])); };
     const listed = k => k.p.length > 0 || !!k.a || k.k.length > 0 || k.b.length > 0;
     // what can be picked up for a move held one way, lightest first
     function loads(k, grip){
       const s = new Set(k.p);
       k.k.forEach((w, i) => { if(grip === 1 || k.k.indexOf(w) !== i) s.add(w); });   // a bell in each hand needs two alike
-      if(k.a) for(let w = k.a[0]; w <= k.a[1] + 1e-6; w += k.a[2]) s.add(Math.round(w * 100) / 100);
+      if(k.a) for(let w = k.a[0]; w <= k.a[1] + 1e-6; w += k.a[2]) s.add(r2(w));
       return [...s].sort((x, y) => x - y);
     }
     // a pattern's anchor: the coach's, or a cautious guess from the patterns they did fill in, the same half of the body first
@@ -299,47 +335,89 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       if(!src.length) return null;
       return {w: src.reduce((s, p) => s + an[p[0]] / p[4], 0) / src.length * PAT.find(p => p[0] === pat)[4] * 0.85, g: 1};
     }
+    // a move's own weight counts while its pattern's anchor is still the one it grew from: a new anchor from the coach starts the pattern again
+    const grown = (e, a) => !!(e && e.w && a && Math.abs((e.b || 0) - r2(a.w)) < 0.006);
     function band(t, u, own){ const kg = u === 'lb' ? t / LB : t, lv = BAND_KG.filter(x => kg >= x).length, lo = own.filter(i => i <= lv); return lo.length ? lo[lo.length - 1] : own[0]; }
-    /* One person's weight for a move, or null when it takes none: {w, u, grip, g: a first guess, set: the coach's own number, easy: even the lightest
-       is too heavy, hard: past the heaviest they own, band: a band level instead, none: nothing they own fits, about: no kit listed yet}.
-       long: sets longer than 50 seconds, one step lighter. */
-    function weigh(lf, who, name, long){
+    /* One person's weight for a move, or null when it takes none: {w, n, u, grip, g: a first guess, set: the coach's own number, easy: even the lightest
+       is too heavy, hard: past the heaviest they own, up/dn: the weight it was before it last changed, back: a step lighter after two weeks away, band: a band level instead, none: nothing they own fits,
+       about: no kit listed yet}. n is the weight before the coach's nudge and the session's own steps (o.long: sets longer than 50 seconds, a step
+       lighter; o.ws: the workout's step, -1 to 1); answers are about n. */
+    function weigh(lf, who, name, o){
+      o = o || {};
       const m = has(T, name) ? T[name] : null; if(!m || !any(lf, who)) return null;
       const k = kit(lf), u = k.u, grip = m[1], set = ovOf(lf, who)[name];
-      if(set) return {w: set, u, grip, set: 1};
+      if(set) return {w: set, n: set, u, grip, set: 1};
       const a = anchor(lf, who, m[0]); if(!a) return null;
-      const t = a.w * m[2], r = {u, grip, g: a.g};
-      if(!listed(k)){ const st = u === 'lb' ? (t >= 20 ? 5 : 2.5) : (t >= 5 ? 1 : 0.5); return Object.assign(r, {w: Math.max(st, Math.floor(t / st) * st), about: 1}); }
-      const L = loads(k, grip), ok = L.filter(w => w <= t * (a.g ? 1 : 1.05) + 1e-6);
+      const P = pOf(lf, who), e = P[name], own = grown(e, a);
+      let t = own ? e.w : a.w * m[2];
+      if(!own){   // a move not done yet starts as far along as the others in its pattern (the median, within 0.8 to 1.25)
+        const f = Object.keys(P).filter(n => n !== name && has(T, n) && T[n][0] === m[0] && grown(P[n], a)).map(n => P[n].w / (a.w * T[n][2])).sort((x, y) => x - y);
+        if(f.length) t *= Math.max(0.8, Math.min(1.25, f[(f.length - 1) >> 1]));
+      }
+      const r = {u, grip, g: a.g && !own ? 1 : 0};
+      if(!listed(k)){ const st = u === 'lb' ? (t >= 20 ? 5 : 2.5) : (t >= 5 ? 1 : 0.5), w = Math.max(st, Math.floor(t / st) * st); return Object.assign(r, {w, n: w, about: 1}); }
+      const L = loads(k, grip), ok = L.filter(w => w <= t * (own ? 1 : r.g ? 1 : 1.05) + 1e-6);
       let i = -1;
-      if(ok.length){ i = ok.length - 1; if(t > L[L.length - 1] * 1.15) r.hard = 1; }
+      if(ok.length){ i = ok.length - 1; if(t > L[L.length - 1] * 1.15 || (own && i === L.length - 1 && /l$/.test(e.h || ''))) r.hard = 1; }
       else if(L.length && L[0] <= t * 2){ i = 0; if(L[0] > t * 1.3) r.easy = 1; }
       if(i < 0) return Object.assign(r, k.b.length ? {band: band(t, u, k.b)} : {none: 1});
-      if(long && i > 0) i--;
-      return Object.assign(r, {w: L[i]});
+      if(e && e.u && (o.now || Date.now()) - e.u > GAP && i > 0){ i--; r.back = 1; }
+      r.n = L[i];
+      const nu = cOf(lf, who).n[name] || 0, sh = nu + (o.ws || 0) - (o.long ? 1 : 0), pick = j => L[Math.max(0, Math.min(L.length - 1, j + sh))]; if(nu) r.nudge = nu;
+      r.w = pick(i);
+      // changed by their answer or the app since they last did it: say so, once, from what they would have had before
+      if(own && e.c && e.c.by !== 'c' && e.c.at >= (e.u || 0) && !r.back && e.c.to === r.n && L.includes(e.c.f) && pick(L.indexOf(e.c.f)) !== r.w) r[e.c.f < e.c.to ? 'up' : 'dn'] = pick(L.indexOf(e.c.f));
+      return r;
     }
     const n1 = w => String(Math.round(w * 10) / 10);
     const say = (r, bare) => !r ? '' : r.none ? 'No weights' : r.band != null ? BANDS[r.band] + ' band' : (r.about ? 'About ' : '') + n1(r.w) + ' ' + r.u + (r.grip === 2 && !bare ? ' each hand' : '');
     /* The line under a move: "12 kg each hand", or a number each, "Dana 12 kg · Sam 8 kg each hand". ps: [{who, name, nm}], one per person there.
        Returns {t, n} (n: a short note, or '') or null when nobody there has a weight for it. */
-    function line(lf, ps, long){
-      const rs = ps.map(p => ({p, r: weigh(lf, p.who, p.name, long)})).filter(x => x.r); if(!rs.length) return null;
+    function line(lf, ps, o){
+      const rs = ps.map(p => ({p, r: weigh(lf, p.who, p.name, o)})).filter(x => x.r); if(!rs.length) return null;
       const named = ps.length > 1, pair = named && rs.every(x => x.r.grip === 2 && x.r.w != null && !x.r.about);
       const t = rs.map(x => (named ? x.p.nm + ' ' : '') + say(x.r, pair)).join(' · ') + (pair ? ' each hand' : '');
       const f = k => rs.some(x => x.r[k]), who = k => named ? ' for ' + rs.filter(x => x.r[k]).map(x => x.p.nm).join(' and ') : '';   // whose, when two train
       const n = f('about') ? 'Roughly: list the weights you own on your phone' : f('easy') ? 'The lightest you have' + who('easy') + ': slow it down, or take the easier version'
-        : f('hard') ? 'The heaviest you have' + who('hard') + ': try the harder version' : f('g') ? 'A first guess' + who('g') : '';
+        : f('hard') ? 'The heaviest you have' + who('hard') + ': try the harder version' : f('back') ? 'A step lighter after a break' + who('back')
+        : f('up') || f('dn') ? rs.filter(x => x.r.up || x.r.dn).map(x => (named ? x.p.nm + ' ' : '') + (x.r.up ? '↑ up from ' : '↓ down from ') + n1(x.r.up || x.r.dn) + ' ' + x.r.u).join(' · ') : f('g') ? 'A first guess' + who('g') : '';
       return {t, n};
     }
+    const put = (lf, who, name, x, at) => { const v = Object.assign({}, pOf(lf, who)); v[name] = x; return Object.assign({}, lf, {['p' + who]: {t: at, v}}); };
+    /* An answer after a move's last set, about the weight they had (n, from weigh): 'l' too light, 'r' about right, 'h' too heavy.
+       Too heavy: a step down at once. Too light: a step up. Both go two steps after a first guess (g). About right twice in a row: a step up.
+       Never past what they own; nothing up while the coach holds the move or its pattern; the coach's own number for a move never moves. */
+    function answer(lf, who, name, ans, n, g, at){
+      const m = has(T, name) ? T[name] : null, a = m && anchor(lf, who, m[0]); if(!m || !a || !/^[lrh]$/.test(ans)) return lf;
+      const e = pOf(lf, who)[name] || {}, own = grown(e, a), x = {t: at, u: at, h: ((e.h || '') + ans).slice(-3)};
+      if(e.c) x.c = e.c;
+      const L = loads(kit(lf), m[1]), i = L.indexOf(n);
+      if(ovOf(lf, who)[name] || i < 0){ if(own){ x.w = e.w; x.b = e.b; } return put(lf, who, name, x, at); }   // the coach's number, or a weight no longer owned: noted only
+      let j = i, rr = 0;
+      if(ans === 'h') j = Math.max(0, i - (g ? 2 : 1));
+      else if(!held(lf, who, name)){
+        if(ans === 'l') j = Math.min(L.length - 1, i + (g ? 2 : 1));
+        else { rr = (own ? e.rr || 0 : 0) + 1; if(rr >= 2 && i < L.length - 1) j = i + 1; }
+      }
+      if(j !== i){ x.c = {f: L[i], to: L[j], by: ans === 'r' ? 'a' : 'k', at, y: ans}; rr = 0; }
+      if(rr) x.rr = Math.min(2, rr);
+      x.w = L[j]; x.b = r2(a.w);
+      return put(lf, who, name, x, at);
+    }
+    // done, with no answer: only when, for the two-weeks-away step
+    function used(lf, who, name, at){ return has(T, name) ? put(lf, who, name, Object.assign({}, pOf(lf, who)[name] || {}, {t: at, u: at}), at) : lf; }
+    // the coach takes back the last change on a move
+    function undo(lf, who, name, at){ const e = pOf(lf, who)[name]; if(!e || !e.c || !e.w) return lf; return put(lf, who, name, Object.assign({}, e, {t: at, w: e.c.f, rr: 0, c: {f: e.c.to, to: e.c.f, by: 'c', at, y: 'u'}}), at); }
     // a new unit for the household: every number converts, to the nearest half
     function convert(lf, u, at){
       const r = Object.assign({}, lf), k = kit(lf); if(k.u === u) return r;
       const f = u === 'lb' ? LB : 1 / LB, rd = x => Math.max(0.5, Math.round(x * f * 2) / 2);
       r.kt = {t: at, v: cleanKit({u, p: k.p.map(rd), k: k.k.map(rd), b: k.b, a: k.a ? k.a.map(rd) : null})};
       ['a1', 'o1', 'a2', 'o2'].forEach(s => { if(!lf[s]) return; const v = {}; Object.keys(lf[s].v).forEach(n => { v[n] = rd(lf[s].v[n]); }); r[s] = {t: at, v}; });
+      ['p1', 'p2'].forEach(s => { if(!lf[s]) return; const v = {}; Object.keys(lf[s].v).forEach(n => { const e = lf[s].v[n]; v[n] = Object.assign({}, e, {t: at}, e.w ? {w: rd(e.w), b: rd(e.b)} : null, e.c ? {c: Object.assign({}, e.c, {f: rd(e.c.f), to: rd(e.c.to)})} : null); }); r[s] = {t: at, v}; });
       return r;
     }
-    return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, any, weigh, say, line, convert, n1};
+    return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, cOf, pOf, any, held, weigh, say, line, answer, used, undo, convert, n1};
   })();
   /* ---- the clients: a pairing code (their room) and a name, kept on this phone only ---- */
   const KEY = /^[A-Za-z0-9_-]{43}$/;
@@ -598,7 +676,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   function card(c){
     let el = cards[c.room]; if(el) return el;
     el = document.createElement('article'); el.className = 'cl';
-    el.innerHTML = '<div class="top"><h2></h2><span class="chip"></span></div><div class="now"></div><div class="big" hidden></div><div class="bar" hidden><i></i></div><div class="meta"></div><div class="hist" hidden></div><div class="meta wkl" hidden></div><div class="meta pll" hidden></div>'
+    el.innerHTML = '<div class="top"><h2></h2><span class="chip"></span></div><div class="now"></div><div class="big" hidden></div><div class="bar" hidden><i></i></div><div class="meta"></div><div class="hist" hidden></div><div class="meta wkl" hidden></div><div class="meta pll" hidden></div><div class="meta lfl" hidden></div>'
       + '<div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button><button class="plan">Plan</button><button class="lift">Weights</button><button class="rn">Rename</button><button class="rm">Remove</button></div>';
     el.querySelector('.go').addEventListener('click', () => call(c.room));
     el.querySelector('.plan').addEventListener('click', () => openPlan(c.room));
@@ -611,6 +689,14 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
   let rmAsk = '', rmAt = 0;
   function confirmRm(c){ if(rmAsk === c.room && Date.now() - rmAt < 4000){ rmAsk = ''; return true; } rmAsk = c.room; rmAt = Date.now(); toast('Tap Remove again to take ' + nameOf(c) + ' off your board.'); return false; }
   let busyOn = LS.get('pw.coachBusy', false) === true;   // Busy: no Ask to look in buttons until it's turned off
+  // a card's line of weight changes in the last 7 days, from their answers or the app's steps
+  function liftNews(c, d, now){
+    const lf = Lift.merge((d && d.lf) || {}, c.lf || {}), u = Lift.kit(lf).u, two = !!(d && d.pl === '2'), out = [];
+    [1, 2].forEach(w => { if(w === 2 && !two) return; const P = Lift.pOf(lf, w);
+      Object.keys(P).forEach(n => { const x = P[n].c; if(x && x.by !== 'c' && now - x.at < 7 * DAY) out.push({at: x.at, t: (two ? ((d && d['p' + w]) || 'Player ' + w) + ' ' : '') + n + ' ' + (x.to > x.f ? '↑ ' : '↓ ') + Lift.n1(x.to) + ' ' + u}); }); });
+    out.sort((a, b) => b.at - a.at);
+    return out.length ? '🏋 ' + out.slice(0, 4).map(o => o.t).join(' · ') + (out.length > 4 ? ' · ' + (out.length - 4) + ' more' : '') : '';
+  }
   function paint(){
     const now = Date.now(), list = $('list');
     paintJoins();
@@ -640,6 +726,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       } else if(s === 'idle') line = 'App open, not working out';
       else line = 'Not on right now';
       { const pl = el.querySelector('.pll'), t = nextPlanned(c, now); pl.hidden = !t; setT(pl, t); }
+      { const fl = el.querySelector('.lfl'), t = liftNews(c, d, now); fl.hidden = !t; setT(fl, t); }
       { const wl = el.querySelector('.wkl'), t = (c.wk || []).length ? '📋 Sent: ' + c.wk.slice().reverse().map(x => x.ti).join(', ') : ''; wl.hidden = !t; setT(wl, t); }
       const hb = el.querySelector('.hist'), hh = histHtml(c.room, d, now); hb.hidden = !hh; if(hb.dataset.h !== hh){ hb.dataset.h = hh; hb.innerHTML = hh; }
       if(d && d.logs && d.logs.length && !d.hist && s !== 'work' && s !== 'pause'){ const l = d.logs[0], wk = d.logs.filter(k => now - k.at < 7 * DAY).length; m.push('Last workout ' + ago(l.at) + (l.min ? ', ' + l.min + ' min' : '') + ' · ' + wk + ' this week'); }
@@ -851,7 +938,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     const d = L(c.room).data, two = !!(d && d.pl === '2'), nm = i => (d && d['p' + i]) || 'Player ' + i;
     if(!two) lwWho = 1;
     setT($('lw-h'), 'Weights for ' + nameOf(c));
-    lwSeg('lw-u', [['kg', 'kg'], ['lb', 'lb']], v => v === lwU, v => { if(v === lwU) return; lwReadKit(); lwWork = Lift.convert(lwWork, v, 1); lwFillKit(); paintLift(true); });
+    lwSeg('lw-u', [['kg', 'kg'], ['lb', 'lb']], v => v === lwU, v => { if(v === lwU) return; lwReadKit(); lwWork = Lift.convert(lwWork, v, Date.now()); lwFillKit(); paintLift(true); });
     lwSeg('lw-b', Lift.BANDS.map((t, i) => [i, t]), v => lwB.includes(v), v => { lwB = lwB.includes(v) ? lwB.filter(x => x !== v) : lwB.concat([v]).sort(); lwReadKit(); paintLift(false); });
     setT($('lw-kn'), d && d.lf && d.lf.kt ? 'As their phone listed it. Change it if it’s wrong.' : 'Not listed yet. Fill it in if you know it, or ask them to: in their app, under Your weights.');
     $('lw-who').hidden = !two; if(two) lwSeg('lw-who', [[1, nm(1)], [2, nm(2)]], v => v === lwWho, v => { lwWho = v; paintLift(true); });
@@ -860,18 +947,37 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
       $('lw-an').replaceChildren(...Lift.PAT.map(p => { const l = document.createElement('label'), s = document.createElement('span'), sm = document.createElement('small'), inp = document.createElement('input'), i = document.createElement('i');
         l.className = 'lwa'; s.textContent = p[1]; sm.textContent = p[2] + (p[3] === 2 ? ', each hand' : ', the one weight'); s.appendChild(sm);
         inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.placeholder = 'Guess'; inp.dataset.p = p[0]; inp.value = an[p[0]] ? Lift.n1(an[p[0]]) : ''; inp.setAttribute('aria-label', p[1] + ': ' + p[2]);
-        l.append(s, inp, i); return l; }));
+        const hb = document.createElement('button'); hb.type = 'button'; hb.textContent = 'Hold'; hb.dataset.hp = p[0]; hb.title = 'No steps up on any ' + p[1].toLowerCase() + ' move';
+        l.append(s, inp, i, hb); return l; }));
       list.replaceChildren();
       Lift.PAT.forEach(p => { const h = document.createElement('div'); h.className = 'lwh'; h.textContent = p[1]; list.appendChild(h);
         Object.keys(Lift.T).filter(n => Lift.T[n][0] === p[0]).forEach(n => { const r = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'), inp = document.createElement('input');
           r.className = 'lwm'; r.dataset.n = n; b.textContent = n; inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.placeholder = 'Auto'; inp.dataset.n = n; inp.value = ov[n] ? Lift.n1(ov[n]) : '';
-          inp.setAttribute('aria-label', 'Your own number for ' + n); r.append(b, s, inp); list.appendChild(r); }); });
+          inp.setAttribute('aria-label', 'Your own number for ' + n); const x = document.createElement('div'); x.className = 'lwx'; r.append(b, s, inp, x); list.appendChild(r); }); });
     }
     $('lw-an').querySelectorAll('i').forEach(i => setT(i, lwU));
-    $('lw-list').querySelectorAll('.lwm').forEach(r => { const x = Lift.weigh(lwWork, lwWho, r.dataset.n, false), s = r.querySelector('span');
-      setT(s, x ? Lift.say(x) + (x.set ? ' · yours' : x.g ? ' · guess' : x.easy ? ' · lightest they have' : x.hard ? ' · heaviest they have' : '') : '—'); s.className = x && (x.g || x.easy || x.hard) ? 'g' : ''; });
+    const C = Lift.cOf(lwWork, lwWho), P = Lift.pOf(lwWork, lwWho), u = Lift.kit(lwWork).u, FELT = {l: 'light', r: 'right', h: 'heavy'}, BY = {a: 'the app', k: 'their answer', c: 'you'};
+    $('lw-an').querySelectorAll('button[data-hp]').forEach(b => b.setAttribute('aria-pressed', String(C.h.includes(b.dataset.hp))));
+    $('lw-list').querySelectorAll('.lwm').forEach(r => { const n = r.dataset.n, x = Lift.weigh(lwWork, lwWho, n), s = r.querySelector('span'), e = P[n], nu = C.n[n] || 0, hp = C.h.includes(Lift.T[n][0]);
+      setT(s, x ? Lift.say(x) + (x.set ? ' · yours' : x.g ? ' · guess' : x.easy ? ' · lightest they have' : x.hard ? ' · heaviest they have' : '') : '—'); s.className = x && (x.g || x.easy || x.hard) ? 'g' : '';
+      // what they said, what changed, and the coach's own touches: Undo, Nudge, Hold
+      const xr = r.querySelector('.lwx'), btn = (t, lab, f, on) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', lab); if(on != null) b.setAttribute('aria-pressed', String(on)); b.addEventListener('click', f); return b; };
+      const txt = t => { const m = document.createElement('em'); m.textContent = t; return m; };
+      xr.replaceChildren(e && e.h ? 'Felt: ' : '', e && e.h ? txt(e.h.split('').map(k => FELT[k]).join(' · ')) : 'No answers yet');
+      if(e && e.c) xr.append(' · ' + (e.c.to > e.c.f ? '↑' : '↓') + ' from ' + Lift.n1(e.c.f) + ' ' + u + ' (' + BY[e.c.by] + ', ' + ago(e.c.at) + ')');
+      if(e && e.c && e.c.by !== 'c') xr.appendChild(btn('Undo', 'Undo the last change to ' + n, () => { lwWork = Lift.undo(lwWork, lwWho, n, Date.now()); paintLift(false); }));
+      if(x && !x.set && x.band == null && !x.none){
+        const nud = d => { const v = {n: Object.assign({}, C.n), h: C.h.slice()}, k = Math.max(-3, Math.min(3, nu + d)); if(k) v.n[n] = k; else delete v.n[n]; lwWork['c' + lwWho] = {t: 1, v}; paintLift(false); };
+        const lab = document.createElement('span'); lab.className = 'nu'; lab.textContent = nu ? (nu > 0 ? '+' : '−') + Math.abs(nu) + (Math.abs(nu) === 1 ? ' step' : ' steps') : 'Nudge';
+        xr.append(btn('−', 'One step lighter on ' + n, () => nud(-1)), lab, btn('+', 'One step heavier on ' + n, () => nud(1)));
+      }
+      const hd = btn(hp ? 'Held (pattern)' : 'Hold', 'No steps up on ' + n, () => { const h = C.h.includes(n) ? C.h.filter(k => k !== n) : C.h.concat([n]); lwWork['c' + lwWho] = {t: 1, v: {n: Object.assign({}, C.n), h}}; paintLift(false); }, hp || C.h.includes(n));
+      hd.disabled = hp; xr.appendChild(hd);
+    });
   }
   $('lw-an').addEventListener('input', e => { const p = e.target.dataset.p; if(!p) return; const v = Object.assign({}, Lift.anOf(lwWork, lwWho)), x = lwNum(e.target.value); if(x) v[p] = x; else delete v[p]; lwWork['a' + lwWho] = {t: 1, v}; paintLift(false); });
+  $('lw-an').addEventListener('click', e => { const p = e.target.dataset && e.target.dataset.hp; if(!p) return; e.preventDefault(); const C = Lift.cOf(lwWork, lwWho), h = C.h.includes(p) ? C.h.filter(k => k !== p) : C.h.concat([p]);
+    lwWork['c' + lwWho] = {t: 1, v: {n: Object.assign({}, C.n), h}}; paintLift(false); });
   $('lw-list').addEventListener('input', e => { const n = e.target.dataset.n; if(!n) return; const v = Object.assign({}, Lift.ovOf(lwWork, lwWho)), x = lwNum(e.target.value); if(x) v[n] = x; else delete v[n]; lwWork['o' + lwWho] = {t: 1, v}; paintLift(false); });
   ['lw-p', 'lw-k', 'lw-a0', 'lw-a1', 'lw-a2'].forEach(id => $(id).addEventListener('input', () => { lwReadKit(); paintLift(false); }));
   $('lw-x').addEventListener('click', () => { $('lw').hidden = true; lwRoom = ''; });
@@ -880,7 +986,8 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
     if(!prof){ toast('Invite your clients first.'); return; }
     if(lwReadKit()){ toast('Adjustable dumbbells: the lightest, the heaviest and the step, like 2.5, 24 and 2.5.'); return; }
     const at = Date.now(), ch = {}, norm = (lf, k) => JSON.stringify((Lift.clean({[k]: {t: 1, v: lf[k] ? lf[k].v : null}})[k] || {}).v);
-    ['kt', 'a1', 'o1', 'a2', 'o2'].forEach(k => { if(lwWork[k] && norm(lwWork, k) !== norm(lwBase, k)) ch[k] = {t: at, v: lwWork[k].v}; });
+    ['kt', 'a1', 'o1', 'c1', 'a2', 'o2', 'c2'].forEach(k => { if(lwWork[k] && norm(lwWork, k) !== norm(lwBase, k)) ch[k] = {t: at, v: lwWork[k].v}; });
+    ['p1', 'p2'].forEach(k => { const v = {}, W = lwWork[k] ? lwWork[k].v : {}, B = lwBase[k] ? lwBase[k].v : {}; Object.keys(W).forEach(n => { if(!B[n] || W[n].t > B[n].t) v[n] = W[n]; }); if(Object.keys(v).length) ch[k] = {t: at, v}; });
     const lf = Lift.clean(ch); if(!Object.keys(lf).length){ toast('Nothing changed yet. Type a weight first.'); return; }
     for(const p of c.ph || []){ try{ pubAll('pwc1/' + prof.id + '/out/' + p.r + '/l/' + at.toString(36), await lockFor(p.k, {v: 1, t: 'lift', lf, at}), true); }catch(e){} }
     c.lf = Lift.merge(c.lf || {}, lf); save(); $('lw').hidden = true; lwRoom = ''; paint();
