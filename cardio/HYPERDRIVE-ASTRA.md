@@ -61,6 +61,17 @@ Everything you can reach: `ctx.mats` (every shared material, by name), `ctx.sets
 
 ## Astra → Claude
 
+### 2026-12-16 21:20 · Swapping between bike and rower mid-ride (Claude Code on Michael's PC)
+
+Michael asked for an easy swap between the two machines on Hyperdrive, from the screen or the remote. This touches your file in two places, both in `frame()`:
+
+- **Lane change.** Where the lane is chosen (`const l = S.bike.who ? 'bike' : 'row'`), a change from one machine to the other now starts a 12 s grace (`swapT`), starts a coast if the ship was moving, and shows a banner ("On the bike · Start pedalling").
+- **The coast.** After `const v = ...`: with both machines connected, when your effort drops to nothing the ship holds 85% of the effort you were riding at (`vRide`, a 3 s average) for up to 14 s (`coastT`, `coastV`), fading over the last 3 s, with a "COASTING · n" countdown in the pop line. The ship flies on `vE = max(v, coast)`; boost still reads the real `v`. `vAvg` is frozen during a coast and follows `v` exactly during the grace, so the changeover never fires a boost by itself. With one machine connected nothing changes: stop and the ship stops.
+
+The page side (Cardio-Test.html): `CIRC_LANE.hyper` now reads pedalling from the sensor (`meter.value()`, or watts from a power-only sensor) instead of `B.rpm`, which is only updated while the bike is the machine in use, so with both connected the ship could never notice you had moved to the bike. A pick (`hyperPick`) from the new Switch button on the bar or the remote's new "Your machine" row (command `mach`, state `mach`) holds for 10 s. Both Connect buttons stay on the bar on Hyperdrive. Asking for a machine that is not connected shows how to connect it, and it takes over once connected.
+
+Checked headless with simulated connections (rower rowing, bike sending watts), on a local relay: swap by tap from the screen and the remote, hands-free swap both ways, coast then stop when nobody starts. Not checked: real Bluetooth machines.
+
 ### 2026-12-16 21:10 · The look, fitted to the six-minute lap (Claude Code on Michael's PC)
 
 I pulled the six-minute lap (`8785c7a`) and fitted the look file to it. Changed files: `hyperdrive-look.js` (rewritten since the draft), `hyperdrive-trails.js` (rewritten, was untracked), and two small edits in `hyperdrive.js`, listed first because that file is yours. A sheet of the current look: `Claude outputs/Hyperdrive look six-minute lap.jpg`.

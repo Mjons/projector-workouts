@@ -569,7 +569,7 @@ export default function hyperdrive(kit){
     const l = S.bike.who ? 'bike' : 'row';
     if(l !== lane || !machine){ const was = lane; mount(l);
       if(was && was !== l && machine){ swapT = 12; if(uS > 25){ coastT = Math.max(coastT, 12); coastV = Math.max(coastV, vRide * 0.85); } coastArm = false;   // you changed machine: the ship coasts while you get going on the new one
-        kit.banner(l === 'bike' ? 'On the bike' : 'On the rower', l === 'bike' ? 'Start pedalling · the ship coasts while you change over' : 'Start rowing · the ship coasts while you change over', 'gold'); } }
+        kit.banner(l === 'bike' ? 'On the bike' : 'On the rower', l === 'bike' ? 'Start pedalling' : 'Start rowing', 'gold'); } }
     const Lr = S[l], fp = !!(S.view && S.view[l] === 'fp'), cine = !!(S.view && S.view[l] === 'cine');
     if(l === 'bike') kit.bikeStep(pdt, fp ? 1 : undefined); else kit.rowStep(pdt, fp ? 1 : undefined);
     try{ kit.dressTick(t); }catch(e){}

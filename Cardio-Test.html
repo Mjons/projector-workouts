@@ -613,10 +613,11 @@ const CARDIO = (() => {
     mode: 'duo', circ: null, tgt: true, ship: 'pod'   /* ship: which one Hyperdrive flies (pod, shark, tub), picked from the remote */
   };
   /* Hyperdrive rides whichever machine you are on: the only one connected, or with both, the one you are moving on.
-     You can also pick one, from the Switch button here or from the remote; a pick holds for a few seconds so it does not flip straight back. */
-  let hyperLast = 'row', hyperHold = 0, hyperWant = '', hyperWantAt = 0;
-  const CIRC_LANE = {row: 'row', bike: 'bike', get hyper(){ const B = state.bike, R = state.row, now = performance.now(), bm = B.on && B.rpm > 10, rm = R.on && R.live && R.live.rowing && now - R.live.at < 4000;
-    if(hyperWant && state[hyperWant].on){ if(now - hyperWantAt < 120000){ hyperLast = hyperWant; hyperHold = now + 10000; } hyperWant = ''; }   // the machine you asked for has just been connected
+     You can also pick one, from the Switch button here or from the remote; a pick holds for a few seconds so it does not flip straight back.
+     Pedalling is read from the sensor itself (its cadence, or its power if it sends no cadence): B.rpm is only kept up to date while the bike is the machine in use. */
+  let hyperLast = 'row', hyperHold = 0, hyperWant = '', hyperWantAt = 0, hyperNote = '';
+  const CIRC_LANE = {row: 'row', bike: 'bike', get hyper(){ const B = state.bike, R = state.row, now = performance.now(), bm = B.on && (meter.value(now) > 10 || B.watts > 20), rm = R.on && R.live && R.live.rowing && now - R.live.at < 4000;
+    if(hyperWant && state[hyperWant].on){ if(now - hyperWantAt < 120000){ hyperLast = hyperWant; hyperHold = now + 10000; } hyperWant = ''; if(hyperNote && $('note').textContent === hyperNote) note(''); hyperNote = ''; }   // the machine you asked for has just been connected
     if(B.on !== R.on){ if(now > hyperHold || !(state[hyperLast].on || state.demo)) hyperLast = B.on ? 'bike' : 'row'; }
     else if(now > hyperHold){ if(bm && !rm) hyperLast = 'bike'; else if(rm && !bm) hyperLast = 'row'; }
     return hyperLast; }};
@@ -626,7 +627,7 @@ const CARDIO = (() => {
     if(!state[l].on && !state.demo){   // not connected yet: connect it, and it takes over as soon as it is
       hyperWant = l; hyperWantAt = performance.now();
       if(here && navigator.bluetooth) (l === 'bike' ? connectBike : connectRower)();
-      else { note('The ' + nm + ' is not connected yet. Tap “' + btn + '” on this screen and it takes over.'); const W = CARDIO.world; if(W && W.banner) W.banner('Connect the ' + nm, 'Tap “' + btn + '” on the big screen', 'gold'); }
+      else { hyperNote = 'The ' + nm + ' is not connected yet. Tap “' + btn + '” on this screen and it takes over.'; note(hyperNote); const W = CARDIO.world; if(W && W.banner) W.banner('Connect the ' + nm, 'Tap “' + btn + '” on the big screen', 'gold'); }
       log('Hyperdrive: the ' + nm + ' was asked for but is not connected'); return; }
     if(l !== hyperLast) log('Hyperdrive: switched to the ' + nm);
     hyperLast = l; hyperHold = performance.now() + 10000;
@@ -1040,7 +1041,7 @@ const CARDIO = (() => {
     const rideWord = state.mode === 'duo' ? ' test ride' : ' ride';
     setT($('b-ride'), (state.ride ? 'Stop' : 'Start') + rideWord); $('b-pause').hidden = !state.ride; setT($('b-pause'), state.ride && state.ride.pAt ? 'Resume' : 'Pause');
     { const hy = state.mode === 'hyper', o = hyperLast === 'bike' ? 'row' : 'bike'; document.body.classList.toggle('m-hyper', hy);   /* Hyperdrive: one tap moves you to the other machine */
-      $('b-mach').hidden = !(hy && (state.demo || state.bike.on || state.row.on)); if(hy) setT($('b-mach'), (hyperLast === 'bike' ? 'On the bike' : 'On the rower') + ' · switch to ' + (o === 'bike' ? 'bike' : 'rower') + ' ⇄'); }
+      $('b-mach').hidden = !(hy && (state.demo || state.bike.on || state.row.on)); if(hy) setT($('b-mach'), 'Switch to ' + (o === 'bike' ? 'bike' : 'rower') + ' ⇄'); }
     setT($('b-tgts'), state.tgt ? 'Targets on' : 'Just ride'); $('b-tgts').setAttribute('aria-pressed', String(state.tgt));
     const quiet = !!state.ride && !state.ride.pAt && !state.ward && now - touchedAt > 7000 && $('snd').hidden && $('log').hidden && $('rmt').hidden && $('recp').hidden;
     hud.classList.toggle('quiet', quiet); document.body.classList.toggle('hq', quiet);
