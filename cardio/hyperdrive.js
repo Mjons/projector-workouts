@@ -9,6 +9,7 @@
    The ground is streamed: strips are built a few kilometres ahead of you and dropped behind.
    Looks (sky, light, colours, paint, post effects) come from ./hyperdrive-look.js, which Astra owns; see HYPERDRIVE-ASTRA.md. */
 import {clamp, lerp, smooth, monotone, makeTrack, particles, makeLaps, miniMap, director} from './circuit.js';
+import {makeShips} from './hyperdrive-ships.js';   // the other ships you can pick from the remote (Jet Shark, Disco Tub)
 
 export default function hyperdrive(kit){
   const {T, R, S, CARDIO, sfx} = kit;
@@ -384,6 +385,7 @@ export default function hyperdrive(kit){
       for(const fz of [-1.2, 1.6]){ const st = new T.Mesh(new T.BoxGeometry(1.7, 0.1, 0.45), mats.dark); st.position.set(-sd * 1.05, -0.05, fz); st.rotation.z = sd * 0.12; eng.add(st); }
       const fin = new T.Mesh(new T.BoxGeometry(0.06, 0.7, 1.1), mats.dark); fin.position.set(0, 0.6, 2.2); fin.rotation.x = -0.4; eng.add(fin);
     } }
+  const podParts = hull.children.slice();   // the pod's own parts: hidden when another ship is picked
   mats.flame = new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, uniforms: {uT: {value: 0}, uHot: {value: 0}, uCool: {value: new T.Color(DEF.FX.flameCool)}, uHotC: {value: new T.Color(DEF.FX.flameHot)}},
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform float uT; uniform float uHot; uniform vec3 uCool; uniform vec3 uHotC; varying vec2 vU;
@@ -395,6 +397,7 @@ export default function hyperdrive(kit){
     const glow = new T.Sprite(new T.SpriteMaterial({map: kit.dotTex || null, color: 0xbfe6ff, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false})); glow.scale.setScalar(r * 2.6); glow.position.set(x, y, z - 0.05); glow.renderOrder = 6; hull.add(glow);
     return {m, glow}; });
   const engLight = new T.PointLight(0x9fd0ff, 30, 18, 2); engLight.position.set(0, 0.6, 4.2); ship.add(engLight);
+  const ships = makeShips(T, hull, plumes, podParts, {mats, sfx});   // S.ship (set from the remote) says which one flies
   const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
   const blob = new T.Mesh(new T.PlaneGeometry(7, 9), new T.MeshBasicMaterial({map: shadowTex, transparent: true, depthWrite: false})); blob.rotation.x = -Math.PI / 2; blob.renderOrder = 1; scene.add(blob);
 
@@ -534,6 +537,8 @@ export default function hyperdrive(kit){
   }
 
   /* ---------- the look: load Astra's file, apply it, call his hooks ---------- */
+  // for the look file: the flames, the engine's light, the far ridge, the dust and the streaks (see HYPERDRIVE-ASTRA.md)
+  Object.assign(sets, {plumes, engLight, ridge, moons, stars, streaks, pools: {dust, spray, sparks, fire: fireP, spores, sand}}); mats.streak = stkMat; mats.mountain = ridge.children[0].material;
   const ctx = {T, R, scene, cam, mats, sets, ship, sky, fog, hemi, sun, kit};
   function applyLook(){
     const SH = LK('SHIP'); try{ paint = {bike: graffiti(SH.bike), row: graffiti(SH.row)}; if(lane) for(const m of paintMats){ m.map = paint[lane]; m.needsUpdate = true; } }catch(e){ lookErr('ship', e); }
@@ -549,6 +554,7 @@ export default function hyperdrive(kit){
 
   /* ---------- every frame ---------- */
   let clock = 0, uS = 0, boost = 0.35, boosting = false, vAvg = 0, kmh = 0, shakeT = 0, shakeK = 0, warpK = 0;
+  let swapT = 0, coastT = 0, coastV = 0, coastN = 0, coastArm = false, vRide = 0;   // the changeover between bike and rower
   const Q = {}, Q2 = {}, F = V(), Rt = V(), Up = V(), M4 = new T.Matrix4(), WUP = V(0, 1, 0), P1 = V(), P2 = V(), TMP = new T.Color(), skyC = {top: new T.Color(), hor: new T.Color(), fog: new T.Color(), sun: new T.Color(), ground: new T.Color()};
   const TS = Number(new URLSearchParams(location.search).get('ts')) || 1;
   function frameAt(s, roll, out){
@@ -560,18 +566,27 @@ export default function hyperdrive(kit){
   function frame(dt){
     dt *= TS; clock += dt; const t = clock, pdt = paused() ? 0 : dt;
     // who rides: the page says which machine is in use
-    const l = S.bike.who ? 'bike' : 'row'; if(l !== lane || !machine) mount(l);
+    const l = S.bike.who ? 'bike' : 'row';
+    if(l !== lane || !machine){ const was = lane; mount(l);
+      if(was && was !== l && machine){ swapT = 12; if(uS > 25){ coastT = Math.max(coastT, 12); coastV = Math.max(coastV, vRide * 0.85); } coastArm = false;   // you changed machine: the ship coasts while you get going on the new one
+        kit.banner(l === 'bike' ? 'On the bike' : 'On the rower', l === 'bike' ? 'Start pedalling · the ship coasts while you change over' : 'Start rowing · the ship coasts while you change over', 'gold'); } }
     const Lr = S[l], fp = !!(S.view && S.view[l] === 'fp'), cine = !!(S.view && S.view[l] === 'cine');
     if(l === 'bike') kit.bikeStep(pdt, fp ? 1 : undefined); else kit.rowStep(pdt, fp ? 1 : undefined);
     try{ kit.dressTick(t); }catch(e){}
     // the throttle: your effort with a little weight to it; a surge over your recent average burns the boost
     const v = Lr.who ? Math.max(0, Lr.v || 0) : 0;
-    vAvg = vAvg ? lerp(vAvg, v, Math.min(1, dt / 12)) : v;
+    // changing machines: with both connected, stopping does not stop the ship at once. It coasts for a few seconds while you get off one and onto the other
+    if(v > 1.5){ vRide = vRide ? lerp(vRide, v, Math.min(1, pdt / 3)) : v; coastArm = true; if(coastT > 0 && v > coastV * 0.9) coastT = 0; }
+    else if(v < 0.8 && coastArm && pdt && S.bike.on && S.row.on){ coastArm = false; coastT = 14; coastV = vRide * 0.85; }
+    if(coastT > 0){ coastT -= pdt * (v > 1.5 ? 3 : 1); const n = Math.ceil(coastT); if(coastT > 0 && n !== coastN && v < 1.5){ coastN = n; pop('COASTING · ' + n, 1.2); } if(coastT <= 0){ coastT = 0; coastV = 0; coastN = 0; } }
+    if(swapT > 0) swapT -= pdt;
+    const vE = Math.max(v, coastT > 0 ? coastV * clamp(coastT / 3, 0, 1) : 0);   // the effort the ship flies on
+    vAvg = swapT > 0 ? v : coastT > 0 ? Math.max(vAvg, v) : vAvg ? lerp(vAvg, v, Math.min(1, dt / 12)) : v;   // no boost from the changeover itself
     const wantBoost = v > Math.max(2, vAvg * 1.16) && boost > 0.06;
     if(wantBoost && !boosting && boost > 0.2){ boosting = true; sfx.play('hd-boost'); }
     if(boosting && (!wantBoost || boost <= 0.01)) boosting = false;
     if(!paused()){ if(boosting) boost = Math.max(0, boost - dt * 0.12); else boost = Math.min(1, boost + dt * (0.012 + 0.01 * clamp(v / 6, 0, 1))); }
-    const base = v > 0.3 ? 22 + 9.5 * v : v * 80, target = base * (boosting ? 1.35 : 1);
+    const base = vE > 0.3 ? 22 + 9.5 * vE : vE * 80, target = base * (boosting ? 1.35 : 1);
     uS = paused() ? uS * Math.max(0, 1 - dt * 2) : lerp(uS, target, Math.min(1, dt * (target > uS ? 1.1 : 0.7)));
     kmh = lerp(kmh, uS * 12, Math.min(1, dt * 4));   // a steady effort shows about 1000 km/h
     // along the lap
@@ -582,7 +597,7 @@ export default function hyperdrive(kit){
     const sec = secAt(s);
     stream(s, jumped || !camInit);
     // near misses: the obstacles are placed to just miss you; each one adds boost
-    for(const o of OBST) if(!o.seen && passed(o.s)){ o.seen = true; const gap = Math.abs(lineAt(o.s) - o.lat) - o.r; if(gap < 3.4 && uS > 40){ boost = Math.min(1, boost + 0.15); pop('NEAR MISS +15%'); sfx.play('hd-miss', {pan: clamp(o.lat - lineAt(o.s), -1, 1) * 0.8}); } }
+    for(const o of OBST) if(!o.seen && passed(o.s)){ o.seen = true; const gap = Math.abs(lineAt(o.s) - o.lat) - o.r; if(gap < 3.4 && uS > 40){ boost = Math.min(1, boost + 0.15); pop('NEAR MISS +15%'); ships.snap(); sfx.play('hd-miss', {pan: clamp(o.lat - lineAt(o.s), -1, 1) * 0.8}); } }
     // the ship: on the racing line, hovering, banked into the weave and the bends; in the Drop it flies
     const lat = lineAt(s), dl = (lineAt(s + 6) - lineAt(s - 6)) / 12, curv = (() => { const a = track.at(s - 30, Q2), ax = a.tx, az = a.tz, b = track.at(s + 30, Q2); return ax * b.tz - az * b.tx; })();
     const air = s > EDGE && s < DROP_END ? Math.sin(Math.PI * (s - EDGE) / (DROP_END - EDGE)) : 0;
@@ -596,12 +611,13 @@ export default function hyperdrive(kit){
     // the flames
     const heat = clamp(uS / 120, 0, 1.3); mats.flame.uniforms.uT.value = t; mats.flame.uniforms.uHot.value = lerp(mats.flame.uniforms.uHot.value, boosting || warpK > 0.2 ? 1 : 0.15, Math.min(1, dt * 4));
     plumes.forEach((p, i) => { const len = (0.6 + heat * 3.2 + (boosting ? 2.4 : 0) + warpK * 5) * (i ? 0.9 : 1) * (0.92 + 0.08 * Math.sin(t * 40 + i)); p.m.scale.set(1 + (boosting ? 0.15 : 0), 1 + (boosting ? 0.15 : 0), len); p.glow.material.opacity = 0.35 + heat * 0.3; p.glow.material.color.setHex(boosting ? 0xdff4ff : 0xffd2a0); });
+    try{ ships.tick(dt, t, {kind: S.ship, speed: uS, boosting, fp}); }catch(e){ if(!ships.err){ ships.err = 1; log('ship error: ' + e.message); } }
     engLight.intensity = 10 + heat * 30 + (boosting ? 25 : 0); engLight.distance = sec.id === 'hollow' ? 45 : 18; engLight.color.setHex(boosting ? 0x9fd0ff : 0xffb070);
     // what the ship throws up: dust on sand, spray on water (not in the air)
     if(uS > 25 && pdt && hAbove < 4){ const n = Math.min(6, Math.floor(uS / 25) + (boosting ? 2 : 0)), wetNow = terW(s).jungle > 0.5;
-      for(let k = 0; k < n; k++){ ship.localToWorld(P1.set(rr(-2.4, 2.4), -1.2, rr(2, 4)));
-        if(wetNow) spray.add(P1.x, fy + 0.1, P1.z, rr(-3, 3), rr(2, 6), rr(-3, 3), rr(0.4, 0.9), rr(0.4, 0.8), rr(1.5, 3), 0.5);
-        else dust.add(P1.x, fy + 0.3, P1.z, rr(-4, 4), rr(0.5, 2.5), rr(-4, 4), rr(0.6, 1.4), rr(0.8, 1.4), rr(3, 6), sec.id === 'dunes' ? 0.5 : 0.35); } }
+      for(let k = 0; k < n; k++){ const sd = k % 2 ? 1 : -1, out = sd * rr(5, 12); ship.localToWorld(P1.set(sd * rr(1.9, 2.9), -1.2, rr(1.5, 3.5)));   /* two tails from under the engines, thrown out sideways: dust dropped across the middle hangs in front of the chase camera as a haze */
+        if(wetNow) spray.add(P1.x, fy + 0.1, P1.z, Rt.x * out + rr(-1, 1), rr(4, 9), Rt.z * out + rr(-1, 1), rr(0.9, 1.5), rr(0.2, 0.4), rr(1.4, 2.6), 0.4);
+        else dust.add(P1.x, fy + 0.25, P1.z, Rt.x * out + rr(-1, 1), rr(0.8, 2.4), Rt.z * out + rr(-1, 1), rr(1.2, 1.8), rr(0.9, 1.3), rr(3.6, 5.2), sec.id === 'dunes' ? 0.3 : 0.17); } }
     sections(s, t, dt, pdt, passed, lat);
     // the sky, fog and light follow the part of the lap you are in
     { const SK = LK('SKY'); let near = 0, far = 0, sunI = 0, hemiI = 0, expo = 0; for(const k in skyC) skyC[k].setRGB(0, 0, 0);
@@ -752,6 +768,6 @@ export default function hyperdrive(kit){
   }
   stream(0, true);
   log('Built: ' + OBST.length + ' obstacles, ' + NCH + ' ground strips of ' + CH + ' m');
-  return {enter, leave, frame, scene, track, laps, api: {cam, ship, OBST, worm, sets, mats, chunks, ctx, get speed(){ return uS; }, get kmh(){ return kmh; }, get boost(){ return boost; }, get boosting(){ return boosting; }, get lane(){ return lane; }, get warp(){ return warpK; }, set boost(v){ boost = v; },
+  return {enter, leave, frame, scene, track, laps, api: {cam, ship, ships, OBST, worm, sets, mats, chunks, ctx, get speed(){ return uS; }, get kmh(){ return kmh; }, get boost(){ return boost; }, get boosting(){ return boosting; }, get lane(){ return lane; }, get warp(){ return warpK; }, set boost(v){ boost = v; },
     set spy(v){ spy = v ? {p: V(...v.p), l: V(...v.l), fov: v.fov} : null; }, secAt}};
 }

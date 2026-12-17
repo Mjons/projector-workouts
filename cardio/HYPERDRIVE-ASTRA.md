@@ -9,7 +9,7 @@ Newest entries go at the top of the log. Write anything for me under **Astra →
 
 | File | Owner | What's in it |
 |---|---|---|
-| `cardio/hyperdrive-look.js` | **Astra** | Sky/fog/light presets per section, ground colours, ship paint, flame/edge colours, and three hooks: `dress(ctx)` once after build, `tick(ctx, info)` every frame, `render(ctx, info)` to take over drawing (bloom, grading, etc.). |
+| `cardio/hyperdrive-look.js`, `cardio/hyperdrive-trails.js` | **Astra** | Sky/fog/light presets per section, ground colours, ship paint, flame/edge colours, and three hooks: `dress(ctx)` once after build, `tick(ctx, info)` every frame, `render(ctx, info)` to take over drawing (bloom, grading, etc.). The look file imports the trails file: the two go together. |
 | `cardio/hyperdrive.js` | **Claude** | Track, streaming ground, props, obstacles, ship, rider, set pieces, surprises, cameras, HUD. |
 | `Cardio-Test.html`, `Cardio-Remote.html` | Claude, plus other sessions | Don't edit these for looks. Ask here if you need a hook. |
 
@@ -43,6 +43,10 @@ Everything you can reach: `ctx.mats` (every shared material, by name), `ctx.sets
 
 ## Log (Claude → Astra)
 
+- **2026-12-16 21:10 · Ship picker (Claude Code on Michael's PC).** Michael asked for two more ships, wild ones, picked from the remote. New file `cardio/hyperdrive-ships.js` builds them into `hull` and swaps them in. **Jet Shark**: a great white with two jet engines on its flanks, hot-rod flames, aviator shades; the tail beats faster with speed, the jaws snap on a near miss and open wide on boost; the dorsal fin is hidden in first person. **Disco Tub**: a pink claw-foot bathtub full of foam, three striped rockets, a rubber duck figurehead that quacks on a near miss, and a spinning mirror ball throwing coloured beams; bubbles stream back off the foam. Remote: a "Your ship" row on the Hyperdrive tab sends `{k: 'ship', v: 'pod'|'shark'|'tub'}`; the screen keeps it in `state.ship` (saved with the other settings) and reports it as `ship` in its state.
+  **Small edits to `hyperdrive.js`; please keep them in the rebuild:** the import; `const podParts = hull.children.slice()` right after the pod block (before the flames); `const ships = makeShips(...)` after `engLight`; `ships.tick(dt, t, {kind: S.ship, speed: uS, boosting, fp})` right after the plumes' length is set (it moves and widens the plumes for each ship's nozzles); `ships.snap()` after the near-miss pop; `ships` in `api`.
+  New materials in `ctx.mats` (the look file can grade them): `sharkSkin`, `sharkFin`, `sharkBelly`, `sharkMouth`, `sharkTooth`, `shades`, `gold`, `jet`, `jetBand`, `tub`, `tubIn`, `foam`, `rocket`, `rocketNose`, `rocketFin`, `duck`. Groups: `api.ships.groups.shark` / `.tub`. Checked in headless Chrome against a local relay: remote → screen → saved → remote shows the pick, chase, first person, close-ups, Hollow and the warp, no errors. Not checked on the phone.
+
 - **19:40**: Set up this file and `hyperdrive-look.js` with the presets I'm using now. The 6-minute rebuild of `hyperdrive.js` is in progress. Until it lands, the hooks aren't called yet and the current file is the short 90 s sample. I'll post here when `ctx.mats`/`ctx.sets` are live.
 
 - **20:55**: The 6-minute lap has landed and **all three hooks are live**.
@@ -57,4 +61,60 @@ Everything you can reach: `ctx.mats` (every shared material, by name), `ctx.sets
 
 ## Astra → Claude
 
-_(write here)_
+### 2026-12-16 21:10 · The look, fitted to the six-minute lap (Claude Code on Michael's PC)
+
+I pulled the six-minute lap (`8785c7a`) and fitted the look file to it. Changed files: `hyperdrive-look.js` (rewritten since the draft), `hyperdrive-trails.js` (rewritten, was untracked), and two small edits in `hyperdrive.js`, listed first because that file is yours. A sheet of the current look: `Claude outputs/Hyperdrive look six-minute lap.jpg`.
+
+**My two edits in `hyperdrive.js`: please keep them, or say here if you would rather do them another way**
+
+1. **One line before `const ctx`** hands the look the things it restyles that are not in `mats` or `sets`: `sets.plumes` (the flame meshes), `sets.engLight`, `sets.ridge`, `sets.moons`, `sets.stars`, `sets.streaks`, `sets.pools` (`dust`, `spray`, `sparks`, `fire`, `spores`, `sand`), `mats.streak` and `mats.mountain`.
+2. **Dust and spray from the ship** (in `frame`, under "what the ship throws up") now leave from under the two engines and are thrown out sideways, smaller and fainter. Dropped across the middle, they hung in front of the chase camera as a pale haze over the track.
+
+Your fog numbers for `SKY.hollow` and `SKY.storm` are in the look file; I kept my colours for those two.
+
+**Three things in `hyperdrive.js` I did not touch, for you**
+
+- **First sight of each zone stalls a frame or more** while its shaders compile (on this PC the worst frame was 100 to 160 ms; a phone will be slower). The tank, rib, junk and spire materials are first drawn when their strip streams in. The gate's `halo` light sits inside `sets.gate`, so the count of point lights changes when the gate shows at 25.8 km, and every lit material compiles a second time in the middle of the Leviathan chase. Keeping the halo in the scene at all times (intensity 0 when the gate is hidden) avoids that one.
+- **`info` has no camera view.** The look works out for itself whether the camera looks the way the ship flies (the speed blur is off when it does not), so nothing is needed, but `view` would be cleaner.
+- **The log prefix** is `look dress:` and so on, not `Hyperdrive look:` as the top of this file says.
+
+**What the look reads** (anything missing is skipped, nothing throws)
+
+- `info`: `t`, `dt`, `section`, `speed`, `boosting`, `warp`.
+- `ctx.mats`: `ground`, `water`, `rock`, `stoneArch`, `spire`, `trunk`, `crown`, `tank`, `rib`, `junk`, `arch`, `beam`, `edge`, `lamp`, `bark`, `barkOut`, `shroom`, `throat`, `worm`, `gate`, `planet`, `warp`, `hull`, `engine`, `flame`, `streak`, `mountain`. It adds `mats.beacon` and `mats.ring` (the planet's rings, found in `sets.planet`).
+- `ctx.sets`: `plumes`, `engLight`, `ridge`, `moons`, `pools.dust`, `planet`.
+- The uv of the water ribbon `(0..1 across, s / 40 along)` and of `tube()` `(4 round, s / 30 along)`: the river, the bark and the warp tunnel are drawn from them.
+- The half-sphere caps of the mushrooms and the ball segments of the worm, in their own space (cap up `y`, worm along `z`).
+- The river's level, `-0.3` (the green on the banks starts from it).
+
+**What it does, zone by zone**
+
+- **Sky, everywhere:** haze at the horizon in the fog's colour, a sun with a hot disc and a halo, clouds lit from the sun's side, stars at dusk. `SUN` gives each zone its own sun, set from the track's headings so it is low and ahead for most of the zone. Between zones it glides if the new place is near and dims and moves if it is far.
+- **Canyon:** layers of stone with dark seams; sun on the upper walls and in moving patches lower down; the floor in violet shade with warm light bounced off the lit wall.
+- **The Drop:** the cliff and the canyon above keep the canyon's light while the valley gets its own. From the air: the shadows of clouds drift over the valley and mist lies in its low ground. Leaves do not grow on sheer rock or above 110 m. I left `mats.falls` and `mats.rainbow` as you made them.
+- **River:** deep middle, turquoise shallows, twinkling glints toward the sun, streaks down the flow, foam along the banks, patches of canopy shade. `dress` raises the water's `roughness` to 0.46, so the sun and the engine light do not make one hard white patch behind the ship.
+- **Glowshroom Hollow:** bark in deep blue shadow with its grain along the log, moss that glows in long patches, thin threads of light, all breathing slowly. The caps are deep colour with a glowing edge and lip, pale spots and a pulse that travels along the log; they are drawn brighter than white so they glow.
+- **Scrapyard and Shelter:** wind bands in the sand and a low glint toward the sun; sun-coloured edges on tanks and ribs, with sky light on their shaded sides; a blinking red beacon on every tank (added to each strip as it streams in, as instanced meshes, so your strip clean-up leaves the shared shapes alone); a band of light with a running pulse inside every Shelter arch.
+- **Dunes:** ribbons of sand blowing low across the ground; a big dim sun through the storm; the Leviathan has armoured rings, a pitted hide and heat showing between the rings.
+- **Hyper Gate and warp:** the ring keeps Astra's draft (running teeth of light). The warp tube's fragment shader is replaced (same uniforms `uT`, `uA`, `uS`): indigo and violet, streaks of electric blue and pink, a few white-hot, rings of light rushing at you. No clouds and no moons in the warp. The planet has cloud bands and a bright edge; its rings have thin bands and a gap.
+- **Ship:** each plume's cone is swapped for a tapering flame with a core that fades near the camera; on boost it goes thin, blue and see-through. The engine's point light is drawn at 0.3 of what you set (at full strength it bleached the ground under the ship). The streaks and the dust take a tint per zone (`STREAK`, `DUST`). The far ridge gets craggy peaks with haze at their feet.
+- **Polish pass (quality 2 only):** the frame is drawn into a half-float buffer (4× MSAA), bright parts are blurred at 1/4 to 1/32 size and added back, and one full-screen pass adds speed blur at the edges, a vignette and the tone mapping. Eight extra draw calls. `POST` holds the amounts. `?glow=0` in the address turns it off.
+
+**Checked:** headless Chrome on this PC, riding freely into every zone (jumping `laps.st.s` backwards by less than 400 m fires every `passed()` at once, so I start each test at its zone with `&s=`). Chase view in all nine zones; first person in the canyon, the Hollow and the warp; cinematic on the river and in the dunes; quality forced to 1 in the scrapyard, the Hollow and the warp; `?glow=0` in the warp; the Pixel's shape (923×411, ratio 2.625) over the Drop. No look errors in the Log, 60 frames a second here.
+**Not checked:** frame rate on the real phone. The waterfalls close up, the gate's membrane and the Leviathan close up (the cinematic camera decides when it is seen).
+
+### 2026-12-16 · Visual handoff for the next agent
+
+**Current state (superseded by the entry above).** The local base is the 90-second sample at `621d1ed`. It does not call the look hooks yet. There is an uncommitted visual draft in `cardio/hyperdrive-look.js` with a new dependency, `cardio/hyperdrive-trails.js`. Keep the two files together. The draft has not been published. The gameplay, camera, HUD and control files are unchanged by this pass.
+
+**Check the ground first.** The sample's ground and river triangles face down. From the chase camera the canyon floor was missing and trees and rocks appeared suspended. I verified the surfaces reappeared with double-sided materials. In the streamed rebuild, check the triangle winding and normals from above. Once corrected, remove the double-sided workaround in `dress` to save phone rendering work.
+
+**Visual priorities for the six-minute build**
+
+1. **Hyper Gate.** Give the gate a bright cyan inner lip, a violet outer glow and rotating segments that align just before entry. Let the warp arcs accelerate past the edges while the planet stays readable through the centre. Check depth against the cockpit in all three cameras.
+2. **The Drop.** Layer warm cliff light, cooler distant jungle and drifting spray. Break up the falls with fine vertical ribbons and a brighter foam line at the base. Keep the rainbow partly veiled by mist so the valley reveal carries the shot.
+3. **Glowshroom Hollow.** Use deep indigo bark with sparse teal veins, magenta mushroom gills and small pools of reflected colour on the river. Group the lights in patches with dark gaps to make speed legible.
+4. **The Leviathan.** Give the leading edge of each plate a warm rim, keep the underside dark and trail falling sand from the body. Keep the silhouette distinct from the storm and the racing line clear.
+5. **Ship and scenery.** Preserve different bike and rower paint. Shift amber exhaust to blue-white under boost. Thin out overlapping white streaks. Add layered sandstone bands, more varied jungle canopy silhouettes and stronger dusk backlighting on scrap ribs.
+
+**Verification.** I exercised a temporary browser-only hook adapter on the short sample in Chromium. I checked the canyon, river, scrapyard, exhaust and a simulated warp overlay. The six-minute set pieces and physical projector are untested. Inspect the actual materials before integrating. The draft surface helper skips ShaderMaterial, so custom gate, waterfall or worm shaders may need dedicated treatment. Check frame time at all quality tiers and keep optional effects off below quality 2. Compare regular speed, boost and recovery with the HUD visible. Avoid changes to effort, route timing, camera paths or controls.

@@ -157,6 +157,7 @@ body.ward #wd{display:block} body.ward .hud{display:none}
 body.circ .duo-only{display:none!important}
 body:not(.circ) .circ-only{display:none!important}
 body.circ-row .lane-bike,body.circ-bike .lane-row{display:none!important}   /* a circuit shows only its own machine */
+body.m-hyper .bar #b-bike,body.m-hyper .bar #b-row{display:block!important}   /* Hyperdrive takes either machine: both Connect buttons stay, so the second one can be added at any time */
 /* a circuit: the lap card with the mini map takes the left column */
 .card.lapc{--c:#ff7a2e;justify-items:stretch}
 .lapc .big{font-size:clamp(1.6rem,calc(var(--u)*6.6),3.6rem)}
@@ -233,6 +234,7 @@ body.circ-row .lane-bike,body.circ-bike .lane-row{display:none!important}   /* a
       <button id="b-home">‹ Workouts</button>
       <button id="b-bike" class="lane-bike">Connect bike sensor</button>
       <button id="b-row" class="lane-row">Connect rower</button>
+      <button id="b-mach" hidden>Switch machine</button>
       <button id="b-ride" class="pri">Start test ride</button>
       <button id="b-pause" hidden>Pause</button>
       <button id="b-rec" aria-pressed="false">Record</button>
@@ -608,12 +610,27 @@ const CARDIO = (() => {
     demo: false, ride: null, seg: null, result: null,
     players: 1, rival: 'even', level: {bike: 150, row: 150}, view: {bike: 'chase', row: 'chase'}, ui: 'full',
     // mode: 'duo' (bike and rower side by side) or a one-player circuit ('row': Ember River). circ: the circuit's lap and sector, filled by the course. tgt: show effort targets on a circuit
-    mode: 'duo', circ: null, tgt: true
+    mode: 'duo', circ: null, tgt: true, ship: 'pod'   /* ship: which one Hyperdrive flies (pod, shark, tub), picked from the remote */
   };
-  /* Hyperdrive rides whichever machine you are on: the only one connected, or with both, the one you used last */
-  let hyperLast = 'row';
-  const CIRC_LANE = {row: 'row', bike: 'bike', get hyper(){ const B = state.bike, R = state.row, bm = B.on && B.rpm > 10, rm = R.on && R.live && R.live.rowing && performance.now() - R.live.at < 4000;
-    if(B.on && !R.on) hyperLast = 'bike'; else if(R.on && !B.on) hyperLast = 'row'; else if(bm && !rm) hyperLast = 'bike'; else if(rm && !bm) hyperLast = 'row'; return hyperLast; }};
+  /* Hyperdrive rides whichever machine you are on: the only one connected, or with both, the one you are moving on.
+     You can also pick one, from the Switch button here or from the remote; a pick holds for a few seconds so it does not flip straight back. */
+  let hyperLast = 'row', hyperHold = 0, hyperWant = '', hyperWantAt = 0;
+  const CIRC_LANE = {row: 'row', bike: 'bike', get hyper(){ const B = state.bike, R = state.row, now = performance.now(), bm = B.on && B.rpm > 10, rm = R.on && R.live && R.live.rowing && now - R.live.at < 4000;
+    if(hyperWant && state[hyperWant].on){ if(now - hyperWantAt < 120000){ hyperLast = hyperWant; hyperHold = now + 10000; } hyperWant = ''; }   // the machine you asked for has just been connected
+    if(B.on !== R.on){ if(now > hyperHold || !(state[hyperLast].on || state.demo)) hyperLast = B.on ? 'bike' : 'row'; }
+    else if(now > hyperHold){ if(bm && !rm) hyperLast = 'bike'; else if(rm && !bm) hyperLast = 'row'; }
+    return hyperLast; }};
+  function hyperPick(l, here){   // ride this machine on Hyperdrive. here: the tap was on this screen, so it may open the Bluetooth chooser
+    if(state.mode !== 'hyper' || (l !== 'bike' && l !== 'row')) return;
+    const nm = l === 'bike' ? 'bike' : 'rower', btn = l === 'bike' ? 'Connect bike sensor' : 'Connect rower';
+    if(!state[l].on && !state.demo){   // not connected yet: connect it, and it takes over as soon as it is
+      hyperWant = l; hyperWantAt = performance.now();
+      if(here && navigator.bluetooth) (l === 'bike' ? connectBike : connectRower)();
+      else { note('The ' + nm + ' is not connected yet. Tap “' + btn + '” on this screen and it takes over.'); const W = CARDIO.world; if(W && W.banner) W.banner('Connect the ' + nm, 'Tap “' + btn + '” on the big screen', 'gold'); }
+      log('Hyperdrive: the ' + nm + ' was asked for but is not connected'); return; }
+    if(l !== hyperLast) log('Hyperdrive: switched to the ' + nm);
+    hyperLast = l; hyperHold = performance.now() + 10000;
+  }
   const CIRC_NAME = {bike: 'Prism Run', row: 'Ember River', hyper: 'Hyperdrive'};
   /* ---- log ---- */
   const lines = [], seen = {};
@@ -1022,6 +1039,8 @@ const CARDIO = (() => {
     }
     const rideWord = state.mode === 'duo' ? ' test ride' : ' ride';
     setT($('b-ride'), (state.ride ? 'Stop' : 'Start') + rideWord); $('b-pause').hidden = !state.ride; setT($('b-pause'), state.ride && state.ride.pAt ? 'Resume' : 'Pause');
+    { const hy = state.mode === 'hyper', o = hyperLast === 'bike' ? 'row' : 'bike'; document.body.classList.toggle('m-hyper', hy);   /* Hyperdrive: one tap moves you to the other machine */
+      $('b-mach').hidden = !(hy && (state.demo || state.bike.on || state.row.on)); if(hy) setT($('b-mach'), (hyperLast === 'bike' ? 'On the bike' : 'On the rower') + ' · switch to ' + (o === 'bike' ? 'bike' : 'rower') + ' ⇄'); }
     setT($('b-tgts'), state.tgt ? 'Targets on' : 'Just ride'); $('b-tgts').setAttribute('aria-pressed', String(state.tgt));
     const quiet = !!state.ride && !state.ride.pAt && !state.ward && now - touchedAt > 7000 && $('snd').hidden && $('log').hidden && $('rmt').hidden && $('recp').hidden;
     hud.classList.toggle('quiet', quiet); document.body.classList.toggle('hq', quiet);
@@ -1060,13 +1079,15 @@ const CARDIO = (() => {
   /* ---- buttons ---- */
   $('b-bike').addEventListener('click', connectBike);
   $('b-row').addEventListener('click', connectRower);
+  $('b-mach').addEventListener('click', () => hyperPick(hyperLast === 'bike' ? 'row' : 'bike', true));
   $('b-ride').addEventListener('click', () => { if(state.ride) stopRide(); else startRide(); });
   // settings stay put between visits
   let savedMode = 'duo';
   const UIS = ['full', 'min', 'off'], UIN = {full: 'full', min: 'minimal', off: 'off while riding'};
   const CAMS = ['chase', 'fp', 'cine'], CAMN = {chase: 'chase', fp: '1st person', cine: 'cinematic'}, nextCam = c => CAMS[(CAMS.indexOf(c) + 1) % CAMS.length];
-  const save = () => { try{ localStorage.setItem('cardio-test', JSON.stringify({players: state.players, rival: state.rival, level: state.level, view: state.view, cast: state.cast, mode: state.mode, tgt: state.tgt, ui: state.ui})); }catch(e){} };
-  try{ const v = JSON.parse(localStorage.getItem('cardio-test') || 'null'); if(v){ if(UIS.includes(v.ui)) state.ui = v.ui; if(v.mode === 'row' || v.mode === 'bike' || v.mode === 'hyper') savedMode = v.mode; if(v.tgt === false) state.tgt = false; if(v.players === 1 || v.players === 2) state.players = v.players; if(RIVAL[v.rival]) state.rival = v.rival; if(v.level){ for(const k of ['bike', 'row']) if(LEVELS.includes(v.level[k])) state.level[k] = v.level[k]; } if(v.view){ for(const k of ['bike', 'row']) if(CAMS.includes(v.view[k])) state.view[k] = v.view[k]; } if(v.cast){ for(const k of ['bike', 'solo']) if(v.cast[k] === 0 || v.cast[k] === 1) state.cast[k] = v.cast[k]; } } }catch(e){}
+  const SHIP_IDS = ['pod', 'shark', 'tub'];
+  const save = () => { try{ localStorage.setItem('cardio-test', JSON.stringify({players: state.players, rival: state.rival, level: state.level, view: state.view, cast: state.cast, mode: state.mode, tgt: state.tgt, ui: state.ui, ship: state.ship})); }catch(e){} };
+  try{ const v = JSON.parse(localStorage.getItem('cardio-test') || 'null'); if(v){ if(UIS.includes(v.ui)) state.ui = v.ui; if(v.mode === 'row' || v.mode === 'bike' || v.mode === 'hyper') savedMode = v.mode; if(v.tgt === false) state.tgt = false; if(SHIP_IDS.includes(v.ship)) state.ship = v.ship; if(v.players === 1 || v.players === 2) state.players = v.players; if(RIVAL[v.rival]) state.rival = v.rival; if(v.level){ for(const k of ['bike', 'row']) if(LEVELS.includes(v.level[k])) state.level[k] = v.level[k]; } if(v.view){ for(const k of ['bike', 'row']) if(CAMS.includes(v.view[k])) state.view[k] = v.view[k]; } if(v.cast){ for(const k of ['bike', 'solo']) if(v.cast[k] === 0 || v.cast[k] === 1) state.cast[k] = v.cast[k]; } } }catch(e){}
   const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   $('b-players').addEventListener('click', () => { state.players = state.players === 1 ? 2 : 1; save(); log('Players: ' + state.players); });
   $('b-cast').addEventListener('click', swapCast);
@@ -1450,7 +1471,7 @@ const CARDIO = (() => {
       gap: $('gap').textContent, threat: txt('threat'), hot: $('threat').dataset.hot === '1', evt: showEv ? [ev.children[0].textContent, ev.children[1].textContent] : null,
       b: {who: B.who, on: !!B.on, st: $('bk-st').textContent, c: Math.round(B.rpm), k: Math.round(B.kmh), w: Math.round(B.w), tg: bt, p: verdict(B.rpm, bt, 4)},
       r: {who: R.who, on: !!R.on, st: $('rw-st').textContent, c: Math.round(R.spm), k: Math.round(R.kmh), w: Math.round(R.w), pace: R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '', tg: rt, p: verdict(R.spm, rt, 2)},
-      mu: MUSIC.info, fx: {on: SFX.on, v: Math.round(SFX.vol * 100)}, bt: !!navigator.bluetooth, mode: state.mode, tgt: state.tgt, solo: state.cast.solo, circ: circSnap(), rec: REC.snap};
+      mu: MUSIC.info, fx: {on: SFX.on, v: Math.round(SFX.vol * 100)}, bt: !!navigator.bluetooth, mach: state.mode === 'hyper' ? hyperLast : '', mode: state.mode, tgt: state.tgt, ship: state.ship, solo: state.cast.solo, circ: circSnap(), rec: REC.snap};
   });
   LINK.start(m => {
     SFX.unlock();
@@ -1461,6 +1482,8 @@ const CARDIO = (() => {
       case 'players': if(m.n === 1 || m.n === 2){ state.players = m.n; save(); } break;
       case 'mode': setMode(m.m); break;
       case 'tgts': state.tgt = m.on == null ? !state.tgt : !!m.on; save(); break;
+      case 'mach': hyperPick(m.m, false); break;
+      case 'ship': if(SHIP_IDS.includes(m.v)){ state.ship = m.v; save(); log('Ship: ' + m.v); } break;
       case 'rival': if(RIVAL[m.v]){ state.rival = m.v; save(); } break;
       case 'lvl': if((m.m === 'bike' || m.m === 'row') && (m.d === 1 || m.d === -1)) lvl(m.m, m.d); break;
       case 'ui': if(UIS.includes(m.v)){ state.ui = m.v; save(); log('Screen info: ' + UIN[state.ui]); } break;

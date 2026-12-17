@@ -96,7 +96,15 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
 #fork{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94vw,530px);box-sizing:border-box;z-index:15;box-shadow:0 8px 36px #000b;border-color:var(--amber)}
 #fork button{min-height:76px;padding:6px;font-size:.94rem}
 #fork button[aria-pressed=true]{background:var(--amber);color:#131120}
+.ships button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px}
+.ships button b{font-size:1.7em;line-height:1}
+.ships button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
 #fork strong{display:block;font-size:1.2rem}
+.machs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px}
+.machs button b{font-size:1.7em;line-height:1}
+.machs button small{font-size:.72em;opacity:.85;text-transform:none;letter-spacing:.02em}
+.machs button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
+#machsel .note{margin-top:8px}
 #circ{display:grid;grid-template-columns:1fr 132px;gap:10px;align-items:center}
 #circ .lap{display:grid;gap:3px;min-width:0}
 #cc-name{font:800 1.15rem/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ember)}
@@ -142,6 +150,22 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
           <button data-fork="left"><strong>← Left</strong><span></span></button>
           <button data-fork="right"><strong>Right →</strong><span></span></button>
         </div>
+      </section>
+      <section id="shipsel" hidden aria-label="Your ship">
+        <h2>Your ship</h2>
+        <div class="row ships">
+          <button data-ship="pod"><b>🚀</b>Pod racer</button>
+          <button data-ship="shark"><b>🦈</b>Jet Shark</button>
+          <button data-ship="tub"><b>🛁</b>Disco Tub</button>
+        </div>
+      </section>
+      <section id="machsel" hidden aria-label="Your machine">
+        <h2>Your machine</h2>
+        <div class="row machs">
+          <button data-mach="bike"><b>🚴</b>Bike<small></small></button>
+          <button data-mach="row"><b>🚣</b>Rower<small></small></button>
+        </div>
+        <p class="note" id="mach-note"></p>
       </section>
       <section id="circ" class="circ-only">
         <div class="lap"><div id="cc-name">Circuit</div><div id="cc-t">0:00</div><div id="cc-sub"></div></div>
@@ -289,8 +313,13 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
     if(!on){ if(!wait) wait = setTimeout(() => { if(!live()){ $('pair').hidden = false; setT($('pair-p'), 'No big screen answering on code ' + room + '. Open Cardio-Test.html on the projector phone, tap Remote, and check the code matches.'); $('pair-in').value = room; } }, 9000); return; }
     clearTimeout(wait); wait = null; $('pair').hidden = true;
     const s = st, circ = s.mode && s.mode !== 'duo';
-    document.body.classList.toggle('circ', !!circ); const hl = s.mode === 'hyper' ? (s.b && s.b.on && !(s.r && s.r.on) ? 'bike' : s.r && s.r.on && !(s.b && s.b.on) ? 'row' : s.b && s.r && s.b.on && s.r.on ? (s.b.who === 'you' ? 'bike' : 'row') : '') : s.mode;   /* Hyperdrive shows both machines until one is connected */ document.body.classList.toggle('c-bike', hl === 'bike'); document.body.classList.toggle('c-row', hl === 'row');
+    document.body.classList.toggle('circ', !!circ); const hl = s.mode === 'hyper' ? s.mach && ((s.b && s.b.who) || (s.r && s.r.who)) ? s.mach : (s.b && s.b.on && !(s.r && s.r.on) ? 'bike' : s.r && s.r.on && !(s.b && s.b.on) ? 'row' : s.b && s.r && s.b.on && s.r.on ? (s.b.who === 'you' ? 'bike' : 'row') : '') : s.mode;   /* Hyperdrive shows both machines until one is connected */ document.body.classList.toggle('c-bike', hl === 'bike'); document.body.classList.toggle('c-row', hl === 'row');
     document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === (s.mode || 'duo'))));
+    { const hy = s.mode === 'hyper'; $('machsel').hidden = !hy;   /* Hyperdrive: bike or rower, switch at any time */
+      if(hy){ const Lm = k => (k === 'bike' ? s.b : s.r) || {}, off = ['bike', 'row'].filter(k => !Lm(k).on), nm = k => k === 'bike' ? 'bike' : 'rower';
+        document.querySelectorAll('[data-mach]').forEach(b => { const k = b.dataset.mach, L = Lm(k), cur = k === hl && !!L.who; b.setAttribute('aria-pressed', String(cur)); setT(b.lastElementChild, cur ? 'riding now' : L.on || s.demo ? 'tap to switch' : 'not connected'); });
+        setT($('mach-note'), s.demo ? '' : off.length === 2 ? 'Connect the bike or the rower on the big screen.' : off.length ? 'To add the ' + nm(off[0]) + ', tap “Connect ' + (off[0] === 'bike' ? 'bike sensor' : 'rower') + '” on the big screen.' : 'Stop on one and start on the other, or tap here. The ship coasts while you change over.'); } }
+    $('shipsel').hidden = s.mode !== 'hyper'; document.querySelectorAll('[data-ship]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ship === (s.ship || 'pod'))));   /* Hyperdrive: pick the ship */
     $('lanes').classList.toggle('one', !!circ);
     if(circ) paintCirc(s);
     const fork = s.mode==='bike' && s.circ?.fork;
@@ -379,6 +408,8 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
   $('go').addEventListener('click', () => send('ride', {on: !(st && st.ride)}));
   document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => send('mode', {m: b.dataset.mode})));
   $('tgts').addEventListener('click', () => send('tgts'));
+  document.querySelectorAll('[data-mach]').forEach(b => b.addEventListener('click', () => send('mach', {m: b.dataset.mach})));
+  document.querySelectorAll('[data-ship]').forEach(b => b.addEventListener('click', () => send('ship', {v: b.dataset.ship})));
   $('rec-go').addEventListener('click', () => send('rec', {on: !(st && st.rec && st.rec.on)})); $('rec-stats').addEventListener('click', () => send('recstats'));
   /* who's riding: swap in one tap, or tap a machine to pick who sits on it */
   let pickFor = '';
