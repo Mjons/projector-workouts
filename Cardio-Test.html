@@ -28,6 +28,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hud.quiet .tap{opacity:.5}
 /* screen info, set from the remote: minimal keeps one number per rider and the segment on one line; off clears the picture while you ride */
 body.ui-min .tap,body.ui-off .tap{display:none}
+.hud.quiet .tap.fs{opacity:.85}
+body.ui-min .tap.fs,body.ui-off .tap.fs{display:block}   /* the full screen hint shows whatever the screen info setting */
 body.ui-min .card h2,body.ui-min .card .side,body.ui-min .seg span,body.ui-min #mmap,body.ui-min .lapc h2{display:none}
 body.ui-min .card{padding:calc(var(--u)*.5) calc(var(--u)*1.3);border-radius:calc(var(--u)*1.4)}
 body.ui-min .big{font-size:clamp(1.3rem,calc(var(--u)*5.4),3rem)}
@@ -974,6 +976,11 @@ const CARDIO = (() => {
     if(L.on) return setChip(id, 'on', 'connected');
     setChip(id, k.status ? 'wait' : 'off', k.status || (AUTO && k.dev ? 'waiting for it to wake' : 'not connected'));
   }
+  /* full screen hides the phone's address bar. Leaving the workout screen for this page drops full screen, and a page may only ask for it from a tap,
+     so on a phone any tap here puts it back (see the pointerup handler near the end); until then the "Tap for buttons" line reads "Tap for full screen" */
+  var fsWanted = false;
+  function fsCan(){ return !document.fullscreenElement && !!document.fullscreenEnabled && !!document.documentElement.requestFullscreen; }
+  function fsHint(){ return fsCan() && (fsWanted || !!(window.matchMedia && matchMedia('(pointer: coarse)').matches)); }
   function tick(){
     const now = performance.now(), B = state.bike, R = state.row, dt = 0.1;
     rideTick(now); seat(now);
@@ -1018,6 +1025,7 @@ const CARDIO = (() => {
     setT($('b-tgts'), state.tgt ? 'Targets on' : 'Just ride'); $('b-tgts').setAttribute('aria-pressed', String(state.tgt));
     const quiet = !!state.ride && !state.ride.pAt && !state.ward && now - touchedAt > 7000 && $('snd').hidden && $('log').hidden && $('rmt').hidden && $('recp').hidden;
     hud.classList.toggle('quiet', quiet); document.body.classList.toggle('hq', quiet);
+    const tapEl = document.querySelector('.hud .tap'), fh = fsHint(); setT(tapEl, fh ? 'Tap for full screen' : 'Tap for buttons'); tapEl.classList.toggle('fs', fh);
     for(const u of UIS) document.body.classList.toggle('ui-' + u, state.ui === u);
     state.noTags = state.ui === 'min' || (state.ui === 'off' && quiet);   /* the floating names go too */
     setT($('b-ui'), 'Screen info: ' + UIN[state.ui]); $('b-ui').setAttribute('aria-pressed', String(state.ui !== 'full'));
@@ -1474,9 +1482,16 @@ const CARDIO = (() => {
     }
   });
 
-  /* the projector stays awake from the start; if the workout screen was full screen, the first touch here makes this one full screen too */
+  /* the projector stays awake from the start. Full screen: any tap on a phone (or anywhere, if the workout screen was full screen) asks for it again until it holds.
+     Taps that open a phone dialog (Bluetooth chooser, copy, share) are left out: those need the tap for themselves. Sideways stays locked sideways. */
   keepAwake();
-  try{ if(sessionStorage.getItem('pw.fs') === '1') document.addEventListener('pointerdown', () => { if(document.fullscreenElement) return; const el = document.documentElement; try{ const p = el.requestFullscreen && el.requestFullscreen({navigationUI: 'hide'}); if(p && p.then) p.then(() => { try{ const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(o && o.catch) o.catch(() => {}); }catch(e){} }).catch(() => {}); }catch(e){} }, {once: true, capture: true}); }catch(e){}
+  try{ fsWanted = sessionStorage.getItem('pw.fs') === '1'; }catch(e){}
+  document.addEventListener('pointerup', e => {   /* a touch only counts as a tap when the finger lifts: full screen asked on touch-down is refused */
+    if(!fsCan() || !(fsWanted || e.pointerType === 'touch')) return;
+    if(e.target && e.target.closest && e.target.closest('#b-bike,#b-row,#lg-copy,#rc-list')) return;
+    fsWanted = true; const el = document.documentElement;
+    try{ const p = el.requestFullscreen({navigationUI: 'hide'}); if(p && p.then) p.then(() => { if(innerWidth <= innerHeight) return; try{ const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(o && o.catch) o.catch(() => {}); }catch(e){} }).catch(() => {}); }catch(e){}
+  }, true);
   autoConnect(); addEventListener('pageshow', e => { if(e.persisted) autoConnect(); });
   document.addEventListener('visibilitychange', () => { if(!document.hidden) autoConnect(); });
   log('Page loaded. Bluetooth ' + (navigator.bluetooth ? 'available' : 'NOT available') + ' · secure page ' + window.isSecureContext + ' · ' + navigator.userAgent);

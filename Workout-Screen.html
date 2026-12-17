@@ -6485,7 +6485,7 @@ function autoArm(){
   if(ROLE !== 'screen' || armed || Date.now() - t > 600000) return;
   unlockAudio(); keepAwake(true);
   setTimeout(() => { if(!armed && ac && ac.state === 'running') arm(); }, 500);
-  if(fs) document.addEventListener('pointerdown', () => { if(document.fullscreenElement) return; const el = document.documentElement; try{ const p = el.requestFullscreen && el.requestFullscreen({navigationUI: 'hide'}); if(p && p.catch) p.catch(() => {}); }catch(e){} }, {once: true, capture: true});   // full screen needs a touch: the first one does it
+  if(fs) document.addEventListener('pointerup', () => { if(document.fullscreenElement) return; const el = document.documentElement; try{ const p = el.requestFullscreen && el.requestFullscreen({navigationUI: 'hide'}); if(p && p.catch) p.catch(() => {}); }catch(e){} }, {once: true, capture: true});   // full screen needs a tap: the first one does it (on finger-up; a phone refuses it on touch-down)
 }
 function handleCmd(c){
   if(typeof c.id !== 'string' || c.id.length > 40 || seen.includes(c.id)) return;
