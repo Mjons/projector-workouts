@@ -841,7 +841,7 @@ export default function fathom(kit){
     uS = paused() ? uS * Math.max(0, 1 - dt * 2) : lerp(uS, target, Math.min(1, dt * (target > uS ? 1.2 : 0.8)));
     onPace = !!(S.circ && S.circ.seg && v >= 6.5 * Math.pow(S.circ.seg.mult, 0.6) * 0.92);
     let before = prevS; laps.frame(dt, uS, Lr.w || 0); const s = laps.st.s, fresh = started; if(started){ started = false; before = s; }
-    const jumped = Math.min(track.ahead(prevS, s), track.ahead(s, prevS)) > 300; prevS = s; if(jumped) before = s; if((fresh || jumped) && s > 5){ clearScenes(); seek(s); }
+    const jumped = !!laps.st.jumped || Math.min(track.ahead(prevS, s), track.ahead(s, prevS)) > 300; prevS = s; if(jumped) before = s; if((fresh || jumped) && s > 5){ clearScenes(); seek(s); }   // a jump: a test link, a new ride, or the remote's Next scene
     stream(s, jumped || !camInit);
     for(const c of cues) if(!c.done && passedC(before, s, c.s)){ c.done = true; try{ c.fn(); }catch(e){ log('Cue error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } }
     for(let i = timers.length - 1; i >= 0; i--) if(t >= timers[i].at){ const f = timers[i].fn; timers.splice(i, 1); try{ f(); }catch(e){ log('Timer error: ' + e.message); } }

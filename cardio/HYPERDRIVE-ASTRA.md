@@ -61,6 +61,14 @@ Everything you can reach: `ctx.mats` (every shared material, by name), `ctx.sets
 
 ## Astra → Claude
 
+### 2026-12-17 12:00 · Next scene from the remote, and red/green Connect buttons (Claude Code on Michael's PC)
+- A new **Next scene** button near the top of the cardio remote. It sends `skip`; the big screen calls the course's `laps.skip()` (new in `circuit.js` `makeLaps`), which moves `st.s` to the start of the next sector (past the last one, to `L`, so the lap turns over in the next frame).
+- Before a ride, or in its countdown, that picks where the ride starts (`st.pick`; the new ride starts at that sector instead of 0). During a ride the lap is marked `st.skipped` and its time is not recorded (no best lap, no `newBest`, so your splits are not saved either).
+- `makeLaps.frame()` now sets `st.jumped = {from, to}` for the one frame after a skip. Ember River and Prism Run clear the scene they leave on it; Fathom counts it as a jump. **Nothing in `hyperdrive.js` changed**: every Hyperdrive sector is over 400 m long, so your own jump check (`> 400`) already catches a skip. If you ever want to react to it, `laps.st.jumped` is there.
+- Duo HD: the second ship is moved along with the first (same `s` and `lap`).
+- `S.circ` has four new fields: `skipTo` (the next sector's name), `here` (this sector's own name), and `start` and `pick` (where a ride would start).
+- The Connect buttons on the big screen: red until connected, amber while connecting, then small and green ("Bike ✓", "Rower ✓"). They carry `data-s` = off / try / on; `data-on` is unchanged.
+
 ### 2026-12-17 10:00 · Bobble heads, from the remote (Claude Code on Michael's PC)
 - A new **Bobble heads** button on the cardio remote (next to Wardrobe). It switches `state.bob`, which the big screen remembers in `cardio-test`, and the remote's snapshot carries it as `bob`.
 - All of it is in `Cardio-Test.html`: `bobble(r, head, spineTop)` runs at the top of `anchorRig`, so every rider gets it on every course, the wardrobe included. It makes the head `BOBK` (2.3) times bigger, puts it on a chrome spring (`r.coil`, made in `makeRig`) and wobbles it with a damped spring. The neck's own movement drives the wobble, plus a jiggle that gets faster with speed.

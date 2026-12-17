@@ -726,6 +726,7 @@ export default function prismRun(kit){
     const sNow = laps.st.s; let v = B.who ? B.v : 0;
     if(warp && sNow >= AT.warp - 1) v = warp.v;
     let before = prevS; laps.frame(dt, v, B.w); const s = laps.st.s; if(started){ started = false; before = s; }
+    else if(laps.st.jumped){ before = track.wrap(laps.st.jumped.to - 0.5); clearScenes(); camInit = false; }   // the remote's Next scene: leave the last scene behind, but still set off what starts this one
     const fork=openFork(), route=s<1000?early:dive;
     if(fork) S.circ.fork={lap:lapNo,id:fork.start,left:fork===early?'Solar Skim':'Nebula Garden',
       right:destinations[fork.index],side:fork.active?'right':'left',metres:Math.ceil(fork.start-s)};

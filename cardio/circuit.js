@@ -102,15 +102,18 @@ export function particles(T, scene, o){
 /* Laps, sectors, the countdown and the lap times. The course says how far the boat moved; this keeps score and tells the page. */
 export function makeLaps(kit, o){
   const {S, CARDIO} = kit, track = o.track, L = track.L;
-  const st = {s: 0, lap: 1, lapT: 0, count: 0, last: 0, best: 0, rideT0: null, laps: [], dist: 0, time: 0, wsum: 0, newBest: false, onLap: null};
+  // skipped: this lap was cut short by a skip, so its time does not count. pick: a skip before the ride chose where it starts.
+  // jump: a skip since the last frame; frame() hands it on as jumped for that one frame, for a course to clear what it left behind.
+  const st = {s: 0, lap: 1, lapT: 0, count: 0, last: 0, best: 0, rideT0: null, laps: [], dist: 0, time: 0, wsum: 0, newBest: false, onLap: null, skipped: false, pick: false, jump: null, jumped: null};
   const keyOf = () => 'cardio.best.' + o.id + '.' + ((o.lane ? S[o.lane].label : S.row.label || S.bike.label) || 'you');   // best laps are kept per course and per rider
   const loadBest = () => { try{ return Number(localStorage.getItem(keyOf())) || 0; }catch(e){ return 0; } };
   const secOf = s => { let i = 0; for(let k = 0; k < o.sectors.length; k++) if(s >= o.sectors[k].from) i = k; return i; };
   function frame(dt, v, w){
     const R0 = S.ride, paused = !!(R0 && R0.pAt), riding = !!R0;
-    if(riding && R0.t0 !== st.rideT0){   // a new ride: back to the start line and count down
+    st.jumped = st.jump; st.jump = null;
+    if(riding && R0.t0 !== st.rideT0){   // a new ride: back to the start line (or the scene picked with a skip) and count down
       const cs = S.circStart; S.circStart = null;   // a test link can start part-way round
-      st.rideT0 = R0.t0; st.s = cs ? cs.s : 0; st.lap = cs ? cs.lap : 1; st.lapT = 0; st.count = cs && cs.noCount ? 0 : 3.4; st.laps = []; st.dist = st.time = st.wsum = 0; st.best = loadBest(); st.newBest = false;
+      st.rideT0 = R0.t0; st.s = cs ? cs.s : st.pick && st.s < L ? o.sectors[secOf(st.s)].from : 0; st.lap = cs ? cs.lap : 1; st.lapT = 0; st.count = cs && cs.noCount ? 0 : 3.4; st.laps = []; st.dist = st.time = st.wsum = 0; st.best = loadBest(); st.newBest = false; st.skipped = st.pick = false;
       if(o.onStart) o.onStart();
     }
     if(!riding) st.rideT0 = null;
@@ -120,18 +123,30 @@ export function makeLaps(kit, o){
       else { moved = v * dt; st.s += moved; if(riding){ st.lapT += dt; st.time += dt; st.dist += moved; st.wsum += w * dt; } }
     }
     if(st.s >= L){ st.s -= L; const t = st.lapT;
-      if(riding && t > 20){ st.laps.push(t); st.last = t; const best = !st.best || t < st.best; if(best){ st.best = t; st.newBest = true; try{ localStorage.setItem(keyOf(), String(Math.round(t * 10) / 10)); }catch(e){} }
+      if(riding && t > 20 && !st.skipped){ st.laps.push(t); st.last = t; const best = !st.best || t < st.best; if(best){ st.best = t; st.newBest = true; try{ localStorage.setItem(keyOf(), String(Math.round(t * 10) / 10)); }catch(e){} }
         kit.sfx.play(best ? 'fanfare' : 'ding', {n: 2}); kit.banner(best ? 'Best lap!' : 'Lap ' + st.lap, fmt(t) + (best ? '' : ' · best ' + fmt(st.best)), best ? 'gold' : 'cute'); }
-      st.lap++; st.lapT = 0; if(st.onLap) st.onLap(st.lap);
+      else if(riding && st.skipped && !st.jumped){ kit.sfx.play('ding', {n: 2}); kit.banner('Lap ' + st.lap, 'Not timed: you skipped ahead', 'cute'); }   // (a skip over the line has its own banner)
+      st.lap++; st.lapT = 0; st.skipped = false; if(st.onLap) st.onLap(st.lap);
     }
     // what the page shows: the sector, its effort, how far it runs, and the next one
     const i = secOf(st.s), sec = o.sectors[i], nx = o.sectors[(i + 1) % o.sectors.length], end = i + 1 < o.sectors.length ? nx.from : L, eff = EFFORT[sec.effort];
     const seg = riding && S.tgt !== false && st.count <= 0 && eff ? {i: i + (st.lap - 1) * o.sectors.length, n: sec.effort, mult: eff.mult, spm: eff.spm, mood: 0, left: end - st.s, next: EFFORT[nx.effort] ? {n: nx.effort, spm: EFFORT[nx.effort].spm} : null} : null;
     S.circ = {id: o.id, name: o.name, lap: st.lap, lapT: st.lapT, last: st.last, best: st.best || loadBest(), s: st.s, L, count: riding ? st.count : 0, riding, sec: {i, name: sec.name, effort: sec.effort, left: end - st.s, color: sec.color, say: sec.say}, next: nx.name, seg,
+      skipTo: nx.name, here: sec.name, start: riding ? '' : (st.pick ? sec : o.sectors[0]).name, pick: st.pick,   // for the remote's Next scene button, and where a ride would start
       stats: {laps: st.laps.slice(), dist: st.dist, time: st.time, w: st.time > 0 ? st.wsum / st.time : 0, best: st.best, newBest: st.newBest}, map: o.mapInfo};
     return moved;
   }
-  return {st, frame, secOf};
+  /* Skip ahead to the next scene: the start of the next sector, or the start line after the last one (the lap then turns over in the next frame).
+     Before a ride (or in its countdown) this picks where the ride starts; during one, that lap's time no longer counts.
+     Returns the scene's name and a line to show under it (the page shows them once a frame has run: a course can rename a scene, as Prism Run's routes do), or null. */
+  function skip(){
+    if(st.s >= L) return null;   // the last skip is still on its way over the line
+    const i = secOf(st.s), j = (i + 1) % o.sectors.length, to = j ? o.sectors[j].from : L, live = !!S.ride && st.count <= 0;
+    st.jump = {from: st.s, to}; st.s = to;
+    if(live) st.skipped = true; else st.pick = j > 0;
+    return {name: o.sectors[j].name, note: live ? (j ? 'Skipped ahead: this lap is not timed' : 'Lap ' + (st.lap + 1) + ' starts here') : j ? 'The ride starts here' : 'Back to the start line'};
+  }
+  return {st, frame, secOf, skip};
 }
 export const fmt = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 

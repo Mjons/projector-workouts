@@ -111,6 +111,9 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
 #cc-t{font:800 2.6rem/.95 var(--display);font-variant-numeric:tabular-nums}
 #cc-sub{font:600 .9rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 #cc-map{width:132px;height:132px}
+/* Next scene: skip ahead one part of the circuit (before a ride, it picks where the ride starts) */
+#skip{width:100%;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-color:var(--ice);color:var(--ice)}
+#skip small{font:600 .9rem var(--body);letter-spacing:0;text-transform:none;color:var(--muted)}
 .off{opacity:.45;pointer-events:none}
 /* video recording: the big screen films itself; this starts and stops it */
 #rec-go{flex:2 1 0;font-variant-numeric:tabular-nums}
@@ -146,6 +149,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
         <button data-mode="duohd">Duo HD</button>
         <button data-mode="fathom">Fathom</button>
       </div>
+      <button id="skip" class="circ-only" disabled><span>Next scene ⏭</span><small id="skip-to"></small></button>
       <section id="fork" hidden aria-label="Choose your route">
         <h2 id="fork-distance"></h2>
         <div class="row">
@@ -340,7 +344,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
       if(c.count > 0){ setT($('seg'), String(c.count)); setT($('nx'), 'Get ready'); }
       else if(s.res){ setT($('seg'), 'Finish'); setT($('nx'), s.res); }
       else if(s.ride){ setT($('seg'), c.sec + (c.eff ? ' · ' + c.eff : '')); setT($('nx'), c.left + ' m to go · next: ' + c.next); }
-      else { setT($('seg'), c.sec); setT($('nx'), (s.mode === 'bike' ? 'Free riding' : 'Free rowing') + ' · press Start for a timed ride'); } }
+      else { setT($('seg'), c.sec); setT($('nx'), c.start ? 'The ride starts at ' + c.start + ' · press Start' : (s.mode === 'bike' ? 'Free riding' : 'Free rowing') + ' · press Start for a timed ride'); } }
     else if(circ){ setT($('seg'), 'Loading…'); setT($('nx'), ''); }
     else if(s.seg){ setT($('seg'), s.seg.n + ' · ' + clock(s.seg.l)); setT($('nx'), s.seg.nx); }
     else if(s.res){ setT($('seg'), 'Finish'); setT($('nx'), s.res); }
@@ -350,6 +354,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
     setT($('go'), s.ride ? 'Stop ride' : 'Start ride'); $('pz').hidden = !s.ride; setT($('pz'), s.paused ? 'Resume' : 'Pause'); $('pz').setAttribute('aria-pressed', String(!!s.paused)); setT($('wardb'), s.ride && !s.paused ? 'Pause + Wardrobe' : 'Wardrobe');
     paintWard(s); $('go').dataset.on = s.ride ? '1' : '0';
     $('bob').setAttribute('aria-pressed', String(!!s.bob)); setT($('bob'), s.bob ? 'Bobble heads: on' : 'Bobble heads');
+    { const c = circ && s.circ, to = c && c.skip; $('skip').disabled = !to; setT($('skip-to'), !to ? (circ ? 'Loading the course…' : '') : (s.ride && !c.count ? 'Skip to ' : 'Start at ') + to); }
     // lanes
     for(const [k, L, u] of [['b', s.b, 'rpm'], ['r', s.r, 'spm']]){
       chip($(k + '-who'), L); setT($(k + '-c'), L.who ? L.c : 0); tg($(k + '-tg'), L);
@@ -415,6 +420,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
   document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => send('mode', {m: b.dataset.mode})));
   $('tgts').addEventListener('click', () => send('tgts'));
   $('bob').addEventListener('click', () => send('bob'));
+  $('skip').addEventListener('click', () => send('skip'));
   document.querySelectorAll('[data-mach]').forEach(b => b.addEventListener('click', () => send('mach', {m: b.dataset.mach})));
   document.querySelectorAll('[data-ship]').forEach(b => b.addEventListener('click', () => send('ship', {v: b.dataset.ship})));
   $('rec-go').addEventListener('click', () => send('rec', {on: !(st && st.rec && st.rec.on)})); $('rec-stats').addEventListener('click', () => send('recstats'));

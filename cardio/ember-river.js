@@ -1873,6 +1873,7 @@ export default function emberRiver(kit){
     // speed: your effort, except in the countdown, and the geyser carries you up whatever you do
     let v = W.who ? W.v : 0; if(inLift) v = SKY_V;   // the Sky Ride runs to its own clock, whatever you do
     let before = prevS; laps.frame(dt, v, W.w); const s = laps.st.s; if(started){ started = false; before = s; }   // where the boat was last frame, so a jump still passes the moments on the way
+    else if(laps.st.jumped){ before = track.wrap(laps.st.jumped.to - 0.5); clearScenes(); cc.reset(); }   // the remote's Next scene: leave the last scene behind, but still set off what starts this one
     if(S.ride && laps.st.count > 0) { cc.reset(); }
     // the moments that belong to places on the lap
     passCues(before, s);
