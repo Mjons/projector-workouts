@@ -520,6 +520,13 @@ body[data-role="screen"] #bd-home{display:none}
 .bd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .bd-card{display:grid;grid-template-rows:110px auto auto;gap:2px;padding:6px 8px 8px;border-radius:14px;background:var(--panel);border:1px solid var(--line);text-align:left}
 .bd-card canvas{width:100%;height:110px} .bd-card b{font:700 1rem/1.1 var(--display);letter-spacing:.02em} .bd-card small{color:var(--muted);font-size:.78rem;line-height:1.2}
+.bd-card[data-k="ex"]{border-left:4px solid #ff6b3d} .bd-card[data-k="st"]{border-left:4px solid #b9a6ff}
+.bd-card small{display:block} .bd-card[data-k="st"] b{color:#d8ceff}
+.bd-chips button[data-k="st"][aria-pressed="true"]{background:#b9a6ff}
+#bd-mv[data-k="st"] #bd-mv-h{color:#b9a6ff} #bd-mv[data-k="ex"] #bd-mv-h{color:#ff8a62}
+.bd-ml li[data-k="ex"]{box-shadow:inset 4px 0 0 #ff6b3d} .bd-ml li[data-k="st"]{box-shadow:inset 4px 0 0 #b9a6ff}
+.bd-c.one[data-k="ex"]{border-left-color:#ff6b3d} .bd-c.one[data-k="st"]{border-left-color:#b9a6ff}
+.bd-key{display:flex;gap:14px;margin:-2px 0 0;font:600 .8rem var(--body);color:var(--muted)} .bd-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .bd-card[data-in="1"]{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
 .bd-pick{position:sticky;top:66px;z-index:2;margin:8px auto 0;max-width:1000px;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:12px;background:#ffc44d22;border:1px solid var(--amber);color:var(--amber);font-weight:600}
 .bd-pick button{min-height:40px;padding:0 16px;border-radius:10px;background:var(--amber);color:var(--ink)!important;border:0;font:800 .95rem var(--display);letter-spacing:.08em;text-transform:uppercase}
@@ -753,6 +760,7 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
     <input id="bd-q" type="search" placeholder="Search moves" autocomplete="off" aria-label="Search moves">
     <div class="bd-chips" id="bd-chips" role="group" aria-label="Filter moves"></div>
     <p class="note" id="bd-count"></p>
+    <p class="bd-key" aria-hidden="true"><span><i style="background:#ff6b3d"></i>Exercise</span><span><i style="background:#b9a6ff"></i>Stretch</span></p>
     <div class="bd-grid" id="bd-grid"></div>
   </section>
   <section id="bd-build" class="bd-pane" hidden><div id="bd-list" class="bd-list"></div><div id="bd-ed" class="bd-ed" hidden></div></section>
@@ -1405,6 +1413,18 @@ const MOVES = (() => {   // every workout move once, by its bodyweight name: the
       const e = m.get(p[0]); if(!e.st) return;
       if(!e.tags.includes(S.tag)) e.tags.push(S.tag); if(!e.ins.includes(S.title)) e.ins.push(S.title);
     }); });
+  // each dumbbell version as a move of its own, from the move it swaps in for
+  Array.from(m.values()).forEach(e => { const b = e.mv; if(e.st || !b.db || typeof b.db.n !== 'string') return;
+    const n = b.db.n; if(m.has(n)){ m.get(n).dbv = 1; return; }
+    const mv = Object.assign({}, b, b.db); delete mv.db; delete mv.alt;
+    m.set(n, {mv, tags: e.tags.slice(), ins: e.ins.slice(), dbv: 1, of: b.n}); });
+  // the warm-up's moves and the cool-down's stretches
+  WARMUP.forEach(x => { if(!m.has(x.n)) m.set(x.n, {mv: x, tags: ['Warm-up'], ins: ['Warm-up'], wu: 1}); });
+  COOL.forEach(x => { if(!m.has(x.n)) m.set(x.n, {mv: Object.assign({}, x, {st: 1, sd: 0}), tags: ['Cool-down'], ins: ['Cool-down'], st: 1}); });
+  // equipment: what the move is done with, read from its name and cue
+  const DB = /dumbbell|\bweights?\b|goblet/i, DB_ALSO = ['Biceps curls', 'Triceps kickbacks'];
+  m.forEach((e, n) => { e.eq = []; if(e.st) return; const t = n + ' ' + (e.mv.cue || '');
+    if(e.dbv || DB.test(t) || DB_ALSO.includes(n)) e.eq.push('db'); if(/\bTRX\b/.test(t)) e.eq.push('trx'); if(/kettlebell/i.test(t)) e.eq.push('kb'); });
   return m;
 })();
 const CW_KEY = /^u[a-z0-9]{6}$/, CW_MAX = {cs: 20, n: 12, r: 4, s: 10};   // blocks, moves in a circuit, rounds of a circuit, sets of a single move
@@ -5320,19 +5340,20 @@ const Build = (() => {
   const off = {paint(){}, open(){}, state: () => null};
   if(ROLE !== 'remote' || COACH || !el('bd')) return off;
   let tab = 'moves', q = '', chip = 'All moves', pickC = -1, ed = null, delAsk = '', lib = [], open = false, raf = 0, me = '';
-  const CHIPS = ['All moves', 'Stretches', 'Full body', 'Upper body', 'Lower body', 'Legs', 'Push', 'Pull', 'High intensity', 'Dumbbells'];   // stretches show under their own chip, or when searched for
+  const CHIPS = ['All moves', 'Stretches', 'Dumbbells', 'TRX', 'Full body', 'Upper body', 'Lower body', 'Legs', 'Push', 'Pull', 'High intensity', 'Warm-up'];   // stretches show under their own chip, or when searched for
   const obs = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { e.target.__vis = e.isIntersecting; }), {rootMargin: '120px'}) : null;
   let figs = [];
   const all = () => (BUILDER ? lib : cws).filter(w => !w.del);
   const post = m => { try{ parent.postMessage(Object.assign({pw: 'build'}, m), location.origin); }catch(e){} };
   const rid = () => { const r = new Uint8Array(6); crypto.getRandomValues(r); return 'u' + Array.from(r, b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); };
   const minsOf = w => { const c = cleanCW([Object.assign({}, w, {id: 'utmp000', at: 1})])[0]; if(!c) return 0; SESS.__cw = {type: 'w', cw: c}; try{ return Math.round(build('__cw', cfg).total / 60); }finally{ delete SESS.__cw; } };
+  const EX_C = '#ff6b3d', ST_C = '#b9a6ff';   // exercises orange, stretches violet: the big screen's work and hold colours
   const NEW_C = i => ({n: [], r: 3, on: 40, off: 20, rb: 45, br: i ? 60 : 30, su: 30, f: 0});
   const NEW_S = () => ({k: 's', n: [], r: 3, on: 40, off: 0, rb: 30, br: 20, su: 0, f: 0});   // a single move: sets of it, no circuit
   function frame(t){
     raf = 0; if(!open) return;
-    figs.forEach(f => { if(f.cv.__vis || !obs) FIGURE.draw(f.cv, f.n, t / 1000, {accent: '#ffc44d'}); });
-    const sh = el('bd-mv'); if(!sh.hidden && sh.dataset.n) FIGURE.draw(el('bd-mv-cv'), sh.dataset.n, t / 1000, {accent: '#ffc44d'});
+    figs.forEach(f => { if(f.cv.__vis || !obs) FIGURE.draw(f.cv, f.n, t / 1000, {accent: f.ac}); });
+    const sh = el('bd-mv'); if(!sh.hidden && sh.dataset.n) FIGURE.draw(el('bd-mv-cv'), sh.dataset.n, t / 1000, {accent: sh.dataset.k === 'st' ? ST_C : EX_C});
     raf = requestAnimationFrame(frame);
   }
   function show(t){ tab = t || tab; open = true; el('bd').hidden = false; document.body.classList.add('bd-on'); paint(); if(!raf) raf = requestAnimationFrame(frame); }
@@ -5345,25 +5366,25 @@ const Build = (() => {
       if(t && !(n.toLowerCase().includes(t) || (dbN(e) && dbN(e).toLowerCase().includes(t)) || e.tags.some(g => String(g || '').toLowerCase().includes(t)))) return false;
       if(chip === 'Stretches') return !!e.st;
       if(e.st) return chip === 'All moves' && !!t;
-      return chip === 'All moves' || (chip === 'Dumbbells' ? !!dbN(e) : e.tags.includes(chip)); }).sort((a, b) => a.localeCompare(b));
+      return chip === 'All moves' || (chip === 'Dumbbells' ? e.eq.includes('db') : chip === 'TRX' ? e.eq.includes('trx') : e.tags.includes(chip)); }).sort((a, b) => a.localeCompare(b));
   }
   function paintMoves(){
     const ch = el('bd-chips'); if(!ch.firstChild) CHIPS.forEach(c => { const b = mk('button', '', c); b.type = 'button'; b.addEventListener('click', () => { chip = c; paintMoves(); }); ch.appendChild(b); });
-    ch.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === chip)));
+    ch.querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', String(b.textContent === chip)); if(b.textContent === 'Stretches') b.dataset.k = 'st'; });
     const list = shown(), inC = pickC >= 0 && ed && ed.cs[pickC] ? ed.cs[pickC].n : [], sig = list.join('|') + '#' + inC.join('|');
     const stOnly = chip === 'Stretches', one = pickC >= 0 && ed && ed.cs[pickC] && ed.cs[pickC].k === 's';
     setT(el('bd-count'), list.length + (stOnly ? (list.length === 1 ? ' stretch' : ' stretches') : (list.length === 1 ? ' move' : ' moves')) + (one ? ' · tap the one to do' : pickC >= 0 ? ' · tap to add' : ' · tap one to see it'));
     const g = el('bd-grid'); if(g.dataset.sig === sig) return; g.dataset.sig = sig;
     figs.forEach(f => { if(obs) obs.unobserve(f.cv); }); figs = []; g.replaceChildren();
-    list.forEach(n => { const e = MOVES.get(n), b = mk('button', 'bd-card'); b.type = 'button'; b.dataset.in = inC.includes(n) ? '1' : '0';
-      const cv = mk('canvas'); b.append(cv, mk('b', '', n), mk('small', '', dbN(e) ? 'Dumbbells: ' + dbN(e) : e.tags.filter(Boolean).join(' · ') + (e.st && e.mv.sd ? ' · both sides' : '')));
-      if(FIGURE.has(n)){ figs.push({cv, n}); if(obs) obs.observe(cv); }
+    list.forEach(n => { const e = MOVES.get(n), b = mk('button', 'bd-card'); b.type = 'button'; b.dataset.in = inC.includes(n) ? '1' : '0'; b.dataset.k = e.st ? 'st' : 'ex';
+      const cv = mk('canvas'); b.append(cv, mk('b', '', n), mk('small', '', (e.st ? 'Stretch' : 'Exercise') + ' · ' + (dbN(e) ? 'or with dumbbells: ' + dbN(e) : e.of ? 'dumbbell version of ' + e.of : e.tags.filter(Boolean).join(' · ')) + (e.eq.includes('trx') ? ' · TRX' : '') + (e.st && e.mv.sd ? ' · both sides' : '')));
+      if(FIGURE.has(n)){ figs.push({cv, n, ac: e.st ? ST_C : EX_C}); if(obs) obs.observe(cv); }
       b.addEventListener('click', () => { if(pickC >= 0) addMove(n); else sheet(n); }); g.appendChild(b); });
   }
   function sheet(n){
-    const e = MOVES.get(n), sh = el('bd-mv'), m = e.mv; sh.dataset.n = FIGURE.has(n) ? n : ''; el('bd-mv-cv').hidden = !FIGURE.has(n);
+    const e = MOVES.get(n), sh = el('bd-mv'), m = e.mv; sh.dataset.n = FIGURE.has(n) ? n : ''; sh.dataset.k = e.st ? 'st' : 'ex'; el('bd-mv-cv').hidden = !FIGURE.has(n);
     setT(el('bd-mv-h'), n); setT(el('bd-mv-cue'), m.cue || '');
-    setT(el('bd-mv-more'), [e.st ? (m.sd ? 'A stretch, held on each side in turn' : 'A stretch, held') : '', m.easy ? 'Easier: ' + m.easy : '', m.hard ? 'Harder: ' + m.hard : '', m.tg ? 'Target: ' + m.tg : '', dbN(e) ? 'With dumbbells: ' + dbN(e) : '', 'In ' + e.ins.join(', ')].filter(Boolean).join(' · '));
+    setT(el('bd-mv-more'), [e.st ? (m.sd ? 'A stretch, held on each side in turn' : 'A stretch, held') : '', m.easy ? 'Easier: ' + m.easy : '', m.hard ? 'Harder: ' + m.hard : '', m.tg ? 'Target: ' + m.tg : '', dbN(e) ? 'With dumbbells: ' + dbN(e) : '', e.of ? 'The dumbbell version of ' + e.of : '', e.eq.includes('trx') ? 'On the TRX' : '', 'In ' + e.ins.join(', ')].filter(Boolean).join(' · '));
     const acts = el('bd-mv-acts'); acts.replaceChildren();
     if(ed && !ed.ro){
       ed.cs.forEach((c, i) => { if(c.k === 's') return; const b = mk('button', 'pri', 'Add to ' + cName(i)); b.type = 'button'; b.addEventListener('click', () => { pickC = i; addMove(n); sh.hidden = true; }); acts.appendChild(b); });
@@ -5442,7 +5463,7 @@ const Build = (() => {
     box.appendChild(p);
   }
   function circ(c, i, ro){
-    const one = c.k === 's', d = mk('div', 'bd-c' + (one ? ' one' : '')), h = mk('h4'); h.appendChild(mk('span', '', cName(i)));
+    const one = c.k === 's', d = mk('div', 'bd-c' + (one ? ' one' : '')); if(one && c.n[0] && MOVES.has(c.n[0])) d.dataset.k = MOVES.get(c.n[0]).st ? 'st' : 'ex'; const h = mk('h4'); h.appendChild(mk('span', '', cName(i)));
     if(!ro){ const hb = mk('span', 'hb'), hbtn = (t, lab, f, off) => { const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-label', lab); b.disabled = !!off; b.addEventListener('click', f); hb.appendChild(b); };
       const swap = j => { const t = ed.cs[i]; ed.cs[i] = ed.cs[j]; ed.cs[j] = t; if(!ed.cs.slice(0, -1).every(x => x.k === 's' || !x.f)) ed.cs.forEach((x, k) => { if(k < ed.cs.length - 1) x.f = 0; }); paint(); };
       hbtn('↑', 'Move ' + cName(i) + ' up', () => swap(i - 1), i === 0);
@@ -5473,7 +5494,7 @@ const Build = (() => {
       l.appendChild(n); nums.appendChild(l); });
     d.appendChild(nums);
     const ul = mk('ol', 'bd-ml');
-    c.n.forEach((n, j) => { const li = mk('li'); li.appendChild(mk('span', '', n));
+    c.n.forEach((n, j) => { const li = mk('li'); li.dataset.k = MOVES.has(n) && MOVES.get(n).st ? 'st' : 'ex'; li.appendChild(mk('span', '', n));
       if(!ro) [['↑', () => { if(j){ c.n.splice(j - 1, 0, c.n.splice(j, 1)[0]); paint(); } }], ['↓', () => { if(j < c.n.length - 1){ c.n.splice(j + 1, 0, c.n.splice(j, 1)[0]); paint(); } }], ['✕', () => { c.n.splice(j, 1); paint(); }]]
         .forEach(([t, f]) => { const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-label', t === '✕' ? 'Remove ' + n : 'Move ' + n + (t === '↑' ? ' up' : ' down')); b.addEventListener('click', f); li.appendChild(b); });
       else { const b = mk('button', '', 'See'); b.type = 'button'; b.addEventListener('click', () => sheet(n)); li.appendChild(b); }
