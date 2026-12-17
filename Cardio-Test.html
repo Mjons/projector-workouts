@@ -98,7 +98,12 @@ body.ui-off.hq .top,body.ui-off.hq .say,body.ui-off.hq #gauge,body.ui-off.hq .ga
 #mu-list button.pri{text-align:center;font:700 .92rem var(--display);letter-spacing:.06em;text-transform:uppercase}
 #mu-list button[data-cur="1"]{border-color:var(--amber);color:var(--amber)}
 .sn-hint{margin:10px 0 0;font:500 .8rem/1.35 var(--body);color:var(--muted)}
-#mu-yt{pointer-events:auto;height:clamp(54px,calc(var(--u)*15),150px);aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#000;box-shadow:0 0 0 1px var(--line)}
+/* The music video. It is a fixed tile laid over the place #mu-slot keeps for it in the right column; on a course that hides the columns (Hyperdrive, Duo HD) it sits on the right edge.
+   It grows to the middle of the screen while the music is held up (an advert, or the phone wants a tap), so the Skip button is easy to hit. MUSIC place() sets left, top and height. */
+#mu-slot{height:clamp(54px,calc(var(--u)*15),150px);aspect-ratio:16/9;visibility:hidden}
+#mu-yt{position:fixed;z-index:4;left:0;top:0;height:60px;pointer-events:auto;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#000;box-shadow:0 0 0 1px var(--line);transition:left .28s,top .28s,height .28s}
+#mu-yt.big{z-index:7;box-shadow:0 0 0 2px var(--amber),0 10px 60px #000d}
+body.ward #mu-yt:not(.big),body.ui-off.hq #mu-yt:not(.big){opacity:0;pointer-events:none}
 #mu-yt iframe{display:block;width:100%;height:100%;border:0}
 .say{position:fixed;left:-999px;top:-999px;z-index:1;margin:0;max-width:min(44vw,300px);padding:.45em .85em;border-radius:1.1em;background:#fffdf7;color:#1b2233;font:700 clamp(.8rem,2.6vh,1.15rem)/1.2 var(--display);letter-spacing:.02em;text-align:center;pointer-events:none;
   box-shadow:0 4px 14px #0006;transform:translate(-50%,-100%) translateY(6px) scale(.85);transform-origin:50% 100%;opacity:0;transition:opacity .25s,transform .25s cubic-bezier(.3,1.6,.5,1)}
@@ -221,7 +226,7 @@ body.m-hyper .bar #b-bike,body.m-hyper .bar #b-row{display:block!important}   /*
           </div>
         </div>
       </section>
-      <div id="mu-yt" hidden><div id="mu-yt-el"></div></div>
+      <div id="mu-slot" hidden></div>
     </div>
   </div>
   <div class="ctl">
@@ -259,13 +264,14 @@ body.m-hyper .bar #b-bike,body.m-hyper .bar #b-row{display:block!important}   /*
   </div>
   <div class="tap">Tap for buttons</div>
 </div>
+<div id="mu-yt" hidden><div id="mu-yt-el"></div></div>
 <aside id="snd" hidden>
   <header><b>Sound</b><button id="sn-x">Close</button></header>
   <div class="sn-body">
     <h3>Music</h3>
     <p id="mu-line">Nothing playing</p>
     <div class="sn-row"><button id="mu-prev">Prev</button><button id="mu-play" class="pri">Play</button><button id="mu-next">Next</button><button id="mu-shuf" aria-pressed="false">Shuffle</button></div>
-    <div class="sn-row"><button id="mu-vd">Vol −</button><span id="mu-vol">60%</span><button id="mu-vu">Vol +</button></div>
+    <div class="sn-row"><button id="mu-vd">Vol −</button><span id="mu-vol">60%</span><button id="mu-vu">Vol +</button><button id="mu-big">Big video</button></div>
     <div id="mu-pls"></div>
     <div id="mu-list"></div>
     <p class="sn-hint" id="mu-hint"></p>
@@ -465,7 +471,7 @@ const MUSIC = (() => {
      is noted every second in this tab's own storage (pw.mu.now); the page that opens next takes it up from there. The workout app does the same.
      intent: music is meant to be playing. pend: where to pick a track up from. blocked: the phone will not start sound until this page is tapped. */
   const NOW = 'pw.mu.now';
-  let intent = false, pend = null, pendOn = false, lastPos = 0, lastIdx = 0, stalls = 0, wdPos = -1, wdMove = 0, loadAt = 0, blocked = false, filesReady = false, offl = false, everOn = false;
+  let intent = false, pend = null, pendOn = false, lastPos = 0, lastIdx = 0, stalls = 0, wdPos = -1, wdMove = 0, loadAt = 0, blocked = false, filesReady = false, offl = false, everOn = false, big = false, bigTill = 0, smallTill = 0;
   let yt = null, ytReady = false, ytAsked = false, ytThen = null, audio = null, url = '', db = null; const files = new Map();
   const item = id => lib.find(x => x.id === id) || null, list = id => pls.find(p => p.id === id) || null;
   const label = x => x.t || (x.k === 'l' ? 'YouTube playlist' : x.k === 'v' ? 'YouTube video' : 'Audio file');
@@ -501,6 +507,7 @@ const MUSIC = (() => {
     if(mode === 'y' && ytReady && !fresh){ try{ const s = yt.getPlayerState(), p = Number(yt.getCurrentTime()) || 0;
       if(s === 1 && p !== wdPos){ wdPos = p; wdMove = now; lastPos = p; lastIdx = Math.max(0, Number(yt.getPlaylistIndex()) || 0); if(now - loadAt > 20000) stalls = 0; } else if(s === 0 || s === 2) wdMove = now; }catch(e){} }
     if(mode || intent) note();
+    size(now);
     if(!intent || blocked || mode !== 'y' || !ytReady || document.hidden){ if(mode !== 'y') stalls = 0; return; }
     const still = now - Math.max(wdMove, loadAt), pool = (list(curPl) || pls[0]).it.map(item).filter(playable);
     if(navigator.onLine === false){ if(still > 12000 && !offl){ offl = true; playing = false; err = 'This phone is offline. The music comes back when it reconnects.'; paint(); } return; }
@@ -513,6 +520,24 @@ const MUSIC = (() => {
     else if(n === 3 && pool.length > 1){ advance(1); stalls = n; }
     else { stalls = 0; fail('YouTube stopped responding. Press play to try again.'); }
   }
+  /* The video is big while music that should be playing has not moved for 4 seconds (an advert holds the track still; so does a phone that wants a tap),
+     and for 30 seconds when the remote or the Sound panel asks. This page cannot press Skip itself: YouTube only takes that tap on the video. */
+  function size(now){
+    const held = intent && mode === 'y' && ytReady && !document.hidden && navigator.onLine !== false && now - Math.max(wdMove, loadAt) > 4000;
+    const b = mode === 'y' && (now < bigTill || (held && now > smallTill));
+    if(b !== big){ big = b; $('mu-big').textContent = big ? 'Small video' : 'Big video'; }
+    place();
+  }
+  function setBig(){ const now = Date.now(); if(big){ bigTill = 0; smallTill = now + 20000; } else { bigTill = now + 30000; smallTill = 0; } size(now); }
+  function place(){
+    const t = $('mu-yt'); if(t.hidden) return;
+    const W = innerWidth, H = innerHeight; let h, x, y;
+    if(big){ h = Math.min(H * 0.78, W * 0.78 * 9 / 16); x = (W - h * 16 / 9) / 2; y = (H - h) / 2; }
+    else { const r = $('mu-slot').getBoundingClientRect();
+      if(r.width > 0){ h = r.height; x = r.left; y = r.top; }
+      else { h = Math.max(54, Math.min(150, H * 0.15)); x = W - h * 16 / 9 - Math.max(8, W * 0.024); y = H * 0.24; } }   // no column on this course: the right edge, under the lap strip
+    t.style.left = Math.round(x) + 'px'; t.style.top = Math.round(y) + 'px'; t.style.height = Math.round(h) + 'px'; t.classList.toggle('big', big);
+  }
   function resume(){   // music that was on when the last page closed
     if(!pend || !pendOn) return; const it = item(pend.id); if(!it) return;
     if(it.k === 'f' && !filesReady) return;   // the saved files are still being read: restore() asks again
@@ -522,7 +547,7 @@ const MUSIC = (() => {
   function applyVol(){ try{ if(audio) audio.volume = vol / 100; }catch(e){} try{ if(ytReady) yt.setVolume(vol); }catch(e){} }
 
   /* YouTube: the player sits in a small tile in the corner of the screen */
-  const tile = on => { $('mu-yt').hidden = !on; };
+  const tile = on => { $('mu-yt').hidden = $('mu-slot').hidden = !on; if(!on){ big = false; bigTill = 0; } place(); };
   function ytLoad(then){
     if(ytReady){ ytThen = null; then(); return; }
     ytThen = then; if(ytAsked) return; ytAsked = true;
@@ -642,10 +667,12 @@ const MUSIC = (() => {
     setInterval(watch, 1000); setTimeout(resume, 0);
     $('mu-play').addEventListener('click', toggle); $('mu-prev').addEventListener('click', () => step(-1)); $('mu-next').addEventListener('click', () => step(1));
     $('mu-shuf').addEventListener('click', () => setShuf(!shuf)); $('mu-vd').addEventListener('click', () => setVol(-10)); $('mu-vu').addEventListener('click', () => setVol(10));
+    $('mu-big').addEventListener('click', setBig); addEventListener('resize', place);
+    document.addEventListener('pointerdown', e => { if(bigTill && e.target.id !== 'mu-big'){ bigTill = 0; size(Date.now()); } }, {passive: true});   // a tap beside the big video puts it back
     paint();
   }
-  return {init, play, toggle, step, plPlay, setVol, setShuf, get playing(){ return playing; }, get title(){ return title; }, get blocked(){ return blocked; },
-    get info(){ return {t: title, p: playing, v: vol, sh: shuf, e: err, pl: curPl, own, pls: pls.map(o => [o.id, o.n, o.it.length])}; },
+  return {init, play, toggle, step, plPlay, setVol, setShuf, setBig, get playing(){ return playing; }, get title(){ return title; }, get blocked(){ return blocked; },
+    get info(){ return {t: title, p: playing, v: vol, sh: shuf, e: err, pl: curPl, own, b: big ? 1 : 0, yt: mode === 'y' ? 1 : 0, pls: pls.map(o => [o.id, o.n, o.it.length])}; },
     // for a video recording: the audio file's player (its sound can be recorded), and whether YouTube is playing (its sound cannot)
     get el(){ return mode === 'f' ? audio : null; }, get vol(){ return vol; }, get tube(){ return mode === 'y' && playing; }};
 })();
@@ -1592,7 +1619,7 @@ const CARDIO = (() => {
       case 'kit': if((m.w === 0 || m.w === 1) && Number.isInteger(m.s) && m.s >= 0 && m.s < 12 && (m.d === 1 || m.d === -1)){ if(!state.ward) wardrobe(true); kitStep(m.w, m.s, m.d); } break;
       case 'surprise': if(m.w === 0 || m.w === 1){ if(!state.ward) wardrobe(true); kitSurprise(m.w); } break;
       case 'mu': if(m.a === 'toggle') MUSIC.toggle(); else if(m.a === 'next') MUSIC.step(1); else if(m.a === 'prev') MUSIC.step(-1); else if(m.a === 'vol' && (m.d === 10 || m.d === -10)) MUSIC.setVol(m.d);
-        else if(m.a === 'shuf') MUSIC.setShuf(!MUSIC.info.sh); else if(m.a === 'pl' && typeof m.id === 'string') MUSIC.plPlay(m.id); break;
+        else if(m.a === 'shuf') MUSIC.setShuf(!MUSIC.info.sh); else if(m.a === 'pl' && typeof m.id === 'string') MUSIC.plPlay(m.id); else if(m.a === 'big') MUSIC.setBig(); break;
       case 'rec': if(m.on === true){ if(!REC.on){ REC.start(); log('Remote: recording'); } } else if(m.on === false) REC.stop(); break;
       case 'recstats': REC.setStats(m.on == null ? !REC.stats : !!m.on); break;
       case 'fx': if(m.a === 'on'){ SFX.setOn(!SFX.on); fxPaint(); } else if(m.a === 'vol' && (m.d === 10 || m.d === -10)){ SFX.setVol(SFX.vol + m.d / 100); fxPaint(); } break;

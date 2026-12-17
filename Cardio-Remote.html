@@ -233,6 +233,8 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
         <p id="mu-line">Nothing playing</p>
         <div class="row" style="margin-bottom:8px"><button data-mu="prev">Prev</button><button data-mu="toggle" id="mu-play" style="background:var(--amber);color:var(--ink);border-color:transparent">Play</button><button data-mu="next">Next</button></div>
         <div class="row"><button data-mu="vol" data-d="-10">Vol −</button><span class="num" id="mu-vol">–</span><button data-mu="vol" data-d="10">Vol +</button><button data-mu="shuf" id="mu-shuf">Shuffle</button></div>
+        <div class="row" id="mu-vid" style="margin-top:8px" hidden><button data-mu="big" id="mu-big">Big video</button></div>
+        <p class="hint" id="mu-vidh" style="margin:6px 0 0" hidden>An advert? The video grows on the big screen by itself, or press Big video. Then tap Skip on the big screen.</p>
         <div id="mu-pls"></div>
       </section>
 
@@ -378,6 +380,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
     const mu = s.mu || {};
     setT($('mu-line'), mu.e || (mu.t ? (mu.p ? 'Playing: ' : 'Paused: ') + mu.t : 'Nothing playing')); $('mu-line').dataset.bad = mu.e ? '1' : '0';
     setT($('mu-play'), mu.p ? 'Pause' : 'Play'); setT($('mu-vol'), (mu.v == null ? '–' : mu.v) + '%'); $('mu-shuf').setAttribute('aria-pressed', String(!!mu.sh));
+    $('mu-vid').hidden = $('mu-vidh').hidden = !mu.yt; setT($('mu-big'), mu.b ? 'Small video' : 'Big video');
     const ps = JSON.stringify([mu.pls, mu.pl]); if(ps !== plSig){ plSig = ps; const box = $('mu-pls'); box.replaceChildren();
       (mu.pls || []).forEach(([id, name, count]) => { const b = document.createElement('button'); b.textContent = '▶ ' + name + ' · ' + count; if(id === mu.pl) b.dataset.cur = '1'; b.addEventListener('click', () => send('mu', {a: 'pl', id})); box.appendChild(b); }); }
     $('fx-on').setAttribute('aria-pressed', String(!s.fx.on)); setT($('fx-on'), s.fx.on ? 'On' : 'Off'); setT($('fx-vol'), s.fx.v + '%');

@@ -325,7 +325,9 @@ body.fc-on #cw-bar{display:none}
 @media (max-height:740px){
   #v-pad{gap:9px} .pd-row button{height:72px} .pd-row.sm button{height:50px} .pd-mu{gap:6px} .pd-mu .mu-keys button{height:46px} .pd-mu-t{min-height:38px}
 }
-#mu-yt{position:fixed;z-index:5;right:max(3vw,env(safe-area-inset-right));bottom:max(2.4vh,env(safe-area-inset-bottom));height:clamp(54px,15vh,150px);aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#000;box-shadow:0 0 0 1px var(--line)}
+#mu-yt{position:fixed;z-index:5;right:max(3vw,env(safe-area-inset-right));bottom:max(2.4vh,env(safe-area-inset-bottom));height:clamp(54px,15vh,150px);aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#000;box-shadow:0 0 0 1px var(--line);transition:height .28s}
+/* it grows out of its corner while the music is held up (an advert, most often), so the Skip button is easy to tap */
+body:not([data-view="home"]) #mu-yt.big{height:min(48vh,calc(60vw*9/16));box-shadow:0 0 0 2px var(--amber),0 10px 60px #000d}
 #mu-yt iframe{display:block;width:100%;height:100%;border:0}
 body[data-view="home"] #mu-yt{position:absolute;right:auto;bottom:auto;height:auto;border-radius:12px}
 body[data-yt="1"] #st-link{display:none}
@@ -3995,7 +3997,7 @@ const Music = (() => {
      is noted every second in this tab's own storage (pw.mu.now); the page that opens next takes it up from there. The cardio page does the same.
      intent: music is meant to be playing (set by play, cleared by pause, stop or a failure). pend: where to pick a track up from. */
   const NOW = 'pw.mu.now';
-  let intent = false, pend = null, lastPos = 0, lastIdx = 0, resumed = false, stalls = 0, wdPos = -1, wdMove = 0, loadAt = 0, offl = false;
+  let intent = false, pend = null, lastPos = 0, lastIdx = 0, resumed = false, stalls = 0, wdPos = -1, wdMove = 0, loadAt = 0, offl = false, big = false;
   let yt = null, ytReady = false, ytAsked = false, ytThen = null, fresh = false;
   let audio = null, url = '', db = null, filesReady = false; const files = new Map();
   let gain = 1, gainTo = 1, gainT = 0, duckT = 0, sig = '', lastEn = null;
@@ -4046,6 +4048,9 @@ const Music = (() => {
     if(mode === 'y' && ytReady && !fresh){ try{ const s = yt.getPlayerState(), p = Number(yt.getCurrentTime()) || 0;
       if(s === 1 && p !== wdPos){ wdPos = p; wdMove = now; lastPos = p; lastIdx = Math.max(0, Number(yt.getPlaylistIndex()) || 0); if(now - loadAt > 20000) stalls = 0; } else if(s === 0 || s === 2) wdMove = now; }catch(e){} }
     if(mode || intent || want) note();
+    // music that should be playing has not moved for 4 seconds (an advert holds the track still): the video grows so Skip is easy to tap. This page cannot press Skip itself.
+    const held = armed && intent && mode === 'y' && ytReady && !document.hidden && navigator.onLine !== false && now - Math.max(wdMove, loadAt) > 4000;
+    if(held !== big){ big = held; E['mu-yt'].classList.toggle('big', big); }
     if(!armed || !intent || mode !== 'y' || !ytReady || document.hidden){ if(mode !== 'y') stalls = 0; return; }
     const still = now - Math.max(wdMove, loadAt), pool = (list(curPl) || pls[0]).it.map(item).filter(playable);
     if(navigator.onLine === false){ if(still > 12000 && !offl){ offl = true; playing = false; warn('The big screen is offline. The music comes back when it reconnects.'); } return; }
@@ -4073,7 +4078,7 @@ const Music = (() => {
     if(curView === 'home'){ const r = E['mu-slot'].getBoundingClientRect(); t.style.left = Math.round(r.left + window.scrollX) + 'px'; t.style.top = Math.round(r.top + window.scrollY) + 'px'; t.style.width = Math.round(r.width) + 'px'; }
     else t.style.left = t.style.top = t.style.width = '';
   }
-  function tile(on){ E['mu-yt'].hidden = !on; E['mu-slot'].hidden = !on; document.body.dataset.yt = on ? '1' : '0'; place(); }
+  function tile(on){ E['mu-yt'].hidden = !on; E['mu-slot'].hidden = !on; document.body.dataset.yt = on ? '1' : '0'; if(!on){ big = false; E['mu-yt'].classList.remove('big'); } place(); }
   function ytLoad(then){
     if(ytReady){ ytThen = null; then(); return; }
     ytThen = then; if(ytAsked) return; ytAsked = true;
