@@ -497,7 +497,7 @@ export default function hyperdrive(kit){
   let hudAt = 0;
   function paintHud(s, kmhShow, cad, lane){
     if(!hud) return; const st = laps.st;
-    hudEls.sp.firstChild.nodeValue = Math.round(kmhShow).toLocaleString('en-US'); hudEls.bf.style.width = Math.round(boost * 100) + '%'; hudEls.bp.textContent = Math.round(boost * 100) + '%';
+    const kr = Math.round(kmhShow); hudEls.sp.firstChild.nodeValue = kr.toLocaleString('en-US'); const ks = kr >= 100000 ? 0.72 : kr >= 10000 ? 0.86 : 1; if(hudEls.ks !== ks){ hudEls.sp.style.fontSize = ''; if(ks < 1) hudEls.sp.style.fontSize = (parseFloat(getComputedStyle(hudEls.sp).fontSize) * ks) + 'px'; hudEls.ks = ks; } hudEls.bf.style.width = Math.round(boost * 100) + '%'; hudEls.bp.textContent = Math.round(boost * 100) + '%';
     hudEls.bw.textContent = boosting ? 'BOOSTING' : boost > 0.95 ? 'SURGE TO BOOST' : 'BOOST'; hudEls.br.classList.toggle('on', boosting);
     const wOn = worm.st === 'chase'; hudEls.wm.style.opacity = wOn ? '1' : '0'; if(wOn){ hudEls.wg.textContent = Math.max(0, Math.round(worm.gap)) + ' M BEHIND'; hudEls.wf.style.width = clamp(100 - worm.gap / 1.6, 0, 100) + '%'; }
     if(clock - hudAt < 0.1) return; hudAt = clock;
