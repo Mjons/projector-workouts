@@ -592,6 +592,47 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
 .cj-box input{min-height:50px;padding:0 14px;border-radius:12px;background:var(--ink,#0b1220);border:1px solid var(--line);color:var(--text);font:600 1.1rem var(--body,system-ui)}
 .cj-box label{margin:0 0 -6px}
 .cc-board{display:block;margin:10px auto 0;text-align:center;color:var(--amber, #ffc44d);font-weight:600;text-decoration:none}
+/* the remote's home menu: Home stays short and the rest are pages, reached from the menu or the rows under Start. The big screen shows every section, as before. */
+.pg{display:contents}
+.hd-r{display:flex;align-items:center;gap:10px}
+.nav-btn{display:none;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.nav-btn svg{width:24px;height:24px;fill:none;stroke:var(--text);stroke-width:2.2;stroke-linecap:round}
+body[data-pg] .nav-btn{display:grid}
+body[data-pg] .hd{position:relative;padding-right:60px} body[data-pg] #nav-open{position:absolute;top:0;right:0}
+.pg-bar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:10px;margin:-8px -18px 0;padding:8px 18px 10px;background:var(--ink);border-bottom:1px solid var(--line)}
+.pg-bar h2{flex:1;min-width:0;margin:0;font:800 1.6rem/1 var(--display);text-transform:uppercase;letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pg-back{min-height:48px;padding:0 16px;border-radius:14px;background:var(--panel);border:1px solid var(--line);font:600 1rem var(--body)}
+body[data-pg]:not([data-pg="home"]) #v-home>.hd{display:none}
+.hm-links{display:grid;gap:8px}
+.lk{position:relative;display:flex;align-items:center;gap:8px;min-height:64px;padding:6px 12px 6px 16px;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
+.lk-a{flex:1;min-width:0;display:grid;gap:3px;padding:8px 0;text-align:left}
+.lk-a::after{content:"";position:absolute;inset:0;border-radius:16px}
+.lk-a:focus-visible{outline:none} .lk:has(.lk-a:focus-visible){outline:3px solid var(--amber);outline-offset:3px}
+.lk-a b{font:800 1.15rem/1 var(--display);letter-spacing:.04em;text-transform:uppercase}
+.lk-a span{overflow:hidden;color:var(--muted);font-size:.9rem;line-height:1.25;text-overflow:ellipsis;white-space:nowrap}
+.lk-a span:empty{display:none}
+.lk-x{position:relative;z-index:1;display:grid;place-items:center;min-width:44px;min-height:44px;padding:0 12px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:600 .92rem var(--body);white-space:nowrap}
+.lk-x svg{width:20px;height:20px;fill:currentColor}
+.lk-x.mu-pp{background:var(--text);color:var(--ink);border-color:transparent}
+.lk:active{filter:brightness(1.12)}
+.lk>i{font-style:normal;font-size:1.7rem;line-height:1;color:var(--muted)}
+.pv-quick{display:flex;flex-wrap:wrap;gap:8px}
+.pv-quick .seg button{padding:0 12px}
+.prev[data-phase="hold"] .pv-quick [data-k="wLen"],.prev[data-phase="hold"] .pv-quick [data-k="equip"],.prev:not([data-phase="hold"]) .pv-quick [data-k="sLen"]{display:none}
+.set-sub{margin-top:6px!important}
+body[data-role="screen"] .hm-links,body[data-role="screen"] .pv-quick,body[data-role="screen"] .pg-bar,body[data-role="screen"] .set-sub{display:none!important}
+body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[data-pg] #fc-home>h3,body[data-pg] #pg-set>.sets>h3:first-child,body[data-pg] #mu:not(.sheet) .mu-hd{display:none}
+.nav{place-items:start end}
+.nav-box{width:min(380px,100%);gap:6px;padding:14px;border-color:var(--line)}
+.nav-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 4px 6px}
+.nav-hd button{min-height:44px;padding:0 16px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:600 .95rem var(--body)}
+.nav-list{display:grid;gap:4px}
+.nav-it{display:grid;gap:2px;width:100%;padding:11px 14px;border-radius:14px;text-align:left}
+.nav-it b{font:800 1.1rem/1.05 var(--display);letter-spacing:.04em;text-transform:uppercase}
+.nav-it span{overflow:hidden;color:var(--muted);font-size:.86rem;text-overflow:ellipsis;white-space:nowrap}
+.nav-it span:empty{display:none}
+.nav-it:hover,.nav-it:active{background:var(--raise)}
+.nav-it[aria-current="page"]{background:var(--raise);box-shadow:inset 4px 0 0 var(--amber)}
 </style>
 </head>
 <body data-role="screen">
@@ -602,9 +643,11 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
       <p class="eyebrow" id="hm-role"></p>
       <h1>Projector workout</h1>
     </div>
-    <span class="chip" id="hm-link" data-s="off">Connecting</span>
+    <div class="hd-r"><span class="chip" id="hm-link" data-s="off">Connecting</span><button class="nav-btn" id="nav-open" type="button" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
     <p class="week" id="hm-week"></p>
   </header>
+  <div class="pg-bar" id="pg-bar" hidden><button id="pg-back" type="button">‹ Home</button><h2 id="pg-title"></h2><button class="nav-btn" id="nav-open2" type="button" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+  <div class="pg" id="pg-home" data-pg="home">
   <section class="sets pr" id="pr" hidden aria-labelledby="pr-h">
     <div class="pr-qr" id="pr-qr" hidden></div>
     <div class="pr-tx"><h3 id="pr-h"></h3><p id="pr-a"></p><p class="note" id="pr-b"></p><button id="pr-x">Hide</button></div>
@@ -619,6 +662,12 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
       <ul class="pv-notes" id="pv-notes" hidden></ul>
       <div class="seg pv-view" role="group" aria-label="Preview layout" data-k="view"><button id="pv-view-list" data-v="list">List</button><button id="pv-view-cards" data-v="cards">Cards</button></div>
       <div class="pv-blocks" id="pv-blocks"></div>
+      <div class="pv-quick" id="pv-quick">
+        <div class="seg" role="group" aria-label="Equipment" data-k="equip"><button data-v="bw">Bodyweight</button><button data-v="db">Dumbbells</button></div>
+        <div class="seg" role="group" aria-label="Workout length" data-k="wLen"><button data-v="short">Short</button><button data-v="std">Standard</button><button data-v="long">Long</button></div>
+        <div class="seg" role="group" aria-label="Stretch length" data-k="sLen"><button data-v="45">45 min</button><button data-v="52">52 min</button><button data-v="60">60 min</button></div>
+        <div class="seg" role="group" aria-label="Players" data-k="pl"><button data-v="2">Two</button><button data-v="1">One</button></div>
+      </div>
       <button class="go" id="pv-go">Start</button>
     </section>
   </div>
@@ -627,6 +676,18 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
     <p class="note">Every move in the app, and workouts you put together from them: your own circuits, rounds, work and rest.</p>
     <div class="pair"><button id="bd-open-m" type="button">Moves</button><button id="bd-open-b" type="button">Your workouts</button></div>
   </section>
+  <p class="note" id="hm-note"></p>
+  <nav class="hm-links" id="hm-links" aria-label="Pages">
+    <div class="lk"><button class="lk-a" type="button" data-pg="plan"><b>Plan</b><span id="lk-plan"></span></button><button class="lk-x" id="lk-pick" type="button" hidden>Pick</button><i aria-hidden="true">›</i></div>
+    <div class="lk"><button class="lk-a" type="button" data-pg="music"><b>Music</b><span id="lk-music"></span></button><button class="lk-x mu-pp" type="button" data-mu="pp" aria-label="Play or pause music"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5v15L19.5 12z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg></button><button class="lk-x" type="button" data-mu="nx" aria-label="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5H18v14h-2.6zM4.5 5v14l9.9-7z"/></svg></button><i aria-hidden="true">›</i></div>
+    <div class="lk"><button class="lk-a" type="button" data-pg="coach"><b>Coach</b><span id="lk-coach"></span></button><button class="lk-x" id="lk-snap" type="button" hidden>📷 Snap</button><i aria-hidden="true">›</i></div>
+    <div class="lk"><button class="lk-a" type="button" data-pg="build"><b>Build</b><span id="lk-build"></span></button><button class="lk-x" id="lk-moves" type="button">Moves</button><i aria-hidden="true">›</i></div>
+    <div class="lk"><button class="lk-a" type="button" data-pg="form"><b>Form check</b><span id="lk-form"></span></button><i aria-hidden="true">›</i></div>
+    <div class="lk"><button class="lk-a" type="button" data-pg="chars"><b>Characters</b><span id="lk-chars"></span></button><i aria-hidden="true">›</i></div>
+    <div class="lk"><button class="lk-a" type="button" data-pg="set"><b>Settings</b><span id="lk-set"></span></button><i aria-hidden="true">›</i></div>
+  </nav>
+  </div>
+  <div class="pg" id="pg-coach" data-pg="coach" hidden>
   <section class="sets meals" id="meals" hidden aria-labelledby="meals-h">
     <h3 id="meals-h">For your coach</h3>
     <p class="note">Snap your food or send your weight and it goes straight to your coach. Photos never land in your camera roll, and everything is deleted once they’ve seen it.</p>
@@ -656,6 +717,19 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
     <ul class="lw-sum" id="lw-sum"></ul>
     <div class="lst-box" id="lw-str" hidden></div>
   </section>
+  <section class="sets" id="cc-set" aria-labelledby="cc-set-h">
+    <h3 id="cc-set-h">Coach settings</h3>
+    <div class="set"><label for="cj-in" id="cj-lab">Join a coach</label><div class="pair"><input id="cj-in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste their invite link" aria-label="Your coach's invite link"><button id="cj-paste">Join</button><button id="cj-leave" hidden>Leave</button></div></div>
+    <p class="note" id="cj-note" role="status">Got an invite link from a coach? Tap it, or paste it here.</p>
+    <div class="set"><span>Coach may ask to look in</span><div class="seg" role="group" aria-label="Coach may ask to look in" data-k="look"><button id="set-look-0" data-v="0">Off</button><button id="set-look-1" data-v="1">On</button></div></div>
+    <p class="note" id="look-note">On: during a workout your coach can ask to look in, and you answer Yes or Not now each time. Yes turns on the camera of the phone you tapped it on and puts your coach on your screen with camera and voice. Off: your coach still sees which workout you’re on, but can’t ask.</p>
+    <div class="set"><span>Invite a coach</span><div class="pair"><button id="coach-share">Share coach link</button></div></div>
+    <p class="note" id="coach-note">Your coach opens the link to follow your session live, and can ask to come on the big screen with camera and voice (turn on Coach may ask to look in). Hold Talk on the remote to answer. Anyone with the link can do this, so only send it to your coach.</p>
+    <div class="set"><label for="relay-in">Coach video relay</label><div class="pair"><input id="relay-in" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="Paste the Metered TURN address" aria-label="Coach video relay address"><button id="relay-save">Save</button></div></div>
+    <p class="note" id="relay-note">Usually not needed: when your coach has a video relay on their board, it comes with each call. Otherwise this lets a coach’s video get through any network (phone data, guest Wi-Fi). Free at metered.ca: sign up, open TURN Server, copy the credentials address and paste it here.</p>
+  </section>
+  </div>
+  <div class="pg" id="pg-plan" data-pg="plan" hidden>
   <section class="sets cal" id="cal" aria-label="Plan">
     <h3 class="kit-h"><button id="cal-min" aria-expanded="true" aria-controls="cal-body"><span>Plan</span><i id="cal-min-t">Hide</i></button></h3>
     <div class="cal-body" id="cal-body">
@@ -665,6 +739,8 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
       <p class="note" id="cal-note"></p>
     </div>
   </section>
+  </div>
+  <div class="pg" id="pg-form" data-pg="form" hidden>
   <section class="sets fc-home" id="fc-home" aria-label="Form check">
     <h3>Form check</h3>
     <p class="note">Film your partner and get a score out of 100 with tips to fix. In a session, tap Film form on the remote: it films each set as it starts and puts the score on the big screen. Take turns and it keeps a form duel: the better average at the finish wins the crown, and the most duels in a week holds it all week. Handicap scores each set by how far it beats your own average for that move, so either of you can win. The video stays on this phone.</p>
@@ -675,6 +751,8 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
     <p class="fc-duel" id="fc-duel"></p>
     <ul class="fc-hist" id="fc-hist" aria-label="Recent form checks"></ul>
   </section>
+  </div>
+  <div class="pg" id="pg-music" data-pg="music" hidden>
   <section class="mu" id="mu" aria-label="Music">
     <div class="mu-hd"><h3>Music</h3><button id="mu-x" hidden>Close</button></div>
     <p class="mu-now" id="mu-now"></p>
@@ -691,6 +769,8 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
     <div class="mu-tools"><button id="mu-pldel" data-arm="0" hidden>Delete playlist</button></div>
     <p class="note" id="mu-note"></p>
   </section>
+  </div>
+  <div class="pg" id="pg-chars" data-pg="chars" hidden>
   <section class="sets kit" id="kit" aria-label="Characters">
     <h3 class="kit-h"><button id="kit-min" aria-expanded="true" aria-controls="kit-pv kit-cols"><span>Characters</span><i id="kit-min-t">Hide</i></button></h3>
     <button class="kit-pv" id="kit-pv" aria-label="Preview of both characters. Tap to try the next celebration."><canvas id="kit-cv"></canvas></button>
@@ -698,6 +778,8 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
     <div class="set"><span>Surprise outfits at every finish</span><div class="seg" role="group" aria-label="Surprise outfits at every finish" data-k="rk"><button id="set-rk-0" data-v="0">Off</button><button id="set-rk-1" data-v="1">On</button></div></div>
     <p class="note">Tap a button for the next one, the arrow for the one before, or Surprise me for a whole new look. The padlock keeps a slot as it is when Surprise me rolls the rest. Tap the picture to see the outfits in each celebration. They turn up, still chatting, at the end of every session; with surprise outfits on, in something new each time.</p>
   </section>
+  </div>
+  <div class="pg" id="pg-set" data-pg="set" hidden>
   <section class="sets" aria-label="Settings">
     <h3>Settings</h3>
     <div class="set"><span>Equipment</span><div class="seg" role="group" aria-label="Equipment" data-k="equip"><button id="set-equip-bw" data-v="bw">Bodyweight</button><button id="set-equip-db" data-v="db">Dumbbells</button></div></div>
@@ -709,19 +791,15 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
     <div class="set"><span>Voice commands</span><div class="hseg" id="hear-seg" role="group" aria-label="Voice commands"><button data-h="0">Off</button><button data-h="1">On</button></div></div>
     <p class="note" id="hear-note" role="status"></p>
     <div class="set"><label for="nm-1">Your names</label><div class="pair names"><input id="nm-1" autocomplete="off" maxlength="14" aria-label="First name" placeholder="Player 1"><input id="nm-2" autocomplete="off" maxlength="14" aria-label="Second name" placeholder="Player 2"><button id="nm-save">Save</button></div></div>
-    <div class="set"><label for="relay-in">Coach video relay</label><div class="pair"><input id="relay-in" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="Paste the Metered TURN address" aria-label="Coach video relay address"><button id="relay-save">Save</button></div></div>
-    <p class="note" id="relay-note">Usually not needed: when your coach has a video relay on their board, it comes with each call. Otherwise this lets a coach’s video get through any network (phone data, guest Wi-Fi). Free at metered.ca: sign up, open TURN Server, copy the credentials address and paste it here.</p>
+    <h3 class="set-sub">Linking phones</h3>
     <div class="set"><label for="pair-code">Pairing code</label><div class="pair"><input id="pair-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24"><button id="pair-save">Save</button></div></div>
     <div class="set" id="set-qr" hidden><span>Scan to add a remote</span><div class="pr-qr sm" id="set-qr-el"></div></div>
-    <div class="set"><span>Invite a coach</span><div class="pair"><button id="coach-share">Share coach link</button></div></div>
-    <div class="set"><label for="cj-in" id="cj-lab">Join a coach</label><div class="pair"><input id="cj-in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste their invite link" aria-label="Your coach's invite link"><button id="cj-paste">Join</button><button id="cj-leave" hidden>Leave</button></div></div>
-    <p class="note" id="cj-note" role="status">Got an invite link from a coach? Tap it, or paste it here.</p>
-    <div class="set"><span>Coach may ask to look in</span><div class="seg" role="group" aria-label="Coach may ask to look in" data-k="look"><button id="set-look-0" data-v="0">Off</button><button id="set-look-1" data-v="1">On</button></div></div>
-    <p class="note" id="look-note">On: during a workout your coach can ask to look in, and you answer Yes or Not now each time. Yes turns on the camera of the phone you tapped it on and puts your coach on your screen with camera and voice. Off: your coach still sees which workout you’re on, but can’t ask.</p>
-    <p class="note" id="coach-note">Your coach opens the link to follow your session live, and can ask to come on the big screen with camera and voice (turn on Coach may ask to look in). Hold Talk on the remote to answer. Anyone with the link can do this, so only send it to your coach.</p>
   </section>
-  <p class="note" id="hm-note"></p>
+  </div>
 </main>
+<div class="cj nav" id="nav" hidden role="dialog" aria-modal="true" aria-labelledby="nav-h">
+  <div class="cj-box nav-box"><div class="nav-hd"><h3 id="nav-h">Menu</h3><button id="nav-x" type="button">Close</button></div><div class="nav-list" id="nav-list"></div></div>
+</div>
 <div class="cj" id="cj" hidden role="dialog" aria-modal="true" aria-labelledby="cj-h">
   <div class="cj-box"><h3 id="cj-h"></h3><p id="cj-p"></p><p class="note" id="cj-was" hidden></p>
     <label class="note" for="cj-nm" id="cj-nml">What should your coach call you?</label><input id="cj-nm" maxlength="30" autocomplete="name" placeholder="Your name">
@@ -5022,7 +5100,7 @@ const Music = (() => {
   function sheet(on){
     const el = E.mu; if(el.classList.contains('sheet') === !!on) return;
     mirDrop();
-    if(on) document.body.appendChild(el); else $('#v-home').insertBefore(el, $('#v-home .sets'));
+    if(on) document.body.appendChild(el); else $('#pg-music').prepend(el);
     el.classList.toggle('sheet', !!on); E['mu-x'].hidden = !on;
     if(on){ try{ el.scrollTop = 0; }catch(e){} }
     paint();
@@ -5644,7 +5722,7 @@ const Coach = (() => {
     const go = $i('cc-go'); go.dataset.on = on ? '1' : '0'; go.disabled = busy; setT(go, busy ? 'Starting…' : on ? 'Leave screen' : askSt === 'ask' ? 'Asking… (tap to stop)' : 'Ask to look in');
     const hint = document.querySelector('#cc-me .cc-hint');
     if(hint) setT(hint, askSt === 'ask' ? 'Asking them now. Their phone shows Yes or Not now.' : askSt === 'no' ? 'They said not now. You can ask again later.'
-      : askSt === 'off' ? 'They haven’t turned on look-ins. They can, in Settings under Coach may ask to look in.' : askSt === 'none' ? 'No answer. Their app may be closed, or not updated yet.'
+      : askSt === 'off' ? 'They haven’t turned on look-ins. They can, on the Coach page of their app (menu, top right), under Coach may ask to look in.' : askSt === 'none' ? 'No answer. Their app may be closed, or not updated yet.'
       : 'Ask to look in: their phone shows Yes or Not now. On Yes you come on their screen with camera and voice and see them through their camera. Hold the talk button while you speak and let go to listen.');
     const b = $i('cc-talk'); b.disabled = !on; b.dataset.on = talking ? '1' : '0'; setT(b, talking ? 'Talking…' : 'Hold to talk');
   }
@@ -5966,7 +6044,7 @@ const CoachJoin = (() => {
     });
     Object.keys(sn).forEach(d => { if(d < today) delete sn[d]; }); LS.set('pw.cpd', sn);
     const old = dayKey(new Date(Date.now() - 15 * 86400000)); Object.keys(ck).forEach(d => { if(d < old) delete ck[d]; }); LS.set('pw.cpk', ck);
-    if(n){ commitPlan(p); toast(cn + ' planned ' + n + (n === 1 ? ' day' : ' days') + ' for you. See Plan on the home screen.'); }
+    if(n){ commitPlan(p); toast(cn + ' planned ' + n + (n === 1 ? ' day' : ' days') + ' for you. Tap Plan on the home screen to see them.'); }
   }
   // no coach: the meal key changes, so photos from now on can't be opened by the old one, and anything still waiting for them is taken back
   async function forget(){ st = null; save(); checked = false; await Meals.reset(); paint(); }
@@ -6394,8 +6472,8 @@ function setupPair(){
   if(q){ draw(E['set-qr-el']); E['set-qr'].hidden = false; if(big){ draw(E['pr-qr']); E['pr-qr'].hidden = false; } }
   setT(E['pr-h'], big ? 'Pair the remote' : 'Pair with the big screen');
   setT(E['pr-a'], !big ? 'Open the Screen page on the projector phone or TV, then point this phone’s camera at the code it shows.'
-    : q ? 'Point the camera of the phone you’ll hold at this code. It opens the remote, already paired.' : 'Open the Remote page on the phone you’ll hold and type this pairing code under Settings.');
-  if(big){ const b = document.createElement('b'); b.textContent = ROOM; E['pr-b'].replaceChildren(q ? 'Or open the Remote page on that phone and type this pairing code under Settings: ' : 'Pairing code: ', b); }
+    : q ? 'Point the camera of the phone you’ll hold at this code. It opens the remote, already paired.' : 'Open the Remote page on the phone you’ll hold and type this pairing code in Settings (menu, top right).');
+  if(big){ const b = document.createElement('b'); b.textContent = ROOM; E['pr-b'].replaceChildren(q ? 'Or open the Remote page on that phone and type this pairing code in Settings (menu, top right): ' : 'Pairing code: ', b); }
   else setT(E['pr-b'], 'Or copy the big screen’s pairing code into Settings on this phone.');
   E['pr-x'].addEventListener('click', () => { paired = true; LS.set('pw.paired', ROOM); paintPair(); });
   paintPair();
@@ -6593,6 +6671,125 @@ function pickSession(k){
   sel = k; renderHome();
   if(ROLE === 'remote' && screenLinked()) send('peek', {key: k});
 }
+/* ---------- the remote's home menu ----------
+   Home keeps the sessions, the preview and Start, then a row for each page. The menu (top right) lists the same pages.
+   Each page fills the screen with ‹ Home on top, and the phone's Back button comes home too. The big screen, a visiting
+   coach and the coach board's builder keep the whole page as before. */
+const NAV_ON = ROLE === 'remote' && !COACH && !BUILDER;
+const PAGES = [['home', 'Home'], ['plan', 'Plan'], ['music', 'Music'], ['coach', 'Coach'], ['build', 'Build'], ['form', 'Form check'], ['chars', 'Characters'], ['set', 'Settings']];
+let navPg = 'home', navY = 0, navAfter = null;
+const navEl = id => document.getElementById(id);
+function planLine(){
+  const tp = todayPlan().filter(k => own(SESS, k));
+  if(tp.length) return {k: tp[0], t: 'Today: ' + tp.map(k => SESS[k].title).join(', ')};
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  for(let i = 1; i <= 14; i++){
+    d.setDate(d.getDate() + 1);
+    const v = (plan[dayKey(d)] || []).filter(k => k && own(SESS, k));
+    if(v.length) return {k: v[0], t: 'Next: ' + SESS[v[0]].title + ', ' + (i === 1 ? 'tomorrow' : d.toLocaleDateString([], {weekday: 'short'}))};
+  }
+  return {k: '', t: 'Nothing planned. Put routines on your days.'};
+}
+function segTxt(k){ const b = document.querySelector('#pg-set .seg[data-k="' + k + '"] [aria-pressed="true"]'); return b ? b.textContent : ''; }
+function navLine(p){
+  if(p === 'home') return 'Sessions and Start';
+  if(p === 'plan') return planLine().t;
+  if(p === 'music') return E['mu-now'].textContent;
+  if(p === 'coach'){
+    let cs = null; try{ cs = CoachJoin.state(); }catch(e){}
+    if(cs && cs.st === 'on') return (/^coach\b/i.test(cs.cn) ? '' : 'Coach ') + cs.cn + (navEl('meals').hidden ? '' : ' · meals and weigh-ins');
+    if(cs && cs.st === 'wait') return 'Waiting for ' + (cs.cn || 'your coach') + ' to accept';
+    return 'Invite or join a coach';
+  }
+  if(p === 'build') return 'Every move, and workouts you put together';
+  if(p === 'form') return navEl('fc-duel').textContent || 'Film a set and get a score out of 100';
+  if(p === 'chars') return 'Outfits and celebrations';
+  if(p === 'set') return [segTxt('equip'), segTxt('wLen'), cfg.pl === '1' ? 'One player' : 'Two players', 'Voice: ' + segTxt('voice')].filter(Boolean).join(' · ');
+  return '';
+}
+function paintLinks(){
+  if(!NAV_ON) return;
+  ['plan', 'music', 'coach', 'build', 'form', 'chars', 'set'].forEach(p => setT(navEl('lk-' + p), navLine(p)));
+  const pl = planLine(), pk = navEl('lk-pick'); pk.hidden = !pl.k || pl.k === curKey(); pk.dataset.k = pl.k;
+  navEl('lk-snap').hidden = navEl('meals').hidden;
+}
+function navTo(p){
+  if(!NAV_ON) return;
+  if(p === 'build'){ navMenu(false); navEl('bd-open-b').click(); return; }
+  navMenu(false, true);
+  if(p === 'home'){ navHome(); return; }
+  if(p === navPg) return;
+  if(navPg === 'home') navY = window.scrollY;
+  try{ if(history.state && history.state.pw) history.replaceState({pw: p}, ''); else history.pushState({pw: p}, ''); }catch(e){}
+  navShow(p);
+}
+function navHome(){
+  if(!NAV_ON) return;
+  let st = null; try{ st = history.state; }catch(e){}
+  if(st && st.pw){ try{ history.back(); return; }catch(e){} }   // the popstate brings Home up
+  navShow('home');
+}
+function navShow(p, quiet){
+  navPg = p; document.body.dataset.pg = p;
+  document.querySelectorAll('#v-home>.pg').forEach(el => { el.hidden = el.dataset.pg !== p; });
+  navEl('pg-bar').hidden = p === 'home';
+  setT(navEl('pg-title'), (PAGES.find(x => x[0] === p) || ['', ''])[1]);
+  if(p === 'plan' && calMin){ calMin = false; foldCal(); }
+  if(p === 'chars' && kitMin){ kitMin = false; foldKit(); }
+  if(quiet) return;
+  if(p === 'home') renderHome(); else if(p === 'plan') renderCal(); else if(p === 'music') Music.paint();
+  const after = navAfter; navAfter = null;
+  try{ window.scrollTo(0, p === 'home' && !after ? navY : 0); }catch(e){}
+  if(after) after();
+}
+// Leaving Home for a session (the pad) or back always lands on Home.
+function navOnView(v){ if(NAV_ON && navPg !== 'home'){ navAfter = null; navShow('home', true); } }
+// Plan → preview: Home first, then the preview into view.
+function toPreview(){
+  const go = () => { try{ E['hm-prev'].scrollIntoView({behavior: 'smooth', block: 'start'}); }catch(err){} };
+  if(NAV_ON && navPg !== 'home'){ navAfter = go; navHome(); } else go();
+}
+function navMenu(on, keep){
+  const m = navEl('nav');
+  if(on){
+    if(!m.hidden) return;
+    const list = navEl('nav-list'); list.replaceChildren();
+    PAGES.forEach(([p, t]) => {
+      const b = document.createElement('button'), h = document.createElement('b'), sp = document.createElement('span');
+      b.type = 'button'; b.className = 'nav-it'; b.dataset.pg = p; h.textContent = t; sp.textContent = navLine(p); b.append(h, sp);
+      if(p === navPg) b.setAttribute('aria-current', 'page');
+      list.appendChild(b);
+    });
+    m.hidden = false;
+    try{ if(!(history.state && history.state.pw)) history.pushState({pw: 'nav'}, ''); }catch(e){}
+    const cur = list.querySelector('[aria-current]'); try{ (cur || list.firstChild).focus({preventScroll: true}); }catch(e){}
+    return;
+  }
+  if(m.hidden) return;
+  m.hidden = true;
+  if(!keep && history.state && history.state.pw === 'nav'){ try{ history.back(); }catch(e){} }
+}
+if(NAV_ON){
+  document.body.dataset.pg = 'home';
+  try{ history.scrollRestoration = 'manual'; }catch(e){}
+  if(history.state && history.state.pw){ try{ history.replaceState(null, ''); }catch(e){} }   // a reload always opens on Home
+  ['nav-open', 'nav-open2'].forEach(id => navEl(id).addEventListener('click', () => { navMenu(true); buzz(); }));
+  navEl('nav-x').addEventListener('click', () => navMenu(false));
+  navEl('nav').addEventListener('click', e => { if(e.target === navEl('nav')) navMenu(false); });
+  navEl('pg-back').addEventListener('click', () => { navHome(); buzz(); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.lk-a[data-pg],.nav-it[data-pg]'); if(!b) return; buzz(); navTo(b.dataset.pg); });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !navEl('nav').hidden) navMenu(false); });
+  addEventListener('popstate', () => {
+    const st = history.state; navMenu(false, true);
+    if(st && st.pw && st.pw !== 'nav'){ if(navPg !== st.pw) navShow(st.pw); return; }
+    if(navPg !== 'home' || navAfter) navShow('home');
+  });
+  navEl('lk-pick').addEventListener('click', e => { const k = e.currentTarget.dataset.k; if(k && own(SESS, k)){ pickSession(k); toPreview(); } });
+  navEl('lk-moves').addEventListener('click', () => navEl('bd-open-m').click());
+  // Snap a meal from Home: the meal form opens on the Coach page, so go there first, then the camera (still inside the tap).
+  navEl('lk-snap').addEventListener('click', () => { navTo('coach'); navEl('meal-snap').click(); });
+  setInterval(() => { if(curView === 'home' && navPg === 'home' && !document.hidden) paintLinks(); }, 2000);
+} else document.querySelectorAll('#v-home>.pg[hidden]').forEach(el => { el.hidden = false; });
 function renderHome(){
   const key = curKey(), S = SESS[key], nw = nextKey('w'), ns = nextKey('s'), tp = todayPlan();
   setT(E['hm-role'], ROLE === 'remote' ? 'Remote' : 'Big screen');
@@ -6655,6 +6852,7 @@ function renderHome(){
   E['pv-go'].disabled = ROLE === 'remote' && COACH && !screenLinked();   // only a visiting coach needs their screen
   E['pv-go'].dataset.here = ROLE === 'remote' && !COACH && !screenLinked() ? '1' : '';
   renderCal(); paintLink(); paintNote(); fitHome(); Music.paint(); try{ Weights.paint(); }catch(e){}
+  paintLinks();
 }
 function thumbFrame(ts){
   requestAnimationFrame(thumbFrame);
@@ -6829,7 +7027,7 @@ E['cal-body'].addEventListener('click', e => {
   const p = Object.assign({}, plan), d = s.dataset.d, i = Number(s.dataset.i);
   if(b.classList.contains('cal-x')){ putSlot(p, d, i, ''); commitPlan(p); }
   else if(calArm){ putSlot(p, d, i, calArm); commitPlan(p); }
-  else if(b.classList.contains('cal-it')){ pickSession(b.dataset.k); try{ E['hm-prev'].scrollIntoView({behavior: 'smooth', block: 'start'}); }catch(err){} }
+  else if(b.classList.contains('cal-it')){ pickSession(b.dataset.k); toPreview(); }
   else toast('Drag a routine here, or tap one up top and then tap the days.');
 });
 function foldCal(){ E.cal.classList.toggle('min', calMin); E['cal-min'].setAttribute('aria-expanded', String(!calMin)); setT(E['cal-min-t'], calMin ? 'Show' : 'Hide'); }
@@ -7285,7 +7483,7 @@ function showView(){
   if(ROLE === 'screen') v = (run || done) ? 'stage' : 'home';
   else v = COACH ? 'coach' : padOn() ? 'pad' : 'home';
   if(v !== curView){
-    curView = v; document.body.dataset.view = v; Music.sheet(false);
+    curView = v; document.body.dataset.view = v; Music.sheet(false); navOnView(v);
     ['home','stage','pad','coach'].forEach(id => { document.getElementById('v-' + id).hidden = id !== v; });
     if(v === 'home') renderHome();
     if(v === 'stage') fit();
