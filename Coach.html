@@ -68,6 +68,18 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .hist .sum{color:var(--text)}
 .hist .more{min-height:30px;padding:0 10px;justify-self:start;font-size:.78rem;border-radius:9px}
 .acts{display:flex;gap:8px;margin-top:4px} .acts .pri{flex:1}
+/* notes */
+.nts{display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:var(--ink);border:1px solid var(--line)}
+.nts-h{display:flex;justify-content:space-between;align-items:center;gap:8px} .nts-h b{font:800 1rem var(--display);letter-spacing:.1em;text-transform:uppercase}
+.nts button.sm,.nts li button{min-height:32px;padding:0 10px;font-size:.78rem;border-radius:9px}
+.nts ul{list-style:none;margin:0;padding:0;display:grid;gap:8px} .nts ul:empty{display:none}
+.nts li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:start} .nts li.mr{display:block}
+.nts li p{margin:0;font:500 .92rem/1.35 var(--body);overflow-wrap:anywhere} .nts li[data-k="i"] p{color:var(--amber);font-weight:700}
+.nts li small{color:var(--muted);font-size:.75rem} .nts li button{grid-column:2;grid-row:1 / span 2}
+.nts textarea{width:100%;min-height:60px;padding:8px 10px;border-radius:12px;background:var(--card);border:1px solid var(--line);font:500 .95rem var(--body);color:inherit;resize:vertical}
+.nts .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px} #cp-nt-pin[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
+#pl .pl-nt{color:var(--amber);font-weight:700}
+.opn .ntw{flex:0 0 auto;font-style:normal;color:var(--amber)} .opn .ntd{flex:0 0 auto;align-self:center;width:9px;height:9px;border-radius:50%;background:var(--ember)}
 /* adding */
 #add{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
 #add .row{display:flex;gap:8px;flex-wrap:wrap} #add .row input{flex:1 1 10em}
@@ -235,6 +247,10 @@ body[data-v="menu"] #bd-col{display:none}
       <div class="tabs" id="cp-tabs" role="tablist" aria-label="About this client"><button role="tab" id="cp-t-ov" data-t="ov">Overview</button><button role="tab" id="cp-t-plan" data-t="plan">Plan</button><button role="tab" id="cp-t-lift" data-t="lift">Weights</button><button role="tab" id="cp-t-meals" data-t="meals">Meals<i id="cp-t-mn" hidden></i></button></div>
       <div class="why" id="cp-why" hidden><p id="cp-why-t"></p><button class="pri" id="cp-why-go" hidden>Add your name</button></div>
       <div id="cp-ov" class="cp-pane" role="tabpanel" aria-labelledby="cp-t-ov">
+        <section class="nts" id="cp-nt" aria-labelledby="cp-nt-h"><div class="nts-h"><b id="cp-nt-h">Notes</b><button id="cp-nt-new" class="sm">+ Add a note</button></div>
+          <p class="empty" id="cp-nt-e"></p><ul id="cp-nt-l"></ul>
+          <div id="cp-nt-f" hidden><textarea id="cp-nt-tx" maxlength="300" rows="2" placeholder="They see it too: an injury, a change, a reminder" aria-label="A new note"></textarea>
+            <div class="row"><button id="cp-nt-pin" aria-pressed="false">⚠ Injury or limit</button><button class="pri" id="cp-nt-add">Add note</button><button id="cp-nt-x">Cancel</button></div></div></section>
         <div class="now"></div><div class="big" hidden></div><div class="bar" hidden><i></i></div><div class="meta"></div>
         <div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button></div>
         <div class="meta pll" hidden></div><div class="meta wkl" hidden></div><div class="meta lfl" hidden></div>
@@ -243,6 +259,7 @@ body[data-v="menu"] #bd-col{display:none}
       </div>
       <section id="pl" hidden aria-label="Plan their days">
         <header><b id="pl-h">Plan</b><button id="pl-x">Close</button></header>
+        <p class="pl-nt" id="pl-nt" hidden></p>
         <p id="pl-note"></p>
         <div id="pl-days"></div>
         <div class="row"><button class="pri" id="pl-go">Send plan</button><button id="pl-rep">Repeat the first week</button></div>
@@ -638,6 +655,31 @@ body[data-v="menu"] #bd-col{display:none}
     }
     return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, fOf, cOf, pOf, any, held, weigh, say, line, answer, found, used, undo, note, rOf, levels, outgrown, view, convert, n1};
   })();
+  /* Notes a coach and their client share: an injury, an allergy, a week away. A list and not one block of text, so when both add at once both keep theirs.
+     {id, at, by: 'c' the coach or 'm' the client, nm: who wrote it, tx: up to 300 characters, k: 'i' an injury or limit, pinned}. A removed note stays as
+     {id, del: 1, at} so the removal reaches the other side. Locked on the way like meals and weights, and never on the big screen. */
+  const NoteList = (() => {
+    const ID = /^[a-z0-9]{6,16}$/, MAX = 40, GONE = 90 * 864e5;
+    function one(n){
+      if(!n || typeof n !== 'object' || !ID.test(n.id)) return null; const at = Number(n.at); if(!(at > 0)) return null;
+      if(n.del) return {id: n.id, del: 1, at};
+      const tx = typeof n.tx === 'string' ? n.tx.replace(/\s+/g, ' ').trim().slice(0, 300) : ''; if(!tx) return null;
+      return Object.assign({id: n.id, at, by: n.by === 'c' ? 'c' : 'm', nm: typeof n.nm === 'string' ? n.nm.replace(/\s+/g, ' ').trim().slice(0, 30) : '', tx}, n.k === 'i' ? {k: 'i'} : null);
+    }
+    const order = (x, y) => (y.k === 'i') - (x.k === 'i') || y.at - x.at;   // injuries first, then the newest
+    // one list from any number: a removal beats its note; the 40 notes kept are the injuries and then the newest; removals are kept 90 days
+    function clean(a, now){
+      const m = new Map(); (Array.isArray(a) ? a.slice(0, 400) : []).forEach(x => { const n = one(x); if(!n) return; const o = m.get(n.id); if(!o || (n.del && (!o.del || n.at > o.at))) m.set(n.id, n); });
+      const all = Array.from(m.values()), t = (now || Date.now()) - GONE;
+      return all.filter(n => !n.del).sort(order).slice(0, MAX).concat(all.filter(n => n.del && n.at > t).sort((x, y) => y.at - x.at).slice(0, 80));
+    }
+    const merge = (a, b, now) => clean((Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []), now);
+    const live = a => (Array.isArray(a) ? a : []).filter(n => !n.del).sort(order);
+    const rm = (a, id) => merge(a, [{id, del: 1, at: Date.now()}]);
+    const same = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b));
+    const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    return {clean, merge, live, rm, same, newId, MAX};
+  })();
   /* ---- the clients: a pairing code (their room) and a name, kept on this phone only ---- */
   const KEY = /^[A-Za-z0-9_-]{43}$/;
   const DK = /^\d{4}-\d{2}-\d{2}$/;
@@ -646,7 +688,7 @@ body[data-v="menu"] #bd-col{display:none}
     const v = o[k]; p[k] = [typeof v[0] === 'string' ? v[0].slice(0, 12) : '', typeof v[1] === 'string' ? v[1].slice(0, 12) : '', Number(v[2]) || 0]; }); return p; };
   const clean = a => (Array.isArray(a) ? a : []).filter(c => c && typeof c.room === 'string' && roomOf(c.room).length >= 4).map(c => ({room: roomOf(c.room), nm: typeof c.nm === 'string' ? c.nm.slice(0, 30) : '', keys: (Array.isArray(c.keys) ? c.keys : []).filter(k => KEY.test(k)).slice(-6),
     ph: (Array.isArray(c.ph) ? c.ph : []).filter(p => p && typeof p.r === 'string' && /^[a-z0-9]{6,24}$/.test(p.r) && KEY.test(p.k)).slice(-6),
-    wk: (Array.isArray(c.wk) ? c.wk : []).filter(x => x && /^u[a-z0-9]{6}$/.test(x.id) && typeof x.ti === 'string').slice(-20).map(x => ({id: x.id, ti: x.ti.slice(0, 40), at: Number(x.at) || 0})), pd: cleanPd(c.pd), lf: Lift.clean(c.lf)})).slice(0, 40);
+    wk: (Array.isArray(c.wk) ? c.wk : []).filter(x => x && /^u[a-z0-9]{6}$/.test(x.id) && typeof x.ti === 'string').slice(-20).map(x => ({id: x.id, ti: x.ti.slice(0, 40), at: Number(x.at) || 0})), pd: cleanPd(c.pd), lf: Lift.clean(c.lf), nt: NoteList.clean(c.nt), ns: Math.max(0, Number(c.ns) || 0)})).slice(0, 40);
   let clients = clean(LS.get('pw.clients', []));
   const save = () => LS.set('pw.clients', clients);
   function add(raw, nm){
@@ -675,7 +717,7 @@ body[data-v="menu"] #bd-col{display:none}
     if(part === 'ok') return;
     if(!raw){ if(x && part === 'm'){ box.delete(id); paint(); } return; }   // cleared: seen and deleted
     if(!x){ x = {meta: null, parts: [], food: null, err: '', busy: false}; box.set(id, x); }
-    if(part === 'm'){ try{ const m = JSON.parse(raw); if(m && m.v === 1 && Number.isInteger(m.n) && m.n > 0 && m.n < 40 && typeof m.iv === 'string' && typeof m.kid === 'string'){ x.meta = m; x.wt = m.k === 'w'; } }catch(e){} }
+    if(part === 'm'){ try{ const m = JSON.parse(raw); if(m && m.v === 1 && Number.isInteger(m.n) && m.n > 0 && m.n < 40 && typeof m.iv === 'string' && typeof m.kid === 'string'){ x.meta = m; x.wt = m.k === 'w'; x.nt = m.k === 'n'; } }catch(e){} }
     else x.parts[n] = raw;
     open1(room, id, x);
   }
@@ -688,6 +730,7 @@ body[data-v="menu"] #bd-col{display:none}
       const ck = await crypto.subtle.importKey('raw', B64(key.replace(/-/g, '+').replace(/_/g, '/') + '='), 'AES-GCM', false, ['decrypt']);
       const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: B64(x.meta.iv)}, ck, B64(x.parts.join('')));
       const f = JSON.parse(new TextDecoder().decode(pt));
+      if(f && f.kind === 'n'){ takeNotes(room, id, f); return; }   // their notes: merged, then cleared from the relays
       if(f && f.kind === 'w'){ const w = Number(f.w); if(!(w > 0 && w < 1000)) throw new Error('bad'); x.wt = true;   // a weigh-in
         x.food = {img: '', wt: Math.round(w * 10) / 10 + ' ' + (f.u === 'lb' ? 'lb' : 'kg'), at: Number(f.at) || x.meta.at, meal: 'Weigh-in', who: String(f.who || '').slice(0, 40), note: ''}; x.parts = []; return; }
       if(!f || typeof f.img !== 'string' || !/^data:image\/jpeg;base64,/.test(f.img)) throw new Error('bad');
@@ -696,7 +739,7 @@ body[data-v="menu"] #bd-col{display:none}
     finally{ x.busy = false; paint(); if(viewing === room) show(); }
   }
   function retry(room){ const box = meals[room]; if(box) box.forEach((x, id) => { if(x.err){ x.err = ''; open1(room, id, x); } }); }
-  const waitingMeals = room => Array.from((meals[room] || new Map()).entries()).filter(([, x]) => x.meta).sort((a, b) => a[1].meta.at - b[1].meta.at);
+  const waitingMeals = room => Array.from((meals[room] || new Map()).entries()).filter(([, x]) => x.meta && !x.nt).sort((a, b) => a[1].meta.at - b[1].meta.at);
   function gotIt(room, id){
     const x = (meals[room] || new Map()).get(id); if(!x || !x.meta) return;
     const me = (() => { try{ return localStorage.getItem('pw.coachName') || ''; }catch(e){ return ''; } })(), b = 'pwk1/' + room + '/meal/' + id + '/';
@@ -720,6 +763,54 @@ body[data-v="menu"] #bd-col{display:none}
     $('mv-ok').dataset.id = id; setT($('mv-ok'), list.length > 1 ? 'Got it · next' : 'Got it');
   }
   $('mv-ok').addEventListener('click', () => { gotIt(viewing, $('mv-ok').dataset.id); show(); });
+  /* ---- notes shared with each client (see NoteList): kept with the client on this phone (so in a move or a backup too), sent locked to each of
+     their phones like their weights; theirs come in like a weigh-in. A Notes card on their Overview, the injuries at the top of Plan,
+     and on their card a ⚠ for an injury and a dot for a note from them not seen yet. ---- */
+  let ntPin = false; const ntAll = new Set();
+  function takeNotes(room, id, f){
+    const c = clients.find(k => k.room === room); if(!c || !Array.isArray(f.ns)) throw new Error('bad');
+    const inc = NoteList.clean(f.ns), m = NoteList.merge(c.nt, inc);
+    gotIt(room, id);
+    if(!NoteList.same(m, c.nt)){ c.nt = m; save(); }
+    if(!NoteList.same(m, inc)) sendNotes(c).catch(() => {});   // their phone is missing some: the whole list goes back, to every phone of theirs
+  }
+  async function sendNotes(c){
+    if(!prof) return 0; const at = Date.now(); let n = 0;
+    for(const p of c.ph || []){ try{ pubAll('pwc1/' + prof.id + '/out/' + p.r + '/n/' + at.toString(36), await lockFor(p.k, {v: 1, t: 'notes', ns: c.nt, at}), true); n++; }catch(e){} }
+    return n;
+  }
+  async function ntSend(c, pre){ const n = await sendNotes(c).catch(() => 0);
+    toast(pre + (n ? nameOf(c) + ' sees it next time their app is open.' : 'It’s kept here. ' + nameOf(c) + '’s phone isn’t linked to your board yet, so the notes go once they join from your invite link.')); }
+  const ntPinned = c => NoteList.live(c.nt).filter(n => n.k === 'i').map(n => '⚠ ' + n.tx).join(' · ');
+  const ntUnseen = c => NoteList.live(c.nt).some(n => n.by === 'm' && n.at > (c.ns || 0));
+  const ntDay = t => new Date(t).toLocaleDateString([], {day: 'numeric', month: 'short'});
+  function ntShut(){ const f = $('cp-nt-f'); f.hidden = true; f.dataset.room = ''; $('cp-nt-new').hidden = false; $('cp-nt-tx').value = ''; ntPin = false; $('cp-nt-pin').setAttribute('aria-pressed', 'false'); }
+  function paintNotes(c){
+    if(!$('cp-nt-f').hidden && $('cp-nt-f').dataset.room !== c.room) ntShut();
+    const all = NoteList.live(c.nt), wide = ntAll.has(c.room), top = all.filter(n => n.k === 'i'), rest = all.filter(n => n.k !== 'i'), show = top.concat(wide ? rest : rest.slice(0, 3));
+    if(ntUnseen(c)){ c.ns = Math.max(Date.now(), ...all.map(n => n.at)); save(); }   // opened: the dot on their card goes
+    $('cp-nt-e').hidden = all.length > 0; setT($('cp-nt-e'), 'Nothing yet. Injuries, allergies, time away: notes you and ' + nameOf(c) + ' both see.');
+    const ul = $('cp-nt-l'), sig = c.room + (wide ? '+' : '') + nameOf(c) + JSON.stringify(show.map(n => n.id)) + all.length;
+    if(ul.dataset.sig === sig) return; ul.dataset.sig = sig;
+    const lis = show.map(n => { const li = document.createElement('li'), p = document.createElement('p'), s = document.createElement('small'), b = document.createElement('button');
+      if(n.k === 'i') li.dataset.k = 'i'; p.textContent = (n.k === 'i' ? '⚠ ' : '') + n.tx; s.textContent = (n.by === 'c' ? 'You' : n.nm || nameOf(c)) + ' · ' + ntDay(n.at);
+      b.type = 'button'; b.dataset.id = n.id; b.textContent = 'Remove'; b.setAttribute('aria-label', 'Remove this note'); li.append(p, s, b); return li; });
+    if(rest.length > 3){ const li = document.createElement('li'), b = document.createElement('button'); li.className = 'mr'; b.type = 'button'; b.className = 'more'; b.dataset.more = '1'; b.textContent = wide ? 'Show fewer' : 'Show all ' + all.length; li.appendChild(b); lis.push(li); }
+    ul.replaceChildren(...lis);
+  }
+  $('cp-nt-new').addEventListener('click', () => { $('cp-nt-f').hidden = false; $('cp-nt-f').dataset.room = cpRoom; $('cp-nt-new').hidden = true; $('cp-nt-tx').focus(); });
+  $('cp-nt-x').addEventListener('click', ntShut);
+  $('cp-nt-pin').addEventListener('click', () => { ntPin = !ntPin; $('cp-nt-pin').setAttribute('aria-pressed', String(ntPin)); });
+  $('cp-nt-add').addEventListener('click', () => {
+    const c = clients.find(k => k.room === $('cp-nt-f').dataset.room); if(!c) return;
+    const tx = $('cp-nt-tx').value.replace(/\s+/g, ' ').trim(); if(!tx){ toast('Type the note first.'); return; }
+    if(NoteList.live(c.nt).length >= NoteList.MAX){ toast(NoteList.MAX + ' notes is the most. Remove an old one first.'); return; }
+    c.nt = NoteList.merge(c.nt, [Object.assign({id: NoteList.newId(), at: Date.now(), by: 'c', nm: myName(), tx}, ntPin ? {k: 'i'} : null)]); save();
+    ntShut(); paint(); ntSend(c, 'Added. ');
+  });
+  $('cp-nt-l').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const c = clients.find(k => k.room === cpRoom); if(!c) return;
+    if(b.dataset.more){ if(ntAll.has(c.room)) ntAll.delete(c.room); else ntAll.add(c.room); paint(); return; }
+    if(b.dataset.id){ c.nt = NoteList.rm(c.nt, b.dataset.id); save(); paint(); ntSend(c, 'Removed, from their phone too. '); } });
   $('mv-x').addEventListener('click', () => { viewing = ''; $('mv').hidden = true; });
 
   /* The show-up streak (the same code is in the workout app and on the coach board: keep them alike).
@@ -896,7 +987,7 @@ body[data-v="menu"] #bd-col{display:none}
   function card(c){
     let el = cards[c.room]; if(el) return el;
     el = document.createElement('article'); el.className = 'cl';
-    el.innerHTML = '<button class="opn"><span class="nm"></span><span class="chip"></span></button><div class="now"></div><div class="bar" hidden><i></i></div><div class="bdg" hidden></div>'
+    el.innerHTML = '<button class="opn"><span class="nm"></span><i class="ntw" hidden title="An injury or limit in their notes">⚠</i><i class="ntd" hidden title="A note from them you haven’t opened"></i><span class="chip"></span></button><div class="now"></div><div class="bar" hidden><i></i></div><div class="bdg" hidden></div>'
       + '<div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button></div>';
     el.addEventListener('click', e => { if(e.target.closest('button') && !e.target.closest('.opn')) return; openClient(c.room); });
     el.querySelector('.go').addEventListener('click', () => call(c.room));
@@ -969,6 +1060,8 @@ body[data-v="menu"] #bd-col{display:none}
       el.dataset.s = v.s; el.dataset.call = calling === c.room ? '1' : '0'; el.dataset.on = view === 'client' && cpRoom === c.room ? '1' : '0';
       setT(el.querySelector('.nm'), nameOf(c)); setT(el.querySelector('.chip'), LABEL[v.s]); el.querySelector('.opn').setAttribute('aria-label', 'Open ' + nameOf(c) + ', ' + LABEL[v.s]);
       fill(el, c, v);
+      { const pin = !!ntPinned(c), dot = ntUnseen(c); el.querySelector('.ntw').hidden = !pin; el.querySelector('.ntd').hidden = !dot;
+        if(pin || dot) el.querySelector('.opn').setAttribute('aria-label', 'Open ' + nameOf(c) + ', ' + LABEL[v.s] + (pin ? ', has an injury note' : '') + (dot ? ', a new note' : '')); }
       const bg = el.querySelector('.bdg'), bt = v.lifts ? '🏋 ' + v.lifts + (v.lifts === 1 ? ' weight change' : ' weight changes') + ' this week' : ''; bg.hidden = !bt; setT(bg, bt);
       if(view === 'client' && cpRoom === c.room) paintCp(c, v, now);
     }
@@ -994,8 +1087,9 @@ body[data-v="menu"] #bd-col{display:none}
     setT($('cp-h'), nameOf(c)); setT($('cp-chip'), LABEL[v.s]); $('cp-h').dataset.one = clients.length < 2 ? '1' : '0';
     if(!$('cp-sl').hidden) clRows($('cp-sl'), c.room);
     const mn = $('cp-t-mn'); mn.hidden = !v.nWait; setT(mn, v.nWait);
+    { const t = ntPinned(c), p = $('pl-nt'); p.hidden = !t; setT(p, t); }
     if(cpTab === 'ov'){
-      const ov = $('cp-ov'); fill(ov, c, v);
+      const ov = $('cp-ov'); fill(ov, c, v); paintNotes(c);
       const big = ov.querySelector('.big'); big.hidden = !v.bigT; setT(big, v.bigT);
       const meta = ov.querySelector('.meta'); if(meta.dataset.h !== v.meta){ meta.dataset.h = v.meta; meta.innerHTML = v.meta; }
       { const pl = ov.querySelector('.pll'), t = nextPlanned(c, now); pl.hidden = !t; setT(pl, t); }

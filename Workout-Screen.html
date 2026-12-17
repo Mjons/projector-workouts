@@ -505,6 +505,11 @@ body.fc-on{overflow:hidden}
 .fc-duel{margin:0;display:grid;gap:2px;font-weight:600} .fc-duel:empty{display:none} .fc-duel span{color:var(--muted);font-weight:500}
 .lw .set input{flex:1 1 9em;min-width:0;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font:600 1rem var(--body)}
 .lw .lw-adj{display:flex;gap:6px;flex:1 1 12em} .lw .lw-adj input{flex:1 1 0;width:0}
+.nt-l{margin:0;padding:0;list-style:none;display:grid;gap:8px} .nt-l li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:start;padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.nt-l li[data-k="i"]{border-color:var(--amber)} .nt-l li[data-k="i"] p{color:var(--amber);font-weight:700} .nt-l p{margin:0;overflow-wrap:anywhere} .nt-l small{color:var(--muted)}
+.nt-l button{grid-column:2;grid-row:1 / span 2;min-height:36px;padding:0 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line);font:600 .85rem var(--body)}
+#nt-tx{width:100%;min-height:64px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font:500 1rem var(--body);color:inherit;resize:vertical}
+.nt .pair{flex-wrap:wrap} .nt .pair button{flex:1 1 auto} #nt-pin[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent} .nt .hseg{flex-wrap:wrap}
 .lw .hseg{flex-wrap:wrap} .lw-bn{display:grid;gap:8px} .lw-sum{margin:0;padding:0;list-style:none;display:grid;gap:6px} .lw-sum li{color:var(--muted)} .lw-sum b{color:var(--text)}
 .lst-box{display:grid;gap:2px} .lst-box h4{margin:10px 0 2px;font:800 1rem var(--display);letter-spacing:.06em;text-transform:uppercase}
 .lst{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
@@ -711,6 +716,14 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <div class="wt-row"><input id="wt-in" type="number" inputmode="decimal" step="0.1" min="20" max="700" placeholder="Weigh-in" aria-label="Your weight"><div class="hseg" id="wt-u" role="group" aria-label="Unit"></div><button id="wt-send" type="button">Send</button></div>
     <ul class="meal-list" id="meal-list"></ul>
     <p class="note" id="meal-note"></p>
+  </section>
+  <section class="sets nt" id="nt" hidden aria-labelledby="nt-h">
+    <h3 id="nt-h">Notes with your coach</h3>
+    <p class="note">Anything your coach should know: an injury or a sore spot, an allergy, a week away. You and your coach both see this list, and either of you can add or remove a note. Only the two of you can read it.</p>
+    <ul class="nt-l" id="nt-l"></ul>
+    <textarea id="nt-tx" maxlength="300" rows="2" placeholder="A note for your coach" aria-label="A note for your coach"></textarea>
+    <div class="hseg" id="nt-who" role="group" aria-label="Who is writing" hidden></div>
+    <div class="pair"><button id="nt-pin" type="button" aria-pressed="false">⚠ Injury or limit</button><button id="nt-add" type="button">Add note</button></div>
   </section>
   <section class="sets lw" id="lw" hidden aria-labelledby="lw-h">
     <h3 id="lw-h">Your weights</h3>
@@ -1921,6 +1934,31 @@ const Lift = (() => {
     return r;
   }
   return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, fOf, cOf, pOf, any, held, weigh, say, line, answer, found, used, undo, note, rOf, levels, outgrown, view, convert, n1};
+})();
+/* Notes a coach and their client share: an injury, an allergy, a week away. A list and not one block of text, so when both add at once both keep theirs.
+   {id, at, by: 'c' the coach or 'm' the client, nm: who wrote it, tx: up to 300 characters, k: 'i' an injury or limit, pinned}. A removed note stays as
+   {id, del: 1, at} so the removal reaches the other side. Locked on the way like meals and weights, and never on the big screen. */
+const NoteList = (() => {
+  const ID = /^[a-z0-9]{6,16}$/, MAX = 40, GONE = 90 * 864e5;
+  function one(n){
+    if(!n || typeof n !== 'object' || !ID.test(n.id)) return null; const at = Number(n.at); if(!(at > 0)) return null;
+    if(n.del) return {id: n.id, del: 1, at};
+    const tx = typeof n.tx === 'string' ? n.tx.replace(/\s+/g, ' ').trim().slice(0, 300) : ''; if(!tx) return null;
+    return Object.assign({id: n.id, at, by: n.by === 'c' ? 'c' : 'm', nm: typeof n.nm === 'string' ? n.nm.replace(/\s+/g, ' ').trim().slice(0, 30) : '', tx}, n.k === 'i' ? {k: 'i'} : null);
+  }
+  const order = (x, y) => (y.k === 'i') - (x.k === 'i') || y.at - x.at;   // injuries first, then the newest
+  // one list from any number: a removal beats its note; the 40 notes kept are the injuries and then the newest; removals are kept 90 days
+  function clean(a, now){
+    const m = new Map(); (Array.isArray(a) ? a.slice(0, 400) : []).forEach(x => { const n = one(x); if(!n) return; const o = m.get(n.id); if(!o || (n.del && (!o.del || n.at > o.at))) m.set(n.id, n); });
+    const all = Array.from(m.values()), t = (now || Date.now()) - GONE;
+    return all.filter(n => !n.del).sort(order).slice(0, MAX).concat(all.filter(n => n.del && n.at > t).sort((x, y) => y.at - x.at).slice(0, 80));
+  }
+  const merge = (a, b, now) => clean((Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []), now);
+  const live = a => (Array.isArray(a) ? a : []).filter(n => !n.del).sort(order);
+  const rm = (a, id) => merge(a, [{id, del: 1, at: Date.now()}]);
+  const same = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b));
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  return {clean, merge, live, rm, same, newId, MAX};
 })();
 const CW_KEY = /^u[a-z0-9]{6}$/, CW_MAX = {cs: 20, n: 12, r: 4, s: 10};   // blocks, moves in a circuit, rounds of a circuit, sets of a single move
 function cleanCW(a){
@@ -5907,7 +5945,7 @@ const Meals = (() => {
     const m = /\/meal\/([a-z0-9]{6,24})\/ok$/.exec(t); if(!m || !p) return;
     let a = {}; try{ a = JSON.parse(p) || {}; }catch(e){}
     const recs = await all(), rec = recs.find(r => r.id === m[1]);
-    if(rec){ await del(rec.id); clear(rec); pub(t, '', true); if(!seen.some(x => x.id === rec.id)){ seen.unshift({id: rec.id, at: rec.at, meal: rec.meal, who: rec.who, seen: Date.now(), by: typeof a.by === 'string' ? a.by.slice(0, 30) : ''}); LS.set('pw.mealsSeen', seen.slice(0, 20)); } paint(); }
+    if(rec){ await del(rec.id); clear(rec); pub(t, '', true); if(rec.k !== 'n' && !seen.some(x => x.id === rec.id)){ seen.unshift({id: rec.id, at: rec.at, meal: rec.meal, who: rec.who, seen: Date.now(), by: typeof a.by === 'string' ? a.by.slice(0, 30) : ''}); LS.set('pw.mealsSeen', seen.slice(0, 20)); } paint(); }
     else if(typeof a.at === 'number' && Date.now() - a.at > 2 * WEEK) pub(t, '', true);   // a stale note left behind by a phone that's gone
   }
   // a photo: shrunk to 1280 px, then locked
@@ -5932,6 +5970,8 @@ const Meals = (() => {
     const rec = Object.assign({id: at.toString(36) + Math.random().toString(36).slice(2, 6), at, kid, iv: B64.to(iv), n: chunks.length, chunks}, show);
     await put(rec); connect(); conns.forEach(c => send1(c, rec)); paint(); return rec;
   }
+  // the notes shared with the coach (see Notes): the whole list each time, and only its newest copy waits for the coach
+  async function sendNotes(ns){ for(const r of await all()) if(r.k === 'n'){ clear(r); await del(r.id); } return lockSend({kind: 'n', ns}, {meal: 'Notes', who: '', thumb: '', k: 'n'}); }
   // ---- the panel on the remote's home screen
   const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
   const guess = () => { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h >= 17 && h < 22 ? 'Dinner' : 'Snack'; };
@@ -5945,7 +5985,7 @@ const Meals = (() => {
     if(draft){ el('meal-prev').src = draft.thumbUrl; const nm = [cfg.p1, cfg.p2].filter(Boolean);
       seg('meal-who', (nm.length ? nm : ['Me']).map((n, i) => [i, n]).concat(nm.length > 1 ? [[2, 'Both']] : []), draft.who, v => { draft.who = v; });
       seg('meal-kind', MEALS.map(m => [m, m]), draft.meal, v => { draft.meal = v; }); el('meal-send').disabled = busy; setT(el('meal-send'), busy ? 'Sending…' : 'Send to coach'); }
-    const recs = (await all().catch(() => [])).sort((a, b) => b.at - a.at), list = el('meal-list'), now = Date.now();
+    const recs = (await all().catch(() => [])).filter(r => r.k !== 'n').sort((a, b) => b.at - a.at), list = el('meal-list'), now = Date.now();
     let hc = false; try{ hc = CoachJoin.has(); }catch(e){}
     box.hidden = !(hc || shared() || recs.length || draft);   // only for someone with a coach
     const rows = recs.map(r => ['wait', r]).concat(seen.map(s => ['seen', s])).slice(0, 8), sig = JSON.stringify(rows.map(([k, r]) => k + r.id));
@@ -5989,7 +6029,7 @@ const Meals = (() => {
     kidP = crypto.subtle.digest('SHA-256', keyBytes()).then(h => Array.from(new Uint8Array(h).slice(0, 4), b => b.toString(16).padStart(2, '0')).join(''));
     seen = []; LS.set('pw.mealsSeen', []); if(draft){ URL.revokeObjectURL(draft.thumbUrl); draft = null; } paint();
   }
-  return {key: () => key, paint, reset, sendWeight, markShared: () => LS.set('pw.mkeyShared', key.slice(0, 8)), _all: all, _seen: () => seen};
+  return {key: () => key, paint, reset, sendWeight, sendNotes, markShared: () => LS.set('pw.mkeyShared', key.slice(0, 8)), _all: all, _seen: () => seen};
 })();
 // The coach link: the Remote page in coach mode for this room. It carries this phone's meal key after the #, so the coach can open its photos.
 $('#coach-share').addEventListener('click', async () => {
@@ -6070,6 +6110,7 @@ const CoachJoin = (() => {
     if(t !== T() + '/out/' + st.rid){   // something the coach sent: a workout
       if(st.st === 'on' && a.t === 'plan' && a.d && typeof a.d === 'object' && !Array.isArray(a.d)) takePlan1(a);
       if(st.st === 'on' && a.t === 'lift' && a.lf && typeof a.lf === 'object' && takeLift(a.lf)) toast(st.cn + ' set your weights. Each move shows yours.');
+      if(st.st === 'on' && a.t === 'notes' && Array.isArray(a.ns)) Notes.take(a.ns);
       if(st.st === 'on' && a.t === 'cw' && a.w && typeof a.w === 'object'){ const w = Object.assign({}, a.w, {by: st.cn}), had = own(SESS, w.id) && !SESS[w.id].gone;
         if(setCW([w])){ toast(st.cn + (had ? ' updated ' : ' sent you ') + (SESS[w.id] ? SESS[w.id].title : 'a workout') + '.'); if(screenLinked() && !pending) send('cw', {cw: [w]}); } }
       unretain(t); return;
@@ -6104,7 +6145,7 @@ const CoachJoin = (() => {
     if(n){ commitPlan(p); toast(cn + ' planned ' + n + (n === 1 ? ' day' : ' days') + ' for you. Tap Plan on the home screen to see them.'); }
   }
   // no coach: the meal key changes, so photos from now on can't be opened by the old one, and anything still waiting for them is taken back
-  async function forget(){ st = null; save(); checked = false; await Meals.reset(); paint(); }
+  async function forget(){ st = null; save(); checked = false; await Meals.reset(); try{ Notes.forget(); }catch(e){ LS.set('pw.notes', []); } paint(); }
   async function leaveNote(old){
     if(old.st === 'on' || old.st === 'wait'){ try{ queue('pwc1/' + old.id + '/in/' + rnd(12), await lock(old.ck, {v: 1, t: 'leave', room: ROOM, mk: old.mk, at: Date.now()})); }catch(e){} }
     if(old.st === 'wait' && NID.test(old.nid || '')) queue('pwc1/' + old.id + '/in/' + old.nid, '');
@@ -6243,6 +6284,53 @@ const Weights = (() => {
   el('lw-save').addEventListener('click', save);
   setTimeout(paint, 0); setInterval(paint, 4000);
   return {paint};
+})();
+/* ---------- Notes with the coach: one list the household and their coach share (see NoteList), on the Coach page. The coach's board sends
+   its list; ours goes to the board locked, like a weigh-in. Kept on the phones only: never sent to the big screen. ---------- */
+const Notes = (() => {
+  const off = {take: () => false, paint(){}, forget(){}};
+  if(ROLE !== 'remote' || COACH || BUILDER) return off;
+  const el = id => document.getElementById(id);
+  let list = NoteList.clean(LS.get('pw.notes', [])), pin = false, who = 0;
+  const save = () => LS.set('pw.notes', list), names = () => [cfg.p1, cfg.p2].filter(Boolean);
+  const coachName = () => { try{ const s = CoachJoin.state(); return (s && s.cn) || 'Your coach'; }catch(e){ return 'Your coach'; } };
+  const day = t => new Date(t).toLocaleDateString([], {day: 'numeric', month: 'short'});
+  function push(){
+    if(!Meals.sendNotes){ toast('This phone can’t send notes to your coach.'); return; }
+    Meals.sendNotes(list).catch(() => toast('Couldn’t send it yet. It’s saved here and goes with your next note.'));
+  }
+  function paint(){
+    const on = withCoach(); el('nt').hidden = !on; if(!on) return;
+    const nm = names(); if(who >= nm.length) who = 0;
+    const g = el('nt-who'), gs = nm.join('|') + '#' + who; g.hidden = nm.length < 2;
+    if(g.dataset.s !== gs){ g.dataset.s = gs; g.replaceChildren(...(nm.length < 2 ? [] : nm.map((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', String(i === who)); b.addEventListener('click', () => { who = i; paint(); }); return b; }))); }
+    el('nt-pin').setAttribute('aria-pressed', String(pin));
+    const all = NoteList.live(list), cn = coachName(), ul = el('nt-l'), s = JSON.stringify(all.map(n => n.id)) + cn;
+    if(ul.dataset.s === s) return; ul.dataset.s = s;
+    ul.replaceChildren(...all.map(n => { const li = document.createElement('li'), p = document.createElement('p'), sm = document.createElement('small'), b = document.createElement('button');
+      if(n.k === 'i') li.dataset.k = 'i'; p.textContent = (n.k === 'i' ? '⚠ ' : '') + n.tx; sm.textContent = (n.by === 'c' ? cn : n.nm || 'You') + ' · ' + day(n.at);
+      b.type = 'button'; b.dataset.id = n.id; b.textContent = 'Remove'; b.setAttribute('aria-label', 'Remove this note'); li.append(p, sm, b); return li; }));
+  }
+  // the coach's list: merged with ours; true if anything changed
+  function take(ns){
+    const m = NoteList.merge(list, ns); if(NoteList.same(m, list)) return false;
+    const had = new Set(list.map(n => n.id)), fresh = NoteList.live(m).filter(n => n.by === 'c' && !had.has(n.id));
+    list = m; save(); paint();
+    if(fresh.length) toast(coachName() + (fresh.length === 1 ? ' added a note.' : ' added ' + fresh.length + ' notes.') + ' It’s on the Coach page.');
+    return true;
+  }
+  function forget(){ list = []; save(); paint(); }
+  el('nt-pin').addEventListener('click', () => { pin = !pin; paint(); });
+  el('nt-add').addEventListener('click', () => {
+    const tx = el('nt-tx').value.replace(/\s+/g, ' ').trim(); if(!tx){ toast('Type the note first.'); return; }
+    if(NoteList.live(list).length >= NoteList.MAX){ toast(NoteList.MAX + ' notes is the most. Remove an old one first.'); return; }
+    list = NoteList.merge(list, [Object.assign({id: NoteList.newId(), at: Date.now(), by: 'm', nm: names()[who] || '', tx}, pin ? {k: 'i'} : null)]); save();
+    el('nt-tx').value = ''; pin = false; paint(); push(); toast('Added. ' + coachName() + ' sees it next time their board is open.');
+  });
+  el('nt-l').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if(!b) return;
+    list = NoteList.rm(list, b.dataset.id); save(); paint(); push(); toast('Removed, for ' + coachName() + ' too.'); });
+  setTimeout(paint, 0); setInterval(paint, 4000);
+  return {take, paint, forget};
 })();
 /* ---------- Moves and workouts: the library of every move, and workouts made from them ----------
    On the remote it opens from Build your own. On the coach board it opens alone (#builder=1) in a panel: the board keeps the coach's
