@@ -109,11 +109,20 @@ body.ui-off.hq .top,body.ui-off.hq .say,body.ui-off.hq #gauge,body.ui-off.hq .ga
 #mu-yt.big{z-index:7;box-shadow:0 0 0 2px var(--amber),0 10px 60px #000d}
 body.ward #mu-yt:not(.big),body.ui-off.hq #mu-yt:not(.big){opacity:0;pointer-events:none}
 #mu-yt iframe{display:block;width:100%;height:100%;border:0}
-.say{position:fixed;left:-999px;top:-999px;z-index:1;margin:0;max-width:min(44vw,300px);padding:.45em .85em;border-radius:1.1em;background:#fffdf7;color:#1b2233;font:700 clamp(.8rem,2.6vh,1.15rem)/1.2 var(--display);letter-spacing:.02em;text-align:center;pointer-events:none;
-  box-shadow:0 4px 14px #0006;transform:translate(-50%,-100%) translateY(6px) scale(.85);transform-origin:50% 100%;opacity:0;transition:opacity .25s,transform .25s cubic-bezier(.3,1.6,.5,1)}
-.say::after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fffdf7}
+.say{--bg:#fffdf7;--fg:#1b2233;--fs:1;position:fixed;left:-999px;top:-999px;z-index:1;margin:0;max-width:min(44vw,300px);padding:.45em .85em;border-radius:1.1em;background:var(--bg);color:var(--fg);font:700 clamp(.8rem,2.6vh,1.15rem)/1.2 var(--display);letter-spacing:.02em;text-align:center;pointer-events:none;
+  filter:drop-shadow(0 4px 6px #0005);transform:translate(-50%,-100%) translateY(6px) scale(.85);transform-origin:50% 100%;opacity:0;transition:opacity .25s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+/* the tail tucks 2px up under the bubble, so the two are one shape; its outline is set per kind from SAY_TAILS (below, in the recorder) */
+.say::after{content:'';position:absolute;top:calc(100% - 2px);left:50%;width:var(--tw,1.05em);height:var(--th,.7em);margin-left:calc(var(--tw,1.05em) * -.5 + var(--tx,0em) * var(--fs));background:var(--bg);clip-path:var(--tp,polygon(0 0,100% 0,50% 100%));transform:scaleX(var(--fs))}
+.say[data-flip="1"]{--fs:-1}
 .say.on{opacity:1;transform:translate(-50%,-100%) scale(1)}
-.say[data-ai="1"]{background:#ece6ff;color:#2a1d5c} .say[data-ai="1"]::after{border-top-color:#ece6ff}
+.say[data-ai="1"]{--bg:#ece6ff;--fg:#2a1d5c}
+/* the radio: a rider who is far away or out of the picture talks from the edge of the screen, with where they are */
+.say.radio{--bg:rgba(10,18,38,.84);--fg:#f2f5ff;--rc:#ffd24d;border:2px solid var(--rc);border-radius:.7em;font-style:italic;font-size:clamp(.72rem,2.2vh,1rem);max-width:min(36vw,260px);text-align:left;padding:.35em .8em .45em 1.75em;transform:translate(-50%,-50%) scale(.9);transform-origin:50% 50%}
+.say.radio.on{transform:translate(-50%,-50%) scale(1)}
+.say.radio[data-ai="1"]{--rc:#b9a6ff}
+.say.radio::before{content:attr(data-where);display:block;font:800 .62em/1.35 var(--display);font-style:normal;letter-spacing:.16em;color:var(--rc);text-transform:uppercase;white-space:nowrap}
+.say.radio::after{top:50%;left:.7em;width:.5em;height:.5em;margin:-.25em 0 0 0;border-radius:50%;clip-path:none;transform:none;background:var(--rc);outline:2px solid var(--rc);outline-offset:0;animation:radioPing 1.1s ease-out infinite}
+@keyframes radioPing{0%{outline-offset:0;outline-color:var(--rc)}100%{outline-offset:.5em;outline-color:transparent}}
 #wd{display:none;position:fixed;inset:0;pointer-events:none;z-index:4}
 body.ward #wd{display:block} body.ward .hud{display:none}
 .wd-top{position:absolute;top:max(2vh,env(safe-area-inset-top));left:0;right:0;text-align:center;text-shadow:0 2px 12px #000}
@@ -448,6 +457,18 @@ const SFX = (() => {
   function play(name, p){ if(!ready() || !S[name]) return; try{ S[name](Object.assign({pan: 0, vol: 1}, p || {})); }catch(e){ errs++; lastErr = name + ': ' + e.message; } }
   function wind(speed){ if(!ac) return; const k = ready() ? Math.max(0, Math.min(1, speed / 12)) : 0; windG.gain.setTargetAtTime(k * k * 0.08, ac.currentTime, 0.4); windF.frequency.setTargetAtTime(300 + k * 900, ac.currentTime, 0.4); }
   function rain(v){ if(!ac) return; rainG.gain.setTargetAtTime(ready() ? v * 0.07 : 0, ac.currentTime, 1); }
+  // a sound that keeps going under a course (the sea's hum, the wash of the surface): made on first use, after that only its loudness and pitch move.
+  // o: src 'noise' (default) or an oscillator wave with pitch; a filter (type, f, q); vol; lfo [rate, depth] swells it; ease: seconds to settle
+  const loops = {};
+  function loop(id, o){ if(!ac) return; let L = loops[id];
+    try{
+      if(!L){ const g = ac.createGain(), fl = ac.createBiquadFilter(), amp = ac.createGain(); g.gain.value = 0; fl.type = o.type || 'lowpass'; fl.frequency.value = o.f || 400; fl.Q.value = o.q || 0.7;
+        let src; if(!o.src || o.src === 'noise'){ src = ac.createBufferSource(); src.buffer = noiseB; src.loop = true; } else { src = ac.createOscillator(); src.type = o.src; src.frequency.value = o.pitch || 60; }
+        if(o.lfo){ const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = o.lfo[0]; lg.gain.value = o.lfo[1] / 2; amp.gain.value = 1 - o.lfo[1] / 2; l.connect(lg); lg.connect(amp.gain); l.start(); }
+        src.connect(fl); fl.connect(amp); amp.connect(g); g.connect(out); src.start(); L = loops[id] = {g, fl, src}; }
+      const now = ac.currentTime, e = o.ease || 0.8; L.g.gain.setTargetAtTime(ready() ? Math.max(0, o.vol || 0) : 0, now, e);
+      if(o.f) L.fl.frequency.setTargetAtTime(o.f, now, e); if(o.pitch && L.src.frequency) L.src.frequency.setTargetAtTime(o.pitch, now, e);
+    }catch(e){ errs++; lastErr = 'loop ' + id + ': ' + e.message; } }
   // a heartbeat that quickens as whatever is chasing you closes in: level runs from 0 (off) to 1 (on your heels)
   function heartbeat(level, now){ if(level <= 0 || !ready()) return; if(now - beat > 1000 - 520 * Math.min(1, level)){ beat = now; play('heart'); } }
   function apply(){ if(out) out.gain.setTargetAtTime(on ? vol : 0, ac.currentTime, 0.05); save(); }
@@ -455,7 +476,7 @@ const SFX = (() => {
   function add(name, fn){ S[name] = p => fn(p, tone, hiss); }
   // back on show after the phone put the sound to sleep (a call, another app): wake it without waiting for a tap
   document.addEventListener('visibilitychange', () => { if(!document.hidden && ac && ac.state !== 'running'){ try{ ac.resume(); }catch(e){} } });
-  return {unlock, play, wind, rain, heartbeat, add,
+  return {unlock, play, wind, rain, loop, heartbeat, add,
     get on(){ return on; }, get vol(){ return vol; }, get names(){ return Object.keys(S); }, get awake(){ return !!ac && ac.state === 'running'; }, get trouble(){ return errs ? errs + ' (' + lastErr + ')' : ''; },
     setOn(v){ on = !!v; apply(); }, setVol(v){ vol = Math.max(0, Math.min(1, Math.round(v * 10) / 10)); apply(); },
     // for a video recording: the same sound as a stream, once sound is running (a silent, sleeping stream would hold the video back)
@@ -1335,15 +1356,38 @@ const CARDIO = (() => {
       const ev = $('evt'); if(ev.classList.contains('show')) mid(ev.children[0].textContent, ev.children[1].textContent, ev.dataset.tone === 'scary' ? '#ff5a4a' : ev.dataset.tone === 'gold' ? '#ffc44d' : '#74e0a4', 4.8, 2.4);
     }
     /* what the riders say: the bubbles sit over the picture on the screen, so they are drawn onto the video where they are */
+    // Five tails. w, h, dx in em of the bubble's text; p: the outline, 0–1 across and down from where it meets the bubble; dots: [dx, dy, size] circles
+    const SAY_TAILS = window.SAY_TAILS = {
+      point: {w: 1.05, h: 0.7, dx: 0, p: [[0, 0], [1, 0], [0.5, 1]]},                                                             // the classic
+      curve: {w: 1.2, h: 0.95, dx: 0.25, p: [[0, 0], [0.62, 0], [0.6, 0.25], [0.65, 0.55], [0.8, 0.8], [1, 1], [0.75, 0.92], [0.45, 0.72], [0.2, 0.42]]},   // a comic swoosh
+      lean: {w: 0.95, h: 1.05, dx: -0.15, p: [[0.35, 0], [1, 0], [0, 1]]},                                                       // a long sharp wedge: the AI
+      shout: {w: 1.75, h: 1.2, dx: 0, p: [[0, 0], [1, 0], [0.8, 0.3], [0.98, 0.45], [0.66, 0.6], [0.74, 1], [0.42, 0.62], [0.2, 0.74], [0.3, 0.38], [0.06, 0.34]]},   // jagged: shouting
+      dots: {w: 0.6, h: 0.6, dx: 0, dots: [[0, 0.5, 0.6], [-0.38, 1.12, 0.36]]}                                                  // thought bubbles: thinking out loud
+    };
+    { const pc = v => (v * 100).toFixed(0) + '%', css = Object.entries(SAY_TAILS).map(([k, q]) => q.p
+        ? `.say[data-tail="${k}"]{--tw:${q.w}em;--th:${q.h}em;--tx:${q.dx}em;--tp:polygon(${q.p.map(([u, v]) => pc(u) + ' ' + pc(v)).join(',')})}`
+        : `.say[data-tail="${k}"]:not(.radio)::after{width:${q.dots[0][2]}em;height:${q.dots[0][2]}em;top:calc(100% + ${q.dots[0][1] - q.dots[0][2] / 2}em);margin-left:-${q.dots[0][2] / 2}em;border-radius:50%;clip-path:none;transform:none;box-shadow:calc(${q.dots[1][0]}em * var(--fs)) ${q.dots[1][1] - q.dots[0][1]}em 0 -${(q.dots[0][2] - q.dots[1][2]) / 2}em var(--bg)}`).join('\n');
+      const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }
     function bubbles(c){
       const x = c.x, kx = c.W / (innerWidth || 1), ky = c.H / (innerHeight || 1);
       for(const id of ['say-bike', 'say-row']){ const b = $(id); if(!b.classList.contains('on') || !b.textContent) continue;
         const ax = parseFloat(b.style.left) * kx, ay = parseFloat(b.style.top) * ky; if(!(ax === ax) || !(ay === ay)) continue;
-        const px = Math.max(13, Math.min(c.W, c.H) * 0.03), ai = b.dataset.ai === '1'; x.font = '700 ' + px.toFixed(1) + 'px ' + FD; if('letterSpacing' in x) x.letterSpacing = '0px';
+        const radio = b.classList.contains('radio'), ai = b.dataset.ai === '1', px = Math.max(13, Math.min(c.W, c.H) * (radio ? 0.026 : 0.03)); x.font = (radio ? 'italic ' : '') + '700 ' + px.toFixed(1) + 'px ' + FD; if('letterSpacing' in x) x.letterSpacing = '0px';
         const maxW = Math.min(c.W * 0.4, px * 17), rows = []; let line = '';
         for(const w of b.textContent.split(/\s+/)){ const t = line ? line + ' ' + w : w; if(line && x.measureText(t).width > maxW){ rows.push(line); line = w; } else line = t; } if(line) rows.push(line);
+        if(radio){   // the radio callout: dark, edged in the rider's colour, where they are on top, centred on its point
+          const lp = px * 0.62, where = b.dataset.where || '', rc = ai ? '#b9a6ff' : '#ffd24d'; x.save(); x.font = '800 ' + lp.toFixed(1) + 'px ' + FD; const lw = x.measureText(where).width * 1.15; x.restore();
+          const bw = Math.max(lw, ...rows.map(r => x.measureText(r).width)) + px * 2.6, bh = rows.length * px * 1.2 + lp * 1.35 + px * 0.8, bx = Math.max(4, Math.min(c.W - bw - 4, ax - bw / 2)), by = Math.max(4, Math.min(c.H - bh - 4, ay - bh / 2));
+          x.beginPath(); round(x, bx, by, bw, bh, px * 0.7); x.fillStyle = 'rgba(10,18,38,.84)'; x.fill(); x.lineWidth = Math.max(1.5, px * 0.12); x.strokeStyle = rc; x.stroke();
+          x.beginPath(); x.arc(bx + px * 0.95, by + bh / 2, px * 0.25, 0, Math.PI * 2); x.fillStyle = rc; x.fill();
+          x.textBaseline = 'middle'; x.save(); x.font = '800 ' + lp.toFixed(1) + 'px ' + FD; x.fillText(where.toUpperCase(), bx + px * 1.75, by + px * 0.35 + lp * 0.6); x.restore();
+          x.fillStyle = '#f2f5ff'; rows.forEach((r, i) => x.fillText(r, bx + px * 1.75, by + px * 0.45 + lp * 1.35 + px * 0.55 + i * px * 1.2)); x.textBaseline = 'alphabetic'; continue; }
         const bw = Math.max(...rows.map(r => x.measureText(r).width)) + px * 1.7, bh = rows.length * px * 1.2 + px * 0.9, bx = Math.max(4, Math.min(c.W - bw - 4, ax - bw / 2)), by = ay - bh;
-        x.fillStyle = ai ? '#ece6ff' : '#fffdf7'; x.beginPath(); round(x, bx, by, bw, bh, px * 0.95); x.moveTo(ax - px * 0.5, by + bh - 1); x.lineTo(ax, by + bh + px * 0.5); x.lineTo(ax + px * 0.5, by + bh - 1); x.fill();
+        const tl = SAY_TAILS[b.dataset.tail] || SAY_TAILS.point, fs = b.dataset.flip === '1' ? -1 : 1, cx = bx + bw / 2 + tl.dx * px * fs, ty = by + bh - 2;
+        x.fillStyle = ai ? '#ece6ff' : '#fffdf7'; x.beginPath(); round(x, bx, by, bw, bh, px * 0.95); x.fill();
+        x.beginPath(); if(tl.p) tl.p.forEach(([u, v], i) => { const X = cx + (u - 0.5) * tl.w * px * fs, Y = ty + v * tl.h * px; if(i) x.lineTo(X, Y); else x.moveTo(X, Y); });
+        else for(const [dx, dy, d] of tl.dots){ x.moveTo(bx + bw / 2 + dx * px * fs + d * px / 2, by + bh + dy * px); x.arc(bx + bw / 2 + dx * px * fs, by + bh + dy * px, d * px / 2, 0, Math.PI * 2); }
+        x.fill();
         x.fillStyle = ai ? '#2a1d5c' : '#1b2233'; x.textAlign = 'center'; x.textBaseline = 'middle'; rows.forEach((r, i) => x.fillText(r, bx + bw / 2, by + px * 1.05 + i * px * 1.2)); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; }
     }
     /* called by the 3D world after every picture it draws: about 30 of them a second go into the video */
@@ -2725,10 +2769,14 @@ function world(T){
     const other = l => l === 'bike' ? 'row' : 'bike';
     const nameOf = l => { const x = S[l].label; return x && x !== 'You' && x !== 'Bike' && x !== 'Rower' ? x : x === 'AI' ? 'robot' : 'buddy'; };
     const live = () => !S.ward && !(S.ride && S.ride.pAt);
+    // the tail fits the line: the AI's is a sharp wedge, a shout is jagged, a trailing-off thought is dots, the rest swoosh or point. ?tail=<kind> forces one, for a look at it
+    const TAIL_Q = new URLSearchParams(location.search).get('tail');
+    const tailOf = (lane, text) => window.SAY_TAILS && window.SAY_TAILS[TAIL_Q] ? TAIL_Q : S[lane].who === 'ai' ? 'lean'
+      : /!/.test(text) && (/[A-Z]{3,}/.test(text) || /!.*!/.test(text)) ? 'shout' : /…|\.\.\.$/.test(text) ? 'dots' : Math.random() < 0.5 ? 'point' : 'curve';
     function say(lane, text, hold){
       if(!el[lane] || !text || !S[lane].who || !live()) return false;
       const s = st[lane], now = clock; s.text = text.replace('{p}', nameOf(other(lane))); s.until = now + (hold || Math.min(5, 2.4 + s.text.length * 0.045)); s.next = now + 9 + Math.random() * 7;
-      const b = el[lane]; b.textContent = s.text; b.dataset.ai = S[lane].who === 'ai' ? '1' : '0'; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+      const b = el[lane]; b.textContent = s.text; b.dataset.ai = S[lane].who === 'ai' ? '1' : '0'; b.dataset.tail = tailOf(lane, s.text); b.dataset.flip = Math.random() < 0.5 ? '1' : '0'; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
       quietUntil = now + 2.2; return true;
     }
     // somebody reacts: a human if one is there, the lane the thing happened in if it says so
@@ -2770,24 +2818,38 @@ function world(T){
     }
     // after each view is drawn: where each rider's head is on the screen (first view that shows them; never your own first-person view).
     // The circuits pass a view without `lanes` (one rider, no split screen); if this throws, they skip place() and a bubble never goes away.
-    const pv = new T.Vector3();
+    // A rider far off (their head a speck near the middle of the picture) or out of the picture talks on the "radio": a callout docked at the
+    // top edge when ahead, the bottom when behind, the side when off to one side, saying who and how far.
+    const pv = new T.Vector3(), pc = new T.Vector3(), FAR = 45;
     function mark(view, cam, vx, vy, vw, vh, H){
       for(const l of ['bike', 'row']){
         const s = st[l]; if(s.anchor || !S[l].who) continue; if(view.kind === 'fp' && view.lane === l) continue;
         if(view.kind === 'chase' && view.lanes && view.lanes.length === 1 && view.lanes[0] !== l && !(S.view && S.view[l] === 'fp' && S[l].who !== 'ai')) continue;   // split screen: each rider talks in their own half
         const rig = l === 'bike' ? RB : RW; if(!rig.g.visible) continue;
-        rig.hd.getWorldPosition(pv); pv.y += 0.85; pv.project(cam);
-        if(pv.z > 1 || pv.x < -1.1 || pv.x > 1.1 || pv.y < -1.1 || pv.y > 1.2) continue;
-        s.anchor = [vx + (pv.x + 1) / 2 * vw, H - (vy + (pv.y + 1) / 2 * vh), vx, vx + vw];
+        rig.hd.getWorldPosition(pv); pv.y += 0.85; const d = pv.distanceTo(cam.position); pc.copy(pv).applyMatrix4(cam.matrixWorldInverse); pv.project(cam);
+        const front = pc.z < 0, inPic = front && pv.x >= -1.1 && pv.x <= 1.1 && pv.y >= -1.1 && pv.y <= 1.2;
+        if(inPic && d < (s.radio ? FAR - 8 : FAR)){ s.anchor = [vx + (pv.x + 1) / 2 * vw, H - (vy + (pv.y + 1) / 2 * vh), vx, vx + vw]; s.far = null; continue; }
+        if(!s.far) s.far = {d, front, inPic, px: pv.x, py: pv.y, side: pc.x >= 0 ? 1 : -1, vx, vy, vw, vh, H};
       }
+    }
+    function dock(l, f, b){   // where the radio callout sits, and what its label says
+      const top = f.H - (f.vy + f.vh), m = Math.round(f.d / 5) * 5, who = String(S[l].label || (l === 'bike' ? 'Bike' : 'Rower')), w = (b.offsetWidth || 220) / 2 + 8;
+      let x, y, where;
+      if(f.front && f.inPic){ x = f.vx + (f.px + 1) / 2 * f.vw; y = top + f.vh * 0.27; where = '▲ ' + who + ' · ' + m + ' m ahead'; }
+      else if(f.front){ const r = f.px > 0; x = f.vx + f.vw * (r ? 0.88 : 0.12); y = top + f.vh * clamp((1 - f.py) / 2, 0.3, 0.62); where = (r ? '▶ ' : '◀ ') + who + ' · ' + m + ' m'; }
+      else { x = f.vx + f.vw * (0.5 + 0.3 * f.side); y = top + f.vh * 0.7; where = '▼ ' + who + ' · ' + m + ' m behind'; }
+      return {x: clamp(x, f.vx + w, f.vx + f.vw - w), y, where};
     }
     function place(){
       for(const l of ['bike', 'row']){
         const s = st[l], b = el[l]; if(!b) continue;
-        const show = !!s.anchor && clock < s.until && live() && !!S[l].who;
-        if(show){ const [x, y, x0, x1] = s.anchor, pad = Math.min((b.offsetWidth || 220) / 2 + 6, (x1 - x0) / 2); b.style.left = Math.max(x0 + pad, Math.min(x1 - pad, x)) + 'px'; b.style.top = Math.max(60, y) + 'px'; }
+        const want = clock < s.until && live() && !!S[l].who, near = want && !!s.anchor, radio = want && !near && !!s.far, show = near || radio;
+        if(near){ const [x, y, x0, x1] = s.anchor, pad = Math.min((b.offsetWidth || 220) / 2 + 6, (x1 - x0) / 2); b.style.left = Math.max(x0 + pad, Math.min(x1 - pad, x)) + 'px'; b.style.top = Math.max(60, y) + 'px'; }
+        else if(radio){ const p = dock(l, s.far, b); b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; if(b.dataset.where !== p.where) b.dataset.where = p.where; }
+        if(show && radio !== b.classList.contains('radio')) b.classList.toggle('radio', radio);
+        s.radio = radio;
         if(show !== (b.dataset.vis === '1')){ b.dataset.vis = show ? '1' : '0'; if(!show) b.classList.remove('on'); else b.classList.add('on'); }
-        s.anchor = null;
+        s.anchor = null; s.far = null;
       }
     }
     return {tick, mark, place, onBanner, say};
