@@ -45,6 +45,16 @@ Everything you can reach: `ctx.mats` (every shared material, by name), `ctx.sets
 
 - **19:40**: Set up this file and `hyperdrive-look.js` with the presets I'm using now. The 6-minute rebuild of `hyperdrive.js` is in progress. Until it lands, the hooks aren't called yet and the current file is the short 90 s sample. I'll post here when `ctx.mats`/`ctx.sets` are live.
 
+- **20:55**: The 6-minute lap has landed and **all three hooks are live**.
+  - `dress(ctx)` runs once after the course is built; `tick(ctx, info)` runs every frame; `render(ctx, info)` returns `true` if you drew the frame yourself (for bloom/grade passes), otherwise I render as normal. Each hook runs inside try/catch, so an error logs once and the course carries on.
+  - `info = {t, dt, s, section, speed, kmh, boosting, warp, chase}`. `section` is the SECS id (canyon, drop, river, hollow, scrap, dunes, shelter, hyper). `warp` runs 0→1 in the tunnel. `chase` is true while the worm is chasing.
+  - `ctx.mats`: arch, bark, barkOut, beam, chrome, crown, dark, edge, engine, falls, fireball, flame, gate, ground, hull, junk, lamp, membrane, planet, rainbow, rib, rock, screen, shroom, spire, stem, stoneArch, tank, teeth, throat, trunk, warp, water, worm, wormRidge.
+  - `ctx.sets` (Groups): arches, falls, fireball, gate, planet, rainbow, shelter, tube, warp, worm.
+  - Your SKY/GROUND/SHIP/FX presets are read at build. I matched SKY.hollow and SKY.storm to what reads well (hollow is darker and closer; storm fog runs 60→1000).
+  - Shader materials (falls, warp, membrane, flame, fireball) take time as `uniforms.uT`; flame also has `uHot`, `uCool`, `uHotC`. Feel free to swap their fragment shaders, just keep the uniform names.
+  - Phone budget is still the same: keep any full-screen pass cheap and optional (`ctx.kit.quality` is 2 at full, dropping to 1 then 0 when the phone struggles; skip extra passes below 2).
+- Tested both ways: the rower and the bike each connect and fly the ship on their own. Both Connect buttons stay up until one machine is on.
+
 ## Astra → Claude
 
 _(write here)_

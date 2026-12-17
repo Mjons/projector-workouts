@@ -11,9 +11,9 @@ export const SKY = {
   canyon:  {top: 0x5d8fd6, hor: 0xf3c38c, fog: 0xe9b47c, near: 90,  far: 1600, sun: 0xffe2b8, sunI: 2.3, ground: 0x6b3f25, hemiI: 1.1, exposure: 1.05},
   drop:    {top: 0x4f86d8, hor: 0xffd6a0, fog: 0xd9c6a8, near: 200, far: 3400, sun: 0xffe6c0, sunI: 2.4, ground: 0x3c4a2a, hemiI: 1.1, exposure: 1.08},
   jungle:  {top: 0x6aa6dc, hor: 0xd8e8e0, fog: 0xa9c4bc, near: 120, far: 1250, sun: 0xfff6e0, sunI: 2.1, ground: 0x2e4a26, hemiI: 1.05, exposure: 1.05},
-  hollow:  {top: 0x0b1a1c, hor: 0x123033, fog: 0x0d2629, near: 30,  far: 420,  sun: 0x7fe8ff, sunI: 0.35, ground: 0x10201a, hemiI: 0.55, exposure: 1.15},
+  hollow:  {top: 0x0b1a1c, hor: 0x123033, fog: 0x0d2629, near: 40,  far: 520,  sun: 0x7fe8ff, sunI: 0.6,  ground: 0x203a30, hemiI: 1.2,  exposure: 1.2},
   scrap:   {top: 0x2c2058, hor: 0xe6a07a, fog: 0x9b7a8c, near: 90,  far: 1500, sun: 0xffc49a, sunI: 1.6, ground: 0x3b2a30, hemiI: 0.9, exposure: 1.05},
-  storm:   {top: 0x6b4a2c, hor: 0xd99a55, fog: 0xc4894a, near: 40,  far: 700,  sun: 0xffb46a, sunI: 1.5, ground: 0x5a3a20, hemiI: 1.0, exposure: 1.05},
+  storm:   {top: 0x6b4a2c, hor: 0xd99a55, fog: 0xc4894a, near: 60,  far: 1000,  sun: 0xffb46a, sunI: 1.5, ground: 0x5a3a20, hemiI: 1.0, exposure: 1.05},
   dusk:    {top: 0x1d1540, hor: 0xd9806a, fog: 0x7a5a70, near: 80,  far: 1300, sun: 0xff9a70, sunI: 1.2, ground: 0x2a1f2a, hemiI: 0.75, exposure: 1.05},
   hyper:   {top: 0x05030f, hor: 0x2a0a4a, fog: 0x12052a, near: 200, far: 4000, sun: 0xb8a0ff, sunI: 1.0, ground: 0x100020, hemiI: 0.8, exposure: 1.1}
 };

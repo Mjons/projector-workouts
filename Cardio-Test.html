@@ -848,7 +848,8 @@ const CARDIO = (() => {
   function seat(now){
     if(CIRC_LANE[state.mode]){   // a circuit: one person on one machine, nobody else
       const l = CIRC_LANE[state.mode], o = l === 'bike' ? 'row' : 'bike', L = state[l];
-      if(state.mode === 'hyper'){ document.body.classList.toggle('circ-row', l === 'row'); document.body.classList.toggle('circ-bike', l === 'bike'); }
+      if(state.mode === 'hyper'){ const one = state.bike.on || state.row.on;   // Hyperdrive: both Connect buttons show until a machine is connected, then just that one
+        document.body.classList.toggle('circ-row', one && l === 'row'); document.body.classList.toggle('circ-bike', one && l === 'bike'); }
       state[o].who = ''; state[o].label = o === 'bike' ? 'Bike' : 'Rower'; L.who = L.on ? 'you' : state.demo ? 'demo' : '';
       const n = castOf(l); L.label = n >= 0 ? CAST[n].n : 'You'; return;
     }
