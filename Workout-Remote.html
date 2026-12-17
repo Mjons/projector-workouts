@@ -583,6 +583,14 @@ body[data-role="screen"] #bd-home{display:none}
 .bd-nums label{display:grid;gap:2px;font:600 .78rem var(--body);color:var(--muted)} .bd-nums input{min-height:42px;font:700 1.05rem var(--body);color:var(--text)}
 .bd-ml{list-style:none;margin:0;padding:0;display:grid;gap:4px} .bd-ml li{display:flex;gap:6px;align-items:center;padding:4px 4px 4px 10px;border-radius:10px;background:var(--raise)}
 .bd-ml li span{flex:1;font-weight:600} .bd-ml li button{min-height:36px;min-width:36px;padding:0 8px}
+.bd-ml li{flex-wrap:wrap} .bd-rp{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 0 4px;font:600 .8rem var(--body);color:var(--muted)}
+.bd-ml li .bd-rp span{flex:0 0 auto;font-weight:600} .bd-ed .bd-rp button{min-height:34px;min-width:0;padding:0 12px;font-size:.8rem} .bd-ed .bd-rp button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
+.bd-rp input{width:4em;min-height:34px;padding:0 8px;font:700 1rem var(--body);color:var(--text)}
+.bd-tlw{display:grid;gap:4px} .bd-tl{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font:600 .74rem/1.2 var(--body);color:var(--muted)}
+.bd-tl i{font-style:normal;padding:3px 7px;border-radius:8px;background:var(--raise)} .bd-tl i.mv{background:#ff6b3d26;color:var(--text);max-width:13em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .bd-tl i.mv.st{background:#b9a6ff26}
+.bd-tl .g{display:inline-flex;flex-wrap:wrap;gap:4px;padding:3px;border:1px dashed var(--line);border-radius:10px} .bd-tl b{color:var(--text);font:800 .9rem var(--display);letter-spacing:.04em} .bd-tl .ar{opacity:.7}
+.bd-sum{margin:0;font:600 .85rem var(--body);color:var(--text)}
+b.hand{font-weight:800;color:inherit}
 body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,body.bld-only #bd-x{display:none!important}
 .cj{position:fixed;inset:0;z-index:40;background:#0b1220e8;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
 .cj-box{width:min(440px,100%);display:grid;gap:12px;padding:22px 20px;border-radius:22px;border:1px solid var(--amber,#ffc44d);background:var(--panel)}
@@ -1426,7 +1434,7 @@ function build(key, c){
     // a custom workout: its own circuits, each with its own timings, and the warm-up and cool-down only if wanted
     // blocks: circuits (Circuit 1, 2…, Finisher) and single moves, named after their move
     let ci = 0;
-    const cs = CW ? CW.cs.map(x => { const ms = x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv); return Object.assign({}, x, {ms, name: x.k === 's' ? (ms[0] ? ms[0].n : '') : x.f ? 'Finisher' : 'Circuit ' + (++ci)}); }).filter(x => x.ms.length) : null;
+    const cs = CW ? CW.cs.map(x => { const ms = x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv); return Object.assign({}, x, {ms, mr: x.mr ? x.n.map((n, j) => x.mr[j] || null).filter((r, j) => MOVES.has(x.n[j])) : null, name: x.k === 's' ? (ms[0] ? ms[0].n : '') : x.f ? 'Finisher' : 'Circuit ' + (++ci)}); }).filter(x => x.ms.length) : null;
     if(!CW || CW.wu || !cs.length){
       add('ready', 10, 'Get ready', wu[0], 'First move', 'Warm-up', [PH.ready, PH.warm, nextUp(wu[0].n)], lft(wu[0]));
       wu.forEach((m, i) => {
@@ -1445,22 +1453,26 @@ function build(key, c){
       }
     };
     // fl: the partners start this circuit the other way round, so shared kit comes out even over the session
-    const circuit = (name, list, rounds, W, Rs, lead, rb, fl, su) => {
+    // mr: each move's reps, [least, most], or null when it's timed; rl: how long a reps move may take (they tap Done when the reps are in)
+    const circuit = (name, list, rounds, W, Rs, lead, rb, fl, su, mr, rl) => {
       const ms = list.map(pick), rx = r => fl ? {rnd:r, fl:1} : {rnd:r};
+      const rq = i => mr && mr[i] && !ms[i].st ? mr[i] : null, rpX = i => rq(i) ? {rp: rq(i).slice()} : null;
+      const wl = i => rq(i) ? (rq(i)[0] === rq(i)[1] ? rq(i)[0] : rq(i)[0] + '–' + rq(i)[1]) + ' reps' : undefined;
+      const allR = ms.every((m, i) => rq(i)), someR = ms.some((m, i) => rq(i));
       // A rest, then 30 seconds to lay out every station, and the set-up goes straight into the first move. kit = the stations, in order.
       add('break', lead, 'Rest', {n:name, cue:'Catch your breath. Set-up is next.', fig:ms[0].n}, 'Get set', name, [PH.rest, PH.water]);
       add('setup', su == null ? 30 : su, 'Set up', {n:name, cue:'Get every station ready.', fig:ms[0].n}, ms.length + ' stations', name, [intro(name, rounds), PH.setup, nextUp(ms[0].n), {c:ms[0].cue}],
-        Object.assign({kit:ms.map(m => m.alt ? {n:m.n, alt:m.alt} : {n:m.n}), note:rounds + (rounds === 1 ? ' round · ' : ' rounds · ') + W + ' seconds on, ' + Rs + ' off'}, fl ? {fl:1} : null));
+        Object.assign({kit:ms.map((m, i) => Object.assign(m.alt ? {n:m.n, alt:m.alt} : {n:m.n}, rpX(i))), note:rounds + (rounds === 1 ? ' round · ' : ' rounds · ') + (allR ? 'reps, up to ' + rl + ' seconds each, ' + Rs + ' off' : W + ' seconds on' + (someR ? ' or reps' : '') + ', ' + Rs + ' off')}, fl ? {fl:1} : null));
       for(let r = 1; r <= rounds; r++){
         ms.forEach((m, i) => {
           const rc = 'Round ' + r + ' of ' + rounds;
-          act1(m, W, rc + ' · Move ' + (i+1) + ' of ' + ms.length, name, [i === 0 && r === rounds && rounds > 1 ? PH.last : null, nm(m.n), PH.go], rx(r));
-          if(i < ms.length-1) add('rest', Rs, 'Rest · up next', ms[i+1], rc, name, [PH.rest, nextUp(ms[i+1].n), r === 1 ? {c:ms[i+1].cue} : (ms[i+1].alt ? PH.swap : null)], rx(r));
-          else if(r < rounds) add('rest', rb, 'Rest · up next', ms[0], 'Round ' + r + ' done · grab water', name, [roundDone(r), PH.water, nextUp(ms[0].n), ms[0].alt ? PH.swap : null], rx(r+1));
+          act1(m, rq(i) ? rl : W, rc + ' · Move ' + (i+1) + ' of ' + ms.length, name, [i === 0 && r === rounds && rounds > 1 ? PH.last : null, nm(m.n), PH.go], Object.assign(rx(r), rpX(i)), wl(i));
+          if(i < ms.length-1) add('rest', Rs, 'Rest · up next', ms[i+1], rc, name, [PH.rest, nextUp(ms[i+1].n), r === 1 ? {c:ms[i+1].cue} : (ms[i+1].alt ? PH.swap : null)], Object.assign(rx(r), rpX(i+1)));
+          else if(r < rounds) add('rest', rb, 'Rest · up next', ms[0], 'Round ' + r + ' done · grab water', name, [roundDone(r), PH.water, nextUp(ms[0].n), ms[0].alt ? PH.swap : null], Object.assign(rx(r+1), rpX(0)));
         });
       }
     };
-    if(cs) cs.forEach(x => x.k === 's' ? sets(x.ms[0], x.r, x.on, x.rb, x.br, x.name, x.rp) : circuit(x.name, x.ms, x.r, x.on, x.off, x.br, x.rb, false, x.su));
+    if(cs) cs.forEach(x => x.k === 's' ? sets(x.ms[0], x.r, x.on, x.rb, x.br, x.name, x.rp) : circuit(x.name, x.ms, x.r, x.on, x.off, x.br, x.rb, false, x.su, x.mr, x.rl));
     else {
       const W = P.on || 40, Rs = P.off || 20, rb = P.rb || 45;
       circuit('Circuit 1', S.b1, R[0], W, Rs, 30, rb);
@@ -1537,7 +1549,8 @@ function outline(key, c){
     return [].concat(w.wu ? [end('Warm-up', w.wb || WU_STD, WARMUP)] : [],
       (ci => w.cs.map(x => { const ms = x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv);
         if(x.k === 's') return ms[0] ? Object.assign({t: ms[0].n, note: x.r + ' set' + s(x.r) + (x.rp ? ' of ' + (x.rp[0] === x.rp[1] ? x.rp[0] : x.rp[0] + '–' + x.rp[1]) + ' reps, up to ' + x.on + ' seconds' : ', ' + x.on + ' seconds') + (ms[0].sd ? ' each side' : '') + (x.r > 1 ? ', ' + x.rb + ' rest between' : ''), m: [pick(ms[0])]}, x.rp ? {rp: x.rp} : null) : null;
-        return {t: x.f ? 'Finisher' : 'Circuit ' + (++ci), note: x.r + ' round' + s(x.r) + ', ' + x.on + ' on and ' + x.off + ' off' + (x.r > 1 ? ', ' + x.rb + ' between rounds' : ''), m: ms.map(pick)}; }).filter(Boolean))(0),
+        const mr = x.mr ? x.n.map((n, j) => x.mr[j] || null).filter((r, j) => MOVES.has(x.n[j])) : [], allR = mr.length > 0 && mr.every(Boolean), someR = mr.some(Boolean);
+        return {t: x.f ? 'Finisher' : 'Circuit ' + (++ci), note: x.r + ' round' + s(x.r) + ', ' + (allR ? 'reps, up to ' + x.rl + ' seconds each,' : x.on + ' on' + (someR ? ' (reps moves up to ' + x.rl + ')' : '')) + ' and ' + x.off + ' off' + (x.r > 1 ? ', ' + x.rb + ' between rounds' : ''), m: ms.map((m, j) => Object.assign(pick(m), mr[j] ? {rp: mr[j]} : null))}; }).filter(Boolean))(0),
       w.cd ? [end('Cool-down', w.cb || CD_STD, COOL_ST)] : []);
   }
   if(S.type === 'w'){
@@ -1898,8 +1911,12 @@ function cleanCW(a){
       ? Object.assign({k: 's', n: c.n.filter(x => typeof x === 'string' && MOVES.has(x)).slice(0, 1), r: num(c.r, 1, CW_MAX.s, 3), on: num(c.on, 10, 180, 40), off: 0, rb: num(c.rb, 0, 180, 30), br: num(c.br, 0, 300, 20), su: 0, f: 0},
         (() => { const n0 = c.n.find(x => typeof x === 'string' && MOVES.has(x)), a = Array.isArray(c.rp) ? c.rp.slice(0, 2).map(x => num(x, 1, 50, 0)) : null;   // rp: reps, least and most; the seconds become a time limit
           return n0 && !MOVES.get(n0).st && a && a.length === 2 && a[0] && a[1] >= a[0] ? {rp: a} : null; })())
-      : {n: c.n.filter(x => typeof x === 'string' && MOVES.has(x)).slice(0, CW_MAX.n),
-      r: num(c.r, 1, CW_MAX.r, 3), on: num(c.on, 10, 120, 40), off: num(c.off, 0, 90, 20), rb: num(c.rb, 0, 180, 45), br: num(c.br, 0, 300, i ? 60 : 30), su: num(c.su, 0, 60, 30), f: c.f ? 1 : 0} : null)
+      : (() => { const ok = c.n.map((x, j) => [x, j]).filter(([x]) => typeof x === 'string' && MOVES.has(x)).slice(0, CW_MAX.n);
+        // mr: each move's reps, [least, most], or null when it's timed; rl: how long a reps move may take
+        const rq = (v, n) => { const a = Array.isArray(v) ? v.slice(0, 2).map(x => num(x, 1, 50, 0)) : null; return !MOVES.get(n).st && a && a.length === 2 && a[0] && a[1] >= a[0] ? a : null; };
+        const mr = Array.isArray(c.mr) ? ok.map(([x, j]) => rq(c.mr[j], x)) : [];
+        return Object.assign({n: ok.map(p => p[0]),
+      r: num(c.r, 1, CW_MAX.r, 3), on: num(c.on, 10, 120, 40), off: num(c.off, 0, 90, 20), rb: num(c.rb, 0, 180, 45), br: num(c.br, 0, 300, i ? 60 : 30), su: num(c.su, 0, 60, 30), f: c.f ? 1 : 0}, mr.some(Boolean) ? {mr, rl: num(c.rl, 10, 180, 60)} : null); })() : null)
       .filter(c => c && c.n.length);
     if(!cs.length) return;
     // its own warm-up and cool-down, kept only when they differ from the standard ones
@@ -4241,6 +4258,9 @@ const LS = {
   set(k, v){ if(COACH || BUILDER) return; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 const setT = (el, t) => { if(el.textContent !== t) el.textContent = t; };
+// "each hand" and "the one weight" in bold, so a weight held in each hand isn't read as the total
+const handB = (el, t) => { String(t).split(/(each hand|the one weight)/).forEach((x, i) => { if(!x) return; if(i % 2){ const b = document.createElement('b'); b.className = 'hand'; b.textContent = x; el.appendChild(b); } else el.append(x); }); return el; };
+const handT = (el, t) => { t = String(t); if(el.dataset.ht === t && (el.firstChild || !t)) return; el.dataset.ht = t; el.replaceChildren(); handB(el, t); };
 const str = x => typeof x === 'string' ? x.slice(0, 140) : '';
 const clock = sec => sec >= 60 ? Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0') : String(sec);
 const fmt = ms => { const s = Math.max(0, Math.round(ms/1000)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
@@ -4451,7 +4471,7 @@ function paintAsk(){
     const AN = rp ? [['l', rp[1] + ' every set'], ['r', rp[0] < rp[1] ? rp[0] + ' to ' + rp[1] : 'Some sets short'], ['h', 'Under ' + rp[0]]] : [['l', 'Too light'], ['r', 'About right'], ['h', 'Too heavy']];
     q.ps.forEach(p => { const d = mk('div', 'fb-p'), l = mk('p'), g = mk('div', 'fb-b'), pw = p.find ? picked(p) : null, choose = p.find && pw == null;
       if(cfg.pl !== '1' && p.nm){ l.appendChild(mk('b', '', p.nm)); l.append(' · '); }
-      l.append(choose ? (all ? 'The one you used, ' + p.u : 'Which weight did you use? (' + p.u + ')') : p.find ? Lift.say({w: pw, u: p.u, grip: p.gr}) : p.t);
+      handB(l, choose ? (all ? 'The one you used, ' + p.u : 'Which weight did you use? (' + p.u + ')') : p.find ? Lift.say({w: pw, u: p.u, grip: p.gr}) : p.t);
       if(choose){ g.className = 'fb-b fb-w'; p.opts.forEach(w => { const b = mk('button', '', Lift.n1(w)); b.type = 'button'; b.dataset.w = w; b.setAttribute('aria-label', Lift.n1(w) + ' ' + p.u); b.addEventListener('click', () => { buzz(); pick(p.who, w); }); g.appendChild(b); }); }
       else AN.forEach(([a, t]) => { const b = mk('button', '', t); b.type = 'button'; b.dataset.a = a; b.addEventListener('click', () => { buzz(); go(p.who, a, pw == null ? undefined : pw); }); g.appendChild(b); });
       d.append(l, g); box.appendChild(d); });
@@ -6204,6 +6224,33 @@ const Build = (() => {
   const EX_C = '#ff6b3d', ST_C = '#b9a6ff';   // exercises orange, stretches violet: the big screen's work and hold colours
   const NEW_C = i => ({n: [], r: 3, on: 40, off: 20, rb: 45, br: i ? 60 : 30, su: 30, f: 0});
   const NEW_S = () => ({k: 's', n: [], r: 3, on: 40, off: 0, rb: 30, br: 20, su: 0, f: 0});   // a single move: sets of it, no circuit
+  // a circuit's reps, one entry per move ([least, most], or null when timed): kept beside the moves through every reorder
+  const mrOf = c => { if(!Array.isArray(c.mr)) c.mr = []; const a = c.mr; if(a.length > c.n.length) a.length = c.n.length; while(a.length < c.n.length) a.push(null); return a; };   // the same array every time, so a button drawn earlier still changes it
+  const mvMove = (c, j, k) => { const a = mrOf(c); c.n.splice(k, 0, c.n.splice(j, 1)[0]); a.splice(k, 0, a.splice(j, 1)[0]); };
+  const rmMove = (c, j) => { const a = mrOf(c); c.n.splice(j, 1); a.splice(j, 1); };
+  const repT = r => (r[0] === r[1] ? r[0] : r[0] + '–' + r[1]) + ' reps';
+  const secT = s => s >= 120 && s % 60 === 0 ? s / 60 + ' min' : s + 's';
+  // a block's timeline, in the order it happens, and one line of what it adds up to
+  function tlFill(box, c){
+    const one = c.k === 's', ns = c.n.filter(n => MOVES.has(n)), es = ns.map(n => MOVES.get(n)), mr = (one ? [] : mrOf(c)).filter((r, j) => MOVES.has(c.n[j]));
+    if(!es.length){ box.replaceChildren(); return; }
+    const tl = mk('div', 'bd-tl'), chip = (t, cls) => tl.appendChild(mk('i', cls || '', t)), arr = () => tl.appendChild(mk('span', 'ar', '→'));
+    let upTo = false;
+    const rOf = j => { const r = one ? c.rp : mr[j]; return r && !es[j].st ? r : null; };
+    const len = j => { const r = rOf(j); if(r) upTo = true; const w = r ? (one ? c.on : c.rl || 60) : c.on; return es[j].mv.sd ? 2 * w + 6 : w; };
+    let secs;
+    if(c.br){ chip('Rest ' + secT(c.br)); arr(); }
+    if(one){ const r = rOf(0), e = es[0]; chip(r ? repT(r) : (e.st ? 'Hold ' : 'Set ') + secT(c.on) + (e.mv.sd ? ' each side' : ''), e.st ? 'mv st' : 'mv');
+      if(c.r > 1 && c.rb){ arr(); chip('rest ' + secT(c.rb)); } tl.appendChild(mk('b', '', '× ' + c.r));
+      secs = c.br + c.r * len(0) + (c.r - 1) * c.rb; }
+    else { if(c.su){ chip('Set up ' + secT(c.su)); arr(); }
+      const g = mk('span', 'g'); es.forEach((e, j) => { const r = rOf(j); if(j && c.off) g.appendChild(mk('i', 'rs', 'rest ' + secT(c.off))); g.appendChild(mk('i', e.st ? 'mv st' : 'mv', ns[j] + ' · ' + (r ? repT(r) : secT(c.on)))); });
+      tl.appendChild(g); if(c.r > 1 && c.rb){ arr(); chip('rest ' + secT(c.rb)); } tl.appendChild(mk('b', '', '× ' + c.r + (c.r === 1 ? ' round' : ' rounds')));
+      secs = c.br + c.su + c.r * (es.reduce((a, e, j) => a + len(j), 0) + (es.length - 1) * c.off) + (c.r - 1) * c.rb; }
+    const min = Math.max(1, Math.round(secs / 60));
+    const sum = one ? c.r + (c.r === 1 ? ' set of ' : ' sets of ') + (rOf(0) ? repT(rOf(0)) : secT(c.on)) : c.r + (c.r === 1 ? ' round of ' : ' rounds of ') + es.length + (es.length === 1 ? ' move' : ' moves');
+    box.replaceChildren(tl, mk('p', 'bd-sum', sum + ', ' + (upTo ? 'up to about ' : 'about ') + min + (min === 1 ? ' minute' : ' minutes') + ' with the rests.'));
+  }
   // the warm-up and the cool-down of the workout being edited: 'wu' and 'cd'. Picking moves for them is pickC -2 and -3.
   const END = {wu: {f: 'wb', std: WU_STD, own: WARMUP, p: -2, t: 'Warm-up'}, cd: {f: 'cb', std: CD_STD, own: COOL_ST, p: -3, t: 'Cool-down'}};
   const stdEnd = k => JSON.parse(JSON.stringify(END[k].std)), isStd = k => JSON.stringify(ed[END[k].f]) === JSON.stringify(END[k].std);
@@ -6368,16 +6415,17 @@ const Build = (() => {
       const reps = !!(mv && !st && Array.isArray(c.rp));
       if(mv && !st && (!ro || reps)){ const l = mk('label', 'tg'), cb = mk('input'); cb.type = 'checkbox'; cb.checked = reps; cb.disabled = ro;
         cb.addEventListener('change', () => { if(cb.checked){ c.rp = [8, 12]; c.on = Math.max(c.on, 60); } else delete c.rp; paint(); }); l.append(cb, 'Count reps (the seconds become a time limit)'); d.appendChild(l); }
+      const tlw = mk('div', 'bd-tlw'); d.appendChild(tlw);
       const nums = mk('div', 'bd-nums'), get = k => k === 'rp0' ? c.rp[0] : k === 'rp1' ? c.rp[1] : c[k];
       const put = (k, v) => { if(k === 'rp0'){ c.rp[0] = v; if(c.rp[1] < v) c.rp[1] = v; } else if(k === 'rp1'){ c.rp[1] = v; if(c.rp[0] > v) c.rp[0] = v; } else c[k] = v; };
-      [['r', 'Sets', 1, CW_MAX.s]].concat(reps ? [['rp0', 'Reps, at least', 1, 50], ['rp1', 'Reps, at most', 1, 50]] : [],
-        [['on', st ? 'Hold, seconds' + (mv.mv.sd ? ' (each side)' : '') : reps ? 'Time limit, seconds' : 'Length of a set, seconds', 10, 180], ['rb', 'Rest between sets', 0, 180], ['br', i ? 'Rest before it' : 'Rest before it (after warm-up)', 0, 300]]).forEach(([k, lab, lo, hi]) => {
+      [['br', i ? 'Rest before it' : 'Rest before it (after warm-up)', 0, 300], ['r', 'Sets', 1, CW_MAX.s]].concat(reps ? [['rp0', 'Reps, at least', 1, 50], ['rp1', 'Reps, at most', 1, 50]] : [],
+        [['on', st ? 'Hold, seconds' + (mv.mv.sd ? ' (each side)' : '') : reps ? 'Time limit, seconds' : 'Length of a set, seconds', 10, 180], ['rb', 'Rest between sets', 0, 180]]).forEach(([k, lab, lo, hi]) => {
         const l = mk('label', '', lab), n = mk('input'); n.type = 'number'; n.inputMode = 'numeric'; n.min = lo; n.max = hi; n.value = get(k); n.disabled = ro; n.dataset.k = k;
         n.addEventListener('change', () => { const v = Math.round(Number(n.value)); if(Number.isFinite(v)) put(k, Math.max(lo, Math.min(hi, v))); n.value = get(k);
           if(k === 'rp0' || k === 'rp1') nums.querySelectorAll('input[data-k^="rp"]').forEach(x => { x.value = get(x.dataset.k); });
-          setT(el('bd-ed').querySelector('.tot'), 'About ' + minsOf(ed) + ' min'); });
+          setT(el('bd-ed').querySelector('.tot'), 'About ' + minsOf(ed) + ' min'); tlFill(tlw, c); });
         l.appendChild(n); nums.appendChild(l); });
-      d.appendChild(nums);
+      d.appendChild(nums); tlFill(tlw, c);
       const p = mk('div', 'pair');
       if(mv){ const b = mk('button', '', 'See it'); b.type = 'button'; b.addEventListener('click', () => sheet(c.n[0])); p.appendChild(b); }
       if(!ro){ const b = mk('button', mv ? '' : 'pri', mv ? 'Change' : '+ Pick a move'); b.type = 'button'; b.addEventListener('click', () => { pickC = i; tab = 'moves'; if(st) chip = 'Stretches'; paint(); try{ el('bd').scrollTo(0, 0); }catch(e){} }); p.appendChild(b); }
@@ -6385,17 +6433,30 @@ const Build = (() => {
       return d;
     }
     if(i === ed.cs.length - 1 && i > 0){ const l = mk('label', 'tg'), cb = mk('input'); cb.type = 'checkbox'; cb.checked = !!c.f; cb.disabled = ro; cb.addEventListener('change', () => { c.f = cb.checked ? 1 : 0; paint(); }); l.append(cb, 'Call it the Finisher'); d.appendChild(l); }
-    const nums = mk('div', 'bd-nums');
-    [['r', 'Rounds', 1, CW_MAX.r], ['on', 'Work, seconds', 10, 120], ['off', 'Rest between moves', 0, 90], ['rb', 'Rest between rounds', 0, 180], ['br', i ? 'Break before it' : 'Break before it (after warm-up)', 0, 300], ['su', 'Set-up time', 0, 60]].forEach(([k, lab, lo, hi]) => {
-      const l = mk('label', '', lab), n = mk('input'); n.type = 'number'; n.inputMode = 'numeric'; n.min = lo; n.max = hi; n.value = c[k]; n.disabled = ro;
-      n.addEventListener('change', () => { const v = Math.round(Number(n.value)); c[k] = Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : c[k]; n.value = c[k]; setT(el('bd-ed').querySelector('.tot'), 'About ' + minsOf(ed) + ' min'); });
+    const tlw = mk('div', 'bd-tlw'), nums = mk('div', 'bd-nums'), a = mrOf(c), reps = c.n.some((n, j) => a[j] && MOVES.has(n) && !MOVES.get(n).st);
+    const tot = () => { setT(el('bd-ed').querySelector('.tot'), 'About ' + minsOf(ed) + ' min'); tlFill(tlw, c); };
+    d.appendChild(tlw);
+    [['br', i ? 'Rest before this circuit' : 'Rest before this circuit (after the warm-up)', 0, 300], ['su', 'Time to set up the stations', 0, 60], ['r', 'Rounds', 1, CW_MAX.r], ['on', reps ? 'Each timed move, seconds' : 'Each move, seconds', 10, 120]]
+      .concat(reps ? [['rl', 'Time limit for a reps move, seconds', 10, 180]] : [], [['off', 'Rest between moves', 0, 90], ['rb', 'Rest after each round', 0, 180]]).forEach(([k, lab, lo, hi]) => {
+      if(c[k] == null) c[k] = 60;
+      const l = mk('label', '', lab), n = mk('input'); n.type = 'number'; n.inputMode = 'numeric'; n.min = lo; n.max = hi; n.value = c[k]; n.disabled = ro; n.dataset.k = k;
+      n.addEventListener('change', () => { const v = Math.round(Number(n.value)); c[k] = Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : c[k]; n.value = c[k]; tot(); });
       l.appendChild(n); nums.appendChild(l); });
-    d.appendChild(nums);
+    d.appendChild(nums); tlFill(tlw, c);
     const ul = mk('ol', 'bd-ml');
-    c.n.forEach((n, j) => { const li = mk('li'); li.dataset.k = MOVES.has(n) && MOVES.get(n).st ? 'st' : 'ex'; li.appendChild(mk('span', '', n));
-      if(!ro) [['↑', () => { if(j){ c.n.splice(j - 1, 0, c.n.splice(j, 1)[0]); paint(); } }], ['↓', () => { if(j < c.n.length - 1){ c.n.splice(j + 1, 0, c.n.splice(j, 1)[0]); paint(); } }], ['✕', () => { c.n.splice(j, 1); paint(); }]]
+    c.n.forEach((n, j) => { const li = mk('li'), st = MOVES.has(n) && !!MOVES.get(n).st, r = !st && a[j]; li.dataset.k = st ? 'st' : 'ex'; li.appendChild(mk('span', '', n + (ro && r ? ' · ' + repT(r) : '')));
+      if(!ro) [['↑', () => { if(j){ mvMove(c, j, j - 1); paint(); } }], ['↓', () => { if(j < c.n.length - 1){ mvMove(c, j, j + 1); paint(); } }], ['✕', () => { rmMove(c, j); paint(); }]]
         .forEach(([t, f]) => { const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-label', t === '✕' ? 'Remove ' + n : 'Move ' + n + (t === '↑' ? ' up' : ' down')); b.addEventListener('click', f); li.appendChild(b); });
       else { const b = mk('button', '', 'See'); b.type = 'button'; b.addEventListener('click', () => sheet(n)); li.appendChild(b); }
+      // timed, or a number of reps with the circuit's time limit
+      if(!ro && !st){ const w = mk('div', 'bd-rp');
+        [['Timed', false], ['Reps', true]].forEach(([t, v]) => { const b = mk('button', '', t); b.type = 'button'; b.dataset.rp = v ? '1' : '0'; b.setAttribute('aria-pressed', String(!!r === v)); b.setAttribute('aria-label', t + ': ' + n);
+          b.addEventListener('click', () => { if(!!a[j] === v) return; a[j] = v ? [8, 12] : null; if(v && c.rl == null) c.rl = 60; paint(); }); w.appendChild(b); });
+        if(r){ const inp = (x, lab) => { const q = mk('input'); q.type = 'number'; q.inputMode = 'numeric'; q.min = 1; q.max = 50; q.value = r[x]; q.dataset.r = x; q.setAttribute('aria-label', lab + ', ' + n);
+            q.addEventListener('change', () => { let v = Math.round(Number(q.value)); v = Number.isFinite(v) ? Math.max(1, Math.min(50, v)) : r[x]; r[x] = v; if(x === 0 && r[1] < v) r[1] = v; if(x === 1 && r[0] > v) r[0] = v; w.querySelectorAll('input').forEach(z => { z.value = r[z.dataset.r]; }); tot(); }); return q; };
+          w.append(inp(0, 'Reps, at least'), mk('span', '', 'to'), inp(1, 'Reps, at most'), mk('span', '', 'reps')); }
+        else w.appendChild(mk('span', '', c.on + ' seconds'));
+        li.appendChild(w); }
       ul.appendChild(li); });
     d.appendChild(ul);
     if(!ro){ const b = mk('button', 'pri', c.n.length ? '+ Add moves' : '+ Pick moves'); b.type = 'button'; b.addEventListener('click', () => { pickC = i; tab = 'moves'; paint(); try{ el('bd').scrollTo(0, 0); }catch(e){} }); d.appendChild(b); }
@@ -6835,7 +6896,7 @@ function renderHome(){
       d.className = 'pv-blk' + (blocks.length === 1 ? ' one' : ''); h.textContent = bk.t + ' '; n.textContent = bk.note; h.appendChild(n); g.className = 'pv-moves';
       bk.m.forEach(it => {
         const name = it.n, f = document.createElement('figure'), cv = document.createElement('canvas'), c = document.createElement('figcaption');
-        const ld = liftFor(name, null, 1, 0, false, key, bk.rp); f.className = 'mv'; c.textContent = name + (it.share ? ' (take turns)' : '') + (ld ? ' · ' + ld.t : ''); f.append(cv, c); g.appendChild(f);
+        const ld = liftFor(name, null, 1, 0, false, key, it.rp || bk.rp); f.className = 'mv'; handB(c, name + (it.share ? ' (take turns)' : '') + (it.rp ? ' · ' + (it.rp[0] === it.rp[1] ? it.rp[0] : it.rp[0] + '–' + it.rp[1]) + ' reps' : '') + (ld ? ' · ' + ld.t : '')); f.append(cv, c); g.appendChild(f);
         if(FIGURE.has(name)){ thumbs.push({cv, name}); if(io) io.observe(cv); else cv.__vis = true; }
       });
       d.append(h, g); E['pv-blocks'].appendChild(d);
@@ -7068,7 +7129,7 @@ function remoteTick(){
   if(curView !== 'pad' || !st) return;
   E['v-pad'].dataset.phase = own(PHC, st.k) && st.k !== 'done' ? st.k : 'rest';
   setT(E['pd-ttl'], str(st.ttl)); setT(E['pd-phase'], str(st.lab)); setT(E['pd-name'], str(st.nm));
-  { const l = document.getElementById('pd-load'); setT(l, str(st.ld)); l.hidden = !st.ld; }
+  { const l = document.getElementById('pd-load'); handT(l, str(st.ld)); l.hidden = !st.ld; }
   setT(document.getElementById('pd-skip'), st.rp && st.k === 'work' ? 'Done' : 'Skip');   // a rep set ends when the reps are in
   setT(E['pd-ctx'], str(st.ctx)); setT(E['pd-next'], str(st.nx)); setT(E['pd-share'], str(st.sh)); E['pd-share'].hidden = !st.sh;
   { const dEl = document.getElementById('pd-duel'); setT(dEl, st.fd ? 'Form: ' + str(st.fd) : ''); dEl.hidden = !st.fd; }
@@ -7094,7 +7155,7 @@ function paintSetup(s){
     f.className = 'su-st' + (k.alt ? ' two' : ''); box.className = 'su-cvs'; n.textContent = String(i + 1); c.textContent = k.n; units += k.alt ? 2 : 1;
     (k.alt ? [k.n, k.alt.n] : [k.n]).forEach(name => { const w = document.createElement('span'), cv = document.createElement('canvas'); w.appendChild(cv); box.appendChild(w); if(FIGURE.has(name)) setupCvs.push({cv, name}); });
     if(k.alt){ const who = shareOf({alt:k.alt, rnd:1, fl:s.fl}), u = document.createElement('u'); u.textContent = who.a + ': ' + k.alt.a + ' · ' + who.b + ': ' + k.alt.b; c.appendChild(u); }
-    { const ld = liftFor(k.n, k.alt, 1, s.fl, false); if(ld){ const w = document.createElement('b'); w.className = 'su-ld'; w.textContent = ld.t; c.appendChild(w); } }
+    { const ld = liftFor(k.n, k.alt, 1, s.fl, false, undefined, k.rp); if(ld){ const w = document.createElement('b'); w.className = 'su-ld'; w.textContent = ld.t; c.appendChild(w); } }
     f.append(n, box, c); E['su-grid'].appendChild(f);
   });
   E['su-grid'].style.setProperty('--c', String(units <= 5 ? Math.max(units, 1) : Math.ceil(units / 2)));
@@ -7105,7 +7166,7 @@ function paintStep(){
   setT(E['st-where'], run.title + (s.blk ? ' · ' + s.blk : '') + ' · ' + s.ctx);
   setT(E['st-phase'], s.lab); setT(E['st-name'], s.name); setT(E['st-cue'], s.cue);
   { const ld = s.k === 'setup' ? null : liftFor(s.name, s.alt, s.rnd, s.fl, s.lw, undefined, s.rp), el = E['st-load'], sig = ld ? ld.t + '|' + ld.n : '';
-    el.hidden = !ld; if(el.dataset.s !== sig){ el.dataset.s = sig; el.replaceChildren(); if(ld){ el.append(ld.t); if(ld.n){ const sm = document.createElement('small'); sm.textContent = ld.n; el.appendChild(sm); } } } }
+    el.hidden = !ld; if(el.dataset.s !== sig){ el.dataset.s = sig; el.replaceChildren(); if(ld){ handB(el, ld.t); if(ld.n){ const sm = document.createElement('small'); sm.textContent = ld.n; el.appendChild(sm); } } } }
   const alt = (el, lab, txt, col) => { el.replaceChildren(); if(!txt) return; const b = document.createElement('b'); b.textContent = lab; if(col) b.style.color = col; el.append(b, txt); };
   alt(E['st-easy'], s.tg ? 'Target' : 'Easier', s.tg || s.easy, s.tg ? '#ffc44d' : ''); alt(E['st-hard'], s.ch ? 'Chain' : 'Harder', s.ch || s.hard, s.ch ? '#56d2e2' : ''); alt(E['st-pair'], 'Swap', s.alt ? (run.type === 's' ? 'You trade stations at the swap.' : 'You trade places every round.') : '');
   const who = shareOf(s), tag = (el, name, what) => { el.hidden = !who; if(!who) return; el.replaceChildren(name); const u = document.createElement('u'); u.textContent = what; el.appendChild(u); };

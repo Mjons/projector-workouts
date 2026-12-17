@@ -171,6 +171,14 @@ body[data-v="menu"] .mn-open{background:var(--amber);color:var(--ink);border-col
 #me0 b,#mn-name > b{font:800 1.15rem var(--display);letter-spacing:.04em}
 #mn{display:grid;gap:12px;min-width:0}
 #mn-list{display:grid;gap:8px}
+.cls-l{display:grid;gap:6px} .cls-l .note{margin:0;color:var(--muted)}
+.cls-l button{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:54px;padding:8px 12px 8px 14px;border-radius:14px;background:var(--card);text-transform:none;letter-spacing:0;text-align:left}
+.cls-l button b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:800 1.08rem var(--display);letter-spacing:.03em}
+.cls-l button[data-s="work"] .chip{background:#ff6b3d22;color:var(--ember)} .cls-l button[data-s="cardio"] .chip{background:#56d2e222;color:var(--ice)} .cls-l button[data-s="pause"] .chip{background:#ffc44d22;color:var(--amber)} .cls-l button[data-s="idle"] .chip{background:#74e0a422;color:var(--ok)}
+.cp-hd h2 .cp-sw{display:block;max-width:100%;min-height:0;padding:0;border:0;background:none;font:inherit;letter-spacing:inherit;text-transform:none;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp-sw::after{content:" ▾";font-size:.7em;color:var(--muted)} .cp-sw[data-one="1"]{cursor:default} .cp-sw[data-one="1"]::after{content:none}
+#cp-sl{padding:8px;border-radius:16px;border:1px solid var(--line);background:var(--ink)}
+b.hand{font-weight:800;color:inherit}
 #mn-list button{display:grid;gap:3px;justify-items:start;text-align:left;min-height:64px;padding:10px 40px 10px 14px;border-radius:14px;background:var(--card);position:relative;text-transform:none;letter-spacing:0}
 #mn-list button::after{content:"›";position:absolute;right:14px;top:50%;transform:translateY(-50%);font:700 1.5rem/1 var(--display);color:var(--muted)}
 #mn-list b{font:800 1.15rem var(--display);letter-spacing:.06em;text-transform:uppercase} #mn-list span{font:500 .88rem var(--body);color:var(--muted)}
@@ -222,7 +230,8 @@ body[data-v="menu"] #bd-col{display:none}
       <p class="empty" id="empty">No clients yet. Tap Invite clients and send them the link.</p>
     </div>
     <section id="cp" class="cl" hidden aria-labelledby="cp-h">
-      <header class="cp-hd"><button id="cp-back" class="back">‹ Board</button><h2 id="cp-h"></h2><span class="chip" id="cp-chip"></span></header>
+      <header class="cp-hd"><button id="cp-back" class="back">‹ Board</button><h2><button id="cp-h" class="cp-sw" aria-expanded="false" aria-controls="cp-sl" title="Switch to another client"></button></h2><span class="chip" id="cp-chip"></span></header>
+      <div id="cp-sl" class="cls-l" hidden aria-label="Your other clients"></div>
       <div class="tabs" id="cp-tabs" role="tablist" aria-label="About this client"><button role="tab" id="cp-t-ov" data-t="ov">Overview</button><button role="tab" id="cp-t-plan" data-t="plan">Plan</button><button role="tab" id="cp-t-lift" data-t="lift">Weights</button><button role="tab" id="cp-t-meals" data-t="meals">Meals<i id="cp-t-mn" hidden></i></button></div>
       <div class="why" id="cp-why" hidden><p id="cp-why-t"></p><button class="pri" id="cp-why-go" hidden>Add your name</button></div>
       <div id="cp-ov" class="cp-pane" role="tabpanel" aria-labelledby="cp-t-ov">
@@ -267,7 +276,7 @@ body[data-v="menu"] #bd-col{display:none}
       <header class="cp-hd"><button id="mn-back" class="back">‹ Board</button><h2 id="mn-h">Menu</h2></header>
       <nav id="mn-list" aria-label="Menu">
         <button data-pg="wk"><b>Workouts</b><span id="mn-s-wk"></span></button>
-        <button data-pg="cl"><b>Clients</b><span id="mn-s-cl">Your invite link, or add someone by their code</span></button>
+        <button data-pg="cl"><b>Clients</b><span id="mn-s-cl">Every client, your invite link, or add someone by their code</span></button>
         <button data-pg="vr"><b>Video calls</b><span id="mn-s-vr"></span></button>
         <button data-pg="keep"><b>Keep this board safe</b><span>Move it to another phone, or save a backup</span></button>
         <button data-pg="name"><b>Your name</b><span id="mn-s-name"></span></button>
@@ -279,6 +288,7 @@ body[data-v="menu"] #bd-col{display:none}
         <div class="row"><input id="me" maxlength="20" autocomplete="name" placeholder="Your name" aria-label="Your name, as their screens show it"><button class="pri" id="me-go">Save</button></div>
       </section>
       <div id="mn-cl" class="mn-pg" hidden>
+      <section id="mn-cls" aria-label="Your clients"><b>Your clients</b><div id="mn-cls-l" class="cls-l"></div></section>
       <section id="inv-box" hidden aria-label="Invite clients">
         <b>Your invite link</b>
         <p class="lnk" id="inv-url"></p>
@@ -337,6 +347,9 @@ body[data-v="menu"] #bd-col{display:none}
   'use strict';
   const $ = id => document.getElementById(id);
   const setT = (el, t) => { t = String(t); if(el.textContent !== t) el.textContent = t; };
+  // "each hand" and "the one weight" in bold, so a weight held in each hand isn't read as the total
+  const handB = (el, t) => { String(t).split(/(each hand|the one weight)/).forEach((x, i) => { if(!x) return; if(i % 2){ const b = document.createElement('b'); b.className = 'hand'; b.textContent = x; el.appendChild(b); } else el.append(x); }); return el; };
+  const handT = (el, t) => { t = String(t); if(el.dataset.ht === t && (el.firstChild || !t)) return; el.dataset.ht = t; el.replaceChildren(); handB(el, t); };
   const roomOf = s => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
   const LS = {get: (k, d) => { try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set: (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }};
   const clock = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -956,10 +969,20 @@ body[data-v="menu"] #bd-col{display:none}
     if(calling){ const c = clients.find(k => k.room === calling); setT($('call-who'), 'Looking in on ' + (c ? nameOf(c) : 'them')); }
     if(view === 'menu') paintMenu();
   }
+  // every client as a row, in the board's order: on the menu's Clients page, and in the list that drops down from a client's name
+  function clRows(box, skip){
+    const list = clients.slice().sort((a, b) => ORDER[statusOf(a.room)] - ORDER[statusOf(b.room)] || nameOf(a).localeCompare(nameOf(b))).filter(c => c.room !== skip);
+    const sig = list.map(c => c.room + ':' + nameOf(c) + ':' + statusOf(c.room)).join('|') + '#' + skip; if(box.dataset.sig === sig) return; box.dataset.sig = sig;
+    box.replaceChildren(...list.map(c => { const b = document.createElement('button'), n = document.createElement('b'), ch = document.createElement('span'), s = statusOf(c.room);
+      b.type = 'button'; b.dataset.room = c.room; b.dataset.s = s; n.textContent = nameOf(c); ch.className = 'chip'; ch.textContent = LABEL[s]; b.setAttribute('aria-label', 'Open ' + nameOf(c) + ', ' + LABEL[s]); b.append(n, ch); return b; }));
+    if(!list.length){ const p = document.createElement('p'); p.className = 'note'; p.textContent = skip ? 'No other clients yet.' : 'No clients yet. Share your invite link below.'; box.appendChild(p); }
+  }
+  function slShut(){ $('cp-sl').hidden = true; $('cp-h').setAttribute('aria-expanded', 'false'); }
   // the open client's page: the header, the Meals count, and the Overview or Meals tab
   function paintCp(c, v, now){
     const cp = $('cp'); cp.dataset.s = v.s; cp.dataset.call = calling === c.room ? '1' : '0';
-    setT($('cp-h'), nameOf(c)); setT($('cp-chip'), LABEL[v.s]);
+    setT($('cp-h'), nameOf(c)); setT($('cp-chip'), LABEL[v.s]); $('cp-h').dataset.one = clients.length < 2 ? '1' : '0';
+    if(!$('cp-sl').hidden) clRows($('cp-sl'), c.room);
     const mn = $('cp-t-mn'); mn.hidden = !v.nWait; setT(mn, v.nWait);
     if(cpTab === 'ov'){
       const ov = $('cp-ov'); fill(ov, c, v);
@@ -1208,7 +1231,7 @@ body[data-v="menu"] #bd-col{display:none}
         d.append(h, ol); return d; }) : [(() => { const p = document.createElement('p'); p.textContent = 'Nothing yet. Each loaded move they do shows up here with its weight and how it felt.'; return p; })()]));
       const an = Lift.anOf(lwWork, lwWho), ov = Lift.ovOf(lwWork, lwWho), list = $('lw-list');
       $('lw-an').replaceChildren(...Lift.PAT.map(p => { const l = document.createElement('label'), s = document.createElement('span'), sm = document.createElement('small'), inp = document.createElement('input'), i = document.createElement('i');
-        l.className = 'lwa'; s.textContent = p[1]; sm.textContent = p[2] + (p[3] === 2 ? ', each hand' : ', the one weight'); s.appendChild(sm);
+        l.className = 'lwa'; s.textContent = p[1]; handB(sm, p[2] + (p[3] === 2 ? ', each hand' : ', the one weight')); s.appendChild(sm);
         inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.placeholder = 'Guess'; inp.dataset.p = p[0]; inp.value = an[p[0]] ? Lift.n1(an[p[0]]) : ''; inp.setAttribute('aria-label', p[1] + ': ' + p[2]);
         const hb = document.createElement('button'); hb.type = 'button'; hb.textContent = 'Hold'; hb.dataset.hp = p[0]; hb.title = 'No steps up on any ' + p[1].toLowerCase() + ' move';
         l.append(s, inp, i, hb); return l; }));
@@ -1224,7 +1247,7 @@ body[data-v="menu"] #bd-col{display:none}
     const C = Lift.cOf(lwWork, lwWho), P = Lift.pOf(lwWork, lwWho), u = Lift.kit(lwWork).u, FELT = {l: 'light', r: 'right', h: 'heavy'}, BY = {a: 'the app', k: 'their answer', c: 'you'};
     $('lw-an').querySelectorAll('button[data-hp]').forEach(b => b.setAttribute('aria-pressed', String(C.h.includes(b.dataset.hp))));
     $('lw-list').querySelectorAll('.lwm').forEach(r => { const n = r.dataset.n, x = Lift.weigh(lwWork, lwWho, n), s = r.querySelector('span'), e = P[n], nu = C.n[n] || 0, hp = C.h.includes(Lift.T[n][0]);
-      setT(s, x && x.find ? 'They pick' : x ? Lift.say(x) + (x.set ? ' · yours' : x.g ? ' · guess' : x.easy ? ' · lightest they have' : x.hard ? ' · heaviest they have' : '') : '—'); s.className = x && (x.g || x.easy || x.hard) ? 'g' : '';
+      handT(s, x && x.find ? 'They pick' : x ? Lift.say(x) + (x.set ? ' · yours' : x.g ? ' · guess' : x.easy ? ' · lightest they have' : x.hard ? ' · heaviest they have' : '') : '—'); s.className = x && (x.g || x.easy || x.hard) ? 'g' : '';
       // what they said, what changed, and the coach's own touches: Undo, Nudge, Hold
       const xr = r.querySelector('.lwx'), btn = (t, lab, f, on) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', lab); if(on != null) b.setAttribute('aria-pressed', String(on)); b.addEventListener('click', f); return b; };
       const txt = t => { const m = document.createElement('em'); m.textContent = t; return m; };
@@ -1606,7 +1629,7 @@ body[data-v="menu"] #bd-col{display:none}
     document.body.dataset.v = view;
     $('cp').hidden = view !== 'client'; $('mn').hidden = view !== 'menu';
     $('mn-open').setAttribute('aria-expanded', String(view === 'menu'));
-    why('cp', ''); why('mn', '');
+    why('cp', ''); why('mn', ''); slShut();
     TABS.forEach(t => $('cp-t-' + t).setAttribute('aria-selected', String(t === cpTab)));
     $('cp-ov').hidden = cpTab !== 'ov'; $('cp-ml').hidden = cpTab !== 'meals'; $('cp-ml').dataset.sig = ''; $('cp-ov').querySelector('.hist').dataset.h = '';
     $('mn-list').hidden = !(view === 'menu' && !mnPg);
@@ -1636,13 +1659,17 @@ body[data-v="menu"] #bd-col{display:none}
   });
   function paintMenu(){
     setT($('mn-s-wk'), wks.length ? wks.length + (wks.length === 1 ? ' workout' : ' workouts') + ' of your own. Build more, or send them' : 'Build workouts from single moves and send them to clients');
-    setT($('mn-s-cl'), (clients.length ? clients.length + (clients.length === 1 ? ' client' : ' clients') + ' · ' : '') + 'Your invite link, or add someone by their code');
+    setT($('mn-s-cl'), clients.length ? clients.length + (clients.length === 1 ? ' client' : ' clients') + ' · your invite link, or add someone by their code' : 'Your invite link, or add someone by their code');
+    if(mnPg === 'cl') clRows($('mn-cls-l'), '');
     setT($('mn-s-vr'), vrNow() ? 'Relay on: look-in video gets through any network' : 'No relay yet: look-in video may not get through');
     setT($('mn-s-name'), myName() || 'Not set yet');
   }
   $('mn-open').addEventListener('click', () => { if(view !== 'menu'){ openMenu(''); return; } const n = navD - navMb; if(n > 0) history.go(-n); else apply({v: 'board', d: 0}); });
   $('mn-list').addEventListener('click', e => { const b = e.target.closest('button[data-pg]'); if(b) openMenu(b.dataset.pg); });
   $('mn-back').addEventListener('click', back); $('cp-back').addEventListener('click', back);
+  $('cp-h').addEventListener('click', () => { if(clients.length < 2) return; const sl = $('cp-sl'), o = sl.hidden; if(!o){ slShut(); return; } sl.hidden = false; $('cp-h').setAttribute('aria-expanded', 'true'); sl.dataset.sig = ''; clRows(sl, cpRoom); });
+  $('cp-sl').addEventListener('click', e => { const b = e.target.closest('button[data-room]'); if(!b) return; slShut(); openClient(b.dataset.room); });
+  $('mn-cls-l').addEventListener('click', e => { const b = e.target.closest('button[data-room]'); if(b) openClient(b.dataset.room); });
   $('cp-tabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if(b) setTab(b.dataset.t); });
   ['cp-why-go', 'mn-why-go'].forEach(id => $(id).addEventListener('click', () => { nameFrom = true; openMenu('name'); }));
   $('cp-ov').querySelector('.go').addEventListener('click', () => { if(cpRoom) call(cpRoom); });
