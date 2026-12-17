@@ -578,7 +578,7 @@ body[data-role="screen"] #bd-home{display:none}
 .bd-c{display:grid;gap:8px;padding:12px;border-radius:16px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--ember)}
 .bd-c h4{margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px;font:800 1.2rem var(--display);letter-spacing:.04em}
 .bd-c h4 .hb{display:flex;gap:4px} .bd-c h4 .hb button{min-width:40px} .bd-c.one{border-left-color:#56d2e2} .bd-c .note{margin:0}
-.bd-c.end{border-left-color:var(--amber)} .bd-c.end h4{font-size:1.05rem}
+.bd-c.ss{border-left-color:#74e0a4} .bd-c.end{border-left-color:var(--amber)} .bd-c.end h4{font-size:1.05rem}
 .bd-nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
 .bd-nums label{display:grid;gap:2px;font:600 .78rem var(--body);color:var(--muted)} .bd-nums input{min-height:42px;font:700 1.05rem var(--body);color:var(--text)}
 .bd-ml{list-style:none;margin:0;padding:0;display:grid;gap:4px} .bd-ml li{display:flex;gap:6px;align-items:center;padding:4px 4px 4px 10px;border-radius:10px;background:var(--raise)}
@@ -1433,8 +1433,8 @@ function build(key, c){
     const lft = m => m.sd ? {side: 'L'} : null;   // a both-sided move starts on the left
     // a custom workout: its own circuits, each with its own timings, and the warm-up and cool-down only if wanted
     // blocks: circuits (Circuit 1, 2…, Finisher) and single moves, named after their move
-    let ci = 0;
-    const cs = CW ? CW.cs.map(x => { const ms = x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv); return Object.assign({}, x, {ms, mr: x.mr ? x.n.map((n, j) => x.mr[j] || null).filter((r, j) => MOVES.has(x.n[j])) : null, name: x.k === 's' ? (ms[0] ? ms[0].n : '') : x.f ? 'Finisher' : 'Circuit ' + (++ci)}); }).filter(x => x.ms.length) : null;
+    let ci = 0, si = 0;
+    const cs = CW ? CW.cs.map(x => { const ms = x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv); return Object.assign({}, x, {ms, mr: x.mr ? x.n.map((n, j) => x.mr[j] || null).filter((r, j) => MOVES.has(x.n[j])) : null, name: x.k === 's' ? (ms[0] ? ms[0].n : '') : x.f ? 'Finisher' : x.ss ? 'Superset ' + (++si) : 'Circuit ' + (++ci)}); }).filter(x => x.ms.length) : null;
     if(!CW || CW.wu || !cs.length){
       add('ready', 10, 'Get ready', wu[0], 'First move', 'Warm-up', [PH.ready, PH.warm, nextUp(wu[0].n)], lft(wu[0]));
       wu.forEach((m, i) => {
@@ -1454,25 +1454,27 @@ function build(key, c){
     };
     // fl: the partners start this circuit the other way round, so shared kit comes out even over the session
     // mr: each move's reps, [least, most], or null when it's timed; rl: how long a reps move may take (they tap Done when the reps are in)
-    const circuit = (name, list, rounds, W, Rs, lead, rb, fl, su, mr, rl) => {
-      const ms = list.map(pick), rx = r => fl ? {rnd:r, fl:1} : {rnd:r};
+    // ss: a superset, its rounds called sets (the voice reads its own lines: they have no recorded clips)
+    const circuit = (name, list, rounds, W, Rs, lead, rb, fl, su, mr, rl, ss) => {
+      const ms = list.map(pick), rx = r => fl ? {rnd:r, fl:1} : {rnd:r}, RW = ss ? 'Set' : 'Round';
+      const say0 = ss ? name + '. ' + (rounds === 1 ? 'One set.' : NUMW[rounds][0].toUpperCase() + NUMW[rounds].slice(1) + ' sets.') : intro(name, rounds), sayDone = r => ss ? 'Set ' + NUMW[r] + ' done.' : roundDone(r);
       const rq = i => mr && mr[i] && !ms[i].st ? mr[i] : null, rpX = i => rq(i) ? {rp: rq(i).slice()} : null;
       const wl = i => rq(i) ? (rq(i)[0] === rq(i)[1] ? rq(i)[0] : rq(i)[0] + '–' + rq(i)[1]) + ' reps' : undefined;
       const allR = ms.every((m, i) => rq(i)), someR = ms.some((m, i) => rq(i));
       // A rest, then 30 seconds to lay out every station, and the set-up goes straight into the first move. kit = the stations, in order.
       add('break', lead, 'Rest', {n:name, cue:'Catch your breath. Set-up is next.', fig:ms[0].n}, 'Get set', name, [PH.rest, PH.water]);
-      add('setup', su == null ? 30 : su, 'Set up', {n:name, cue:'Get every station ready.', fig:ms[0].n}, ms.length + ' stations', name, [intro(name, rounds), PH.setup, nextUp(ms[0].n), {c:ms[0].cue}],
-        Object.assign({kit:ms.map((m, i) => Object.assign(m.alt ? {n:m.n, alt:m.alt} : {n:m.n}, rpX(i))), note:rounds + (rounds === 1 ? ' round · ' : ' rounds · ') + (allR ? 'reps, up to ' + rl + ' seconds each, ' + Rs + ' off' : W + ' seconds on' + (someR ? ' or reps' : '') + ', ' + Rs + ' off')}, fl ? {fl:1} : null));
+      add('setup', su == null ? 30 : su, 'Set up', {n:name, cue:'Get every station ready.', fig:ms[0].n}, ms.length + ' stations', name, [say0, PH.setup, nextUp(ms[0].n), {c:ms[0].cue}],
+        Object.assign({kit:ms.map((m, i) => Object.assign(m.alt ? {n:m.n, alt:m.alt} : {n:m.n}, rpX(i))), note:rounds + (ss ? (rounds === 1 ? ' set · ' : ' sets · ') : rounds === 1 ? ' round · ' : ' rounds · ') + (ss && !Rs ? 'back to back, ' + (allR ? 'reps, up to ' + rl + ' seconds each' : someR ? W + ' seconds on or reps' : W + ' seconds on') : allR ? 'reps, up to ' + rl + ' seconds each, ' + Rs + ' off' : W + ' seconds on' + (someR ? ' or reps' : '') + ', ' + Rs + ' off')}, fl ? {fl:1} : null));
       for(let r = 1; r <= rounds; r++){
         ms.forEach((m, i) => {
-          const rc = 'Round ' + r + ' of ' + rounds;
-          act1(m, rq(i) ? rl : W, rc + ' · Move ' + (i+1) + ' of ' + ms.length, name, [i === 0 && r === rounds && rounds > 1 ? PH.last : null, nm(m.n), PH.go], Object.assign(rx(r), rpX(i)), wl(i));
+          const rc = RW + ' ' + r + ' of ' + rounds;
+          act1(m, rq(i) ? rl : W, rc + ' · Move ' + (i+1) + ' of ' + ms.length, name, [i === 0 && r === rounds && rounds > 1 ? (ss ? 'Last set.' : PH.last) : null, nm(m.n), PH.go], Object.assign(rx(r), rpX(i)), wl(i));
           if(i < ms.length-1) add('rest', Rs, 'Rest · up next', ms[i+1], rc, name, [PH.rest, nextUp(ms[i+1].n), r === 1 ? {c:ms[i+1].cue} : (ms[i+1].alt ? PH.swap : null)], Object.assign(rx(r), rpX(i+1)));
-          else if(r < rounds) add('rest', rb, 'Rest · up next', ms[0], 'Round ' + r + ' done · grab water', name, [roundDone(r), PH.water, nextUp(ms[0].n), ms[0].alt ? PH.swap : null], Object.assign(rx(r+1), rpX(0)));
+          else if(r < rounds) add('rest', rb, 'Rest · up next', ms[0], RW + ' ' + r + ' done · grab water', name, [sayDone(r), PH.water, nextUp(ms[0].n), ms[0].alt ? PH.swap : null], Object.assign(rx(r+1), rpX(0)));
         });
       }
     };
-    if(cs) cs.forEach(x => x.k === 's' ? sets(x.ms[0], x.r, x.on, x.rb, x.br, x.name, x.rp) : circuit(x.name, x.ms, x.r, x.on, x.off, x.br, x.rb, false, x.su, x.mr, x.rl));
+    if(cs) cs.forEach(x => x.k === 's' ? sets(x.ms[0], x.r, x.on, x.rb, x.br, x.name, x.rp) : circuit(x.name, x.ms, x.r, x.on, x.off, x.br, x.rb, false, x.su, x.mr, x.rl, x.ss));
     else {
       const W = P.on || 40, Rs = P.off || 20, rb = P.rb || 45;
       circuit('Circuit 1', S.b1, R[0], W, Rs, 30, rb);
@@ -1547,10 +1549,11 @@ function outline(key, c){
   if(S.type === 'w' && S.cw){
     const w = S.cw, s = x => x === 1 ? '' : 's';
     return [].concat(w.wu ? [end('Warm-up', w.wb || WU_STD, WARMUP)] : [],
-      (ci => w.cs.map(x => { const ms = x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv);
+      ((ci, si) => w.cs.map(x => { const ms = x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv);
         if(x.k === 's') return ms[0] ? Object.assign({t: ms[0].n, note: x.r + ' set' + s(x.r) + (x.rp ? ' of ' + (x.rp[0] === x.rp[1] ? x.rp[0] : x.rp[0] + '–' + x.rp[1]) + ' reps, up to ' + x.on + ' seconds' : ', ' + x.on + ' seconds') + (ms[0].sd ? ' each side' : '') + (x.r > 1 ? ', ' + x.rb + ' rest between' : ''), m: [pick(ms[0])]}, x.rp ? {rp: x.rp} : null) : null;
         const mr = x.mr ? x.n.map((n, j) => x.mr[j] || null).filter((r, j) => MOVES.has(x.n[j])) : [], allR = mr.length > 0 && mr.every(Boolean), someR = mr.some(Boolean);
-        return {t: x.f ? 'Finisher' : 'Circuit ' + (++ci), note: x.r + ' round' + s(x.r) + ', ' + (allR ? 'reps, up to ' + x.rl + ' seconds each,' : x.on + ' on' + (someR ? ' (reps moves up to ' + x.rl + ')' : '')) + ' and ' + x.off + ' off' + (x.r > 1 ? ', ' + x.rb + ' between rounds' : ''), m: ms.map((m, j) => Object.assign(pick(m), mr[j] ? {rp: mr[j]} : null))}; }).filter(Boolean))(0),
+        if(x.ss) return {t: x.f ? 'Finisher' : 'Superset ' + (++si), note: x.r + ' set' + s(x.r) + ', ' + (x.off ? '' : 'back to back, ') + (allR ? 'reps, up to ' + x.rl + ' seconds each' : x.on + ' on' + (someR ? ' (reps moves up to ' + x.rl + ')' : '')) + (x.off ? ', ' + x.off + ' between moves' : '') + (x.r > 1 ? ', ' + x.rb + ' between sets' : ''), m: ms.map((m, j) => Object.assign(pick(m), mr[j] ? {rp: mr[j]} : null))};
+        return {t: x.f ? 'Finisher' : 'Circuit ' + (++ci), note: x.r + ' round' + s(x.r) + ', ' + (allR ? 'reps, up to ' + x.rl + ' seconds each,' : x.on + ' on' + (someR ? ' (reps moves up to ' + x.rl + ')' : '')) + ' and ' + x.off + ' off' + (x.r > 1 ? ', ' + x.rb + ' between rounds' : ''), m: ms.map((m, j) => Object.assign(pick(m), mr[j] ? {rp: mr[j]} : null))}; }).filter(Boolean))(0, 0),
       w.cd ? [end('Cool-down', w.cb || CD_STD, COOL_ST)] : []);
   }
   if(S.type === 'w'){
@@ -1916,7 +1919,7 @@ function cleanCW(a){
         const rq = (v, n) => { const a = Array.isArray(v) ? v.slice(0, 2).map(x => num(x, 1, 50, 0)) : null; return !MOVES.get(n).st && a && a.length === 2 && a[0] && a[1] >= a[0] ? a : null; };
         const mr = Array.isArray(c.mr) ? ok.map(([x, j]) => rq(c.mr[j], x)) : [];
         return Object.assign({n: ok.map(p => p[0]),
-      r: num(c.r, 1, CW_MAX.r, 3), on: num(c.on, 10, 120, 40), off: num(c.off, 0, 90, 20), rb: num(c.rb, 0, 180, 45), br: num(c.br, 0, 300, i ? 60 : 30), su: num(c.su, 0, 60, 30), f: c.f ? 1 : 0}, mr.some(Boolean) ? {mr, rl: num(c.rl, 10, 180, 60)} : null); })() : null)
+      r: num(c.r, 1, CW_MAX.r, 3), on: num(c.on, 10, 120, 40), off: num(c.off, 0, 90, 20), rb: num(c.rb, 0, 180, 45), br: num(c.br, 0, 300, i ? 60 : 30), su: num(c.su, 0, 60, 30), f: c.f ? 1 : 0}, c.ss ? {ss: 1} : null, mr.some(Boolean) ? {mr, rl: num(c.rl, 10, 180, 60)} : null); })() : null)
       .filter(c => c && c.n.length);
     if(!cs.length) return;
     // its own warm-up and cool-down, kept only when they differ from the standard ones
@@ -6224,6 +6227,7 @@ const Build = (() => {
   const EX_C = '#ff6b3d', ST_C = '#b9a6ff';   // exercises orange, stretches violet: the big screen's work and hold colours
   const NEW_C = i => ({n: [], r: 3, on: 40, off: 20, rb: 45, br: i ? 60 : 30, su: 30, f: 0});
   const NEW_S = () => ({k: 's', n: [], r: 3, on: 40, off: 0, rb: 30, br: 20, su: 0, f: 0});   // a single move: sets of it, no circuit
+  const NEW_SS = i => ({n: [], r: 3, on: 40, off: 0, rb: 60, br: i ? 60 : 30, su: 15, f: 0, ss: 1, mr: [], rl: 60});   // a superset: back to back, reps, one rest after each set
   // a circuit's reps, one entry per move ([least, most], or null when timed): kept beside the moves through every reorder
   const mrOf = c => { if(!Array.isArray(c.mr)) c.mr = []; const a = c.mr; if(a.length > c.n.length) a.length = c.n.length; while(a.length < c.n.length) a.push(null); return a; };   // the same array every time, so a button drawn earlier still changes it
   const mvMove = (c, j, k) => { const a = mrOf(c); c.n.splice(k, 0, c.n.splice(j, 1)[0]); a.splice(k, 0, a.splice(j, 1)[0]); };
@@ -6245,10 +6249,10 @@ const Build = (() => {
       secs = c.br + c.r * len(0) + (c.r - 1) * c.rb; }
     else { if(c.su){ chip('Set up ' + secT(c.su)); arr(); }
       const g = mk('span', 'g'); es.forEach((e, j) => { const r = rOf(j); if(j && c.off) g.appendChild(mk('i', 'rs', 'rest ' + secT(c.off))); g.appendChild(mk('i', e.st ? 'mv st' : 'mv', ns[j] + ' · ' + (r ? repT(r) : secT(c.on)))); });
-      tl.appendChild(g); if(c.r > 1 && c.rb){ arr(); chip('rest ' + secT(c.rb)); } tl.appendChild(mk('b', '', '× ' + c.r + (c.r === 1 ? ' round' : ' rounds')));
+      tl.appendChild(g); if(c.r > 1 && c.rb){ arr(); chip('rest ' + secT(c.rb)); } tl.appendChild(mk('b', '', '× ' + c.r + (c.ss ? (c.r === 1 ? ' set' : ' sets') : c.r === 1 ? ' round' : ' rounds')));
       secs = c.br + c.su + c.r * (es.reduce((a, e, j) => a + len(j), 0) + (es.length - 1) * c.off) + (c.r - 1) * c.rb; }
     const min = Math.max(1, Math.round(secs / 60));
-    const sum = one ? c.r + (c.r === 1 ? ' set of ' : ' sets of ') + (rOf(0) ? repT(rOf(0)) : secT(c.on)) : c.r + (c.r === 1 ? ' round of ' : ' rounds of ') + es.length + (es.length === 1 ? ' move' : ' moves');
+    const sum = one ? c.r + (c.r === 1 ? ' set of ' : ' sets of ') + (rOf(0) ? repT(rOf(0)) : secT(c.on)) : c.r + (c.ss ? (c.r === 1 ? ' set of ' : ' sets of ') : c.r === 1 ? ' round of ' : ' rounds of ') + es.length + (es.length === 1 ? ' move' : ' moves') + (c.ss && !c.off ? ' back to back' : '');
     box.replaceChildren(tl, mk('p', 'bd-sum', sum + ', ' + (upTo ? 'up to about ' : 'about ') + min + (min === 1 ? ' minute' : ' minutes') + ' with the rests.'));
   }
   // the warm-up and the cool-down of the workout being edited: 'wu' and 'cd'. Picking moves for them is pickC -2 and -3.
@@ -6304,12 +6308,13 @@ const Build = (() => {
     sh.hidden = false;
   }
   const cName = i => { if(i === -2 || i === -3) return i === -2 ? 'Warm-up' : 'Cool-down'; const c = ed && ed.cs[i]; if(!c) return ''; if(c.k === 's') return c.n[0] || 'Single move'; if(c.f) return 'Finisher';
-    let k = 0; for(let j = 0; j <= i; j++) if(ed.cs[j].k !== 's') k++; return 'Circuit ' + k; };
+    let k = 0; for(let j = 0; j <= i; j++) if(ed.cs[j].k !== 's' && !ed.cs[j].ss === !c.ss) k++; return (c.ss ? 'Superset ' : 'Circuit ') + k; };
   function addMove(n){
     const c = pkB(); if(!c) return;
     if(c.k === 's'){ const was = c.n[0]; c.n = [n]; if(MOVES.get(n).st && !was){ c.on = 30; c.rb = 10; } buzz(); toast(n + (was ? ' instead of ' + was : ' added')); pickC = -1; tab = 'build'; paint(); return; }
     if(c.n.length >= CW_MAX.n){ toast(cName(pickC) + ' is full: ' + CW_MAX.n + ' moves at most.'); return; }
-    c.n.push(n); buzz(); toast(n + ' → ' + cName(pickC)); paintMoves(); paintPick();
+    c.n.push(n); if(c.ss) mrOf(c)[c.n.length - 1] = MOVES.get(n).st ? null : [8, 12];   // a superset's moves start as reps
+    buzz(); toast(n + ' → ' + cName(pickC)); paintMoves(); paintPick();
   }
   function paintPick(){ const b = pkB(), on = !!b && tab === 'moves'; el('bd-pick').hidden = !on;
     if(on) setT(el('bd-pick-t'), b.k === 's' ? 'Pick the move or stretch to do on its own' : 'Adding to ' + (pickC < 0 ? 'the ' + cName(pickC).toLowerCase() : cName(pickC)) + ' · ' + b.n.length + (b.n.length === 1 ? ' move' : ' moves')); }
@@ -6325,8 +6330,8 @@ const Build = (() => {
       const r = mk('div', 'bd-chips'); MENU.filter(k => !CW_KEY.test(k) && SESS[k] && SESS[k].type === 'w').forEach(k => { const b = mk('button', '', 'Copy ' + SESS[k].title); b.type = 'button'; b.addEventListener('click', () => edit(null, k)); r.appendChild(b); }); box.appendChild(r); }
   }
   function row(w){
-    const r = mk('div', 'bd-row'), nc = w.cs.filter(c => c.k !== 's').length, ns = w.cs.length - nc, mv = w.cs.reduce((a, c) => a + c.n.length, 0);
-    r.append(mk('b', '', w.ti), mk('small', '', [nc ? nc + (nc === 1 ? ' circuit' : ' circuits') : '', ns ? ns + (ns === 1 ? ' single move' : ' single moves') : '', nc ? mv + ' moves' : '', 'about ' + minsOf(w) + ' min', w.nt || ''].filter(Boolean).join(' · ')));
+    const r = mk('div', 'bd-row'), nss = w.cs.filter(c => c.k !== 's' && c.ss).length, nc = w.cs.filter(c => c.k !== 's').length - nss, ns = w.cs.length - nc - nss, mv = w.cs.reduce((a, c) => a + c.n.length, 0);
+    r.append(mk('b', '', w.ti), mk('small', '', [nc ? nc + (nc === 1 ? ' circuit' : ' circuits') : '', nss ? nss + (nss === 1 ? ' superset' : ' supersets') : '', ns ? ns + (ns === 1 ? ' single move' : ' single moves') : '', nc + nss ? mv + ' moves' : '', 'about ' + minsOf(w) + ' min', w.nt || ''].filter(Boolean).join(' · ')));
     const p = mk('div', 'pair'), btn = (t, f, cls) => { const b = mk('button', cls || '', t); b.type = 'button'; b.addEventListener('click', f); p.appendChild(b); return b; };
     if(!BUILDER) btn('Start', () => start(w.id), 'pri');
     if(BUILDER) btn('Send to…', () => post({t: 'send', id: w.id}), 'pri');
@@ -6369,7 +6374,8 @@ const Build = (() => {
     if(!ro && ed.cs.length < CW_MAX.cs){ const p2 = mk('div', 'pair');
       const b = mk('button', '', '+ Add a circuit'); b.type = 'button'; b.addEventListener('click', () => { ed.cs.push(NEW_C(ed.cs.length)); paint(); });
       const b2 = mk('button', '', '+ Add a single move'); b2.type = 'button'; b2.addEventListener('click', () => { ed.cs.push(NEW_S()); pickC = ed.cs.length - 1; tab = 'moves'; paint(); try{ el('bd').scrollTo(0, 0); }catch(e){} });
-      p2.append(b, b2); box.appendChild(p2); }
+      const b3 = mk('button', '', '+ Add a superset'); b3.type = 'button'; b3.addEventListener('click', () => { ed.cs.push(NEW_SS(ed.cs.length)); pickC = ed.cs.length - 1; tab = 'moves'; paint(); try{ el('bd').scrollTo(0, 0); }catch(e){} });
+      p2.append(b, b3, b2); box.appendChild(p2); }
     box.append(tg('cd')); if(ed.cd) box.appendChild(ends('cd', ro));
     const p = mk('div', 'pair'), btn = (t, f, cls) => { const b = mk('button', cls || '', t); b.type = 'button'; b.addEventListener('click', f); p.appendChild(b); };
     if(ro){ btn('Copy to change it', () => { ed = Object.assign(ed, {id: '', by: '', ro: false, ti: (ed.ti + ' (copy)').slice(0, 40)}); paint(); }, 'pri'); btn('Start', () => start(ed.id)); }
@@ -6400,7 +6406,7 @@ const Build = (() => {
     return d;
   }
   function circ(c, i, ro){
-    const one = c.k === 's', d = mk('div', 'bd-c' + (one ? ' one' : '')); if(one && c.n[0] && MOVES.has(c.n[0])) d.dataset.k = MOVES.get(c.n[0]).st ? 'st' : 'ex'; const h = mk('h4'); h.appendChild(mk('span', '', cName(i)));
+    const one = c.k === 's', d = mk('div', 'bd-c' + (one ? ' one' : c.ss ? ' ss' : '')); if(one && c.n[0] && MOVES.has(c.n[0])) d.dataset.k = MOVES.get(c.n[0]).st ? 'st' : 'ex'; const h = mk('h4'); h.appendChild(mk('span', '', cName(i)));
     if(!ro){ const hb = mk('span', 'hb'), hbtn = (t, lab, f, off) => { const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-label', lab); b.disabled = !!off; b.addEventListener('click', f); hb.appendChild(b); };
       const swap = j => { const t = ed.cs[i]; ed.cs[i] = ed.cs[j]; ed.cs[j] = t; if(!ed.cs.slice(0, -1).every(x => x.k === 's' || !x.f)) ed.cs.forEach((x, k) => { if(k < ed.cs.length - 1) x.f = 0; }); paint(); };
       hbtn('↑', 'Move ' + cName(i) + ' up', () => swap(i - 1), i === 0);
@@ -6436,8 +6442,10 @@ const Build = (() => {
     const tlw = mk('div', 'bd-tlw'), nums = mk('div', 'bd-nums'), a = mrOf(c), reps = c.n.some((n, j) => a[j] && MOVES.has(n) && !MOVES.get(n).st);
     const tot = () => { setT(el('bd-ed').querySelector('.tot'), 'About ' + minsOf(ed) + ' min'); tlFill(tlw, c); };
     d.appendChild(tlw);
-    [['br', i ? 'Rest before this circuit' : 'Rest before this circuit (after the warm-up)', 0, 300], ['su', 'Time to set up the stations', 0, 60], ['r', 'Rounds', 1, CW_MAX.r], ['on', reps ? 'Each timed move, seconds' : 'Each move, seconds', 10, 120]]
-      .concat(reps ? [['rl', 'Time limit for a reps move, seconds', 10, 180]] : [], [['off', 'Rest between moves', 0, 90], ['rb', 'Rest after each round', 0, 180]]).forEach(([k, lab, lo, hi]) => {
+    if(c.ss) d.appendChild(mk('p', 'note', 'Done back to back, with one rest after each set.'));
+    const W = c.ss ? 'superset' : 'circuit';
+    [['br', i ? 'Rest before this ' + W : 'Rest before this ' + W + ' (after the warm-up)', 0, 300], ['su', c.ss ? 'Time to set up' : 'Time to set up the stations', 0, 60], ['r', c.ss ? 'Sets' : 'Rounds', 1, CW_MAX.r], ['on', reps ? 'Each timed move, seconds' : 'Each move, seconds', 10, 120]]
+      .concat(reps ? [['rl', 'Time limit for a reps move, seconds', 10, 180]] : [], c.ss && !c.off ? [] : [['off', 'Rest between moves', 0, 90]], [['rb', c.ss ? 'Rest after each set' : 'Rest after each round', 0, 180]]).forEach(([k, lab, lo, hi]) => {
       if(c[k] == null) c[k] = 60;
       const l = mk('label', '', lab), n = mk('input'); n.type = 'number'; n.inputMode = 'numeric'; n.min = lo; n.max = hi; n.value = c[k]; n.disabled = ro; n.dataset.k = k;
       n.addEventListener('change', () => { const v = Math.round(Number(n.value)); c[k] = Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : c[k]; n.value = c[k]; tot(); });
