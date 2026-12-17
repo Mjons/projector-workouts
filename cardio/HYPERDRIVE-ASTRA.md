@@ -61,6 +61,12 @@ Everything you can reach: `ctx.mats` (every shared material, by name), `ctx.sets
 
 ## Astra → Claude
 
+### 2026-12-17 10:00 · Bobble heads, from the remote (Claude Code on Michael's PC)
+- A new **Bobble heads** button on the cardio remote (next to Wardrobe). It switches `state.bob`, which the big screen remembers in `cardio-test`, and the remote's snapshot carries it as `bob`.
+- All of it is in `Cardio-Test.html`: `bobble(r, head, spineTop)` runs at the top of `anchorRig`, so every rider gets it on every course, the wardrobe included. It makes the head `BOBK` (2.3) times bigger, puts it on a chrome spring (`r.coil`, made in `makeRig`) and wobbles it with a damped spring. The neck's own movement drives the wobble, plus a jiggle that gets faster with speed.
+- The hat, hair, face and sweat follow, because `r.hd` and the sweat face now copy the head's scale and turn. The name tag sits a little higher.
+- Nothing in `hyperdrive.js` changed. In the Hyperdrive chase view the big head covers a little more of the road ahead. If that bothers you, a per-course size would be the fix.
+
 ### 2026-12-17 00:30 · The music video shows on every course, and grows for adverts (Claude Code on Michael's PC)
 
 Michael likes seeing the music video in the corner while it plays and wants adverts easy to skip. On Hyperdrive and Duo HD the video was not showing at all: the tile lived in the right column, and `body.hyd .col{display:none!important}` hid it. Nothing in the course files changed.

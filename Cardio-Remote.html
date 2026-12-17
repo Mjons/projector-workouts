@@ -181,7 +181,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
       </section>
 
       <button id="go">Start ride</button>
-      <div class="row"><button id="pz" hidden>Pause</button><button id="wardb">Wardrobe</button><button id="tgts" class="circ-only">Targets on</button></div>
+      <div class="row"><button id="pz" hidden>Pause</button><button id="wardb">Wardrobe</button><button id="bob">Bobble heads</button><button id="tgts" class="circ-only">Targets on</button></div>
 
       <section id="recs" hidden>
         <h2>Video recording</h2>
@@ -348,6 +348,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
     $('evt').hidden = !s.evt; if(s.evt){ setT($('evt').children[0], s.evt[0]); setT($('evt').children[1], s.evt[1]); }
     setT($('go'), s.ride ? 'Stop ride' : 'Start ride'); $('pz').hidden = !s.ride; setT($('pz'), s.paused ? 'Resume' : 'Pause'); $('pz').setAttribute('aria-pressed', String(!!s.paused)); setT($('wardb'), s.ride && !s.paused ? 'Pause + Wardrobe' : 'Wardrobe');
     paintWard(s); $('go').dataset.on = s.ride ? '1' : '0';
+    $('bob').setAttribute('aria-pressed', String(!!s.bob)); setT($('bob'), s.bob ? 'Bobble heads: on' : 'Bobble heads');
     // lanes
     for(const [k, L, u] of [['b', s.b, 'rpm'], ['r', s.r, 'spm']]){
       chip($(k + '-who'), L); setT($(k + '-c'), L.who ? L.c : 0); tg($(k + '-tg'), L);
@@ -412,6 +413,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
   $('go').addEventListener('click', () => send('ride', {on: !(st && st.ride)}));
   document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => send('mode', {m: b.dataset.mode})));
   $('tgts').addEventListener('click', () => send('tgts'));
+  $('bob').addEventListener('click', () => send('bob'));
   document.querySelectorAll('[data-mach]').forEach(b => b.addEventListener('click', () => send('mach', {m: b.dataset.mach})));
   document.querySelectorAll('[data-ship]').forEach(b => b.addEventListener('click', () => send('ship', {v: b.dataset.ship})));
   $('rec-go').addEventListener('click', () => send('rec', {on: !(st && st.rec && st.rec.on)})); $('rec-stats').addEventListener('click', () => send('recstats'));

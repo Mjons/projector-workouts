@@ -704,7 +704,8 @@ const CARDIO = (() => {
     demo: false, ride: null, seg: null, result: null,
     players: 1, rival: 'even', level: {bike: 150, row: 150}, view: {bike: 'chase', row: 'chase'}, ui: 'full',
     // mode: 'duo' (bike and rower side by side) or a one-player circuit ('row': Ember River). circ: the circuit's lap and sector, filled by the course. tgt: show effort targets on a circuit
-    mode: 'duo', circ: null, tgt: true, ship: 'pod'   /* ship: which one Hyperdrive flies (pod, shark, tub), picked from the remote */
+    mode: 'duo', circ: null, tgt: true, ship: 'pod',   /* ship: which one Hyperdrive flies (pod, shark, tub), picked from the remote */
+    bob: false   /* bobble heads: every rider's head big and on a spring, from the remote. Looks only */
   };
   /* Hyperdrive rides whichever machine you are on: the only one connected, or with both, the one you are moving on.
      You can also pick one, from the Switch button here or from the remote; a pick holds for a few seconds so it does not flip straight back.
@@ -1220,8 +1221,8 @@ const CARDIO = (() => {
   const UIS = ['full', 'min', 'off'], UIN = {full: 'full', min: 'minimal', off: 'off while riding'};
   const CAMS = ['chase', 'fp', 'cine'], CAMN = {chase: 'chase', fp: '1st person', cine: 'cinematic'}, nextCam = c => CAMS[(CAMS.indexOf(c) + 1) % CAMS.length];
   const SHIP_IDS = ['pod', 'shark', 'tub'];
-  const save = () => { try{ localStorage.setItem('cardio-test', JSON.stringify({players: state.players, rival: state.rival, level: state.level, view: state.view, cast: state.cast, mode: state.mode, tgt: state.tgt, ui: state.ui, ship: state.ship})); }catch(e){} };
-  try{ const v = JSON.parse(localStorage.getItem('cardio-test') || 'null'); if(v){ if(UIS.includes(v.ui)) state.ui = v.ui; if(v.mode === 'row' || v.mode === 'bike' || v.mode === 'hyper' || v.mode === 'duohd') savedMode = v.mode; if(v.tgt === false) state.tgt = false; if(SHIP_IDS.includes(v.ship)) state.ship = v.ship; if(v.players === 1 || v.players === 2) state.players = v.players; if(RIVAL[v.rival]) state.rival = v.rival; if(v.level){ for(const k of ['bike', 'row']) if(LEVELS.includes(v.level[k])) state.level[k] = v.level[k]; } if(v.view){ for(const k of ['bike', 'row']) if(CAMS.includes(v.view[k])) state.view[k] = v.view[k]; } if(v.cast){ for(const k of ['bike', 'solo']) if(v.cast[k] === 0 || v.cast[k] === 1) state.cast[k] = v.cast[k]; } } }catch(e){}
+  const save = () => { try{ localStorage.setItem('cardio-test', JSON.stringify({players: state.players, rival: state.rival, level: state.level, view: state.view, cast: state.cast, mode: state.mode, tgt: state.tgt, ui: state.ui, ship: state.ship, bob: state.bob})); }catch(e){} };
+  try{ const v = JSON.parse(localStorage.getItem('cardio-test') || 'null'); if(v){ if(UIS.includes(v.ui)) state.ui = v.ui; if(v.mode === 'row' || v.mode === 'bike' || v.mode === 'hyper' || v.mode === 'duohd') savedMode = v.mode; if(v.tgt === false) state.tgt = false; if(v.bob === true) state.bob = true; if(SHIP_IDS.includes(v.ship)) state.ship = v.ship; if(v.players === 1 || v.players === 2) state.players = v.players; if(RIVAL[v.rival]) state.rival = v.rival; if(v.level){ for(const k of ['bike', 'row']) if(LEVELS.includes(v.level[k])) state.level[k] = v.level[k]; } if(v.view){ for(const k of ['bike', 'row']) if(CAMS.includes(v.view[k])) state.view[k] = v.view[k]; } if(v.cast){ for(const k of ['bike', 'solo']) if(v.cast[k] === 0 || v.cast[k] === 1) state.cast[k] = v.cast[k]; } } }catch(e){}
   const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   $('b-players').addEventListener('click', () => { state.players = state.players === 1 ? 2 : 1; save(); log('Players: ' + state.players); });
   $('b-cast').addEventListener('click', swapCast);
@@ -1605,7 +1606,7 @@ const CARDIO = (() => {
       gap: $('gap').textContent, threat: txt('threat'), hot: $('threat').dataset.hot === '1', evt: showEv ? [ev.children[0].textContent, ev.children[1].textContent] : null,
       b: {who: B.who, on: !!B.on, st: $('bk-st').textContent, c: Math.round(B.rpm), k: Math.round(B.kmh), w: Math.round(B.w), tg: bt, p: verdict(B.rpm, bt, 4)},
       r: {who: R.who, on: !!R.on, st: $('rw-st').textContent, c: Math.round(R.spm), k: Math.round(R.kmh), w: Math.round(R.w), pace: R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '', tg: rt, p: verdict(R.spm, rt, 2)},
-      mu: MUSIC.info, fx: {on: SFX.on, v: Math.round(SFX.vol * 100)}, bt: !!navigator.bluetooth, mach: HD(state.mode) && !hyperRace ? hyperLast : '', race: state.mode === 'duohd' && hyperRace, mode: state.mode, tgt: state.tgt, ship: state.ship, solo: state.cast.solo, circ: circSnap(), rec: REC.snap};
+      mu: MUSIC.info, fx: {on: SFX.on, v: Math.round(SFX.vol * 100)}, bt: !!navigator.bluetooth, mach: HD(state.mode) && !hyperRace ? hyperLast : '', race: state.mode === 'duohd' && hyperRace, mode: state.mode, tgt: state.tgt, ship: state.ship, bob: !!state.bob, solo: state.cast.solo, circ: circSnap(), rec: REC.snap};
   });
   LINK.start(m => {
     SFX.unlock();
@@ -1616,6 +1617,7 @@ const CARDIO = (() => {
       case 'players': if(m.n === 1 || m.n === 2){ state.players = m.n; save(); } break;
       case 'mode': setMode(m.m); break;
       case 'tgts': state.tgt = m.on == null ? !state.tgt : !!m.on; save(); break;
+      case 'bob': state.bob = m.on == null ? !state.bob : !!m.on; save(); log('Bobble heads ' + (state.bob ? 'on' : 'off')); break;
       case 'mach': hyperPick(m.m, false); break;
       case 'ship': if(SHIP_IDS.includes(m.v)){ state.ship = m.v; save(); log('Ship: ' + m.v); } break;
       case 'rival': if(RIVAL[m.v]){ state.rival = m.v; save(); } break;
@@ -2214,13 +2216,46 @@ function world(T){
     // a name above the head
     const nc = document.createElement('canvas'); nc.width = 256; nc.height = 64; r.nameCv = nc; r.nameTex = new T.CanvasTexture(nc); r.nameTex.colorSpace = T.SRGBColorSpace;
     r.tag = new T.Sprite(new T.SpriteMaterial({map: r.nameTex, transparent: true, depthWrite: false})); r.tag.scale.set(1.1, 0.275, 1); r.tag.renderOrder = 5; g.add(r.tag);
+    r.coil = new T.Mesh(COIL, COILM); r.coil.visible = false; r.coil.userData.off = true; r.coil.castShadow = true; g.add(r.coil);   // the bobble head's neck spring
     return r;
+  }
+  /* ---------- bobble heads (from the remote; looks only) ----------
+     Every head grows BOBK times and sits on a little chrome spring. It nods and wobbles on the spring: the neck's own movement throws it about
+     (the rower's swing more than the bike's rocking), with a jiggle that quickens as you go faster. The hat, hair, face and sweat ride along. */
+  const BOBK = 2.3, COILM = new T.MeshStandardMaterial({color: 0xd5dbe4, metalness: 0.85, roughness: 0.25});
+  const COIL = (() => { const pts = []; for(let i = 0; i <= 80; i++){ const a = i / 80 * TW * 4.5; pts.push(new T.Vector3(Math.cos(a) * 0.5, i / 80 - 0.5, Math.sin(a) * 0.5)); } return new T.TubeGeometry(new T.CatmullRomCurve3(pts), 120, 0.07, 6, false); })();
+  const bq = new T.Quaternion(), be = new T.Euler(), bo = new T.Vector3(), bp = new T.Vector3(), bc = new T.Vector3();
+  function bobble(r, head, spineTop){
+    const on = !!S.bob, hs = 0.12 * KS, B = on ? BOBK : 1;
+    r.coil.userData.off = !on; r.coil.visible = on && head.visible;
+    if(!on){ if(r.bobOn){ r.bobOn = false; head.quaternion.identity(); r.plain.forEach(m => m.quaternion.identity()); r.bob = null; } head.scale.setScalar(hs); return; }
+    r.bobOn = true;
+    const hp = head.position, now = performance.now() / 1000;
+    const b = r.bob || (r.bob = {x: 0, z: 0, vx: 0, vz: 0, p: hp.clone(), u: new T.Vector3(), a: new T.Vector3(), t: now, ph: Math.random() * 6});
+    const dt = Math.min(0.05, Math.max(0, now - b.t)); b.t = now;
+    if(dt > 0.0005){
+      // how the neck is moving: the head lags behind it, like a real bobble head on a car's dashboard
+      bo.subVectors(hp, b.p).divideScalar(dt); b.p.copy(hp); bp.subVectors(bo, b.u).divideScalar(dt); b.u.copy(bo);
+      bp.clampScalar(-40, 40); b.a.lerp(bp, Math.min(1, dt * 18));
+      const L = r.sw ? S[r.sw.lane] : null, v = L && L.who ? L.v || 0 : 0, j = 0.012 + Math.min(1, v / 9) * 0.03;
+      b.ph += dt * (3.2 + v * 0.55);
+      const K = 150, C = 2.6, G = 9 / KS;
+      const fx = -b.a.z * G + Math.sin(b.ph * 1.31 + 1) * j * K * 0.6, fz = b.a.x * G + Math.sin(b.ph) * j * K;
+      b.vx += (fx - K * b.x - C * b.vx) * dt; b.vz += (fz - K * b.z - C * b.vz) * dt;
+      b.x = clamp(b.x + b.vx * dt, -0.5, 0.5); b.z = clamp(b.z + b.vz * dt, -0.5, 0.5);
+    }
+    bq.setFromEuler(be.set(b.x, 0, b.z));
+    // the pivot: the bottom of the head, lifted a little so the spring shows; the head grows up and out from there
+    bc.copy(hp); bp.set(hp.x, hp.y - hs + 0.05 * KS, hp.z);
+    between(r.coil, spineTop, [bp.x, bp.y + 0.02 * KS, bp.z], 0.085 * KS);
+    for(const m of r.plain){ bo.subVectors(m.position, bc).multiplyScalar(B); bo.y += hs * B; bo.applyQuaternion(bq); m.position.copy(bp).add(bo); m.scale.multiplyScalar(B); m.quaternion.copy(bq); }
+    bo.set(0, hs * B, 0).applyQuaternion(bq); head.position.copy(bp).add(bo); head.scale.setScalar(hs * B); head.quaternion.copy(bq);
   }
   const RB = makeRig(bike, {jersey: bJersey, torso: bTorso, head: bHead, plain: [bHelm, bGlass], arms: bArms, hands: bHands, legs: bLegs, hips: bHips});
   const rHands = [-1, 1].map(() => mesh(SPH, smoothM(SKIN), boat, 0, 0, 0, 0.045));
   const RW = makeRig(boat, {jersey: rJersey, torso: rTorso, head: rHead, plain: [rCap], arms: rArms, hands: rHands, legs: rLegs, hips: null});
-  [RB.hd, RB.nk, RB.hp, RB.free, RB.tag].forEach(m => bOwn.push(m));
-  const rOwn = [rTorso, rHead, rCap, RW.hd, RW.nk, RW.hp, RW.free, RW.tag];   // the same in the boat   // your own first-person view: no head or back in the way, the hands stay
+  [RB.hd, RB.nk, RB.hp, RB.free, RB.tag, RB.coil].forEach(m => bOwn.push(m));
+  const rOwn = [rTorso, rHead, rCap, RW.hd, RW.nk, RW.hp, RW.free, RW.tag, RW.coil];   // the same in the boat   // your own first-person view: no head or back in the way, the hands stay
 
   /* ---------- working hard shows: strain and sweat ----------
      Each rider's strain (STR above) comes from their watts against their own level: nothing at their usual effort, building from 1.2 times it
@@ -2262,7 +2297,7 @@ function world(T){
     const LINES = {you: ['I’m sweating buckets!', 'Is it hot in here, or is it me?', 'Somebody fetch a mop!', 'Sweat is just my muscles crying happy tears.', 'Leaving a puddle. Worth it.', 'I’m basically a sprinkler now.'],
       ai: ['Coolant leak detected.', 'Fans at 100%.', 'Warning: chassis overheating.']};
     // on each pose: the face sits on the head
-    function face(sw, head){ const f = sw.face; f.position.copy(head.position); f.scale.copy(head.scale); }
+    function face(sw, head){ const f = sw.face; f.position.copy(head.position); f.scale.copy(head.scale); f.quaternion.copy(head.quaternion); }
     function step(lane, dt){
       const sw = kits[lane === 'bike' ? 0 : 1], st = STR[lane], L = S[lane];
       const lv = (S.level && S.level[lane]) || 150, ratio = L.who ? (L.w || 0) / lv : 0;
@@ -2477,10 +2512,11 @@ function world(T){
   }
   // after each pose: the anchors follow the body
   function anchorRig(r, head, spineTop, hip, q, hands){
+    bobble(r, head, spineTop);
     if(r.sw) SWEAT.face(r.sw, head);
-    r.hd.position.copy(head.position); r.hd.scale.setScalar(0.12 * KS); r.nk.scale.setScalar(KS); r.hp.scale.setScalar(KS); r.hn.forEach(Hn => Hn.scale.setScalar(KS)); r.nk.position.set(...spineTop); r.nk.quaternion.copy(q); r.hp.position.set(...hip); r.hp.quaternion.copy(q);
+    r.hd.position.copy(head.position); r.hd.scale.copy(head.scale); r.hd.quaternion.copy(head.quaternion); r.nk.scale.setScalar(KS); r.hp.scale.setScalar(KS); r.hn.forEach(Hn => Hn.scale.setScalar(KS)); r.nk.position.set(...spineTop); r.nk.quaternion.copy(q); r.hp.position.set(...hip); r.hp.quaternion.copy(q);
     r.hn.forEach((Hn, i) => Hn.position.copy(hands[i])); r.hipPt = r.hipPt || new T.Vector3(); r.hipPt.set(...hip); r.shoulder = r.shoulder || new T.Vector3(); r.shoulder.set(spineTop[0], spineTop[1] - 0.02 * KS, spineTop[2] + 0.12 * KS);
-    r.tag.position.set(head.position.x, head.position.y + (r.who >= 0 ? 0.62 : 0.5) * KS, head.position.z);
+    r.tag.position.set(head.position.x, head.position.y + ((r.who >= 0 ? 0.62 : 0.5) + (r.bobOn ? 0.3 : 0)) * KS, head.position.z);
   }
   const hv = [new T.Vector3(), new T.Vector3()];
   function dressTick(t){
