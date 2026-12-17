@@ -1237,10 +1237,31 @@ const SESS = {
     ['Band rows', 'Band anchored at chest height. Stand tall, pull the elbows back and squeeze the shoulder blades.', 0, '12 reps', {d:40, sets:2}],
     ['Broomstick hip hinge', 'Stick along your back, touching your head, upper back and tailbone. Push the hips back with soft knees, keeping all three touching.', 0, '8 reps', {d:40, sets:2}],
     ['Easy walk', 'Flat ground, standing tall. Build up to 30 minutes. Skip ahead when you are back.', 0, 'Walk', {d:1200}]
+  ]},
+  // Hands: trigger finger and tired hands. Fixed times like the back care sessions; the figures are close-ups of the hand.
+  HD: {type:'s', fixed:1, unit:'Move', title:'Hands · Trigger finger', sub:'Forearms, hands and thumbs: ease the catch, rest tired hands', tag:'Hand care', gear:'A table, a bowl of warm water or a warm mug, a rubber band, a tennis or massage ball', notes:[
+    'Once or twice a day. Best after a warm shower, or start with the warm water.',
+    'Trigger finger: move up to the catch, not through it. Never force a finger that locks.',
+    'A gentle stretch only. Numbness, tingling or sharp pain means stop that move.',
+    'Through the day: a softer grip on tools, phones and bags, and short breaks for the hands.',
+    'A finger that locks bent, a hot swollen joint, or no better after a few weeks: see a doctor or hand therapist.'], poses: [
+    ['Warm water open and close', 'Hands in warm water, or round a warm mug. Slowly open the fingers wide, then close to a soft fist.', 0, 'Warm up', {d:90}],
+    ['Wrist circles', 'Elbows by your sides, loose fists. Slow circles with both wrists. Change direction halfway.', 0, 'Circles', {d:40}],
+    ['Wrist flexor stretch', 'Arm straight, palm up. With the other hand, ease the palm and fingers back and down. Elbow stays straight.', 1, '', {d:30}],
+    ['Wrist extensor stretch', 'Arm straight, palm down. With the other hand, ease the back of the hand down toward you. Feel it along the top of the forearm.', 1, '', {d:30}],
+    ['Prayer stretch', 'Palms together in front of your chest, elbows wide. Slowly lower the hands toward your belly until you feel the stretch.', 0, '', {d:40}],
+    ['Tendon glides', 'Both hands, slow and smooth: straight, hook fist, straight, full fist, straight, tabletop, straight, straight fist.', 0, 'Slow shapes', {d:60, sets:2}],
+    ['Finger lifts', 'Palm flat on the table. With the other hand, gently lift one finger at a time off the table. Hold each for a slow breath.', 1, 'Lift', {d:45}],
+    ['Palm massage', 'Your other thumb on the bump at the base of the sore finger, in the palm. Small firm circles, then long strokes toward the wrist.', 1, 'Rub', {d:45, tg:'The base of the finger, in the palm (A1 pulley)'}],
+    ['Thumb across the palm', 'Bend the thumb across the palm toward the base of the little finger. Hold, then open wide.', 1, '', {d:30}],
+    ['Thumb opener', 'Fingers long. With the other hand, ease the thumb out and back, away from the index finger, to open the web.', 1, '', {d:30}],
+    ['Band finger opens', 'Rubber band round the fingers and thumb. Spread them wide against it, then slowly close.', 0, '15 reps', {d:45, sets:2}],
+    ['Forearm ball roll', 'Forearm on the table, the ball under the muscle. Lean in a little and roll from wrist to elbow. Turn the palm over halfway.', 1, 'Roll', {d:60, tg:'Forearm muscles, just below the elbow'}],
+    ['Shake out', 'Arms long and loose. Shake the hands out, then let them hang.', 0, 'Shake', {d:20}]
   ]}
 };
 const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
-const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','S1','S2','S3','Y','MF','MF2','BK1','BK2','BK3'];
+const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','S1','S2','S3','Y','MF','MF2','BK1','BK2','BK3','HD'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
 const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', pl:'2', p1:'', p2:'', k1:'0.2.0.0.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0.0.0', rk:'0', l1:'', l2:'', look:'0'};
@@ -1730,6 +1751,114 @@ const RO = x => J => [['roller', x + J.hip[0]*.5, 7.5, 7.5]];  // the body slide
 const BAR = 214;   // the door bar: high enough to hang from with the feet just off the floor
 const DP = shH => { const phi = Math.asin((shH-62)/136.5); return {hip:[-66+86.5*Math.cos(phi), 62+86.5*Math.sin(phi)], t:90-phi/R, la:[-66,62], fa:172, aa:[70,4], hd:-10}; };   // a plank with the feet up on a chair
 
+/* ---------- hand close-ups (the hands routine) ----------
+   One or two hands seen big. Side view, from the thumb side: e = elbow, f = forearm direction (clock: 0 up, 90 right), w = wrist bend (+ toward the palm),
+   m/p/d = the knuckle, middle and tip joints of the fingers (one number, or [index, middle, ring, little]; + curls toward the palm), t = thumb [base, knuckle, tip].
+   Palm view (v:'p'): the palm faces you, fingers up when f = 0; s fans the fingers, bent joints shorten them, t swings the thumb in across the palm.
+   up = palm up (side view), mx = the other hand (mirrored), far = drawn dim, behind; pin = [its part, a part of hand A, offset] lays it on hand A.
+   A scene: A, B (hands), tbl = [x0, x1, top], bowl = [x, water level, r], ball = [x, y, r], band (round the fingertips), dot = [part, offset] (a pulsing target),
+   tp = [part, offset, angle, length, width] (the other thumb, or the flat of the other hand, pressing there), lab = a word over the picture. */
+const HDEF = {e:[0,0], f:90, w:0, m:0, p:0, d:0, s:0, len:54};
+const hArr = v => Array.isArray(v) ? v : [v, v, v, v];
+const hn = h => { const o = Object.assign({}, HDEF, h.v === 'p' ? {f:0, len:36, t:[0,10,5]} : {t:[38,8,6]}, h); o.m = hArr(o.m); o.p = hArr(o.p); o.d = hArr(o.d); return o; };
+const hsn = s => { const o = Object.assign({}, s); if(o.A) o.A = hn(o.A); if(o.B) o.B = hn(o.B); return o; };
+const hmix = (a, b, u) => {
+  if(a == null) return b; if(b == null) return a;
+  if(typeof a === 'number' && typeof b === 'number') return a + (b-a)*u;
+  if(Array.isArray(a) && Array.isArray(b)) return a.map((v, i) => hmix(v, b[i], u));
+  if(typeof a === 'object' && typeof b === 'object'){ const o = {}; new Set(Object.keys(a).concat(Object.keys(b))).forEach(k => { o[k] = hmix(a[k], b[k], u); }); return o; }
+  return u < .5 ? a : b;
+};
+// key scenes and timing, as the body figures: seq = [[key, move seconds, hold seconds], ...]
+const hk = (keys, seq) => { const K = keys.map(hsn), len = seq.reduce((a, s) => a+s[1]+s[2], 0); return {period:len, fn:u => {
+  let x = u*len, prev = seq[seq.length-1][0];
+  for(const s of seq){ if(x < s[1]) return hmix(K[prev], K[s[0]], ease(x/s[1])); x -= s[1]; if(x < s[2]) return K[s[0]]; x -= s[2]; prev = s[0]; }
+  return K[prev]; }}; };
+const hat = (o, a, l) => [o[0] + Math.sin(a*R)*l, o[1] + Math.cos(a*R)*l];
+const FLEN = [[21,13,10],[23,14,10.5],[21.5,13,10],[17,10.5,9]], TLEN = [19,15,12];
+function handPts(h){
+  const P = h.v === 'p', rot = h.f - (P ? 0 : 90), c = Math.cos(rot*R), s = Math.sin(rot*R), sy = h.up ? -1 : 1, sx = h.mx ? -1 : 1;
+  const W = q => { const x = q[0], y = q[1]*sy; return [h.e[0] + sx*(x*c + y*s), h.e[1] - x*s + y*c]; }, Ws = a => a.map(W);
+  if(!P){
+    const Wr = [h.len, 0], ap = 90 + h.w, K = hat(Wr, ap, 36), bk = ap - 90;
+    const F = [0,1,2,3].map(i => { const b = hat(hat(K, ap, [0,2,0,-4][i]), bk, 2.2*i), l = FLEN[i], a1 = ap + h.m[i], a2 = a1 + h.p[i], j1 = hat(b, a1, l[0]), j2 = hat(j1, a2, l[1]); return Ws([b, j1, j2, hat(j2, a2 + h.d[i], l[2])]); });
+    const tb = hat(hat(Wr, ap, 7), ap + 90, 4), t1 = ap + h.t[0], t2 = t1 + h.t[1], j1 = hat(tb, t1, TLEN[0]), j2 = hat(j1, t2, TLEN[1]);
+    return {v:'s', E:W([0,0]), Wr:W(Wr), K:W(K), F, T:Ws([tb, j1, j2, hat(j2, t2 + h.t[2], TLEN[2])])};
+  }
+  // palm view: bends toward you show as shorter fingers; past 90 degrees they fold back down over the palm
+  const L = h.len, cw = Math.cos(h.w*R), K0 = L + 36*cw;
+  const F = [0,1,2,3].map(i => { const b = [[-13.5,-4.5,4.5,13.5][i], K0 - [3,0,2,7][i]*cw], a = h.s*[-1.3,-.45,.45,1.3][i], l = FLEN[i];
+    const q1 = h.w + h.m[i], q2 = q1 + h.p[i], q3 = q2 + h.d[i], j1 = hat(b, a, l[0]*Math.cos(q1*R)), j2 = hat(j1, a, l[1]*Math.cos(q2*R));
+    return Ws([b, j1, j2, hat(j2, a, l[2]*Math.cos(q3*R))]); });
+  const tb = [-13, L + 3*cw], a0 = -55 + h.t[0], a1 = a0 + h.t[1], j1 = hat(tb, a0, 15), j2 = hat(j1, a1, 13);
+  const palm = [[-15, L-2], [15, L-2], [18, K0-7*cw], [9, K0-cw], [-9, K0+cw], [-18, K0-3*cw]];
+  return {v:'p', E:W([0,0]), Wr:W([0, L]), K:W([0, K0]), F, T:Ws([tb, j1, j2, hat(j2, a1 + h.t[2], 11)]), palm:Ws(palm)};
+}
+// a named point on a hand: E, Wr, K, F<finger>.<joint> (0 base to 3 tip), T.<joint>
+const hpart = (Q, n) => n[0] === 'F' ? Q.F[+n[1]][+n[3]] : n[0] === 'T' && n[1] === '.' ? Q.T[+n[2]] : Q[n];
+const hpin = (h, A) => { if(!h.pin) return h; const Q = handPts(Object.assign({}, h, {e:[0,0]})), b = hpart(Q, h.pin[0]), a = hpart(A, h.pin[1]), o = h.pin[2] || [0,0]; return Object.assign({}, h, {e:[a[0]+o[0]-b[0], a[1]+o[1]-b[1]]}); };
+const hsc = (an, time) => hsn(an.fn((((time/an.period) % 1) + 1) % 1));
+// everything a scene puts on screen, solved: hands, the helper thumb, the target, the band
+function handScene(S){
+  const A = handPts(S.A), Bh = S.B ? hpin(S.B, A) : null, B = Bh ? handPts(Bh) : null, add = (p, o) => [p[0]+o[0], p[1]+o[1]];
+  const dot = S.dot ? add(hpart(A, S.dot[0]), S.dot[1] || [0,0]) : null;
+  const tp = S.tp ? (() => { const a = add(hpart(A, S.tp[0]), S.tp[1] || [0,0]); return [a, hat(a, S.tp[2], S.tp[3]), S.tp[4] || 11]; })() : null;
+  const band = S.band ? [A.T].concat(A.F).map(f => [f[2][0]+(f[3][0]-f[2][0])*.6, f[2][1]+(f[3][1]-f[2][1])*.6]) : null;
+  return {A, B, Bh, dot, tp, band};
+}
+function handPrep(an){
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, lab = 0;
+  const see = (pt, r) => { x0 = Math.min(x0, pt[0]-r); x1 = Math.max(x1, pt[0]+r); y0 = Math.min(y0, pt[1]-r); y1 = Math.max(y1, pt[1]+r); };
+  for(let i = 0; i < 48; i++){
+    const S = hsc(an, an.period*i/48), Z = handScene(S);
+    [Z.A, Z.B].forEach(Q => { if(!Q) return; see(Q.E, 8); see(Q.Wr, 9); see(Q.K, 8); Q.F.forEach(f => f.forEach(p => see(p, 6))); Q.T.forEach(p => see(p, 6)); });
+    if(Z.tp) Z.tp.slice(0, 2).forEach(p => see(p, Z.tp[2]/2 + 2));
+    if(S.tbl){ see([S.tbl[0], S.tbl[2]-10], 0); see([S.tbl[1], S.tbl[2]], 0); }
+    if(S.bowl){ see([S.bowl[0]-S.bowl[2], S.bowl[1]-S.bowl[2]*.8], 2); see([S.bowl[0]+S.bowl[2], S.bowl[1]+3], 2); }
+    if(S.ball) see([S.ball[0], S.ball[1]], S.ball[2]+2);
+    if(S.lab) lab = 1;
+  }
+  if(lab) y1 += 26;
+  an.ext = {x0, x1, y0, y1}; an.over = 0; an.F = false; an.hotSet = new Set();
+}
+function paintHand(ctx, Q, h, accent){
+  const hot = new Set((h.hot || '').split(' ').filter(Boolean)), far = !!h.far, hf = mix(accent, COL.ink, .5);
+  const col = (part, dim) => hot.has(part) ? (far || dim ? hf : accent) : (far ? COL.far : dim ? COL.mid : COL.near);
+  const seg = (pts, w, cl) => [[w+3.2, COL.ink], [w, cl]].forEach(z => { ctx.strokeStyle = z[1]; ctx.lineWidth = z[0]; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(q => ctx.lineTo(q[0], q[1])); ctx.stroke(); });
+  const dots = f => f.slice(1, 3).forEach(p => { ctx.fillStyle = 'rgba(11,18,32,.28)'; ctx.beginPath(); ctx.arc(p[0], p[1], 1.3, 0, 7); ctx.fill(); });
+  if(Q.v === 's'){
+    seg([Q.E, Q.Wr], 20, col('fore'));
+    [3,2,1].forEach(i => seg(Q.F[i], 7.6, col('fing', 1)));
+    seg([Q.Wr, Q.K], 16, col('palm'));
+    seg(Q.F[0], 8.4, col('fing')); dots(Q.F[0]);
+    seg(Q.T, 9.4, col('thumb')); dots(Q.T);
+  } else {
+    seg([Q.E, Q.Wr], 24, col('fore'));
+    ctx.beginPath(); Q.palm.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+    ctx.lineJoin = 'round'; ctx.lineWidth = 3.2; ctx.strokeStyle = COL.ink; ctx.fillStyle = col('palm'); ctx.fill(); ctx.stroke();
+    Q.F.forEach(f => { seg(f, 8, col('fing')); dots(f); });
+    seg(Q.T, 9, col('thumb')); dots(Q.T);
+  }
+}
+function paintHands(ctx, an, time, accent, flip){
+  const S = hsc(an, time), Z = handScene(S);
+  const fill = (col, f) => { ctx.fillStyle = col; ctx.beginPath(); f(); ctx.fill(); };
+  if(S.tbl){ const t = S.tbl; fill(COL.prop, () => ctx.roundRect(t[0], t[2]-9, t[1]-t[0], 9, 2)); fill(COL.propHi, () => ctx.roundRect(t[0], t[2]-2.4, t[1]-t[0], 2.4, 1)); }
+  if(S.bowl){ const b = S.bowl; fill(COL.prop, () => { ctx.ellipse(b[0], b[1]+3, b[2], b[2]*.8, 0, Math.PI, 2*Math.PI); ctx.closePath(); }); }
+  if(S.ball){ const b = S.ball; fill(COL.ink, () => ctx.arc(b[0], b[1], b[2]+1.6, 0, 7)); fill(COL.propHi, () => ctx.arc(b[0], b[1], b[2], 0, 7)); fill('rgba(255,255,255,.13)', () => ctx.arc(b[0]-b[2]*.32, b[1]+b[2]*.36, b[2]*.26, 0, 7)); }
+  if(Z.B && !Z.Bh.front) paintHand(ctx, Z.B, Z.Bh, accent);
+  paintHand(ctx, Z.A, Object.assign({hot: an.hot}, S.A), accent);
+  if(Z.B && Z.Bh.front) paintHand(ctx, Z.B, Z.Bh, accent);
+  if(Z.band){ const bl = (pts, a) => { ctx.globalAlpha = a; [[5, COL.ink], [2.8, '#e2596b']].forEach(z => { ctx.strokeStyle = z[1]; ctx.lineWidth = z[0]; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); }); ctx.globalAlpha = 1; };
+    bl([Z.band[4], Z.band[0]], .35); bl(Z.band, 1); }
+  if(Z.tp){ const a = Z.tp[0], b = Z.tp[1]; [[Z.tp[2]+3.2, COL.ink], [Z.tp[2], COL.far]].forEach(z => { ctx.strokeStyle = z[1]; ctx.lineWidth = z[0]; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }); }
+  if(S.bowl){ const b = S.bowl; fill('rgba(90,169,255,.3)', () => { ctx.ellipse(b[0], b[1], b[2]-2, b[2]*.8-2, 0, Math.PI, 2*Math.PI); ctx.closePath(); }); ctx.strokeStyle = 'rgba(150,200,255,.7)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(b[0]-b[2]+2, b[1]); ctx.lineTo(b[0]+b[2]-2, b[1]); ctx.stroke(); }
+  if(Z.dot){ const p = Z.dot, u = (time*1.2) % 1;
+    ctx.globalAlpha = 1 - u; ctx.strokeStyle = '#ffc44d'; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.arc(p[0], p[1], 4 + 8*u, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+    fill('#0b1220', () => ctx.arc(p[0], p[1], 4.6, 0, 7)); fill('#ffc44d', () => ctx.arc(p[0], p[1], 3.2, 0, 7)); }
+  if(S.lab){ const e = an.ext; ctx.save(); ctx.translate((e.x0+e.x1)/2, e.y1-14); ctx.scale(flip ? -1 : 1, -1); ctx.font = '800 17px "Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffc44d'; ctx.fillText(S.lab, 0, 0); ctx.restore(); }
+}
+const HB = {hand:1};
 const LIB = {
   // warm-up and cool-down
   'March and arm circles': {hot:'delt', period:2.6, fn:u => { const s = Math.sin(u*2*Math.PI), a = 180+360*u; return {hip:[0,94], t:1, laf:[179-80*Math.max(0,s), 180+6*Math.max(0,s)], lbf:[179-80*Math.max(0,-s), 180+6*Math.max(0,-s)], aaw:[a,a], abw:[a,a]}; }},
@@ -1985,6 +2114,39 @@ const LIB = {
   'BOSU push-ups': Object.assign({hot:'chest arm core', g:'line', props:[['bosu',57,30]]}, two(plank(80,-66,{aa:[57,26]}), plank(50,-66,{aa:[57,26]}), [1.1,.15,.9,.25])),
   'BOSU squats': Object.assign({hot:'thigh glute core', g:'spine', props:[['bosu',0,30]]}, two(st({hip:[0,111], la:[0,25], aaw:[172,165]}), sq({hip:[-22,67], la:[0,25], aaw:[85,75]}), [1.4,.3,1.1,.3])),
   'BOSU reverse lunges': Object.assign({hot:'thigh glute', props:[['bosu',14,30]]}, two(st(Object.assign({hip:[14,111], la:[14,25], lb:[14,25]}, HIPS)), Object.assign({hip:[-18,68], t:5, la:[14,25], lb:[-66,20], fb:172}, HIPS), [1.0,.3,1.0,.3])),
+  // The hands routine: close-ups of the hand (hand:1), drawn by paintHands. Side view unless v:'p'.
+  'Warm water open and close': Object.assign({hand:1, hot:'fing'}, hk([
+    {A:{e:[0,60], f:125, w:10, m:-5, t:[20,-5,0]}, bowl:[80,10,48]},
+    {A:{e:[0,60], f:125, w:10, m:75, p:85, d:50, t:[60,35,25]}, bowl:[80,10,48]}], [[1,1.6,.5],[0,1.6,.5]])),
+  'Wrist circles': {hand:1, hot:'fore palm', period:3.2, fn:u => { const a = Math.sin(u*2*Math.PI), b = Math.cos(u*2*Math.PI); return {A:{f:90+6*b, w:48*a, m:55, p:70, d:40, t:[60,40,30]}}; }},
+  'Wrist flexor stretch': Object.assign({hand:1, hot:'fore palm fing'}, hk([
+    {A:{up:1, w:-55, m:-5, t:[-5,0,0]}, tp:['F1.0',[10.6,7.5],145,40,17]},
+    {A:{up:1, w:-68, m:-5, t:[-5,0,0]}, tp:['F1.0',[12.1,4.9],158,40,17]}], [[1,2.2,1.4],[0,2.2,.8]])),
+  'Wrist extensor stretch': Object.assign({hand:1, hot:'fore'}, hk([
+    {A:{w:58, m:15, p:20, d:10, t:[45,15,10]}, tp:['Wr',[11.6,7.2],148,44,17]},
+    {A:{w:76, m:15, p:20, d:10, t:[45,15,10]}, tp:['Wr',[13.2,3.3],166,44,17]}], [[1,2.2,1.4],[0,2.2,.8]])),
+  'Prayer stretch': Object.assign({hand:1, hot:'fore palm'}, hk([
+    {A:{e:[-44.7,0], f:40, w:-40, t:[20,0,0]}, B:{e:[44.7,0], mx:1, f:40, w:-40, t:[20,0,0], hot:'fore palm', front:1}},
+    {A:{e:[-62.2,0], f:75, w:-75, t:[20,0,0]}, B:{e:[62.2,0], mx:1, f:75, w:-75, t:[20,0,0], hot:'fore palm', front:1}}], [[1,2.6,1.6],[0,2.2,.6]])),
+  'Tendon glides': Object.assign({hand:1, hot:'fing'}, hk([
+    {A:{f:0, len:28, t:[10,0,0]}, lab:'Straight'},
+    {A:{f:0, len:28, m:0, p:95, d:75, t:[10,0,0]}, lab:'Hook fist'},
+    {A:{f:0, len:28, m:90, p:100, d:65, t:[70,40,30]}, lab:'Full fist'},
+    {A:{f:0, len:28, m:90, p:0, d:0, t:[12,0,0]}, lab:'Tabletop'},
+    {A:{f:0, len:28, m:85, p:100, d:5, t:[55,20,10]}, lab:'Straight fist'}],
+    [[1,.8,1.6],[0,.8,.8],[2,.8,1.6],[0,.8,.8],[3,.8,1.6],[0,.8,.8],[4,.8,1.6],[0,.8,.8]])),
+  'Finger lifts': Object.assign({hand:1, hot:'fing'}, hk([0,1,2,3,4].map(k => ({A:{e:[0,10], len:40, t:[5,0,0], m:[0,1,2,3].map(i => i === k-1 ? -32 : 8)}, tbl:[-20,150,0]})),
+    [[1,.9,1.2],[0,.7,.3],[2,.9,1.2],[0,.7,.3],[3,.9,1.2],[0,.7,.3],[4,.9,1.2],[0,.7,.3]])),
+  'Palm massage': {hand:1, hot:'palm', period:2.4, fn:u => { const a = u*2*Math.PI; return {A:{v:'p', m:8, p:10, d:5, s:4}, dot:['F1.0',[0,-6]], tp:['F1.0',[3*Math.cos(a), -6+3*Math.sin(a)], 150, 44]}; }},
+  'Thumb across the palm': Object.assign({hand:1, hot:'thumb'}, hk([
+    {A:{v:'p', s:3, t:[-10,0,0]}}, {A:{v:'p', s:3, t:[80,50,40]}}], [[1,1.4,2.4],[0,1.2,1]])),
+  'Thumb opener': Object.assign({hand:1, hot:'thumb palm'}, hk([
+    {A:{v:'p', s:4, t:[-4,-4,-2]}, tp:['T.3',[-6,-2],235,30]}, {A:{v:'p', s:4, t:[-16,-8,-4]}, tp:['T.3',[-6,-2],235,30]}], [[1,2,1.4],[0,1.8,.8]])),
+  'Band finger opens': Object.assign({hand:1, hot:'fing thumb'}, hk([
+    {A:{v:'p', s:-3.5, m:25, p:20, d:10, t:[45,15,10]}, band:1}, {A:{v:'p', s:16, t:[-30,-8,-4]}, band:1}], [[1,1.2,.6],[0,1.4,.4]])),
+  'Forearm ball roll': Object.assign({hand:1, hot:'fore'}, hk([
+    {A:{e:[-40,33], w:10, m:15, p:10, d:5}, ball:[12,11,11], tbl:[-70,130,0]}, {A:{e:[0,33], w:10, m:15, p:10, d:5}, ball:[12,11,11], tbl:[-70,130,0]}], [[1,2,.3],[0,2,.3]])),
+  'Shake out': {hand:1, hot:'palm fing', period:.6, fn:u => { const a = Math.sin(u*2*Math.PI), b = Math.sin(u*2*Math.PI - 1.2); return {A:{e:[3*a,0], f:180, w:26*a, m:12+14*b, p:10+8*b, d:6}}; }},
   '__done': {v:'f', hot:'', keys:[fstand({aaf:[328,340]})]}
 };
 /* Anatomy marks for the myofascial sessions: tp = trigger points (pulsing targets), ch = the fascial chain (dotted line).
@@ -2057,7 +2219,8 @@ const ALIAS = {'90/90 breathing, ribs down':['90/90 breathing','L'], 'Banded bri
 
 // prepare: normalise poses, sequence length, extents for the camera
 Object.keys(LIB).forEach(name => {
-  const an = LIB[name]; an.F = an.v === 'f'; an.hotSet = new Set((an.hot || '').split(' ').filter(Boolean));
+  const an = LIB[name]; if(an.hand){ handPrep(an); return; }
+  an.F = an.v === 'f'; an.hotSet = new Set((an.hot || '').split(' ').filter(Boolean));
   if(!an.fn){ an.K = an.keys.map(k => norm(k, an.F)); if(an.K.length > 1) an.len = an.seq.reduce((a, s) => a+s[1]+s[2], 0); }
   const pal = an.pal; if(pal){ pal.F = an.F; pal.hotSet = new Set(); pal.K = pal.keys.map(k => norm(k, an.F)); if(pal.K.length > 1) pal.len = pal.seq.reduce((a, s) => a+s[1]+s[2], 0); }
   const cyc = an.fn ? an.period : (an.len || 1); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, over = 0;
@@ -3362,6 +3525,10 @@ function draw(canvas, name, time, opt){
   if(o.couple){
     ctx.save(); CEL.draw(ctx, canvas.width, canvas.height, time, o.still, o.act); ctx.restore();
     return true;
+  }
+  if(an.hand){   // a close-up of the hands: fills the frame, no floor
+    const s2 = Math.min(W*0.9/bw, H*0.84/bh), x2 = W/2 - (e.x0+e.x1)/2*s2*(flip ? -1 : 1), y2 = H/2 + (e.y0+e.y1)/2*s2;
+    ctx.setTransform(dpr*s2*(flip ? -1 : 1), 0, 0, -dpr*s2, dpr*x2, dpr*y2); paintHands(ctx, an, time, o.accent || '#ff6b3d', flip); return true;
   }
   ctx.setTransform(dpr*sc*(flip ? -1 : 1), 0, 0, -dpr*sc, dpr*cx, dpr*gy);
   const half = W/sc; paintProps(ctx, an, Object.assign({wx0: -half*2, wx1: half*2}, e));
