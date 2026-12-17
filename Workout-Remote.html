@@ -536,6 +536,7 @@ body[data-role="screen"] #bd-home{display:none}
 .bd-ed label.tg{display:flex;gap:8px;align-items:center;font-weight:600} .bd-ed label.tg input{min-height:0;width:22px;height:22px}
 .bd-c{display:grid;gap:8px;padding:12px;border-radius:16px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--ember)}
 .bd-c h4{margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px;font:800 1.2rem var(--display);letter-spacing:.04em}
+.bd-c h4 .hb{display:flex;gap:4px} .bd-c h4 .hb button{min-width:40px} .bd-c.one{border-left-color:#56d2e2} .bd-c .note{margin:0}
 .bd-nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
 .bd-nums label{display:grid;gap:2px;font:600 .78rem var(--body);color:var(--muted)} .bd-nums input{min-height:42px;font:700 1.05rem var(--body);color:var(--text)}
 .bd-ml{list-style:none;margin:0;padding:0;display:grid;gap:4px} .bd-ml li{display:flex;gap:6px;align-items:center;padding:4px 4px 4px 10px;border-radius:10px;background:var(--raise)}
@@ -1242,14 +1243,16 @@ const roundDone = r => 'Round ' + NUMW[r] + ' done.';
 const posesFor = (S, c) => c.pl === '1' ? S.poses.filter(p => p[2] !== 2 || (p[4] && p[4].alt)) : S.poses;
 function build(key, c){
   const S = SESS[key], st = [], solo = c.pl === '1';
-  const pick = m => { const o = (c.equip === 'db' && m.db) ? Object.assign({}, m, m.db) : m; return {n:o.n, cue:o.cue, easy:o.easy||'', hard:o.hard||'', sw:!!o.sw, alt:solo ? null : (o.alt||null)}; };
+  const pick = m => { const o = (c.equip === 'db' && m.db) ? Object.assign({}, m, m.db) : m; return {n:o.n, cue:o.cue, easy:o.easy||'', hard:o.hard||'', sw:!!o.sw, alt:solo ? null : (o.alt||null), st:!!o.st, sd:!!o.sd, lab:o.lab||'', tg:o.tg||'', ch:o.ch||''}; };
   // fig = which move the figure demonstrates on this step; side = L/R for sided holds
   const add = (k, d, lab, m, ctx, blk, say, x) => d > 0 && st.push(Object.assign({k, d, lab, name:m.n, cue:m.cue, easy:m.easy||'', hard:m.hard||'', alt:m.alt||null, sw:(k==='work'||k==='hold') && !!m.sw, ctx, blk, say:say.filter(Boolean), fig:m.fig||m.n}, (m.tg || m.ch) ? {tg:m.tg||'', ch:m.ch||''} : null, x||{}));
   if(S.type === 'w'){
     const P = S.pace || {}, L = P.len || LEN_W, R = L[c.wLen] || L.std, F = P.fin || [2,30,15], CW = S.cw || null;
     const wu = WARMUP.map(pick), cd = COOL.map(pick);
     // a custom workout: its own circuits, each with its own timings, and the warm-up and cool-down only if wanted
-    const cs = CW ? CW.cs.map((x, i) => Object.assign({}, x, {name: x.f ? 'Finisher' : 'Circuit ' + (i + 1), ms: x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv)})).filter(x => x.ms.length) : null;
+    // blocks: circuits (Circuit 1, 2…, Finisher) and single moves, named after their move
+    let ci = 0;
+    const cs = CW ? CW.cs.map(x => { const ms = x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv); return Object.assign({}, x, {ms, name: x.k === 's' ? (ms[0] ? ms[0].n : '') : x.f ? 'Finisher' : 'Circuit ' + (++ci)}); }).filter(x => x.ms.length) : null;
     if(!CW || CW.wu || !cs.length){
       add('ready', 10, 'Get ready', wu[0], 'First move', 'Warm-up', [PH.ready, PH.warm, nextUp(wu[0].n)]);
       wu.forEach((m, i) => {
@@ -1257,6 +1260,23 @@ function build(key, c){
         if(i < wu.length-1) add('rest', 8, 'Up next', wu[i+1], 'Move ' + (i+2) + ' of ' + wu.length, 'Warm-up', [nextUp(wu[i+1].n)]);
       });
     } else { const f0 = pick(cs[0].ms[0]); add('ready', 10, 'Get ready', f0, 'First move', cs[0].name, [PH.ready, nextUp(f0.n)]); }
+    // one go at a move: a stretch is held (each side in turn when it has two), a move is worked
+    const act1 = (m, W, ctx, blk, say, x) => {
+      const k = m.st ? 'hold' : 'work', lab = m.st ? (m.lab || 'Hold') : 'Work';
+      if(!m.sd){ add(k, W, lab, m, ctx, blk, say, x); return; }
+      add(k, W, lab + ' · left side', m, ctx, blk, say.concat([PH.L]), Object.assign({side: 'L'}, x));
+      add('switch', 6, 'Switch sides', {n: m.n, cue: 'Same ' + (m.st ? 'pose' : 'move') + ', right side.', fig: m.n}, ctx, blk, [PH.sw], Object.assign({side: 'R'}, x));
+      add(k, W, lab + ' · right side', m, ctx, blk, [PH.R], Object.assign({side: 'R'}, x));
+    };
+    // a single move: a rest before it, then its sets, each as long as set, with a rest between
+    const sets = (m0, n, W, rs, lead, name) => {
+      const m = pick(m0);
+      add('break', lead, 'Rest', {n: m.n, cue: 'Catch your breath. ' + m.n + ' is next.', fig: m.n}, 'Get set', name, [PH.rest, nextUp(m.n)]);
+      for(let k = 1; k <= n; k++){
+        act1(m, W, n > 1 ? 'Set ' + k + ' of ' + n : 'One set', name, k === 1 ? [nm(m.n), {c: m.cue}, m.st ? null : PH.go] : [k === n ? 'Last set.' : null, PH.go], {rnd: k});
+        if(k < n) add('rest', rs, 'Rest', Object.assign({}, m, {cue: 'Rest. Set ' + (k + 1) + ' is next.'}), 'Set ' + (k + 1) + ' of ' + n, name, [PH.rest], {rnd: k + 1});
+      }
+    };
     // fl: the partners start this circuit the other way round, so shared kit comes out even over the session
     const circuit = (name, list, rounds, W, Rs, lead, rb, fl, su) => {
       const ms = list.map(pick), rx = r => fl ? {rnd:r, fl:1} : {rnd:r};
@@ -1267,13 +1287,13 @@ function build(key, c){
       for(let r = 1; r <= rounds; r++){
         ms.forEach((m, i) => {
           const rc = 'Round ' + r + ' of ' + rounds;
-          add('work', W, 'Work', m, rc + ' · Move ' + (i+1) + ' of ' + ms.length, name, [i === 0 && r === rounds && rounds > 1 ? PH.last : null, nm(m.n), PH.go], rx(r));
+          act1(m, W, rc + ' · Move ' + (i+1) + ' of ' + ms.length, name, [i === 0 && r === rounds && rounds > 1 ? PH.last : null, nm(m.n), PH.go], rx(r));
           if(i < ms.length-1) add('rest', Rs, 'Rest · up next', ms[i+1], rc, name, [PH.rest, nextUp(ms[i+1].n), r === 1 ? {c:ms[i+1].cue} : (ms[i+1].alt ? PH.swap : null)], rx(r));
           else if(r < rounds) add('rest', rb, 'Rest · up next', ms[0], 'Round ' + r + ' done · grab water', name, [roundDone(r), PH.water, nextUp(ms[0].n), ms[0].alt ? PH.swap : null], rx(r+1));
         });
       }
     };
-    if(cs) cs.forEach(x => circuit(x.name, x.ms, x.r, x.on, x.off, x.br, x.rb, false, x.su));
+    if(cs) cs.forEach(x => x.k === 's' ? sets(x.ms[0], x.r, x.on, x.rb, x.br, x.name) : circuit(x.name, x.ms, x.r, x.on, x.off, x.br, x.rb, false, x.su));
     else {
       const W = P.on || 40, Rs = P.off || 20, rb = P.rb || 45;
       circuit('Circuit 1', S.b1, R[0], W, Rs, 30, rb);
@@ -1344,8 +1364,9 @@ function outline(key, c){
   if(S.type === 'w' && S.cw){
     const w = S.cw, s = x => x === 1 ? '' : 's';
     return [].concat(w.wu ? [{t:'Warm-up', note:WARMUP.length + ' moves, 40 seconds each', m:WARMUP.map(pick)}] : [],
-      w.cs.map((x, i) => ({t: x.f ? 'Finisher' : 'Circuit ' + (i + 1), note: x.r + ' round' + s(x.r) + ', ' + x.on + ' on and ' + x.off + ' off' + (x.r > 1 ? ', ' + x.rb + ' between rounds' : ''),
-        m: x.n.filter(n => MOVES.has(n)).map(n => pick(MOVES.get(n).mv))})),
+      (ci => w.cs.map(x => { const ms = x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv);
+        if(x.k === 's') return ms[0] ? {t: ms[0].n, note: x.r + ' set' + s(x.r) + ', ' + x.on + ' seconds' + (ms[0].sd ? ' each side' : '') + (x.r > 1 ? ', ' + x.rb + ' rest between' : ''), m: [pick(ms[0])]} : null;
+        return {t: x.f ? 'Finisher' : 'Circuit ' + (++ci), note: x.r + ' round' + s(x.r) + ', ' + x.on + ' on and ' + x.off + ' off' + (x.r > 1 ? ', ' + x.rb + ' between rounds' : ''), m: ms.map(pick)}; }).filter(Boolean))(0),
       w.cd ? [{t:'Cool-down', note:COOL.length + ' stretches, 45 seconds each', m:COOL.map(pick)}] : []);
   }
   if(S.type === 'w'){
@@ -1376,9 +1397,17 @@ const MOVES = (() => {   // every workout move once, by its bodyweight name: the
       if(!m.has(x.n)) m.set(x.n, {mv: x, tags: [], ins: []});
       const e = m.get(x.n); if(!e.tags.includes(S.tag)) e.tags.push(S.tag); if(!e.ins.includes(S.title)) e.ins.push(S.title);
     })); });
+  // the stretch poses: one each, held; two-person poses stay in their sessions
+  Object.keys(SESS).forEach(k => { const S = SESS[k]; if(S.type !== 's') return;
+    (S.poses || []).forEach(p => {
+      if(p[2] === 2) return;
+      if(!m.has(p[0])){ const x = p[4] || {}; m.set(p[0], {mv: Object.assign({n: p[0], cue: p[1], st: 1, sd: p[2] === 1 ? 1 : 0, lab: p[3] || ''}, x.easy ? {easy: x.easy} : null, x.hard ? {hard: x.hard} : null, x.tg ? {tg: x.tg} : null, x.ch ? {ch: x.ch} : null), tags: [], ins: [], st: 1}); }
+      const e = m.get(p[0]); if(!e.st) return;
+      if(!e.tags.includes(S.tag)) e.tags.push(S.tag); if(!e.ins.includes(S.title)) e.ins.push(S.title);
+    }); });
   return m;
 })();
-const CW_KEY = /^u[a-z0-9]{6}$/, CW_MAX = {cs: 6, n: 12, r: 4};
+const CW_KEY = /^u[a-z0-9]{6}$/, CW_MAX = {cs: 20, n: 12, r: 4, s: 10};   // blocks, moves in a circuit, rounds of a circuit, sets of a single move
 function cleanCW(a){
   const num = (x, lo, hi, d) => { x = Math.round(Number(x)); return Number.isFinite(x) && x >= lo && x <= hi ? x : d; };
   const txt = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
@@ -1387,7 +1416,9 @@ function cleanCW(a){
     if(!w || typeof w !== 'object' || !CW_KEY.test(w.id) || typeof w.at !== 'number' || out.some(o => o.id === w.id)) return;
     const ti = txt(w.ti, 40) || 'My workout', by = txt(w.by, 30);
     if(w.del){ out.push({id: w.id, at: w.at, ti, by, del: 1}); return; }
-    const cs = (Array.isArray(w.cs) ? w.cs : []).slice(0, CW_MAX.cs).map((c, i) => c && Array.isArray(c.n) ? {n: c.n.filter(x => typeof x === 'string' && MOVES.has(x)).slice(0, CW_MAX.n),
+    const cs = (Array.isArray(w.cs) ? w.cs : []).slice(0, CW_MAX.cs).map((c, i) => c && Array.isArray(c.n) ? c.k === 's'
+      ? {k: 's', n: c.n.filter(x => typeof x === 'string' && MOVES.has(x)).slice(0, 1), r: num(c.r, 1, CW_MAX.s, 3), on: num(c.on, 10, 180, 40), off: 0, rb: num(c.rb, 0, 180, 30), br: num(c.br, 0, 300, 20), su: 0, f: 0}
+      : {n: c.n.filter(x => typeof x === 'string' && MOVES.has(x)).slice(0, CW_MAX.n),
       r: num(c.r, 1, CW_MAX.r, 3), on: num(c.on, 10, 120, 40), off: num(c.off, 0, 90, 20), rb: num(c.rb, 0, 180, 45), br: num(c.br, 0, 300, i ? 60 : 30), su: num(c.su, 0, 60, 30), f: c.f ? 1 : 0} : null)
       .filter(c => c && c.n.length);
     if(!cs.length) return;
@@ -5288,8 +5319,8 @@ const Build = (() => {
   const mk = (t, cls, txt) => { const e = document.createElement(t); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; };
   const off = {paint(){}, open(){}, state: () => null};
   if(ROLE !== 'remote' || COACH || !el('bd')) return off;
-  let tab = 'moves', q = '', chip = 'All', pickC = -1, ed = null, delAsk = '', lib = [], open = false, raf = 0, me = '';
-  const CHIPS = ['All', 'Full body', 'Upper body', 'Lower body', 'Legs', 'Push', 'Pull', 'High intensity', 'Dumbbells'];
+  let tab = 'moves', q = '', chip = 'All moves', pickC = -1, ed = null, delAsk = '', lib = [], open = false, raf = 0, me = '';
+  const CHIPS = ['All moves', 'Stretches', 'Full body', 'Upper body', 'Lower body', 'Legs', 'Push', 'Pull', 'High intensity', 'Dumbbells'];   // stretches show under their own chip, or when searched for
   const obs = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { e.target.__vis = e.isIntersecting; }), {rootMargin: '120px'}) : null;
   let figs = [];
   const all = () => (BUILDER ? lib : cws).filter(w => !w.del);
@@ -5297,6 +5328,7 @@ const Build = (() => {
   const rid = () => { const r = new Uint8Array(6); crypto.getRandomValues(r); return 'u' + Array.from(r, b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); };
   const minsOf = w => { const c = cleanCW([Object.assign({}, w, {id: 'utmp000', at: 1})])[0]; if(!c) return 0; SESS.__cw = {type: 'w', cw: c}; try{ return Math.round(build('__cw', cfg).total / 60); }finally{ delete SESS.__cw; } };
   const NEW_C = i => ({n: [], r: 3, on: 40, off: 20, rb: 45, br: i ? 60 : 30, su: 30, f: 0});
+  const NEW_S = () => ({k: 's', n: [], r: 3, on: 40, off: 0, rb: 30, br: 20, su: 0, f: 0});   // a single move: sets of it, no circuit
   function frame(t){
     raf = 0; if(!open) return;
     figs.forEach(f => { if(f.cv.__vis || !obs) FIGURE.draw(f.cv, f.n, t / 1000, {accent: '#ffc44d'}); });
@@ -5311,35 +5343,45 @@ const Build = (() => {
     const t = q.trim().toLowerCase();
     return Array.from(MOVES.keys()).filter(n => { const e = MOVES.get(n);
       if(t && !(n.toLowerCase().includes(t) || (dbN(e) && dbN(e).toLowerCase().includes(t)) || e.tags.some(g => String(g || '').toLowerCase().includes(t)))) return false;
-      return chip === 'All' || (chip === 'Dumbbells' ? !!dbN(e) : e.tags.includes(chip)); }).sort((a, b) => a.localeCompare(b));
+      if(chip === 'Stretches') return !!e.st;
+      if(e.st) return chip === 'All moves' && !!t;
+      return chip === 'All moves' || (chip === 'Dumbbells' ? !!dbN(e) : e.tags.includes(chip)); }).sort((a, b) => a.localeCompare(b));
   }
   function paintMoves(){
     const ch = el('bd-chips'); if(!ch.firstChild) CHIPS.forEach(c => { const b = mk('button', '', c); b.type = 'button'; b.addEventListener('click', () => { chip = c; paintMoves(); }); ch.appendChild(b); });
     ch.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === chip)));
     const list = shown(), inC = pickC >= 0 && ed && ed.cs[pickC] ? ed.cs[pickC].n : [], sig = list.join('|') + '#' + inC.join('|');
-    setT(el('bd-count'), list.length + (list.length === 1 ? ' move' : ' moves') + (pickC >= 0 ? ' · tap to add' : ' · tap one to see it'));
+    const stOnly = chip === 'Stretches', one = pickC >= 0 && ed && ed.cs[pickC] && ed.cs[pickC].k === 's';
+    setT(el('bd-count'), list.length + (stOnly ? (list.length === 1 ? ' stretch' : ' stretches') : (list.length === 1 ? ' move' : ' moves')) + (one ? ' · tap the one to do' : pickC >= 0 ? ' · tap to add' : ' · tap one to see it'));
     const g = el('bd-grid'); if(g.dataset.sig === sig) return; g.dataset.sig = sig;
     figs.forEach(f => { if(obs) obs.unobserve(f.cv); }); figs = []; g.replaceChildren();
     list.forEach(n => { const e = MOVES.get(n), b = mk('button', 'bd-card'); b.type = 'button'; b.dataset.in = inC.includes(n) ? '1' : '0';
-      const cv = mk('canvas'); b.append(cv, mk('b', '', n), mk('small', '', dbN(e) ? 'Dumbbells: ' + dbN(e) : e.tags.filter(Boolean).join(' · ')));
+      const cv = mk('canvas'); b.append(cv, mk('b', '', n), mk('small', '', dbN(e) ? 'Dumbbells: ' + dbN(e) : e.tags.filter(Boolean).join(' · ') + (e.st && e.mv.sd ? ' · both sides' : '')));
       if(FIGURE.has(n)){ figs.push({cv, n}); if(obs) obs.observe(cv); }
       b.addEventListener('click', () => { if(pickC >= 0) addMove(n); else sheet(n); }); g.appendChild(b); });
   }
   function sheet(n){
     const e = MOVES.get(n), sh = el('bd-mv'), m = e.mv; sh.dataset.n = FIGURE.has(n) ? n : ''; el('bd-mv-cv').hidden = !FIGURE.has(n);
     setT(el('bd-mv-h'), n); setT(el('bd-mv-cue'), m.cue || '');
-    setT(el('bd-mv-more'), [m.easy ? 'Easier: ' + m.easy : '', m.hard ? 'Harder: ' + m.hard : '', dbN(e) ? 'With dumbbells: ' + dbN(e) : '', 'In ' + e.ins.join(', ')].filter(Boolean).join(' · '));
+    setT(el('bd-mv-more'), [e.st ? (m.sd ? 'A stretch, held on each side in turn' : 'A stretch, held') : '', m.easy ? 'Easier: ' + m.easy : '', m.hard ? 'Harder: ' + m.hard : '', m.tg ? 'Target: ' + m.tg : '', dbN(e) ? 'With dumbbells: ' + dbN(e) : '', 'In ' + e.ins.join(', ')].filter(Boolean).join(' · '));
     const acts = el('bd-mv-acts'); acts.replaceChildren();
-    if(ed) ed.cs.forEach((c, i) => { const b = mk('button', 'pri', 'Add to ' + cName(i)); b.type = 'button'; b.addEventListener('click', () => { pickC = i; addMove(n); sh.hidden = true; }); acts.appendChild(b); });
+    if(ed && !ed.ro){
+      ed.cs.forEach((c, i) => { if(c.k === 's') return; const b = mk('button', 'pri', 'Add to ' + cName(i)); b.type = 'button'; b.addEventListener('click', () => { pickC = i; addMove(n); sh.hidden = true; }); acts.appendChild(b); });
+      if(ed.cs.length < CW_MAX.cs){ const b = mk('button', ed.cs.some(c => c.k !== 's') ? '' : 'pri', 'Add on its own, as sets'); b.type = 'button';
+        b.addEventListener('click', () => { ed.cs.push(Object.assign(NEW_S(), {n: [n]}, e.st ? {on: 30, rb: 10} : null)); buzz(); toast(n + ' added on its own'); sh.hidden = true; pickC = -1; tab = 'build'; paint(); }); acts.appendChild(b); }
+    }
     sh.hidden = false;
   }
-  const cName = i => ed && ed.cs[i] && ed.cs[i].f ? 'Finisher' : 'Circuit ' + (i + 1);
+  const cName = i => { const c = ed && ed.cs[i]; if(!c) return ''; if(c.k === 's') return c.n[0] || 'Single move'; if(c.f) return 'Finisher';
+    let k = 0; for(let j = 0; j <= i; j++) if(ed.cs[j].k !== 's') k++; return 'Circuit ' + k; };
   function addMove(n){
     const c = ed && ed.cs[pickC]; if(!c) return;
+    if(c.k === 's'){ const was = c.n[0]; c.n = [n]; if(MOVES.get(n).st && !was){ c.on = 30; c.rb = 10; } buzz(); toast(n + (was ? ' instead of ' + was : ' added')); pickC = -1; tab = 'build'; paint(); return; }
     if(c.n.length >= CW_MAX.n){ toast(cName(pickC) + ' is full: ' + CW_MAX.n + ' moves at most.'); return; }
     c.n.push(n); buzz(); toast(n + ' → ' + cName(pickC)); paintMoves(); paintPick();
   }
-  function paintPick(){ const on = pickC >= 0 && !!ed && tab === 'moves'; el('bd-pick').hidden = !on; if(on) setT(el('bd-pick-t'), 'Adding to ' + cName(pickC) + ' · ' + ed.cs[pickC].n.length + ' moves'); }
+  function paintPick(){ const on = pickC >= 0 && !!ed && tab === 'moves' && !!ed.cs[pickC]; el('bd-pick').hidden = !on;
+    if(on) setT(el('bd-pick-t'), ed.cs[pickC].k === 's' ? 'Pick the move or stretch to do on its own' : 'Adding to ' + cName(pickC) + ' · ' + ed.cs[pickC].n.length + ' moves'); }
   // ---- the list
   function paintList(){
     const box = el('bd-list'); box.replaceChildren(); el('bd-list').hidden = !!ed; el('bd-ed').hidden = !ed; if(ed) return;
@@ -5347,13 +5389,13 @@ const Build = (() => {
     const coachW = BUILDER ? [] : all().filter(w => w.by), mine = BUILDER ? all() : all().filter(w => !w.by);
     const group = (h, ws) => { if(!ws.length) return; box.appendChild(mk('h4', 'bd-list-h', h)); ws.forEach(w => box.appendChild(row(w))); };
     group('From your coach', coachW); group(BUILDER ? 'Your workouts for clients' : 'Yours', mine);
-    if(!all().length) box.appendChild(mk('p', 'note', BUILDER ? 'No workouts yet. Tap New workout, add circuits, then pick moves for each.' : 'Nothing here yet. Tap New workout, or Copy one of the built-in sessions to start from it.'));
+    if(!all().length) box.appendChild(mk('p', 'note', BUILDER ? 'No workouts yet. Tap New workout, then add circuits or single moves.' : 'Nothing here yet. Tap New workout, or Copy one of the built-in sessions to start from it.'));
     if(!BUILDER){ box.appendChild(mk('h4', 'bd-list-h', 'Start from a built-in session'));
       const r = mk('div', 'bd-chips'); MENU.filter(k => !CW_KEY.test(k) && SESS[k] && SESS[k].type === 'w').forEach(k => { const b = mk('button', '', 'Copy ' + SESS[k].title); b.type = 'button'; b.addEventListener('click', () => edit(null, k)); r.appendChild(b); }); box.appendChild(r); }
   }
   function row(w){
-    const r = mk('div', 'bd-row'), circ = w.cs.length, mv = w.cs.reduce((a, c) => a + c.n.length, 0);
-    r.append(mk('b', '', w.ti), mk('small', '', circ + (circ === 1 ? ' circuit' : ' circuits') + ' · ' + mv + ' moves · about ' + minsOf(w) + ' min' + (w.nt ? ' · ' + w.nt : '')));
+    const r = mk('div', 'bd-row'), nc = w.cs.filter(c => c.k !== 's').length, ns = w.cs.length - nc, mv = w.cs.reduce((a, c) => a + c.n.length, 0);
+    r.append(mk('b', '', w.ti), mk('small', '', [nc ? nc + (nc === 1 ? ' circuit' : ' circuits') : '', ns ? ns + (ns === 1 ? ' single move' : ' single moves') : '', nc ? mv + ' moves' : '', 'about ' + minsOf(w) + ' min', w.nt || ''].filter(Boolean).join(' · ')));
     const p = mk('div', 'pair'), btn = (t, f, cls) => { const b = mk('button', cls || '', t); b.type = 'button'; b.addEventListener('click', f); p.appendChild(b); return b; };
     if(!BUILDER) btn('Start', () => start(w.id), 'pri');
     if(BUILDER) btn('Send to…', () => post({t: 'send', id: w.id}), 'pri');
@@ -5388,7 +5430,10 @@ const Build = (() => {
     const tg = (lab, k) => { const l = mk('label', 'tg'), c = mk('input'); c.type = 'checkbox'; c.checked = !!ed[k]; c.disabled = ro; c.addEventListener('change', () => { ed[k] = c.checked ? 1 : 0; paint(); }); l.append(c, lab); return l; };
     box.append(tg('Warm-up (6 moves, about 5 minutes)', 'wu'));
     ed.cs.forEach((c, i) => box.appendChild(circ(c, i, ro)));
-    if(!ro && ed.cs.length < CW_MAX.cs){ const b = mk('button', '', '+ Add a circuit'); b.type = 'button'; b.addEventListener('click', () => { ed.cs.push(NEW_C(ed.cs.length)); paint(); }); box.appendChild(b); }
+    if(!ro && ed.cs.length < CW_MAX.cs){ const p2 = mk('div', 'pair');
+      const b = mk('button', '', '+ Add a circuit'); b.type = 'button'; b.addEventListener('click', () => { ed.cs.push(NEW_C(ed.cs.length)); paint(); });
+      const b2 = mk('button', '', '+ Add a single move'); b2.type = 'button'; b2.addEventListener('click', () => { ed.cs.push(NEW_S()); pickC = ed.cs.length - 1; tab = 'moves'; paint(); try{ el('bd').scrollTo(0, 0); }catch(e){} });
+      p2.append(b, b2); box.appendChild(p2); }
     box.append(tg('Cool-down (5 stretches, about 4 minutes)', 'cd'));
     const p = mk('div', 'pair'), btn = (t, f, cls) => { const b = mk('button', cls || '', t); b.type = 'button'; b.addEventListener('click', f); p.appendChild(b); };
     if(ro){ btn('Copy to change it', () => { ed = Object.assign(ed, {id: '', by: '', ro: false, ti: (ed.ti + ' (copy)').slice(0, 40)}); paint(); }, 'pri'); btn('Start', () => start(ed.id)); }
@@ -5397,9 +5442,29 @@ const Build = (() => {
     box.appendChild(p);
   }
   function circ(c, i, ro){
-    const d = mk('div', 'bd-c'), h = mk('h4', '', cName(i));
-    if(!ro){ const x = mk('button', '', 'Remove'); x.type = 'button'; x.addEventListener('click', () => { if(ed.cs.length === 1) return; ed.cs.splice(i, 1); paint(); }); x.disabled = ed.cs.length === 1; h.appendChild(x); }
+    const one = c.k === 's', d = mk('div', 'bd-c' + (one ? ' one' : '')), h = mk('h4'); h.appendChild(mk('span', '', cName(i)));
+    if(!ro){ const hb = mk('span', 'hb'), hbtn = (t, lab, f, off) => { const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-label', lab); b.disabled = !!off; b.addEventListener('click', f); hb.appendChild(b); };
+      const swap = j => { const t = ed.cs[i]; ed.cs[i] = ed.cs[j]; ed.cs[j] = t; if(!ed.cs.slice(0, -1).every(x => x.k === 's' || !x.f)) ed.cs.forEach((x, k) => { if(k < ed.cs.length - 1) x.f = 0; }); paint(); };
+      hbtn('↑', 'Move ' + cName(i) + ' up', () => swap(i - 1), i === 0);
+      hbtn('↓', 'Move ' + cName(i) + ' down', () => swap(i + 1), i === ed.cs.length - 1);
+      hbtn('Remove', 'Remove ' + cName(i), () => { if(ed.cs.length === 1) return; ed.cs.splice(i, 1); paint(); }, ed.cs.length === 1);
+      h.appendChild(hb); }
     d.appendChild(h);
+    if(one){   // a single move: which one, how many sets, how long, the rests
+      const mv = c.n[0] && MOVES.get(c.n[0]), st = !!(mv && mv.st);
+      d.appendChild(mk('p', 'note', mv ? (st ? 'Stretch' : 'Move') + ' on its own' + (mv.mv.sd ? ', held on each side in turn' : '') + '.' : 'Pick the move or stretch to do on its own.'));
+      const nums = mk('div', 'bd-nums');
+      [['r', 'Sets', 1, CW_MAX.s], ['on', st ? 'Hold, seconds' + (mv.mv.sd ? ' (each side)' : '') : 'Length of a set, seconds', 10, 180], ['rb', 'Rest between sets', 0, 180], ['br', i ? 'Rest before it' : 'Rest before it (after warm-up)', 0, 300]].forEach(([k, lab, lo, hi]) => {
+        const l = mk('label', '', lab), n = mk('input'); n.type = 'number'; n.inputMode = 'numeric'; n.min = lo; n.max = hi; n.value = c[k]; n.disabled = ro;
+        n.addEventListener('change', () => { const v = Math.round(Number(n.value)); c[k] = Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : c[k]; n.value = c[k]; setT(el('bd-ed').querySelector('.tot'), 'About ' + minsOf(ed) + ' min'); });
+        l.appendChild(n); nums.appendChild(l); });
+      d.appendChild(nums);
+      const p = mk('div', 'pair');
+      if(mv){ const b = mk('button', '', 'See it'); b.type = 'button'; b.addEventListener('click', () => sheet(c.n[0])); p.appendChild(b); }
+      if(!ro){ const b = mk('button', mv ? '' : 'pri', mv ? 'Change' : '+ Pick a move'); b.type = 'button'; b.addEventListener('click', () => { pickC = i; tab = 'moves'; if(st) chip = 'Stretches'; paint(); try{ el('bd').scrollTo(0, 0); }catch(e){} }); p.appendChild(b); }
+      d.appendChild(p);
+      return d;
+    }
     if(i === ed.cs.length - 1 && i > 0){ const l = mk('label', 'tg'), cb = mk('input'); cb.type = 'checkbox'; cb.checked = !!c.f; cb.disabled = ro; cb.addEventListener('change', () => { c.f = cb.checked ? 1 : 0; paint(); }); l.append(cb, 'Call it the Finisher'); d.appendChild(l); }
     const nums = mk('div', 'bd-nums');
     [['r', 'Rounds', 1, CW_MAX.r], ['on', 'Work, seconds', 10, 120], ['off', 'Rest between moves', 0, 90], ['rb', 'Rest between rounds', 0, 180], ['br', i ? 'Break before it' : 'Break before it (after warm-up)', 0, 300], ['su', 'Set-up time', 0, 60]].forEach(([k, lab, lo, hi]) => {
