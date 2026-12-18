@@ -304,6 +304,18 @@ body[data-role="screen"] #tg-inv{display:none}
 .tg-where button{flex:1;min-height:46px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--muted);font:600 .92rem var(--body)}
 .tg-where button[aria-pressed="true"]{background:var(--text);color:var(--ink);border-color:transparent}
 #tg-leave{min-height:50px;background:transparent;color:var(--muted)}
+.tg-fd{display:grid;gap:6px}
+#tg-fd{min-height:56px;border-radius:16px;background:var(--raise);border:1px solid var(--line);color:var(--text);font:700 1.1rem var(--body)}
+#tg-fd[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
+#tg-fd-s{margin:0;color:var(--muted);font:500 .9rem/1.35 var(--body)}
+#tg-sc{position:fixed;z-index:14;right:3vw;top:12vh;width:min(38vw,620px);padding:2.6vh 2vw;border-radius:2vh;background:color-mix(in srgb,var(--ink) 90%,transparent);border:1px solid var(--line);backdrop-filter:blur(8px);box-shadow:0 2vh 6vh #0008}
+#tg-sc[hidden]{display:none}
+#tg-sc h3{margin:0 0 2vh;font:800 clamp(1rem,4.4vh,2.4rem)/1.05 var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--amber);text-wrap:balance}
+.tg-sc-g{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:1.3vh 1.4vw;align-items:baseline;font:600 clamp(.8rem,3.2vh,1.7rem)/1.2 var(--body);font-variant-numeric:tabular-nums}
+.tg-sc-g span{color:var(--muted)} .tg-sc-g b{font-weight:800;color:var(--text)}
+.tg-sc-g .hd{color:var(--text);font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tg-sc p{margin:2.2vh 0 0;font:700 clamp(.8rem,3vh,1.5rem)/1.3 var(--body);color:var(--ok)} #tg-sc p:empty{display:none}
+@media (orientation:portrait){#tg-sc{left:3vw;right:3vw;width:auto;top:auto;bottom:4vh;padding:2vh 4vw}}
 .tg-cheer{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tg-ch{min-height:56px;border-radius:16px;background:var(--panel);border:1px solid var(--line);font:1.7rem/1 system-ui,"Segoe UI Emoji","Apple Color Emoji",sans-serif}
 .tg-ch:active{transform:scale(.94)}
@@ -1065,6 +1077,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
   <button id="tg-go" type="button" hidden>Start</button>
   <div class="tg-btns"><button id="tg-mute" type="button" aria-pressed="false">Mute</button><button id="tg-cam" type="button" aria-pressed="false">Camera off</button></div>
   <div class="tg-cheer" role="group" aria-label="Cheer your friend on"><button class="tg-ch" type="button" data-c="0" aria-label="Send a clap">👏</button><button class="tg-ch" type="button" data-c="1" aria-label="Send a flame">🔥</button><button class="tg-ch" type="button" data-c="2" aria-label="Send a flexed arm">💪</button></div>
+  <div class="tg-fd"><button id="tg-fd" type="button" aria-pressed="false">Form duel: off</button><p id="tg-fd-s"></p></div>
   <div class="tg-where" id="tg-where" role="group" aria-label="Which camera your friend sees" hidden><button type="button" data-v="p">This phone’s camera</button><button type="button" data-v="s">The big screen’s camera</button></div>
   <button id="tg-leave" type="button">Leave</button>
   <p id="tg-dbg"></p>
@@ -1072,6 +1085,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
 <div id="tg-bar" hidden role="region" aria-label="Working out together"><p id="tg-bar-t"></p><button id="tg-bar-mute" type="button" aria-pressed="false">Mute</button><button id="tg-bar-open" type="button">Open</button><div class="tg-bar-ch" role="group" aria-label="Cheer your friend on"><button class="tg-ch" type="button" data-c="0" aria-label="Send a clap">👏</button><button class="tg-ch" type="button" data-c="1" aria-label="Send a flame">🔥</button><button class="tg-ch" type="button" data-c="2" aria-label="Send a flexed arm">💪</button></div></div>
 <div id="tg-scr" hidden data-mode="room" data-them="0" aria-label="Working out together"><video id="tg-sv" playsinline autoplay muted data-on="0"></video><video id="tg-sme" playsinline autoplay muted data-on="0"></video>
   <div class="tg-sb"><p><b id="tg-sn"></b><span id="tg-ss" role="status"></span></p><button id="tg-sgo" type="button" hidden>Start</button><button id="tg-smute" type="button" aria-pressed="false" hidden>Mute</button><button id="tg-sleave" type="button">Leave</button></div></div>
+<div id="tg-sc" hidden aria-live="polite"><h3 id="tg-sc-h">Scorecard</h3><div class="tg-sc-g" id="tg-sc-g"></div><p id="tg-sc-t"></p></div>
 <audio id="tg-a" autoplay></audio>
 <div id="tg-pops" aria-hidden="true"></div>
 <div class="cj" id="tg-d" hidden role="dialog" aria-modal="true" aria-labelledby="tg-d-h">
@@ -6189,7 +6203,7 @@ const Together = (() => {
   }
   const myName = () => { const a = (cfg.pl === '1' ? [cfg.p1] : [cfg.p1, cfg.p2]).map(nm).filter(Boolean); return a.join(' & ') || nm(String(LS.get('pw.myName', '') || '')); };
   const hiName = () => (S && S.me) || myName();
-  function hi(){ if(!S) return; hiAt = Date.now(); pub('hi', {nm: hiName(), j: S.j, ui, ce: camErr ? 1 : 0, e: ROLE === 'screen' ? 1 : 0, cf: cfOf(cfg)}); }
+  function hi(){ if(!S) return; hiAt = Date.now(); pub('hi', {nm: hiName(), j: S.j, ui, ce: camErr ? 1 : 0, e: ROLE === 'screen' ? 1 : 0, cf: cfOf(cfg), fh: cfg.fh === '1' ? 1 : 0}); }
 
   /* ---- who is here ---- */
   function homes(){   // the homes in the session, earliest first
@@ -6217,8 +6231,8 @@ const Together = (() => {
     if(!p){ p = {f: m.f, h: m.h, k: '', nm: '', j: 0, ui: null, ce: false, seen: 0, pc: null, tag: '', mk: 0, sig: '', vs: null, as: null}; peers.set(m.f, p); }
     p.h = m.h; p.k = m.k === 'c' || m.k === 'v' ? m.k : ''; p.seen = Date.now();
     if(m.y === 'hi'){
-      p.nm = nm(m.nm); p.j = Number(m.j) || 0; p.ce = !!m.ce; p.e = !!m.e; p.cf = okCf(m.cf);
-      const u = m.ui && typeof m.ui === 'object' ? {mu: m.ui.mu ? 1 : 0, co: m.ui.co ? 1 : 0, t: Number(m.ui.t) || 0} : null;
+      p.nm = nm(m.nm); p.j = Number(m.j) || 0; p.ce = !!m.ce; p.e = !!m.e; p.cf = okCf(m.cf); p.fh = m.fh ? 1 : 0;
+      const u = m.ui && typeof m.ui === 'object' ? {mu: m.ui.mu ? 1 : 0, co: m.ui.co ? 1 : 0, fd: m.ui.fd ? 1 : 0, t: Number(m.ui.t) || 0} : null;
       p.ui = u; if(u && p.h === S.h && u.t > ui.t){ ui = u; applyUi(); }
       if(ROLE === 'remote' && p.h === S.h && p.ce && camAt === 's'){ camAt = 'p'; save(); toast('The big screen’s camera didn’t start, so this phone’s camera stays on.'); }
       tick();
@@ -6230,6 +6244,7 @@ const Together = (() => {
     else if(m.y === 'go' && typeof m.key === 'string' && m.key.length < 40) onGo(m.key);
     else if(m.y === 'tk') onTalk(p);
     else if(m.y === 'ch') onCheer(p, m);
+    else if(m.y === 'fs') onFs(p, m);
     paint();
   }
 
@@ -6259,7 +6274,7 @@ const Together = (() => {
   function stopMedia(){ vadStop(); if(media){ media.getTracks().forEach(t => { try{ t.stop(); }catch(e){} }); media = null; } peers.forEach(p => { if(p.pc) setTracks(p.pc); }); }
   // Muted and camera off switch the tracks off (silence, black frames): nothing to renegotiate, and back on at once.
   function applyUi(){ if(!media) return; media.getAudioTracks().forEach(t => { t.enabled = !ui.mu; }); media.getVideoTracks().forEach(t => { t.enabled = !ui.co; }); }
-  function setUi(o){ ui = Object.assign({}, ui, o, {t: Date.now()}); applyUi(); buzz(); hi(); paint(); }
+  function setUi(o){ ui = Object.assign({}, ui, o, {t: Date.now()}); if(S && 'fd' in o){ S.fd = ui.fd; save(); } applyUi(); buzz(); hi(); paint(); }
   function setTracks(pc){
     pc.getTransceivers().forEach(tr => {
       const k = tr.receiver && tr.receiver.track && tr.receiver.track.kind; if(!k || !/send/.test(tr.direction)) return;
@@ -6363,6 +6378,7 @@ const Together = (() => {
   function pubSt(a){ hbAt = Date.now(); pub('st', {st: mySt(a)}); }
   const overTxt = t => { const s = document.querySelector('#st-over strong'); if(s) setT(s, t); };
   function note(a){   // the engine here did something on purpose
+    const was = lastI; lastI = run ? run.idx : -1;   // to tell a skip from a step back
     if(quietN || autoN || !S || ROLE !== 'screen') return;
     if(a === 'start'){
       const cf = firstCf();
@@ -6372,6 +6388,7 @@ const Together = (() => {
     if(!rid) return;   // a workout started before the session: not shared
     if(a === 'pause') overTxt('Paused');
     sv++; svh = S.h; pubSt(a);
+    act(S.h, a, lastI, was);
   }
   function setTime(st){
     if(!run) return;
@@ -6421,7 +6438,7 @@ const Together = (() => {
     st = Object.assign({}, st, {v, vh, from: p.f});
     if(!seenSt || v > seenSt.v || (v === seenSt.v && vh >= seenSt.vh)){ seenSt = st; seenAt = Date.now(); }
     if(ROLE !== 'screen'){ tell(st, prev); follow(); return; }
-    if(newer(v, vh)){ sv = v; svh = vh; const was = run ? run.idx : -1; adopt(st); tell(st, was); }
+    if(newer(v, vh)){ sv = v; svh = vh; const was = run ? run.idx : -1; adopt(st); tell(st, was); act(vh, st.a, Number(st.i), was); }
     else if(v === sv && vh === svh){ if(p.f === leaderId()) fix(st); }
     else if(rid && p.f === leaderId() && Date.now() - hbAt > 800) pubSt();   // the leader missed our newer state: say it again
   }
@@ -6493,7 +6510,8 @@ const Together = (() => {
     cheerAt = t; buzz(); pub('ch', {c, by: hiName()});
   }
   function onCheer(p, m){
-    const c = Number(m.c); if(!fromFriend(p) || !(c >= 0 && c < EMO.length)) return;
+    const c = Number(m.c); if(ROLE === 'screen' && S && inSess(p.h) && c >= 0 && c < EMO.length) bump(p.h, 'c');
+    if(!fromFriend(p) || !(c >= 0 && c < EMO.length)) return;
     const by = nm(m.by) || 'Your friend';
     if(ROLE !== 'screen'){ toast(by + ' ' + EMO[c]); return; }
     const box = $i('tg-pops'), el = document.createElement('span'), b = document.createElement('b'), sm = document.createElement('small');
@@ -6503,6 +6521,100 @@ const Together = (() => {
     beep(c === 1 ? 660 : 1046, 0.08, 0.16); setTimeout(() => beep(c === 1 ? 880 : 1318, 0.12, 0.16), 110);
   }
   const withName = () => { if(!S || !rid) return ''; const f = friend(); return f.o ? f.nm : lastFr; };   // a friend who dropped just before the end still counts
+
+  /* ---- form duel and scorecard (Stage D) ----
+     The duel is on when both homes switch it on (a stamped setting, like mute: ui.fd). Each home's phone films its own person with Film form,
+     from the call's own camera, and sends the score to its own big screen as always; that screen passes it on ('fs') to the other home. A
+     move scored in both homes is a round, and the better score wins it (or the bigger gain on your own usual, when the inviting home plays
+     beat-your-average). Each big screen keeps a tally of the shared workout (rounds, best scores, pauses, skips, cheers) for the finish. */
+  let tal = null, lastI = -1, fcRid = '';
+  const homeUi = h => { let u = null; peers.forEach(p => { if(p.h === h && p.ui && (!u || p.ui.t > u.t)) u = p.ui; }); return u; };
+  function duelOn(){ if(!S || !ui.fd) return false; const o = friend().o, u = o && homeUi(o.h); return !!(u && u.fd); }
+  function duelHc(){   // the inviting home's choice: raw scores, or beat your own average
+    const h0 = S && homes()[0]; if(!h0) return false; if(h0.h === S.h) return cfg.fh === '1';
+    let f = false; peers.forEach(p => { if(p.h === h0.h && p.j) f = !!p.fh; }); return f;
+  }
+  function tally(){ if(!rid) return null; if(!tal || tal.rid !== rid) tal = {rid, h: {}, ds: [], fh: '', fn: ''}; return tal; }
+  function bump(h, k){ const t = tally(); if(!t || !h) return; const o = t.h[h] || (t.h[h] = {p: 0, s: 0, c: 0}); o[k]++; }
+  function act(h, a, i, was){ if(a === 'pause') bump(h, 'p'); else if(a === 'go' && was >= 0 && i > was) bump(h, 's'); }
+  function duelStat(){
+    const t = tal && tal.rid === rid ? tal : null, hc = duelHc(), me = S ? S.h : '', fo = S && friend().o, fh = fo ? fo.h : t ? t.fh : '';
+    const r = {any: false, hc, me: {n: 0, sum: 0, best: null, won: 0}, fr: {n: 0, sum: 0, best: null, won: 0}, lead: ''};
+    if(!t) return r;
+    const by = {}, v = x => hc ? x.d : x.sc;
+    t.ds.forEach(x => { const k = x.h === me ? 'me' : x.h === fh ? 'fr' : ''; if(!k) return;
+      const o = r[k]; o.n++; o.sum += v(x); o.best = o.best == null ? x.sc : Math.max(o.best, x.sc);
+      const b = by[x.i] || (by[x.i] = {}); b[k] = b[k] == null ? v(x) : Math.max(b[k], v(x)); });
+    Object.keys(by).forEach(i => { const b = by[i]; if(b.me != null && b.fr != null){ if(b.me > b.fr) r.me.won++; else if(b.fr > b.me) r.fr.won++; } });
+    ['me', 'fr'].forEach(k => { r[k].avg = r[k].n ? Math.round(r[k].sum / r[k].n) : null; });
+    r.any = r.me.n + r.fr.n > 0; r.lead = r.me.won > r.fr.won ? 'me' : r.fr.won > r.me.won ? 'fr' : '';
+    return r;
+  }
+  const fmtD = (d, v) => v == null ? '–' : !d.hc ? String(v) : v > 0 ? '+' + v : v < 0 ? '−' + (-v) : '±0';
+  function duelLine(){   // the stage's form line in a shared workout; null when the home's own duel line applies
+    if(!S || !rid || !duelOn()) return null;
+    const d = duelStat(); if(!d.any) return 'Form duel on';
+    const fn = friend().nm, r = d.me.won + d.fr.won;
+    return 'Form: ' + (d.lead === 'me' ? '♛ ' : '') + 'You ' + fmtD(d, d.me.avg) + ' · ' + (d.lead === 'fr' ? '♛ ' : '') + fn + ' ' + fmtD(d, d.fr.avg) + (r ? ' · rounds ' + d.me.won + '–' + d.fr.won : '');
+  }
+  function addScore(x){ const t = tally(); if(!t || t.ds.some(o => o.h === x.h && o.i === x.i && o.sc === x.sc)) return false; t.ds.push(x); return true; }
+  const leadTxt = (b, a) => a.lead && a.lead !== b.lead ? (a.lead === 'me' ? 'You' : friend().nm) + (b.lead ? ' take' + (a.lead === 'me' ? '' : 's') + ' the lead!' : (a.lead === 'me' ? ' lead' : ' leads') + ' the form duel!') : '';
+  function form(rec, f, calls){   // this big screen took a score from its own phone: count it, and pass it on
+    if(ROLE !== 'screen' || !rid || !run || !rec || rec.g || !duelOn()) return;
+    const i = Number.isInteger(f.i) && f.i >= 0 && f.i < run.steps.length ? f.i : run.idx, before = duelStat();
+    const x = {h: S.h, i, nm: rec.nm, sc: rec.sc, d: rec.d || 0};
+    if(!addScore(x)) return;
+    pub('fs', {rid, i, nm: x.nm, sc: x.sc, d: x.d});
+    const t = leadTxt(before, duelStat()); if(t && Array.isArray(calls)) calls.push({t});
+    paintDuel();
+  }
+  function onFs(p, m){
+    if(ROLE !== 'screen' || !fromFriend(p) || m.rid !== rid) return;
+    const sc = Math.round(Number(m.sc)), i = Math.round(Number(m.i)); if(!(sc >= 0 && sc <= 100) || !(i >= 0 && i < 999)) return;
+    const before = duelStat(), x = {h: p.h, i, nm: nm(m.nm), sc, d: Math.max(-100, Math.min(100, Math.round(Number(m.d) || 0)))};
+    if(!addScore(x)) return;
+    const t = leadTxt(before, duelStat());
+    toast(friend().nm + ': ' + fmtD({hc: duelHc()}, duelHc() ? x.d : sc) + (x.nm ? ' on ' + x.nm : '') + (t ? '. ' + t : ''));
+    paintDuel();
+  }
+  function sideTip(){   // in the gap before a scored move: how to stand for the phone
+    if(!run || !duelOn()) return '';
+    const s = run.steps[run.idx], n = run.steps[run.idx + 1];
+    if(!s || !n || s.k === 'work' || s.k === 'hold' || (n.k !== 'work' && n.k !== 'hold')) return '';
+    const pl = FORMCHECK.plan(n.name, n.k === 'hold'); if(!pl || pl.gen) return '';
+    return pl.best === 'front' ? 'Next one is scored: face your phone.' : 'Next one is scored: turn side-on to your phone.';
+  }
+  function together(fn){   // sessions in this home's history with this friend, and weeks in a row with at least one
+    const mine = logs.filter(l => l.w === fn); let k = 0;
+    while(k < 520 && mine.some(l => l.at >= dayAt(weekStart(), -7 * k).getTime() && l.at < dayAt(weekStart(), -7 * (k - 1)).getTime())) k++;
+    return {n: mine.length, wk: k};
+  }
+  function paintCard(){
+    const c = $i('tg-sc'), t = tal && tal.rid === rid ? tal : null, show = !!(S && done && rid && t);
+    c.hidden = !show; if(!show) return;
+    const fo = friend().o; if(fo){ t.fh = fo.h; t.fn = fo.nm || t.fn; }
+    const fn = t.fn || withName() || 'Friend', d = duelStat(), z = {p: 0, s: 0, c: 0}, me = t.h[S.h] || z, fr = (t.fh && t.h[t.fh]) || z;
+    const wins = n => n + (n === 1 ? ' win' : ' wins'), rows = [['', 'You', fn]];
+    if(d.any) rows.push(['Form duel', wins(d.me.won), wins(d.fr.won)], ['Best form', d.me.best == null ? '–' : String(d.me.best), d.fr.best == null ? '–' : String(d.fr.best)]);
+    rows.push(['Paused', String(me.p), String(fr.p)], ['Skipped', String(me.s), String(fr.s)], ['Cheers sent', String(me.c), String(fr.c)]);
+    const sig = JSON.stringify(rows); if(c.dataset.sig !== sig){
+      c.dataset.sig = sig; const g = $i('tg-sc-g'); g.replaceChildren();
+      rows.forEach((r, ri) => r.forEach((x, ci) => { const e = document.createElement(ri === 0 || ci === 0 ? 'span' : 'b'); e.textContent = x; if(ri === 0) e.className = 'hd'; g.appendChild(e); }));
+    }
+    const tg = together(fn);
+    setT($i('tg-sc-t'), tg.n ? 'Together: ' + tg.n + (tg.n === 1 ? ' session' : ' sessions') + (tg.wk >= 2 ? ' · ' + tg.wk + ' weeks in a row' : '') : '');
+    setT($i('tg-sc-h'), !d.any ? 'Scorecard' : d.lead === 'me' ? 'You win the form duel' : d.lead === 'fr' ? fn + ' wins the form duel' : 'Form duel: a draw');
+  }
+  const camTrack = () => { const t = kind === 'c' && media && media.getVideoTracks()[0]; return t && t.readyState === 'live' ? t : null; };
+  function duelPhone(t){   // the phone: a nudge when the friend wants a duel, and Film form opens itself for the shared workout
+    if(ROLE !== 'remote' || !S) return;
+    const fo = friend().o, fu = fo && homeUi(fo.h);
+    if(fu && fu.fd && !ui.fd && !S.fdTold){ S.fdTold = 1; save(); toast(friend().nm + ' wants a form duel: tap Form duel on the together page.'); }
+    if(duelOn() && running() && kind === 'c' && screenLinked() && fcRid !== seenSt.rid){
+      fcRid = seenSt.rid;
+      try{ if(!FormCam.on()) FormCam.session(); }catch(e){}
+    }
+  }
 
   /* ---- the phone and its big screen ---- */
   function beatScreen(){
@@ -6633,6 +6745,11 @@ const Together = (() => {
     { const sr = running(), go = $i('tg-go'); go.hidden = sr && (screenLinked() || homeEng()); setT(go, sr ? 'Join the workout' : 'Start ' + (S.ti || 'the workout')); }
     const mb = $i('tg-mute'); setT(mb, ui.mu ? 'Unmute' : 'Mute'); mb.setAttribute('aria-pressed', String(!!ui.mu));
     const cb = $i('tg-cam'); setT(cb, ui.co ? 'Camera on' : 'Camera off'); cb.setAttribute('aria-pressed', String(!!ui.co));
+    { const b = $i('tg-fd'), fu = fr.o && homeUi(fr.o.h), mine = !!ui.fd, theirs = !!(fu && fu.fd);
+      setT(b, mine ? 'Form duel: on' : 'Form duel: off'); b.setAttribute('aria-pressed', String(mine));
+      setT($i('tg-fd-s'), mine && theirs ? 'On for both of you. Film form scores each of you on the moves it knows. Stand side-on to the phone for those.'
+        : mine ? 'On here. It starts when ' + fr.nm + ' switches it on too.' : theirs ? fr.nm + ' wants a form duel. Switch it on to join in.'
+        : 'Film form scores each of you on the moves it knows, and the better score wins each one. It starts when you both switch it on.'); }
     const wh = $i('tg-where'); wh.hidden = !screenLinked() && camAt === 'p';
     wh.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === camAt)));
     setT($i('tg-leave'), leaveAsk > Date.now() ? 'Tap again to leave' : 'Leave');
@@ -6642,7 +6759,7 @@ const Together = (() => {
   }
   function paintScreen(){
     const box = $i('tg-scr');
-    if(!S){ if(!box.hidden){ box.hidden = true; setV($i('tg-sv'), null); setV($i('tg-sme'), null); setA(null); } return; }
+    if(!S){ $i('tg-sc').hidden = true; if(!box.hidden){ box.hidden = true; setV($i('tg-sv'), null); setV($i('tg-sme'), null); setA(null); } return; }
     box.hidden = false; box.dataset.mode = run || done ? 'pip' : 'room';
     const fr = friend(), ok = !!(fr.p && fr.p.pc && live(fr.p.pc));
     setV($i('tg-sv'), ok ? fr.p.vs : null);
@@ -6651,12 +6768,13 @@ const Together = (() => {
     setV($i('tg-sme'), mine);
     setA(kind === 'c' && ok ? fr.p.as : null);
     setT($i('tg-sn'), fr.o ? fr.nm : S.ti || 'Working out together');
-    setT($i('tg-ss'), say(fr, true));
+    setT($i('tg-ss'), sideTip() || say(fr, true));
     box.dataset.them = ok ? '1' : '0';
     box.dataset.talk = ok && Date.now() - heardAt < 1500 ? '1' : '0';
     box.dataset.big = done || (run && (run.paused || ['rest', 'break'].includes(run.steps[run.idx].k))) ? '1' : '0';   // rests and the finish are for talking
     { const g = $i('tg-sgo'); g.hidden = !!(run || done); setT(g, 'Start ' + (S.ti || 'the workout')); }
     const mb = $i('tg-smute'); mb.hidden = kind !== 'c'; setT(mb, ui.mu ? 'Unmute' : 'Mute'); mb.setAttribute('aria-pressed', String(!!ui.mu));
+    paintCard(); if(run && rid) paintDuel();
   }
 
   /* ---- wiring ---- */
@@ -6670,6 +6788,7 @@ const Together = (() => {
       $i('tg-mute').addEventListener('click', () => setUi({mu: ui.mu ? 0 : 1}));
       $i('tg-bar-mute').addEventListener('click', () => setUi({mu: ui.mu ? 0 : 1}));
       $i('tg-cam').addEventListener('click', () => setUi({co: ui.co ? 0 : 1}));
+      $i('tg-fd').addEventListener('click', () => setUi({fd: ui.fd ? 0 : 1}));
       $i('tg-again').addEventListener('click', () => { if(S && S.url) share(S.url); });
       $i('tg-min').addEventListener('click', () => { min = true; buzz(); showView(); paint(); });
       $i('tg-bar-open').addEventListener('click', () => { min = false; buzz(); showView(); paint(); });
@@ -6678,7 +6797,7 @@ const Together = (() => {
       $i('tg-leave').addEventListener('click', () => { if(leaveAsk > Date.now()){ buzz(); leave(''); } else { leaveAsk = Date.now() + 3000; buzz(); paint(); } });
       addEventListener('hashchange', fromHash);
       try{ const o = JSON.parse(sessionStorage.getItem('pw.tg') || 'null');   // a reload in the middle of a session joins it again
-        if(o && SOK.test(o.s) && HOK.test(o.h) && Date.now() - o.j < 6 * 3600000){ S = o; camAt = o.camAt === 's' ? 's' : 'p'; delete S.camAt; joinedAt = Date.now(); ui = {mu: 0, co: 0, t: Date.now()}; connect(); }
+        if(o && SOK.test(o.s) && HOK.test(o.h) && Date.now() - o.j < 6 * 3600000){ S = o; camAt = o.camAt === 's' ? 's' : 'p'; delete S.camAt; joinedAt = Date.now(); ui = {mu: 0, co: 0, fd: o.fd ? 1 : 0, t: Date.now()}; connect(); }
       }catch(e){}
       setTimeout(fromHash, 0);
     } else {
@@ -6701,13 +6820,16 @@ const Together = (() => {
       if(ROLE === 'screen' && t - heardAt < 1500) Music.duck(2);   // the music stays down while the friend talks
       if(S && t - hiAt >= 2000) hi();
       if(ROLE === 'remote' && t - beatAt >= 3000) beatScreen();
+      duelPhone(t);
       paint();
     }, 1000);
   }
-  return {fromPhone, paint, note, quiet, auto, withName, on: () => !!S, view: () => ROLE === 'remote' && !!S && !min,
+  return {fromPhone, paint, note, quiet, auto, withName, form, duelLine, camTrack, on: () => !!S, view: () => ROLE === 'remote' && !!S && !min,
     state: () => ({s: S && S.s, h: S && S.h, kind, camAt, ui, err, media: !!media, homes: S ? homes().length : 0, rid, sv, off: Math.round(off), offN: offS.length, lead: !!S && leaderId() === ME,
       run: run && {key: run.key, i: run.idx, n: run.steps.length, p: run.paused, d: run.dur, end: run.paused ? null : run.endAt, rem: Math.round(run.paused ? run.remain : run.endAt - Date.now()), eq: run.cfg.equip, wl: run.cfg.wLen},
       talk: talkOn, heard: Date.now() - heardAt < 1500, with: withName(),
+      seen: seenSt && {rid: seenSt.rid, v: seenSt.v, vh: seenSt.vh, fin: seenSt.fin, i: seenSt.i, a: seenSt.a, age: Date.now() - seenAt, from: seenSt.from}, me: ME,
+      fd: !!ui.fd, duel: S ? duelOn() : false, ds: S ? duelStat() : null, tal: tal && {rid: tal.rid, h: tal.h, n: tal.ds.length}, line: S ? duelLine() : null,
       peers: Array.from(peers.values(), p => ({h: S && p.h === S.h ? 'here' : 'friend', k: p.k, pc: cst(p.pc), vs: !!p.vs, as: !!p.as}))})};
 })();
 
@@ -8908,8 +9030,8 @@ function duelResult(d){
   return 'Form duel' + (d.hc ? ' (beat your average)' : '') + ': ' + duelLine(d) + (d.lead ? '. ' + pName(d.lead) + ' wins!' : '. A dead heat!');
 }
 function paintDuel(){
-  const el = document.getElementById('st-duel'), d = duelLine(duelOf(runForms()));
-  if(el) setT(el, d ? 'Form: ' + d : '');
+  const el = document.getElementById('st-duel'), tl = Together.duelLine(), d = tl == null ? duelLine(duelOf(runForms())) : '';
+  if(el) setT(el, tl != null ? tl : d ? 'Form: ' + d : '');   // working out with a friend: the two homes' duel
 }
 // The winner turns up to the celebration in a crown, with a word to say about it. Only for this finish: their own outfit comes back after.
 let crowned = false;
@@ -8944,6 +9066,7 @@ function takeForm(f){
     }
     forms = cleanForms([rec].concat(forms)); saveData(true);
   }
+  Together.form(rec, f, calls);   // a friend's home is in the duel too
   const after = duelOf(runForms());
   if(run && !rec.g && after.lead && after.lead !== before.lead) calls.push({t: pName(after.lead) + (before.lead ? ' takes the lead!' : ' leads the form duel!')});
   paintDuel(); showForm(f, calls);
@@ -8983,10 +9106,11 @@ const FormCam = (() => {
   async function camOn(){
     camOff();
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('insecure'), {name: 'Insecure'});
-    stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: facing}, width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 30}}});
+    const tt = Together.camTrack();   // working out with a friend: score from the call's own camera, so it opens only once
+    stream = tt ? new MediaStream([tt.clone()]) : await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: facing}, width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 30}}});
     V.srcObject = stream; V.muted = true; Coach.cam(stream);
     await V.play();
-    R.classList.toggle('mirror', facing === 'user');
+    R.classList.toggle('mirror', tt ? (tt.getSettings().facingMode || 'user') === 'user' : facing === 'user');
   }
   function camOff(){ if(stream){ Coach.cam(null); stream.getTracks().forEach(t => { try{ t.stop(); }catch(e){} }); stream = null; } try{ V.pause(); }catch(e){} V.srcObject = null; }
   const camErr = e => {
@@ -9055,7 +9179,7 @@ const FormCam = (() => {
     if(r.ok){
       const at = Date.now(), g = r.gen ? 1 : 0;
       forms = cleanForms([{at, w: c.w, nm: c.nm, sc: r.score, rs: 0, g}].concat(forms)); saveData(false);
-      if(screenLinked()) send('form', {f: {at, w: c.w, g, who: c.who, nm: c.nm, sc: r.score, gr: r.grade, tip: r.tips[0] || '', tip2: r.tips[1] || '', reps: r.reps, hold: r.hold ? 1 : 0}});
+      if(screenLinked()) send('form', {f: {at, w: c.w, g, who: c.who, nm: c.nm, sc: r.score, gr: r.grade, tip: r.tips[0] || '', tip2: r.tips[1] || '', reps: r.reps, hold: r.hold ? 1 : 0, i: c.step}});
       // Taking turns: the other one is filmed next, so the phone changes hands.
       if(mode === 'session' && turns){ who = 3 - c.w; LS.set('pw.fcwho', who); handoff = true; }
     }
@@ -9232,7 +9356,7 @@ const FormCam = (() => {
     });
   }
   paintHome();
-  return {paintHome, state: () => ({st, mode, who: name(), clip: clip && {nm: clip.nm, frames: clip.frames.length, ticks: clip.ticks}, report})};
+  return {paintHome, session: () => { if(st === 'off') open('session'); }, on: () => st !== 'off', state: () => ({st, mode, who: name(), clip: clip && {nm: clip.nm, frames: clip.frames.length, ticks: clip.ticks}, report})};
 })();
 /* big screen: the score card, and in coach mode the first tip read out once the rest call is done */
 let fmTimer = 0, fmSay = 0;
