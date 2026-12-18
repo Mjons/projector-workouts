@@ -8,7 +8,8 @@
      - another signed-in device: it locks a copy for the new device only (a one-time key pair, matched by a 6-digit code).
    From the vault key a device works out the key that locks the board, and a "vault proof" the server checks before any change to locked data.
 
-   Used by Coach.html: BTAccount.mount(sectionElement, hooks). Nothing here runs unless the page asks. */
+   Used by Coach.html (the board, kept the same on every device) and the workout phone (kind 'client': the household's workouts, backed up
+   and brought back on a new phone): BTAccount.mount(sectionElement, hooks). Nothing here runs unless the page asks. */
 (() => {
   'use strict';
   const HERE = location.hostname === 'burntout.app' || location.hostname === 'localhost';
@@ -92,6 +93,20 @@
     return os + ' · ' + br + home;
   };
   const VKEY = 'bt.vault', SKEY = 'bt.sync';
+  // what the account holds, in the words of the page it's on
+  const WORDS = {
+    coach: {save0: 'Save your board to an account, so it’s on every phone, tablet or computer you sign in on, and safe if you lose this phone.',
+      out: 'Not signed in: this board is on this device only', away: 'Open the board there to save it to an account.', saved: 'All set. Your board is saved to your account.',
+      inLine: 'Sign in to bring your board to this device.', coming: 'Your board is coming in.', other: 'On your other device, open the coach board, then Menu → Your account → Approve a new device, and type this code:',
+      opening: 'Done. The new device is opening your board.', del: 'Delete your account? Your board stays on this device, but it’s removed from the server and from every other device’s sign-in. This can’t be undone after 30 days.',
+      delDone: 'Account deleted. The board is still on this device.', outDone: 'Signed out. The board stays on this device until you clear it.', ok: 'Saved to your account'},
+    client: {save0: 'Save your workouts to an account. If you lose or change phone, sign in on the new one and it all comes back: your history, plan, weights and your coach.',
+      out: 'Not signed in: your workouts are on this phone only', away: 'Open the app there to save your workouts to an account.', saved: 'All set. Your workouts are saved to your account.',
+      inLine: 'Sign in to bring your workouts to this phone.', coming: 'Your workouts are coming in.', other: 'On your other phone, open the app, then Menu → Your account → Approve a new device, and type this code:',
+      opening: 'Done. The new phone is bringing your workouts in.', del: 'Delete your account? Your workouts stay on this phone, but the copy on the server goes, and every other phone is signed out. This can’t be undone after 30 days.',
+      delDone: 'Account deleted. Your workouts are still on this phone.', outDone: 'Signed out. Your workouts stay on this phone.', ok: 'Backed up to your account'}
+  };
+  let KIND = 'coach', W = WORDS.coach;
   let meNow = null;        // what the server says about the account, when signed in
   let vk = null, vp = '', bkey = null;   // the vault key, its proof, the board's key: only while this device holds the key
   let vkAcct = '';
@@ -142,15 +157,16 @@
     try{ meNow = (await api('me')).me; }catch(e){}
     Sync.kick(true);
   }
-  async function signUp(o){   // o: {ticket, name, method: 'passkey'|'password', password}
+  let prfHere = false;   // the last passkey made here carries the vault key (so a lost phone isn't a lost account)
+  async function signUp(o){   // o: {ticket, name, method: 'passkey'|'password', password, ts}; no ticket: a client with the phone's lock alone
     const key = rand(32), proof = await vaultProof(key), rc = newRecovery(), rcSalt = b64u(rand(16));
-    const body = {ticket: o.ticket, name: o.name, label: deviceLabel(), vp: proof, rc_salt: rcSalt, rc_wrap: await wrap(key, await rcMat(rc, rcSalt))};
-    let r, cred = '', needPrf = false;
+    const body = {ticket: o.ticket || undefined, kind: KIND, name: o.name, label: deviceLabel(), vp: proof, rc_salt: rcSalt, rc_wrap: await wrap(key, await rcMat(rc, rcSalt))};
+    let r, cred = '', needPrf = false; prfHere = false;
     if(o.method === 'passkey'){
-      const reg = await api('pk/reg', {ticket: o.ticket, name: o.name});
+      const reg = await api('pk/reg', o.ticket ? {ticket: o.ticket, name: o.name} : {kind: 'client', name: o.name, ts: o.ts});
       const pk = await pkCreate(reg.options);
       body.method = 'passkey'; body.rid = reg.rid; body.reg = pk.json;
-      if(pk.prf) body.prf_wrap = await wrap(key, pk.prf); else needPrf = true;
+      if(pk.prf){ body.prf_wrap = await wrap(key, pk.prf); prfHere = true; } else needPrf = true;
       r = await api('signup', body); cred = r.cred || pk.json.id;
     } else {
       const salt = b64u(rand(16)), parts = await pwParts(o.password, salt);
@@ -158,7 +174,7 @@
       r = await api('signup', body);
     }
     meNow = r.me; await holdVault(key, r.me.id);
-    if(needPrf){ const prf = await pkPrf(cred); if(prf){ try{ await api('pk/wrap', {id: cred, prf_wrap: await wrap(key, prf)}, vp); }catch(e){} } }
+    if(needPrf){ const prf = await pkPrf(cred); if(prf){ try{ await api('pk/wrap', {id: cred, prf_wrap: await wrap(key, prf)}, vp); prfHere = true; }catch(e){} } }
     try{ meNow = (await api('me')).me; }catch(e){}
     Sync.kick(true);
     return rc;
@@ -169,6 +185,7 @@
     let c; try{ c = await navigator.credentials.get({publicKey: pub}); }catch(e){ throw pkErr(e); }
     const r = await api('pk/verify', {rid: a.rid, resp: authJSON(c), label: deviceLabel()});
     meNow = r.me; if(vkAcct && vkAcct !== r.me.id) dropVault();
+    rcLocked = r.rc_wrap ? {salt: r.rc_salt, wrap: r.rc_wrap} : null;
     const prf = prfOut(c);
     if(r.prf_wrap && prf){ try{ await holdVault(await unwrap(r.prf_wrap, prf), r.me.id); await afterUnlock(); return true; }catch(e){} }
     if(prf && !r.prf_wrap) pendingPrf = {cred: r.cred || c.id, prf};
@@ -244,6 +261,7 @@
     meNow = (await api('rc/set', {rc_salt: salt, rc_wrap: await wrap(vk, await rcMat(rc, salt))}, vp)).me;
     return rc;
   }
+  async function addEmail(ticket){ meNow = (await api('email/set', {ticket})).me; }
   async function signOut(){ try{ await api('signout', {}); }catch(e){} meNow = null; dropVault(); Sync.reset(); }
 
   /* ---------- keeping a board the same everywhere ----------
@@ -278,6 +296,12 @@
         out[k] = l == null && r == null ? undefined : JSON.stringify(res);
         return;
       }
+      if(sp.arr){   // entries by time (a log): joined, newest first; this device's copy of the same entry wins
+        const at = sp.arr, by = new Map();
+        [r, l].forEach(v => { const a = parse(v, []); (Array.isArray(a) ? a : []).forEach(x => { if(x && x[at] != null) by.set(x[at], x); }); });
+        out[k] = l == null && r == null ? undefined : JSON.stringify(Array.from(by.values()).sort((a, b) => (b[at] || 0) - (a[at] || 0)).slice(0, sp.max || 200));
+        return;
+      }
       if(sp.hist){
         const at = sp.hist, lo = parse(l, {}), ro = parse(r, {}), res = {};
         new Set(Object.keys(ro || {}).concat(Object.keys(lo || {}))).forEach(room => {
@@ -290,6 +314,24 @@
       const bh = B && B.w ? B.w[k] : undefined;
       // unchanged here: theirs. Unchanged there: ours. Both changed: ours. A device that never synced with this account: the account's copy, if it has one
       out[k] = !(B && B.w) ? (r != null ? r : l) : hash(l) === bh ? r : hash(r) === bh ? l : (l != null ? l : r);
+    });
+    return out;
+  }
+  // a backup's merge: what is on the server joined with what is here; nothing is taken away, and this device's copy of anything wins
+  function union(L, R, keys, spec){
+    const out = {};
+    keys.forEach(k => {
+      const sp = spec[k] || {}, l = L[k], r = R[k];
+      if(l === r || r == null){ out[k] = l; return; }
+      if(l == null){ out[k] = r; return; }
+      if(sp.list){
+        const id = sp.list, la = parse(l, []), ra = parse(r, []), lm = new Map((Array.isArray(la) ? la : []).filter(x => x && x[id] != null).map(x => [x[id], x]));
+        const res = (Array.isArray(ra) ? ra : []).filter(y => y && y[id] != null).map(y => lm.has(y[id]) ? lm.get(y[id]) : y);
+        lm.forEach((x, i) => { if(!res.some(y => y[id] === i)) res.push(x); });
+        out[k] = JSON.stringify(res); return;
+      }
+      if(sp.arr || sp.hist){ out[k] = merge({[k]: l}, {[k]: r}, null, [k], spec)[k]; return; }
+      out[k] = l;
     });
     return out;
   }
@@ -321,12 +363,53 @@
       }
       return false;
     }
+    // Backup (a client's phone): each device sends its own copy, joined with what's there, and never takes another device's changes,
+    // except once: the first time it opens the account, it brings the account's copy in (a new phone gets everything back).
+    async function pushB(local, base){
+      let vals = local;
+      for(let i = 0; i < 4; i++){
+        try{
+          const r = await api('board', {base, env: await seal(pack(vals), bkey)}, vp);
+          save({a: vkAcct, ver: r.ver, h: baseOf(local, hooks.spec || {})}); last = local; return true;
+        }catch(e){
+          if(e.status !== 409) throw e;
+          const remote = e.data && e.data.env ? unpack(await unseal(e.data.env, bkey)) : {};
+          vals = union(local, remote, hooks.keys, hooks.spec || {}); base = e.data.ver;
+        }
+      }
+      return false;
+    }
+    async function runB(local, force, now){
+      let remoteVer = null;
+      if(force || now - headAt > 30000 || !st.ver){ headAt = now; remoteVer = (await api('board?head=1')).ver || 0; }
+      if(!st.ver && remoteVer > 0){
+        tell('syncing');
+        const r = await api('board');
+        const remote = r.env ? unpack(await unseal(r.env, bkey)) : {};
+        const mine = hooks.hasData ? !!hooks.hasData() : false;   // this phone has its own workouts: keep them, and add the account's
+        const merged = mine ? union(local, remote, hooks.keys, hooks.spec || {}) : merge(local, remote, null, hooks.keys, hooks.spec || {});
+        const after0 = {}; hooks.keys.forEach(k => { after0[k] = merged[k]; });
+        save({a: vkAcct, ver: r.ver, h: baseOf(after0, hooks.spec || {})});
+        write(merged); const after = read(); last = after;
+        if(!hooks.keys.every(k => after[k] === remote[k])) await pushB(after, r.ver);
+        tell('saved'); return;
+      }
+      const base = st.h ? st.h.w : null;
+      const differs = !base || hooks.keys.some(k => hash(local[k]) !== base[k]);
+      const hasAny = hooks.keys.some(k => local[k] != null);
+      if(differs && hasAny && (force || now - quietAt > 2500)){ tell('saving'); await pushB(local, st.ver); tell('saved'); }
+      else if(state !== 'saved' && state !== 'saving' && !differs) tell('saved');
+    }
     async function run(force){
       if(busy || !hooks || !vk || !meNow) return;
       if(hooks.busy && hooks.busy()){ return; }
       busy = true;
       try{
         if(!st || st.a !== vkAcct) save({a: vkAcct, ver: 0, h: null});
+        if(hooks.mode === 'backup'){
+          const local = read(); if(hooks.keys.some(k => local[k] !== last[k])){ last = local; quietAt = Date.now(); }
+          await runB(local, force, Date.now()); return;
+        }
         const local = read(), changed = hooks.keys.some(k => local[k] !== last[k]);
         if(changed){ last = local; quietAt = Date.now(); }
         const now = Date.now();
@@ -375,10 +458,10 @@
   const ago = t => { if(!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' minutes ago' : m < 1440 ? Math.round(m / 60) + ' hours ago' : new Date(t).toLocaleDateString([], {day: 'numeric', month: 'short', year: 'numeric'}); };
   function statusText(){
     if(!HERE) return 'Accounts work on burntout.app';
-    if(!meNow) return 'Not signed in: this board is on this device only';
+    if(!meNow) return W.out;
     if(!vk) return 'Signed in, but this device can’t open your data yet';
     const s = Sync.state;
-    return s === 'saving' || s === 'syncing' ? 'Saving…' : s === 'offline' ? 'Offline: saves when you’re back online' : s === 'error' ? 'Couldn’t save just now; trying again' : 'Saved to your account' + (meNow.email ? ' · ' + meNow.email : '');
+    return s === 'saving' || s === 'syncing' ? 'Saving…' : s === 'offline' ? 'Offline: saves when you’re back online' : s === 'error' ? 'Couldn’t save just now; trying again' : W.ok + (meNow.email ? ' · ' + meNow.email : '');
   }
   function paintStatus(){ const s = statusText(); document.querySelectorAll('[data-acct-status]').forEach(n => { if(n.textContent !== s) n.textContent = s; }); if(H.onStatus) try{ H.onStatus(!!meNow, !!vk); }catch(e){} }
   async function busyRun(btnEl, fn){
@@ -411,7 +494,23 @@
     const out = [];
     const S = ui.step;
     if(!HERE){
-      out.push(el('p', null, 'Accounts work on burntout.app. Open the board there to save it to an account.'));
+      out.push(el('p', null, 'Accounts work on burntout.app. ' + W.away));
+    } else if((S === 'home' || S === 'join') && !meNow && KIND === 'client'){
+      // a client: the phone's lock alone (no email, nothing to type), or a password with an email
+      if(S === 'join') out.push(el('p', null, el('b', null, 'One more step, if you like: keep your workouts safe.')));
+      out.push(el('p', null, W.save0),
+        el('div', {id: 'ac-ts', class: 'ac-ts'}),
+        pkOk() ? el('div', {class: 'ac-opt'}, btn('Use my phone’s lock', e => busyRun(e.target, async () => {
+          const ts = await tsWait();
+          if(!ts) throw new Error(document.querySelector('#ac-ts iframe') ? 'Tick the “Verify you are human” box above, then tap the button again.' : 'The robot check didn’t load. Check the connection and try again.');
+          const name = (H.name ? H.name() : '') || 'Me';
+          let rc; try{ rc = await signUp({name, method: 'passkey', ts}); }finally{ tsReset(); }
+          go('rc', {rc, fresh: true, skip: prfHere});
+        }), true, 'ac-cpk'), el('p', {class: 'ac-fine'}, 'Face, fingerprint, or the PIN you unlock your phone with. No email, nothing to remember. Your face never leaves the phone.')) : null,
+        el('div', {class: 'ac-opt'}, btn('Use a password instead', () => go('new-email', {pw: 1}), !pkOk(), 'ac-cpw'), el('p', {class: 'ac-fine'}, 'With your email, so you can get back in if you lose this phone.')),
+        el('div', {class: 'row'}, btn('I already have an account: sign in', () => go('in'), false, 'ac-in'), S === 'join' ? btn('Not now', () => { go('home'); if(H.later) H.later(); }, false, 'ac-later') : null),
+        el('p', {class: 'ac-fine'}, 'Everything is locked on your phone before it’s saved. Not even burntout.app can read it.'), linkPrivacy());
+      setTimeout(() => { const b = document.getElementById('ac-ts'); if(b) turnstile(b); }, 0);
     } else if(S === 'home' && !meNow){
       out.push(el('p', null, 'Save your board to an account, so it’s on every phone, tablet or computer you sign in on, and safe if you lose this phone.'),
         el('p', {class: 'ac-fine'}, 'Everything is locked on your device before it’s saved. Not even burntout.app can read it.'),
@@ -431,7 +530,7 @@
           if(!ts) throw new Error(document.querySelector('#ac-ts iframe') ? 'Tick the “Verify you are human” box above, then tap Send code again.' : 'The robot check didn’t load. Check the connection, or turn off any ad blocker for this page, and try again.');
           try{ await api('email/send', {email, ts}); }catch(e){ tsReset(); throw e; }
           tsReset();
-          go(isNew ? 'new-code' : 'in-code', {email, name});
+          go(isNew ? 'new-code' : 'in-code', {email, name, pw: ui.pw});
         }), true, 'ac-send'), btn('Back', () => go(isNew ? 'home' : 'in'))));
       setTimeout(() => { const b = document.getElementById('ac-ts'); if(b) turnstile(b); }, 0);
     } else if(S === 'new-code' || S === 'in-code'){
@@ -441,11 +540,11 @@
         el('div', {class: 'row'}, btn('Check', e => busyRun(e.target, async () => {
           const r = await api('email/check', {email: ui.email, code: val('ac-code')});
           if(isNew && r.exists){ go('exists', {email: ui.email, ticket: r.ticket}); return; }
-          if(isNew) { go('new-how', {email: ui.email, name: ui.name, ticket: r.ticket}); return; }
+          if(isNew) { go(ui.pw ? 'new-pw' : 'new-how', {email: ui.email, name: ui.name, ticket: r.ticket}); return; }
           if(!r.exists){ go('none', {email: ui.email}); return; }
           const ok = await signInEmail(r.ticket);
           if(ok){ await afterUnlock(); go('home'); } else go('unlock');
-        }), true, 'ac-check'), btn('Back', () => go(isNew ? 'new-email' : 'in-email', {email: ui.email, name: ui.name}))));
+        }), true, 'ac-check'), btn('Back', () => go(isNew ? 'new-email' : 'in-email', {email: ui.email, name: ui.name, pw: ui.pw}))));
     } else if(S === 'exists'){
       out.push(el('p', null, 'There’s already an account with ', el('b', null, ui.email), '. Sign in to it instead?'),
         el('div', {class: 'row'}, btn('Sign in', e => busyRun(e.target, async () => { const ok = await signInEmail(ui.ticket); if(ok){ await afterUnlock(); go('home'); } else go('unlock'); }), true), btn('Back', () => go('home'))));
@@ -471,7 +570,7 @@
           if(await leaked(a)) throw new Error('That password has shown up in a data leak somewhere, so it isn’t safe. Pick another.');
           if(isNew){ const rc = await signUp({ticket: ui.ticket, name: ui.name, method: 'password', password: a}); go('rc', {rc, fresh: true}); }
           else { await setPassword(a); say('Password saved.'); go('home'); }
-        }), true, 'ac-pwgo'), btn('Back', () => go(isNew ? 'new-how' : 'home', ui))));
+        }), true, 'ac-pwgo'), btn('Back', () => go(isNew ? (KIND === 'client' ? 'home' : 'new-how') : 'home', ui))));
     } else if(S === 'rc'){
       out.push(el('p', null, ui.fresh ? 'You’re in. One last thing: your recovery code.' : 'Your new recovery code. The old one no longer works.'),
         el('p', {class: 'ac-rc', id: 'ac-rc'}, ui.rc),
@@ -479,9 +578,11 @@
         el('div', {class: 'row'}, btn('Copy', async () => { try{ await navigator.clipboard.writeText(ui.rc); say('Copied. Paste it into your password manager.'); }catch(e){ say('Couldn’t copy. Write it down instead.'); } }),
           btn('Save as a file', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['burntout.app recovery code for ' + (meNow && meNow.email || 'your account') + '\n\n' + ui.rc + '\n\nKeep this safe. You need it only if you lose every device you sign in on.\n'], {type: 'text/plain'})); a.download = 'burntout-recovery-code.txt'; document.body.appendChild(a); a.click(); a.remove(); })),
         field('ac-rc4', 'To check you saved it, type its last 4 characters', {maxlength: 4, autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false'}),
-        el('div', {class: 'row'}, btn('Done', () => { if(rcNorm(val('ac-rc4')) !== rcNorm(ui.rc).slice(-4)){ ui.err = 'That isn’t the end of the code. Check what you saved.'; render(); return; } go('home'); say('All set. Your board is saved to your account.'); }, true, 'ac-rcdone')));
+        el('div', {class: 'row'}, btn('Done', () => { if(rcNorm(val('ac-rc4')) !== rcNorm(ui.rc).slice(-4)){ ui.err = 'That isn’t the end of the code. Check what you saved.'; render(); return; } go('home'); say(W.saved); }, true, 'ac-rcdone'),
+          KIND === 'client' && ui.skip ? btn('Skip', () => { go('home'); say(W.saved); }, false, 'ac-rcskip') : null),
+        KIND === 'client' && ui.skip ? el('p', {class: 'ac-fine'}, 'You can skip it: your phone’s lock brings your workouts back on a new phone. The code is for when that lock is gone too. You can make a new one later in Your account.') : null);
     } else if(S === 'in'){
-      out.push(el('p', null, 'Sign in to bring your board to this device.'),
+      out.push(el('p', null, W.inLine),
         pkOk() ? el('div', {class: 'ac-opt'}, btn('Use this device’s lock', e => busyRun(e.target, async () => { const ok = await signInPasskey(); if(ok) go('home'); else go('unlock'); }), true, 'ac-inpk'),
           el('p', {class: 'ac-fine'}, 'Face, fingerprint or PIN. On a computer you can use your phone: pick “a phone or tablet” and scan the code.')) : null,
         el('div', {class: 'ac-opt'}, btn('Use my password', () => go('in-pw'), !pkOk(), 'ac-inpw')),
@@ -496,14 +597,14 @@
         el('p', {class: 'ac-fine'}, 'Forgot it? Go back and pick Email me a code, then use your recovery code.'));
     } else if(S === 'ask'){
       const a = ask;
-      out.push(el('p', null, 'On your other device, open the coach board, then Menu → Your account → Approve a new device, and type this code:'),
+      out.push(el('p', null, W.other),
         el('p', {class: 'ac-code', id: 'ac-askcode'}, a ? a.code.slice(0, 3) + ' ' + a.code.slice(3) : '…'),
         el('p', {class: 'ac-fine'}, a ? 'It will show this device as “' + deviceLabel() + '” with the check letters ' + a.fp + '. Waiting…' : ''),
         el('div', {class: 'row'}, btn('Cancel', () => { askStop(); go(meNow ? 'unlock' : 'in'); })));
       if(a && !a.t){
         const tick = async () => {
           if(ask !== a) return;
-          try{ if(await askPoll()){ go('home'); say('Approved. Your board is coming in.'); return; } }
+          try{ if(await askPoll()){ go('home'); say('Approved. ' + W.coming); return; } }
           catch(e){ if(e.status === 403 || e.status === 410 || e.status === 404){ askStop(); go(meNow ? 'unlock' : 'in', {err: e.message}); return; } }
           if(ask === a){ if(Date.now() > a.until){ askStop(); go(meNow ? 'unlock' : 'in', {err: 'That ran out. Start again.'}); return; } a.t = setTimeout(tick, 2500); }
         };
@@ -512,9 +613,9 @@
     } else if(S === 'unlock'){
       out.push(el('p', null, 'You’re signed in' + (meNow && meNow.email ? ' as ' + meNow.email : '') + ', but this device can’t open your data yet. Use one of these:'),
         rcLocked ? el('div', {class: 'ac-opt'}, field('ac-rcin', 'Your recovery code', {autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false', maxlength: 40, placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX'}),
-          btn('Open my data', e => busyRun(e.target, async () => { await unlockRecovery(val('ac-rcin')); go('home'); say('Unlocked. Your board is coming in.'); }), true, 'ac-rcgo')) : null,
+          btn('Open my data', e => busyRun(e.target, async () => { await unlockRecovery(val('ac-rcin')); go('home'); say('Unlocked. ' + W.coming); }), true, 'ac-rcgo')) : null,
         el('div', {class: 'ac-opt'}, btn('Approve from my other device', e => busyRun(e.target, async () => { await askStart(); go('ask'); }), !rcLocked, 'ac-unask')),
-        !rcLocked ? el('div', {class: 'ac-opt'}, btn('Use my recovery code', () => go('in-email'), false), el('p', {class: 'ac-fine'}, 'We email you a code first.')) : null,
+        !rcLocked && meNow && meNow.email ? el('div', {class: 'ac-opt'}, btn('Use my recovery code', () => go('in-email'), false), el('p', {class: 'ac-fine'}, 'We email you a code first.')) : null,
         el('div', {class: 'row'}, btn('Sign out', e => busyRun(e.target, async () => { await signOut(); go('home'); }), false, 'ac-unout')));
     } else if(S === 'approve'){
       out.push(el('p', null, 'Type the code the new device shows.'),
@@ -525,23 +626,44 @@
       out.push(el('p', null, 'Let ', el('b', null, r.label || 'this device'), ' into your account?'),
         el('p', null, 'Check the new device shows the same letters: ', el('b', {class: 'ac-fp'}, r.fp)),
         el('p', {class: 'ac-fine'}, 'Only say yes if you just asked for it yourself, on a device in front of you.'),
-        el('div', {class: 'row'}, btn('Yes, let it in', e => busyRun(e.target, async () => { await approveOk(r); say('Done. The new device is opening your board.'); meNow = (await api('me')).me; go('home'); }), true, 'ac-apok'),
+        el('div', {class: 'row'}, btn('Yes, let it in', e => busyRun(e.target, async () => { await approveOk(r); say(W.opening); meNow = (await api('me')).me; go('home'); }), true, 'ac-apok'),
           btn('No', async () => { try{ await api('ap/no', {id: r.id}); }catch(e){} go('home'); })));
+    } else if(S === 'add-email'){
+      out.push(el('p', null, 'Add an email so you can sign in with a code if you ever lose your phone. We send a 6-digit code to check it. We use it only for sign-in and to tell you when a new phone signs in.'),
+        field('ac-email', 'Email', {type: 'email', inputmode: 'email', autocomplete: 'email', autocapitalize: 'none', spellcheck: 'false', maxlength: 120}),
+        el('div', {id: 'ac-ts', class: 'ac-ts'}),
+        el('div', {class: 'row'}, btn('Send code', e => busyRun(e.target, async () => {
+          const email = val('ac-email').trim();
+          if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('That email address doesn’t look right.');
+          const ts = await tsWait();
+          if(!ts) throw new Error(document.querySelector('#ac-ts iframe') ? 'Tick the “Verify you are human” box above, then tap Send code again.' : 'The robot check didn’t load. Check the connection and try again.');
+          try{ await api('email/send', {email, ts}); }finally{ tsReset(); }
+          go('add-code', {email});
+        }), true, 'ac-send'), btn('Back', () => go('home'))));
+      setTimeout(() => { const b = document.getElementById('ac-ts'); if(b) turnstile(b); }, 0);
+    } else if(S === 'add-code'){
+      out.push(el('p', null, 'We sent a code to ', el('b', null, ui.email), '. Type it here.'),
+        field('ac-code', '6-digit code', {inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, placeholder: '000000'}),
+        el('div', {class: 'row'}, btn('Check', e => busyRun(e.target, async () => {
+          const r = await api('email/check', {email: ui.email, code: val('ac-code')});
+          await addEmail(r.ticket); go('home'); say('Email added.');
+        }), true, 'ac-check'), btn('Back', () => go('add-email'))));
     } else if(S === 'delete'){
-      out.push(el('p', null, 'Delete your account? Your board stays on this device, but it’s removed from the server and from every other device’s sign-in. This can’t be undone after 30 days.'),
-        el('div', {class: 'row'}, btn('Delete my account', e => busyRun(e.target, async () => { await api('account/delete', {}, vp); meNow = null; dropVault(); Sync.reset(); go('home'); say('Account deleted. The board is still on this device.'); }), false, 'ac-delgo'), btn('Keep it', () => go('home'), true)));
+      out.push(el('p', null, W.del),
+        el('div', {class: 'row'}, btn('Delete my account', e => busyRun(e.target, async () => { await api('account/delete', {}, vp); meNow = null; dropVault(); Sync.reset(); go('home'); say(W.delDone); }), false, 'ac-delgo'), btn('Keep it', () => go('home'), true)));
     } else if(meNow && !vk){
       go('unlock'); return;
     } else if(meNow){   // signed in, home
       const m = meNow, pks = m.passkeys || [], dev = m.devices || [];
       out.push(el('p', {class: 'ac-who'}, el('b', null, m.name || 'Your account'), m.email ? ' · ' + m.email : ''),
         el('p', {class: 'ac-st', 'data-acct-status': ''}, statusText()),
+        !m.email ? el('div', {class: 'ac-opt'}, el('p', {class: 'ac-fine'}, 'No email on this account. Add one so a lost phone can’t lock you out.'), btn('Add an email', () => go('add-email'), false, 'ac-addem')) : null,
         el('h3', null, 'Ways to sign in'),
         el('ul', {class: 'ac-list'}, pks.map(p => el('li', null, el('span', null, 'Passkey: ' + (p.label || 'a device') + (p.prf ? '' : ' (signs in; opens your data only with another device’s OK)')),
             btn('Remove', e => busyRun(e.target, async () => { meNow = (await api('pk/remove', {id: p.id}, vp)).me; render(); })))),
           m.hasPw ? el('li', null, el('span', null, 'Password'), btn('Change', () => go('set-pw')), pks.length ? btn('Remove', e => busyRun(e.target, async () => { meNow = (await api('pw/remove', {}, vp)).me; render(); })) : null) : null),
         el('div', {class: 'row'}, pkOk() ? btn('Add this device’s lock', e => busyRun(e.target, async () => { await addPasskey(); say('Added. This device signs in with its lock now.'); render(); }), false, 'ac-addpk') : null,
-          !m.hasPw ? btn('Add a password', () => go('set-pw')) : null),
+          !m.hasPw && m.email ? btn('Add a password', () => go('set-pw')) : null),   // a password signs in with the email, so not before there is one
         el('h3', null, 'Signed-in devices'),
         el('ul', {class: 'ac-list'}, dev.map(d => el('li', null, el('span', null, (d.label || 'A device') + (d.here ? ' (this one)' : '') + ' · ' + ago(d.last)),
           d.here ? null : btn('Remove', e => busyRun(e.target, async () => { meNow = (await api('device/remove', {id: d.id})).me; render(); }))))),
@@ -550,7 +672,7 @@
         el('p', {class: 'ac-fine'}, 'Lost it? Make a new one. The old one stops working.'),
         el('div', {class: 'row'}, btn('Make a new recovery code', e => busyRun(e.target, async () => { const rc = await newRecoveryCode(); go('rc', {rc}); }), false, 'ac-newrc')),
         el('h3', null, 'This device'),
-        el('div', {class: 'row'}, btn('Sign out', e => busyRun(e.target, async () => { await signOut(); go('home'); say('Signed out. The board stays on this device until you clear it.'); }), false, 'ac-out'),
+        el('div', {class: 'row'}, btn('Sign out', e => busyRun(e.target, async () => { await signOut(); go('home'); say(W.outDone); }), false, 'ac-out'),
           btn('Delete account…', () => go('delete'), false, 'ac-del')),
         linkPrivacy());
     }
@@ -580,14 +702,14 @@
   window.BTAccount = {
     // hooks: {keys, spec, refresh(changedKeys), busy(), name(), toast(msg), onStatus(signedIn, unlocked)}
     mount(section, hooks){
-      root = section; H = hooks || {};
+      root = section; H = hooks || {}; KIND = H.kind === 'client' ? 'client' : 'coach'; W = WORDS[KIND];
       if(!document.getElementById('bt-acct-css')){ const s = document.createElement('style'); s.id = 'bt-acct-css'; s.textContent = css; document.head.appendChild(s); }
-      if(HERE) Sync.attach({keys: H.keys, spec: H.spec, refresh: H.refresh, busy: H.busy, status: () => {}});
+      if(HERE) Sync.attach({keys: H.keys, spec: H.spec, refresh: H.refresh, busy: H.busy, mode: H.mode, hasData: H.hasData, status: () => {}});
       start();
     },
-    open(step){
-      go(step || 'home');
-      if((step || 'home') === 'home' && meNow) api('me').then(r => { if(r.me && ui.step === 'home'){ meNow = r.me; render(); } }, () => {});   // fresh devices list
+    open(step, extra){
+      go(step || 'home', extra);
+      if((step || 'home') === 'home' && meNow) api('me').then(r => { if(r.me && ui.step === 'home'){ const was = JSON.stringify(meNow); meNow = r.me; if(JSON.stringify(r.me) !== was) render(); } }, () => {});   // fresh devices list (drawn again only if it changed)
     },
     get signedIn(){ return !!meNow; }, get unlocked(){ return !!vk; }, get here(){ return HERE; },
     status: statusText,

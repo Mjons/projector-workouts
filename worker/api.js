@@ -209,14 +209,28 @@ const ROUTES = {
     return signedIn(env, a.id, body.label, {rc_salt: a.rc_salt, rc_wrap: a.rc_wrap}, false, ctx);
   },
 
+  'POST email/set': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    const t = await ticketOf(env, body.ticket); if (!t) return fail(400, 'That step ran out. Start again.');
+    const other = await env.DB.prepare('SELECT id FROM accounts WHERE email = ?').bind(t.email).first();
+    if (other && other.id !== s.account) return fail(409, 'That email is already used by another account.');
+    await env.DB.prepare('UPDATE accounts SET email = ? WHERE id = ?').bind(t.email, s.account).run();
+    await dropPending(env, body.ticket);
+    return json({me: await me(env, s.account, s.id)});
+  },
+
   /* passkeys */
-  'POST pk/reg': async ({req, env, url, body}) => {
+  'POST pk/reg': async ({req, env, url, body, ip}) => {
     const rp = rpOf(url, env); if (!rp) return fail(400, 'Passkeys only work on burntout.app.');
     let acct, email, name, existing = [];
     const s = await who(req, env);
     if (s) { acct = s.account; email = s.email || ''; name = s.name;
       existing = (await env.DB.prepare('SELECT id, transports FROM passkeys WHERE account = ?').bind(acct).all()).results; }
-    else {
+    else if (body.kind === 'client' && !body.ticket) {   // a client: the phone's lock alone, no email (one can be added later)
+      if (!await limit(env, 'pkip:' + ip, 10, 3600)) return slow();
+      if (!await human(env, body.ts, ip)) return fail(400, 'The robot check didn’t pass. Try again.');
+      acct = rid(16); email = ''; name = (str(body.name, 40) || '').trim() || 'burntout.app';
+    } else {
       const t = await ticketOf(env, body.ticket); if (!t) return fail(400, 'That step ran out. Start again.');
       if (await env.DB.prepare('SELECT id FROM accounts WHERE email = ?').bind(t.email).first()) return fail(409, 'There’s already an account with that email. Sign in instead.');
       acct = rid(16); email = t.email; name = str(body.name, 40) || email;
@@ -227,7 +241,7 @@ const ROUTES = {
       excludeCredentials: existing.map(c => ({id: c.id, transports: c.transports ? JSON.parse(c.transports) : undefined})),
       timeout: 120000
     });
-    const rid1 = await putPending(env, {t: 'reg', acct, email, challenge: opts.challenge, add: !!s}, 10);
+    const rid1 = await putPending(env, {t: 'reg', acct, email, challenge: opts.challenge, add: !!s, client: !s && !email}, 10);
     return json({rid: rid1, options: opts});
   },
   'POST pk/auth': async ({req, env, url, ip}) => {
@@ -250,7 +264,8 @@ const ROUTES = {
     if (!v.verified) return fail(400, 'That passkey didn’t check out. Try again.');
     await dropPending(env, body.rid);
     await env.DB.prepare('UPDATE passkeys SET counter = ?, last = ? WHERE id = ?').bind(v.authenticationInfo.newCounter, now(), c.id).run();
-    return signedIn(env, c.account, body.label, {prf_wrap: c.prf_wrap, cred: c.id}, true, ctx);
+    const a = await env.DB.prepare('SELECT rc_salt, rc_wrap FROM accounts WHERE id = ?').bind(c.account).first();
+    return signedIn(env, c.account, body.label, {prf_wrap: c.prf_wrap, cred: c.id, rc_salt: a && a.rc_salt, rc_wrap: a && a.rc_wrap}, true, ctx);
   },
   // a passkey added to a signed-in account (the vault key goes with it when the device gives a PRF secret)
   'POST pk/add': async ({req, env, url, body}) => {
@@ -284,15 +299,17 @@ const ROUTES = {
 
   /* a new account: email proven, then a passkey or a password, the recovery code's locked copy and the vault proof */
   'POST signup': async ({req, env, url, body, ctx}) => {
-    const t = await ticketOf(env, body.ticket); if (!t) return fail(400, 'That step ran out. Start again.');
-    if (await env.DB.prepare('SELECT id FROM accounts WHERE email = ?').bind(t.email).first()) return fail(409, 'There’s already an account with that email. Sign in instead.');
+    const kind = body.kind === 'client' ? 'client' : 'coach';
+    const t = body.ticket || kind !== 'client' || body.method !== 'passkey' ? await ticketOf(env, body.ticket) : {email: null};   // a client with the phone's lock alone has no email
+    if (!t) return fail(400, 'That step ran out. Start again.');
+    if (t.email && await env.DB.prepare('SELECT id FROM accounts WHERE email = ?').bind(t.email).first()) return fail(409, 'There’s already an account with that email. Sign in instead.');
     const name = (str(body.name, 40) || '').trim(); if (!name) return fail(400, 'Type your name.');
-    const vp = blob(body.vp, 64), rcSalt = blob(body.rc_salt, 40), rcWrap = wrapOk(String(body.rc_wrap || ''));
-    if (!vp || !rcSalt || !rcWrap) return fail(400, 'Bad request.');
+    const vp = blob(body.vp, 64), rcSalt = body.rc_salt ? blob(body.rc_salt, 40) : null, rcWrap = body.rc_wrap ? wrapOk(String(body.rc_wrap)) : null;
+    if (!vp || (kind === 'coach' || body.rc_salt || body.rc_wrap) && (!rcSalt || !rcWrap)) return fail(400, 'Bad request.');
     let acct, pk = null, pw = null;
     if (body.method === 'passkey') {
       const rp = rpOf(url, env); if (!rp) return fail(400, 'Passkeys only work on burntout.app.');
-      const pd = await getPending(env, body.rid, 'reg'); if (!pd || pd.add || pd.email !== t.email) return fail(400, 'That took too long. Start again.');
+      const pd = await getPending(env, body.rid, 'reg'); if (!pd || pd.add || (t.email ? pd.email !== t.email : !pd.client)) return fail(400, 'That took too long. Start again.');
       pk = await regCheck(rp, pd, body.reg); if (!pk) return fail(400, 'That passkey didn’t check out. Try again.');
       acct = pd.acct; await dropPending(env, body.rid);
     } else if (body.method === 'password') {
@@ -302,10 +319,10 @@ const ROUTES = {
     } else return fail(400, 'Bad request.');
     const tm = now();
     await env.DB.prepare('INSERT INTO accounts (id, kind, name, email, pw_salt, pw_hash, pw_wrap, rc_salt, rc_wrap, vp_hash, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(acct, 'coach', name, t.email, pw ? pw.salt : null, pw ? pw.hash : null, pw ? pw.wrap : null, rcSalt, rcWrap, await sha(vp), tm).run();
+      .bind(acct, kind, name, t.email, pw ? pw.salt : null, pw ? pw.hash : null, pw ? pw.wrap : null, rcSalt, rcWrap, await sha(vp), tm).run();
     if (pk) await env.DB.prepare('INSERT INTO passkeys (id, account, pub, counter, transports, prf_wrap, label, created, last) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(pk.id, acct, pk.pub, pk.counter, pk.transports, body.prf_wrap ? wrapOk(body.prf_wrap) : null, cleanLabel(body.label), tm, tm).run();
-    await dropPending(env, body.ticket);
+    if (body.ticket) await dropPending(env, body.ticket);
     return signedIn(env, acct, body.label, pk ? {cred: pk.id} : {}, false, ctx);
   },
 

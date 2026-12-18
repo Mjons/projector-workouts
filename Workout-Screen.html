@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="move.js"></script>
+<script src="account.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
 <meta name="mobile-web-app-capable" content="yes">
@@ -735,6 +736,12 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
 .cj-box h3{margin:0;font:800 1.6rem/1.1 var(--display);letter-spacing:.04em}
 .cj-box p{margin:0} .cj-box .pair button{flex:1;min-height:52px}
 .cj-box .cj-go{background:var(--amber,#ffc44d);color:var(--ink,#0b1220);border:0}
+/* Your account (account.js draws it; these match the app's buttons and fields) */
+#acct button{min-height:44px;padding:0 16px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:600 .95rem var(--body);color:inherit}
+#acct button.pri{background:var(--amber);color:var(--ink);border-color:transparent}
+#acct button:disabled{opacity:.6}
+#acct input{height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font:600 1rem var(--body);color:inherit}
+#acct .ac-list li button{min-height:36px;padding:0 12px}
 .cj-box input{min-height:50px;padding:0 14px;border-radius:12px;background:var(--ink,#0b1220);border:1px solid var(--line);color:var(--text);font:600 1.1rem var(--body,system-ui)}
 .cj-box label{margin:0 0 -6px}
 /* the join form */
@@ -866,6 +873,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <div class="lk" data-only="phone"><button class="lk-a" type="button" data-pg="form"><b>Form check</b><span id="lk-form"></span></button><i aria-hidden="true">›</i></div>
     <div class="lk"><button class="lk-a" type="button" data-pg="chars"><b>Characters</b><span id="lk-chars"></span></button><i aria-hidden="true">›</i></div>
     <div class="lk"><button class="lk-a" type="button" data-pg="set"><b>Settings</b><span id="lk-set"></span></button><i aria-hidden="true">›</i></div>
+    <div class="lk" data-only="phone"><button class="lk-a" type="button" data-pg="acct"><b>Your account</b><span id="lk-acct" data-acct-status></span></button><i aria-hidden="true">›</i></div>
   </nav>
   </div>
   <div class="pg" id="pg-coach" data-pg="coach" hidden>
@@ -995,6 +1003,9 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <div class="set"><span>Advanced tour</span><div class="pair"><button id="tut-a" type="button">Go deeper</button></div></div>
     <p class="note">Short guided walks over the app: each lights up one thing at a time, and on some steps you tap it yourself. Getting started takes about a minute. The advanced tour goes through every page.</p>
   </section>
+  </div>
+  <div class="pg" id="pg-acct" data-pg="acct" hidden>
+  <section class="sets" aria-label="Your account"><div id="acct"></div></section>
   </div>
 </main>
 <div class="cj nav" id="nav" hidden role="dialog" aria-modal="true" aria-labelledby="nav-h">
@@ -7249,6 +7260,8 @@ const CoachJoin = (() => {
     if(st && st.id === h.id && st.st !== 'no') return;
     following = true; join({id: h.id, ck: h.ck, cn: h.cn}, true).catch(() => {}).finally(() => { following = false; });
   }
+  // just joined: offer an account (once), so a lost phone doesn't lose the workouts or the coach
+  function acctOffer(){ try{ const A = window.BTAccount; if(!A || !A.here || A.signedIn || !NAV_ON) return; setTimeout(() => { navTo('acct'); A.open('join'); }, 500); }catch(e){} }
   // what the coach calls them: what they typed last time, else the household's names unless they are still the app's defaults
   function defName(){ const names = [cfg.p1, cfg.p2].filter(Boolean); if(!cfg.p1 || oldPair()) return ''; return (cfg.pl === '1' ? names.slice(0, 1) : names).join(' & '); }
   const oldPair = () => cfg.p1 === 'Michael' && cfg.p2 === 'Jenn';   // the names every household once started with
@@ -7283,7 +7296,7 @@ const CoachJoin = (() => {
       const inv = ask; ask = null; el('cj').hidden = true; if(!inv) return;
       const fm = await Form.run({mode: 'join', cn: inv.cn, hq: inv.hq !== 0, names: Intake.names(who)});   // the join form: health questions, about them, the safety points
       if(!fm){ offer(inv); return; }   // Cancel: back to their name
-      try{ await join(inv, false, who, fm); }catch(e){ toast('Couldn’t join: ' + e.message); } });
+      try{ await join(inv, false, who, fm); acctOffer(); }catch(e){ toast('Couldn’t join: ' + e.message); } });
     el('cj-nm').addEventListener('keydown', e => { if(e.key === 'Enter') el('cj-go').click(); });
     el('cj-no').addEventListener('click', () => { ask = null; el('cj').hidden = true; });
     el('cj-paste').addEventListener('click', () => { const inv = parse(el('cj-in').value); if(!inv){ toast('That isn’t an invite link. Ask your coach to send it again.'); return; } el('cj-in').value = ''; offer(inv); });
@@ -8103,8 +8116,8 @@ function pickSession(k){
    Each page fills the screen with ‹ Home on top, and the phone's Back button comes home too. The big screen has them too,
    without Build and Form check (those are on the phone). A visiting coach and the coach board's builder keep the whole page as before. */
 const NAV_ON = (ROLE === 'remote' || ROLE === 'screen') && !COACH && !BUILDER;
-const PHONE_PG = ['build', 'form'];
-const PAGES = [['home', 'Home'], ['plan', 'Plan'], ['music', 'Music'], ['coach', 'Coach'], ['build', 'Build'], ['form', 'Form check'], ['chars', 'Characters'], ['set', 'Settings']].filter(x => ROLE !== 'screen' || !PHONE_PG.includes(x[0]));
+const PHONE_PG = ['build', 'form', 'acct'];
+const PAGES = [['home', 'Home'], ['plan', 'Plan'], ['music', 'Music'], ['coach', 'Coach'], ['build', 'Build'], ['form', 'Form check'], ['chars', 'Characters'], ['set', 'Settings'], ['acct', 'Your account']].filter(x => ROLE !== 'screen' || !PHONE_PG.includes(x[0]));
 let navPg = 'home', navY = 0, navAfter = null;
 const navEl = id => document.getElementById(id);
 function planLine(){
@@ -8132,6 +8145,7 @@ function navLine(p){
   if(p === 'build') return 'Every move, and workouts you put together';
   if(p === 'form') return navEl('fc-duel').textContent || 'Film a set and get a score out of 100';
   if(p === 'chars') return 'Outfits and celebrations';
+  if(p === 'acct') return window.BTAccount ? window.BTAccount.status() : '';
   if(p === 'set') return [segTxt('equip'), segTxt('wLen'), cfg.pl === '1' ? 'One player' : 'Two players', 'Voice: ' + segTxt('voice')].filter(Boolean).join(' · ');
   return '';
 }
@@ -8219,7 +8233,7 @@ if(NAV_ON){
   // Snap a meal from Home: the meal form opens on the Coach page, so go there first, then the camera (still inside the tap).
   navEl('lk-snap').addEventListener('click', () => { navTo('coach'); navEl('meal-snap').click(); });
   setInterval(() => { if(curView === 'home' && navPg === 'home' && !document.hidden) paintLinks(); }, 2000);
-} else document.querySelectorAll('#v-home>.pg[hidden]').forEach(el => { el.hidden = false; });
+} else document.querySelectorAll('#v-home>.pg[hidden]:not(#pg-acct)').forEach(el => { el.hidden = false; });   // a visiting coach and the builder show every page but the account
 /* ---------- Tours: a guided walk over the real app, for someone who has never seen it. Each step lights up one thing and says what it
    does; on some steps you tap it yourself and the tour goes on when you do. Skip ends it at any step. Steps: {t: the words (or a function),
    at: what to light up (a selector or a function; none: the words in the middle), tap: go on when it's tapped, use: it can be used (typed in) but the tour waits for done or Next, hint: a line under the words, go: run first (open a page),
@@ -9758,6 +9772,21 @@ if(ROLE === 'remote'){
 }
 requestAnimationFrame(thumbFrame);
 setupPair(); dressKit(); showView(); renderHome(); autoArm();
+/* Your account (account.js, burntout.app only): this phone's workouts backed up, and brought back on a new phone. Each phone sends its own
+   copy; the first time a phone opens the account it takes the account's copy in (and starts again to show it). */
+if(ROLE === 'remote' && !COACH && !BUILDER && window.BTAccount) window.BTAccount.mount(document.getElementById('acct'), {
+  kind: 'client', mode: 'backup',
+  keys: ['pw.cfg', 'pw.cfgv', 'pw.logs', 'pw.dataT', 'pw.plan', 'pw.planAt', 'pw.lift', 'pw.formlog', 'pw.fst', 'pw.stk', 'pw.cw', 'pw.music', 'pw.pls',
+    'pw.room', 'pw.paired', 'pw.myName', 'pw.coach', 'pw.coachT', 'pw.mkey', 'pw.mkeyShared', 'pw.notes', 'pw.form', 'pw.terms', 'pw.cpd', 'pw.cpk',
+    'pw.wunit', 'pw.cheer', 'pw.calm', 'pw.fcwho', 'pw.fcpick', 'pw.fcturns', 'pw.tut'],
+  spec: {'pw.logs': {arr: 'at', max: 60}, 'pw.formlog': {arr: 'at', max: 80}, 'pw.cw': {list: 'id'}},
+  hasData: () => logs.length > 0 || cws.length > 0 || Object.keys(plan).length > 0 || !!LS.get('pw.coach', null),
+  busy: () => !!run,
+  name: () => String(LS.get('pw.myName', '') || cfg.p1 || '').trim(),
+  toast,
+  refresh: () => { toast('Your workouts are back on this phone.'); setTimeout(() => location.reload(), 700); },
+  later: () => navHome()
+});
 window.__pw = {tg: Together.state, build, SESS, meals: Meals, form: Form, tour: Tour, tours: Tours, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
 })();
 </script>
