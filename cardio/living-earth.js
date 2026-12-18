@@ -115,20 +115,27 @@ export function makeEarth({T, R, quality = () => 2, radius = 300}){
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
       ${NOISE3}
       float psiT(vec2 ij){ vec4 c = texture2D(uFlow, (ij + 0.5) / uFS); return (c.r * 255.0 + c.g) / 255.0 * 12.0 - 6.0; }
-      float psiAt(vec2 uv){ vec2 f = uv * uFS - 0.5, i = floor(f), w = f - i; i.y = clamp(i.y, 0.0, uFS.y - 2.0);
-        return mix(mix(psiT(i), psiT(i + vec2(1, 0)), w.x), mix(psiT(i + vec2(0, 1)), psiT(i + vec2(1, 1)), w.x), w.y); }
       void main(){
         vec2 uv = vUv; float lon = uv.x * 360.0 - 180.0, lat = uv.y * 180.0 - 90.0, cl = max(cos(radians(lat)), 0.05);
         // the maps: clouds, height (sea floor below 0.42, land above 0.58) and city lights in one picture; the land's colour in another
-        vec3 dat = texture2D(uData, uv).rgb; float hgt = dat.g, hb = texture2D(uData, uv, 3.5).g, hs = texture2D(uData, uv, 1.6).g;
+        // (seen from close by, as from the space station, the map is drawn larger than life and the blur of the two soft readings below would vanish,
+        // leaving the squares of the picture's compression in the shallows; "zoom" is how far in we are, and it puts the blur back)
+        vec2 ts = vec2(textureSize(uData, 0)); float zoom = max(0.0, -log2(max(max(length(dFdx(uv) * ts), length(dFdy(uv) * ts)), 1e-4)));
+        vec3 dat = texture2D(uData, uv).rgb; float hb = texture2D(uData, uv, 3.5 + zoom).g, hs = texture2D(uData, uv, 1.6 + zoom * 2.0).g, hgt = mix(dat.g, texture2D(uData, uv, 1.2 + zoom).g, smoothstep(0.3, 1.5, zoom) * (1.0 - smoothstep(0.47, 0.5, dat.g)));
         float sea = 1.0 - smoothstep(0.47, 0.53, hgt), depth = clamp((0.42 - hgt) / 0.42, 0.0, 1.0), elev = clamp((hgt - 0.58) / 0.42, 0.0, 1.0);
         vec3 landC = texture2D(uLand, uv).rgb;
         float nA = n3(vObj * 9.0 + vec3(0.0, uT * 0.012, 0.0)), nB = n3(vObj * 34.0 - vec3(uT * 0.01, 0.0, 0.0)), nC = n3(vObj * 95.0);
         // the sea's flow: psi, its contour lines, and the speed from its slope (degrees of lon and lat per texel)
-        vec2 tx = 1.0 / uFS; float psi = psiAt(uv);
+        // (the slope is taken at the four texels round the point and blended between them: a slope taken from the blended psi jumps at every texel edge,
+        // and from close by, as from the space station, the sea showed in squares)
         float dl = 360.0 / uFS.x, dp = 180.0 / uFS.y;
-        float pe = psiAt(uv + vec2(tx.x, 0.0)), pw = psiAt(uv - vec2(tx.x, 0.0)), pn = psiAt(uv + vec2(0.0, tx.y)), ps = psiAt(uv - vec2(0.0, tx.y));
-        vec2 vel = vec2((pn - ps) / (2.0 * dp), -(pe - pw) / (2.0 * dl * cl));   // east, north (per degree)
+        vec2 ff = uv * uFS - 0.5, i0 = floor(ff), fw0 = ff - i0; i0.y = clamp(i0.y, 0.0, uFS.y - 2.0);
+        float p00 = psiT(i0), p10 = psiT(i0 + vec2(1.0, 0.0)), p01 = psiT(i0 + vec2(0.0, 1.0)), p11 = psiT(i0 + vec2(1.0, 1.0));
+        float pW0 = psiT(i0 + vec2(-1.0, 0.0)), pW1 = psiT(i0 + vec2(-1.0, 1.0)), pE0 = psiT(i0 + vec2(2.0, 0.0)), pE1 = psiT(i0 + vec2(2.0, 1.0));
+        float pS0 = psiT(i0 + vec2(0.0, -1.0)), pS1 = psiT(i0 + vec2(1.0, -1.0)), pN0 = psiT(i0 + vec2(0.0, 2.0)), pN1 = psiT(i0 + vec2(1.0, 2.0));
+        float psi = mix(mix(p00, p10, fw0.x), mix(p01, p11, fw0.x), fw0.y);
+        float dpx = mix(mix(p10 - pW0, pE0 - p00, fw0.x), mix(p11 - pW1, pE1 - p01, fw0.x), fw0.y) * 0.5, dpy = mix(mix(p01 - pS0, p11 - pS1, fw0.x), mix(pN0 - p00, pN1 - p10, fw0.x), fw0.y) * 0.5;
+        vec2 vel = vec2(dpy / dp, -dpx / (dl * cl));   // east, north (per degree)
         float spd = length(vel), k = clamp(spd / 1.6, 0.0, 1.0);
         // where the lines crowd closer than a pixel or two they melt into an even glow instead of shimmering
         float f = psi * 4.5, fw = max(fwidth(f), 1e-4), line = mix(1.0 - clamp(abs(fract(f) - 0.5) / fw - 0.6, 0.0, 1.0), 0.35, smoothstep(0.25, 0.7, fw));

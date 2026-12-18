@@ -10,6 +10,7 @@ import {makeDive,planets} from './planet-dive.js';
 import {makeEarth} from './living-earth.js';
 import {makeStarWhales} from './star-whale.js';
 import {makeMoon} from './moon.js';
+import {makeStation} from './space-station.js';
 import {makeGasGiant, makeIceWorld} from './prism-planets.js';
 import {makeDrifters} from './space-drifters.js';
 import {makeEater} from './world-eater.js';
@@ -355,9 +356,16 @@ export default function prismRun(kit){
   // so from the glass road the Moon stays about as far away as the Earth and looks its true size beside it. Only its distance from the Earth is not to scale
   const MOON_MONTH = 400, moonN = vec(fr(2050, {})).sub(EARTH).setY(0).normalize().multiplyScalar(Math.cos(0.3)).add(V(0, Math.sin(0.3), 0));
   const luna = makeMoon({T, R, radius: 260 * 0.2727, center: EARTH, dist: 470, period: MOON_MONTH, normal: moonN, sunDir: earthSun, earthR: 260, at0: 0}); scene.add(luna.group);
+  // the space station (space-station.js): about a tenth of the Earth's width, or it could not be seen at all (at true size: 4 mm). Its orbit is tipped 51.6° to the
+  // equator as the real one is, turned so that it crosses the Earth's face at a slant seen from Whale Deep; once round in STATION_ORBIT seconds
+  const STATION_ORBIT = 75, STATION = (() => { const north = V(-Math.sin(0.4084), Math.cos(0.4084), 0), toRoad = vec(fr(2110, {})).sub(EARTH).normalize(), e0 = V().crossVectors(north, V(0, 0, 1)).normalize(), n = V(), best = V(); let bd = 9;
+    for(let i = 0; i < 360; i++){ n.copy(north).multiplyScalar(Math.cos(0.9006)).addScaledVector(V().copy(e0).applyAxisAngle(north, i / 360 * TAU), Math.sin(0.9006)); const d = Math.abs(n.dot(toRoad) - 0.45); if(d < bd){ bd = d; best.copy(n); } }
+    return makeStation({T, size: 56, center: EARTH, earthR: 260, alt: 55, period: STATION_ORBIT, normal: best, sunDir: earthSun, at0: 0}); })();
+  scene.add(STATION.group, STATION.cupola);
   moon.geometry = new T.SphereGeometry(20, 48, 32); moon.material = std(0xe6d2b8, {map: luna.uniforms.uCol.value, roughness: 1, emissive: 0x14110d});   // the little moon that crosses the rings gets a cratered face too
   // the World-Eater (world-eater.js): on lap 3 it comes through a tear in space beside the Earth, and eats it; the Earth is back on lap 4
   const eater = makeEater({T, R, scene, earth, earthPos: EARTH, viewFrom: vec(fr(2000, {})), sunPos: SUN, pools: {fire, dust, glitter}, sfx, kit, NOISE, glowTex, quality: () => kit.quality ?? 2});
+  const STATION_TEST = new URLSearchParams(location.search).get('station');   // tests only: 0 the fly-past, 1 the hail, on every lap
   const EATER_ALWAYS = new URLSearchParams(location.search).get('eater') === '1';   // tests only: every lap is lap 3
   let earthBack = false;
 
@@ -524,6 +532,7 @@ export default function prismRun(kit){
     else { tone({f: 620, f2: 980, dur: 0.35, vol: 0.06 * v, a: 0.05}); tone({f: 760, f2: 1240, at: 0.42, dur: 0.4, vol: 0.06 * v, a: 0.05}); tone({f: 900, f2: 520, at: 0.9, dur: 0.6, vib: 9, vibAmt: 0.05, vol: 0.05 * v, a: 0.08}); } });
   sfx.add('pr-flare', (p, tone, hiss) => { hiss({type: 'lowpass', f: 700, f2: 120, dur: 3, vol: 0.45 * p.vol, a: 0.4}); tone({f: 70, f2: 38, type: 'sawtooth', lp: 380, dur: 2.6, vol: 0.22 * p.vol, a: 0.3}); });
   sfx.add('pr-warp', (p, tone, hiss) => { tone({f: 110, f2: 1900, type: 'sawtooth', lp: 3200, dur: 2.6, vol: 0.14 * p.vol, a: 0.7}); hiss({f: 700, f2: 6000, q: 0.7, dur: 2.8, vol: 0.22 * p.vol, a: 0.9}); });
+  sfx.add('pr-radio', (p, tone) => { tone({f: 1250, dur: 0.11, vol: 0.045 * p.vol, a: 0.004}); tone({f: 1660, at: 0.13, dur: 0.16, vol: 0.045 * p.vol, a: 0.004}); if(p.n) tone({f: 2090, at: 0.3, dur: 0.3, vol: 0.04 * p.vol, a: 0.004}); });
   sfx.add('pr-chime', (p, tone) => { const n = p.n || 1; tone({f: 880 * n, dur: 0.9, vol: 0.06 * p.vol, a: 0.005, pan: p.pan}); tone({f: 1320 * n, dur: 0.7, vol: 0.03 * p.vol, at: 0.02, pan: p.pan}); });
   sfx.add('pr-boom', (p, tone, hiss) => { hiss({type: 'lowpass', f: 1000, f2: 90, dur: 1.3, vol: 0.45 * p.vol, a: 0.01, pan: p.pan}); tone({f: 90, f2: 32, dur: 0.9, vol: 0.3 * p.vol, pan: p.pan}); });
   sfx.add('pr-whoosh', (p, tone, hiss) => { hiss({f: 300, f2: 2600, q: 1.1, dur: 1, vol: 0.2 * p.vol, a: 0.35, pan: p.pan}); });
@@ -556,6 +565,8 @@ export default function prismRun(kit){
     under: ['Something’s under the glass…', 'What is THAT down there?', 'Big shadow. Very big shadow.'],
     whale: ['A whale! In SPACE!', 'Hello, big friend!', 'It’s looking at me!', 'It sings in colours!'],
     roll: ['It’s rolling right over me!', 'Stardust! I’m covered in stardust!', 'Show-off.'],
+    station: ['The space station!', 'People live up there!', 'Sixteen sunrises a day up there.', 'It goes round the world in ninety minutes.'],
+    hail: ['They waved back!', 'Hello up there!', 'Best window in the universe.', 'I want that view.'],
     bye: ['It’s going home.', 'Bye, big friend!', 'Say hi to Earth for me.'],
     pod: ['A whole family!', 'Baby whale!', 'Look at it loop!', 'They’re answering each other!'],
     calf: ['The little one wants to race!', 'Hello, small friend!', 'It’s doing loops round me!'],
@@ -631,6 +642,7 @@ export default function prismRun(kit){
     early.active=dive.active=n<=planets.length/2;
     // Resolve the cues when reached so a late remote selection is honoured.
     for(const k of KEYS){ let v = Math.min(2, n - 1); if(n >= 4){ do v = Math.floor(rnd() * 3); while(v === lastVers[k]); } vers[k] = v; lastVers[k] = v; }
+    vers.station = STATION_TEST != null ? Number(STATION_TEST) : n === 1 ? 0 : n === 2 ? 1 : rnd() < 0.5 ? 1 : 0;
     vers.eater = n === 3 || EATER_ALWAYS; if(vers.eater){ vers.whale = 0; eater.prepare(cam); } else if(eater.eaten){ eater.restore(); earthBack = true; }
     drifters.reset();
     vers.double = n >= 4 && rnd() < 0.2; vers.fish = n >= 2 && rnd() < 0.2; vers.hoops = n >= 4 && rnd() < 0.3; vers.wrong = n >= 3 && rnd() < 0.25;
@@ -656,7 +668,7 @@ export default function prismRun(kit){
       {s: 1764, fn(){ if(dive.active && dive.index===5) sfx.play('pr-chime',{n:1.25}); }},
       {s: 1778, fn(){ if(dive.active && dive.index===1) sfx.play('pr-gate',{n:1.5}); }},
       {s: 1862, fn(){ if(dive.active) sfx.play('pr-whoosh'); }},
-      {s: 1940, fn: whaleScene}, {s: 1947, fn: eaterScene}, {s: 2090, fn: earthScene}, {s: 2235, fn: meteorScene}, {s: 2612, fn: slingScene}, {s: 2905, fn: gateScene}, {s: AT.warp, fn: warpScene}].map(c => Object.assign(c, {done: false}));
+      {s: 1940, fn: whaleScene}, {s: 1942, fn: stationAim}, {s: 1947, fn: eaterScene}, {s: 2090, fn: earthScene}, {s: 2125, fn: stationScene}, {s: 2235, fn: meteorScene}, {s: 2612, fn: slingScene}, {s: 2905, fn: gateScene}, {s: AT.warp, fn: warpScene}].map(c => Object.assign(c, {done: false}));
     log('Lap ' + n + ' · versions ' + JSON.stringify(vers));
   }
   laps.st.onLap = n => { planLap(n); lapSign(); lapAt = clock; };
@@ -794,6 +806,36 @@ export default function prismRun(kit){
     kit.banner('Earth', 'A living planet: watch the oceans swirl', 'cute'); say('earth', 2.5); }
   // lap 3: the World-Eater. It keeps its own time (world-eater.js); here its big moments get a camera shot and a word from the rider
   function eaterScene(){ if(!vers.eater || eater.on) return; eater.start(riderS()); spot(eater.eye, 420, 50); }
+  /* the space station: brought round its orbit so that it comes over the Earth's edge as you reach the end of Whale Deep, then seen from close by.
+     Lap 1 (and some later laps): a fly-past. Lap 2 (and others): hold a steady pace for five seconds and the crew answers: a spacewalker waves, then the view from the Cupola.
+     Nothing is lost by missing it. */
+  const stCam = {p: V(), l: V(), u: V(), f: 42, on: null, was: false}, SX = V(), SY = V(), SZ = V(), SL = V(), SS = V(), SP = V(), SM = new T.Matrix4(), ASTRO_K = 0.4;
+  function stationAim(){ if(vers.eater) return; STATION.aim(STATION.nearest(vec(fr(2110, {}))) - 0.8, 185 / Math.max(riderV, 3));
+    act(() => { const s = riderS(); if(s > 2124 || s < 1930) return false; STATION.eta((2125 - s) / Math.max(riderV, 2.5)); }); }
+  function stationShot(shot, age){ STATION.axes(SX, SY, SZ); const S = STATION.size, P = STATION.pos, k = S / 109;
+    if(shot === 0){   // from above on the sunny side, drifting round it, the Earth turning below
+      const sg = earthSun.dot(SZ) < 0 ? -1 : 1, a = 0.5 - age * 0.085;   // ahead of it or behind, whichever side the sun is on, so the truss lies across the picture
+      stCam.p.copy(P).addScaledVector(SZ, sg * Math.cos(a) * 0.8 * S).addScaledVector(SX, Math.sin(a) * 0.8 * S).addScaledVector(SY, 0.72 * S); stCam.l.copy(P).addScaledVector(SY, -0.06 * S); stCam.u.copy(SY); stCam.f = 44; }
+    else if(shot === 1){   // the spacewalker by the truss
+      STATION.point('walk', SP); stCam.l.copy(SP).addScaledVector(SZ, -1.2 * k).addScaledVector(SY, 0.5 * k).addScaledVector(SX, -1.2 * k); stCam.p.copy(stCam.l).addScaledVector(SZ, (-4.6 + age * 0.2) * k).addScaledVector(SY, 2.0 * k).addScaledVector(SX, (3.6 - age * 0.3) * k); stCam.u.copy(SY); stCam.f = 50; }
+    else {   // looking straight down through the Cupola
+      STATION.point('cupola', stCam.p); stCam.l.copy(EARTH); stCam.u.copy(SZ).negate(); stCam.f = 80; } }
+  function stationScene(){ if(vers.eater || !earth.group.visible || !STATION.group.visible) return; spot(STATION.group, STATION.radius, 26); sfx.play('pr-radio');
+    if(vers.station !== 1){ kit.banner('The space station', lapNo === 1 ? 'People live up there' : 'Sixteen sunrises a day', 'cute'); say('station', 1.0); takes.push({from: clock + 3.4, to: clock + 9.6, kind: 'station', shot: 0}); return; }
+    kit.banner('Station overhead', 'Hold a steady pace to hail it', 'gold'); let hold = 0, ref = riderV, lit = 0;
+    act(dt => { const s = riderS(); if(s > 2182 || s < 2100) return false;
+      const ok = riderV > 2.5 && Math.abs(riderV - ref) < ref * 0.1; ref = lerp(ref, riderV, Math.min(1, dt * 0.7)); hold = ok ? hold + dt : Math.max(0, hold - dt * 3);
+      const n = Math.floor(hold); if(n > lit){ sfx.play('pr-gate', {n: [1, 1.125, 1.25, 1.5, 2][Math.min(4, n - 1)]}); STATION.flash(0.5); } lit = n;
+      if(hold >= 5){ hailed(); return false; } }); }
+  function hailed(){ kit.banner('They saw you!', 'The crew waves back', 'gold'); sfx.play('pr-radio', {n: 1}); STATION.flash(6);
+    takes.push({from: clock + 1.3, to: clock + 5.6, kind: 'station', shot: 1}, {from: clock + 5.6, to: clock + 10.4, kind: 'station', shot: 2});
+    later(5.8, () => kit.banner('The Cupola', 'Their window on the world', 'cute')); later(11, () => say('hail', 0));
+    // the spacewalker: floating by the front of the truss, waving
+    let t = 0; astro.rod.visible = false; astro.g.scale.setScalar(ASTRO_K);
+    act(dt => { t += dt; STATION.axes(SX, SY, SZ); const k = STATION.size / 109; STATION.point('walk', SP); astro.g.visible = t > 1.2 && t < 5.7;
+      astro.g.position.copy(SP).addScaledVector(SZ, -1.9 * k).addScaledVector(SX, -1.2 * k).addScaledVector(SY, (-0.7 + Math.sin(t * 0.9) * 0.1) * k); SS.copy(SZ).negate(); SL.crossVectors(SY, SS); SM.makeBasis(SL, SY, SS); astro.g.quaternion.setFromRotationMatrix(SM); astro.g.rotateY(Math.PI + 0.5);
+      astro.arm.rotation.z = -2.4 + Math.sin(t * 7) * 0.5; if(t > 5.8){ astro.g.visible = false; astro.g.scale.setScalar(1.6); return false; } }); }
+
   eater.onBeat = name => { if(name === 'eyes'){ takes.push({from: clock + 0.2, to: clock + 6.5, kind: 'eater'}); say('eater1', 1.6); }
     if(name === 'grab') say('eater2', 1.2); if(name === 'gulp') takes.push({from: clock, to: clock + 8, kind: 'eater'}); if(name === 'gone') say('eater3', 0.4); };
   // a herd of water bears crosses the road at the end of Comet Alley
@@ -843,7 +885,7 @@ export default function prismRun(kit){
     log('Course open' + (duoOn() ? ' (Prism Duo)' : '')); }
   function leave(){ kit.scene.add(bike); bike.quaternion.identity(); bike.visible = true; (kit.bOwn || []).forEach(m => { m.visible = !m.userData.off; }); unmountRower(); skiff.g.visible = false; tow.visible = false; pairD = 0; threat.hidden = true; S.circ = null; chase = null; heartLevel = 0; }
   // a new ride starts with an empty stage
-  function clearScenes(){ actors.length = 0; timers.length = 0; takes.length = 0; spots.length = 0; cineDir.reset(); inUse.forEach((k, c) => { scene.remove(c.g); stock[k].push(c); }); inUse.clear(); chase = null; warp = null; threat.hidden = true; heartLevel = 0; eater.stop(); drifters.reset(); starWhales.clear(); whaleLook.want = 0;
+  function clearScenes(){ actors.length = 0; timers.length = 0; takes.length = 0; spots.length = 0; cineDir.reset(); inUse.forEach((k, c) => { scene.remove(c.g); stock[k].push(c); }); inUse.clear(); chase = null; warp = null; threat.hidden = true; heartLevel = 0; eater.stop(); drifters.reset(); starWhales.clear(); whaleLook.want = 0; astro.g.scale.setScalar(1.6); STATION.cupola.visible = false;
     [ship, astro.g, saucer.g, comet, moon, fireWall, tunnel, ducks.sea].forEach(o => { o.visible = false; }); ducks.list.forEach(d => { d.g.visible = false; }); meteors.forEach(m => { m.live = false; m.m.visible = false; }); if(ghost) ghost.visible = false;
     flares.forEach(f => { f.visible = false; }); planetU.uFlash.value = 0; ringU.uWave.value = 0; pools.forEach(p => p.clear()); }
 
@@ -945,10 +987,12 @@ export default function prismRun(kit){
     pools.forEach(p => p.step(pdt));
     camStep(dt, s, v, q, qb);
     starWhales.step(pdt, cam);
+    if(STATION.cupola.visible){ STATION.cupola.position.copy(cam.position); STATION.cupola.quaternion.copy(cam.quaternion); }
     early.update(s,t,cam);
     dive.update(s, t, cam);
     earth.update(t, TAU * t / EARTH_DAY, earthSun, cam);   // the Earth turns by the clock, whether you ride or rest
     luna.hide(earth.loaded && !earth.group.visible); luna.update(t, cam);
+    STATION.hide(earth.loaded && !earth.group.visible); STATION.update(dt, cam);
     // draw
     const w = R.domElement.clientWidth, h = R.domElement.clientHeight;
     if(R.domElement.width !== Math.round(w * R.getPixelRatio()) || R.domElement.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false);
@@ -992,12 +1036,16 @@ export default function prismRun(kit){
     // the shots of its own: the line-up in the countdown, the flare from the side, the bridge from below, the whale's breach
     let k = 0; const cnt = laps.st.count;
     if(!fp && S.ride && cnt > 0){ k = 1 - smooth(0.4, 2.6, 3.4 - cnt); tPos.set(q.x + q.fx * 4.2 + q.rx * 1.2 + q.ux * 1.5, q.y + q.fy * 4.2 + q.ry * 1.2 + q.uy * 1.5, q.z + q.fz * 4.2 + q.rz * 1.2 + q.uz * 1.5); tLook.set(q.x + q.ux * 1.2, q.y + q.uy * 1.2, q.z + q.uz * 1.2); }
-    for(let i = takes.length - 1; i >= 0; i--){ const tk = takes[i]; if(clock > tk.to){ takes.splice(i, 1); continue; } if(fp || diving || clock < tk.from) continue; const kk = smooth(tk.from, tk.from + 0.7, clock) * (1 - smooth(tk.to - 0.8, tk.to, clock)); if(kk <= k) continue; k = kk;
+    stCam.on = null;
+    for(let i = takes.length - 1; i >= 0; i--){ const tk = takes[i]; if(clock > tk.to){ takes.splice(i, 1); continue; } if(tk.kind === 'station'){ if(clock >= tk.from && !diving) stCam.on = tk; continue; } if(fp || diving || clock < tk.from) continue; const kk = smooth(tk.from, tk.from + 0.7, clock) * (1 - smooth(tk.to - 0.8, tk.to, clock)); if(kk <= k) continue; k = kk;
       if(tk.kind === 'flare'){ const a = at3(tk.s + 22, -30, 4, Q2); tPos.set(a.x, a.y, a.z); tLook.set(q.x + q.ux * 8, q.y + q.uy * 8 + 6, q.z + q.uz * 8); }
       if(tk.kind === 'eater'){ const F = eater.focus, dx = F.x - q.x, dz = F.z - q.z, dl = Math.hypot(dx, dz) || 1; tPos.set(q.x - dx / dl * 13 + dz / dl * 3, q.y + 4.2, q.z - dz / dl * 13 - dx / dl * 3); tLook.set(F.x, F.y - 60, F.z); }
       if(tk.kind === 'bridge'){ const a = at3(AT.bridge + 8, 16, -5, Q2); tPos.set(a.x, a.y, a.z); tLook.set(q.x, q.y + 1, q.z); }
       if(tk.kind === 'breach'){ const a = at3(s + 30, 0, 12, Q2); const b = at3(s - 15, -9, 8, Q1); tPos.set(b.x, b.y, b.z); tLook.set(a.x, a.y, a.z); } }
     if(k > 0.001){ wPos.lerp(tPos, k); wLook.lerp(tLook, k); wUp.lerp(V(0, 1, 0), k * 0.6).normalize(); }
+    // beside the space station: a cut there and a cut back, not a move
+    if(stCam.on){ stationShot(stCam.on.shot, clock - stCam.on.from); wPos.copy(stCam.p); wLook.copy(stCam.l); wUp.copy(stCam.u); f = stCam.f; k = 1; cut = true; } else if(stCam.was) cut = true;
+    stCam.was = !!stCam.on; STATION.cupola.visible = !!stCam.on && stCam.on.shot === 2;
     // behind the bike, the camera leans toward the World-Eater so it stays in the picture (you stay in it too)
     if(!fp && !cine && !diving && eater.gaze > 0.001){ const g = eater.gaze * (1 - k) * 0.55; tPos.copy(wLook).sub(wPos).normalize(); tLook.copy(eater.focus).sub(wPos).normalize(); tPos.lerp(tLook, g).normalize(); wLook.copy(wPos).addScaledVector(tPos, 15.5); f += 7 * eater.gaze; }
     // and toward a whale that has come to say hello
@@ -1017,5 +1065,5 @@ export default function prismRun(kit){
   const go = (s, lap) => { if(lap && lap !== laps.st.lap){ laps.st.lap = lap; planLap(lap); prevS = laps.st.s; }
     let from = prevS; const total = track.ahead(from, s); if(total < 600) for(let d = 0; d < total; d += 50){ const to = track.wrap(from + Math.min(50, total - d)); passCues(from, to); from = to; }
     laps.st.s = s; prevS = s; camInit = false; cineDir.reset(); return 'at ' + s + ' lap ' + laps.st.lap; };
-  return {enter, leave, frame, scene, track, laps, api: {chooseFork, get vers(){ return vers; }, cam, eater, drifters, earth, moon: luna, planLap, go, fr, stock, actors, spots, get shot(){ return cineDir.shot; }, get gateLit(){ return gateLit; }, skiff, get pair(){ return pairD; }, set pair(d){ pairD = clamp(d, -DMAX, DMAX); }}};
+  return {enter, leave, frame, scene, track, laps, api: {chooseFork, get vers(){ return vers; }, cam, eater, drifters, earth, moon: luna, station: STATION, planLap, go, fr, stock, actors, spots, get shot(){ return cineDir.shot; }, get gateLit(){ return gateLit; }, skiff, get pair(){ return pairD; }, set pair(d){ pairD = clamp(d, -DMAX, DMAX); }}};
 }
