@@ -166,12 +166,17 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .su-cvs canvas{position:absolute;inset:0;width:100%;height:100%}
 .su-st figcaption{text-align:center;font:700 clamp(.8rem,3.2vh,1.8rem)/1.05 var(--display);letter-spacing:.04em;text-transform:uppercase;text-wrap:balance}
 .su-st figcaption u{display:block;margin-top:.25em;text-decoration:none;font:500 .66em/1.15 var(--body);letter-spacing:0;text-transform:none;color:var(--muted)}
-.st-foot{display:flex;justify-content:space-between;align-items:baseline;gap:3vw;font:600 clamp(1rem,4.6vh,2.5rem)/1.1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.st-foot{display:flex;justify-content:space-between;align-items:center;gap:3vw;font:600 clamp(1rem,4.6vh,2.5rem)/1.1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .st-foot b{color:var(--text);font-weight:700}
-.st-foot span:last-child{flex:none;font-size:.62em;letter-spacing:.12em}
-.st-over{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:3vh;background:color-mix(in srgb,var(--ink) 86%,transparent);backdrop-filter:blur(6px);cursor:default}
-.st-over strong{font:800 clamp(3rem,22vh,12rem)/.9 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--amber)}
-.st-keys{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+#st-next{flex:1 1 auto;min-width:0}
+#st-link{flex:none;font-size:.62em;letter-spacing:.12em}
+/* skip one move without pausing first; always on the stage while a workout runs */
+.st-skip{flex:none;display:inline-flex;align-items:center;gap:.3em;min-height:48px;padding:.3em .95em;border-radius:99px;background:var(--raise);border:1px solid var(--line);color:var(--text);font:700 .8em/1 var(--display);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+.st-skip svg{width:.95em;height:.95em;fill:currentColor}
+#v-stage[data-phase="done"] .st-skip{display:none}
+.st-over{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:3vh;padding:4vh 4vw;background:color-mix(in srgb,var(--ink) 86%,transparent);backdrop-filter:blur(6px);cursor:default}
+.st-over strong{max-width:92vw;text-align:center;text-wrap:balance;font:800 clamp(2.4rem,min(22vh,19vw),12rem)/.9 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--amber)}
+.st-keys{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:92vw}
 .st-keys button{min-width:120px;height:64px;padding:0 22px;border-radius:16px;background:var(--raise);border:1px solid var(--line);font:700 1.4rem var(--display);letter-spacing:.08em;text-transform:uppercase}
 .st-keys button.pri{background:var(--amber);color:var(--ink);border-color:transparent}
 @media (orientation:portrait){
@@ -181,6 +186,8 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
   .st-phase{font-size:clamp(1.1rem,5.4vw,2.2rem)} .st-name{font-size:calc(var(--fit,1)*var(--fitw,1)*clamp(2rem,11.5vw,5rem))}
   .st-cue{font-size:calc(var(--fit,1)*clamp(1rem,4.4vw,1.6rem))} .st-alt{font-size:clamp(.85rem,3.4vw,1.15rem)} .st-load{font-size:calc(var(--fit,1)*clamp(1.2rem,6.4vw,2.6rem))}
   .st-top,.st-foot{font-size:clamp(.8rem,3.6vw,1.3rem)}
+  .st-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(92vw,440px)}
+  .st-keys button{min-width:0;padding:0 8px;font-size:clamp(1rem,4.6vw,1.4rem)} .st-keys .pri{grid-column:1/-1;order:-1;height:76px}
   #v-stage[data-phase="setup"] .st-main{grid-template-rows:minmax(0,1fr) auto}
   .st-setup{grid-column:1} .st-setup h2{font-size:clamp(1.8rem,10vw,4rem)} .su-note{font-size:clamp(.9rem,3.6vw,1.3rem)}
   .su-grid{grid-template-columns:repeat(2,minmax(0,1fr))} .su-st figcaption{font-size:clamp(.8rem,3.6vw,1.3rem)} .su-st i{font-size:clamp(1rem,4.6vw,1.6rem)}
@@ -1021,7 +1028,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
       <div class="st-time" id="st-time">0</div>
     </div>
   </div>
-  <footer class="st-foot"><span id="st-next"></span><span id="st-link"></span></footer>
+  <footer class="st-foot"><span id="st-next"></span><span id="st-link"></span><button class="st-skip" id="st-skip" type="button" aria-label="Skip this move">Skip<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5H18v14h-2.6zM4.5 5v14l9.9-7z"/></svg></button></footer>
   <div class="st-over" id="st-over" hidden>
     <strong>Paused</strong>
     <div class="st-keys">
@@ -9696,6 +9703,7 @@ E['v-stage'].addEventListener('click', e => {
 $('#so-resume').addEventListener('click', () => setPaused(false));
 $('#so-back').addEventListener('click', back);
 $('#so-skip').addEventListener('click', () => { if(run) gotoStep(run.idx + 1); });
+$('#st-skip').addEventListener('click', () => { if(run && !done) gotoStep(run.idx + 1); });
 $('#so-end').addEventListener('click', () => finish(false));
 document.addEventListener('keydown', e => {
   const t = e.target, k = e.key;
