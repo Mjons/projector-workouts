@@ -304,6 +304,9 @@ body[data-role="screen"] #tg-inv{display:none}
 .tg-where button{flex:1;min-height:46px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--muted);font:600 .92rem var(--body)}
 .tg-where button[aria-pressed="true"]{background:var(--text);color:var(--ink);border-color:transparent}
 #tg-leave{min-height:50px;background:transparent;color:var(--muted)}
+#tg-go{min-height:68px;border-radius:16px;border:0;background:var(--ok);color:var(--ink);font:800 1.5rem/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
+#tg-go[hidden],#tg-sgo[hidden]{display:none}
+.tg-sb #tg-sgo{background:var(--ok);color:var(--ink);border:0}
 #tg-dbg{margin:0;font:500 .7rem/1.3 ui-monospace,Menlo,Consolas,monospace;color:var(--muted);opacity:.7;word-break:break-word}
 #tg-bar{position:fixed;z-index:12;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:620px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:18px;background:var(--panel);border:1px solid var(--ok);box-shadow:0 8px 24px #0009}
 #tg-bar[hidden]{display:none}
@@ -332,6 +335,7 @@ body.tg-on.cw-on #tg-bar{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 120
 #tg-scr[data-mode="pip"] .tg-sb{left:0;right:0;bottom:0;height:auto;padding:3vh 1.2vw 1vh;background:linear-gradient(#0000,#000c)}
 #tg-scr[data-mode="pip"] .tg-sb button,#tg-scr[data-mode="pip"] #tg-ss{display:none}
 #tg-scr[data-mode="pip"] #tg-sn{font-size:clamp(.8rem,3vh,1.6rem)}
+@media (orientation:portrait){#tg-scr[data-mode="pip"]{left:auto;right:max(3vw,env(safe-area-inset-right));bottom:auto;top:7vh;height:auto;width:36vw}}   /* an upright phone as its own big screen: clear of the clock */
 #tg-inv[hidden]{display:none}
 #toast{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:30;max-width:min(92vw,520px);padding:12px 18px;border-radius:14px;background:var(--text);color:var(--ink);font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -1040,6 +1044,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
   <header class="pd-top"><span class="chip" id="tg-chip" data-s="off">Waiting</span><b id="tg-ttl">Working out together</b><button id="tg-min" type="button">‹ App</button></header>
   <div class="tg-vids" id="tg-vids" data-them="0"><video id="tg-them" playsinline autoplay muted data-on="0"></video><p id="tg-ph"></p><video id="tg-me" playsinline autoplay muted data-on="0"></video><p id="tg-say" role="status"></p></div>
   <div class="tg-share" id="tg-share" hidden><button id="tg-again" type="button">Send the link again</button><p id="tg-url"></p></div>
+  <button id="tg-go" type="button" hidden>Start</button>
   <div class="tg-btns"><button id="tg-mute" type="button" aria-pressed="false">Mute</button><button id="tg-cam" type="button" aria-pressed="false">Camera off</button></div>
   <div class="tg-where" id="tg-where" role="group" aria-label="Which camera your friend sees" hidden><button type="button" data-v="p">This phone’s camera</button><button type="button" data-v="s">The big screen’s camera</button></div>
   <button id="tg-leave" type="button">Leave</button>
@@ -1047,7 +1052,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
 </section>
 <div id="tg-bar" hidden role="region" aria-label="Working out together"><p id="tg-bar-t"></p><button id="tg-bar-mute" type="button" aria-pressed="false">Mute</button><button id="tg-bar-open" type="button">Open</button></div>
 <div id="tg-scr" hidden data-mode="room" data-them="0" aria-label="Working out together"><video id="tg-sv" playsinline autoplay muted data-on="0"></video><video id="tg-sme" playsinline autoplay muted data-on="0"></video>
-  <div class="tg-sb"><p><b id="tg-sn"></b><span id="tg-ss" role="status"></span></p><button id="tg-smute" type="button" aria-pressed="false" hidden>Mute</button><button id="tg-sleave" type="button">Leave</button></div></div>
+  <div class="tg-sb"><p><b id="tg-sn"></b><span id="tg-ss" role="status"></span></p><button id="tg-sgo" type="button" hidden>Start</button><button id="tg-smute" type="button" aria-pressed="false" hidden>Mute</button><button id="tg-sleave" type="button">Leave</button></div></div>
 <audio id="tg-a" autoplay></audio>
 <div class="cj" id="tg-d" hidden role="dialog" aria-modal="true" aria-labelledby="tg-d-h">
   <div class="cj-box"><h3 id="tg-d-h"></h3><p id="tg-d-p"></p>
@@ -6162,7 +6167,7 @@ const Together = (() => {
   }
   const myName = () => { const a = (cfg.pl === '1' ? [cfg.p1] : [cfg.p1, cfg.p2]).map(nm).filter(Boolean); return a.join(' & ') || nm(String(LS.get('pw.myName', '') || '')); };
   const hiName = () => (S && S.me) || myName();
-  function hi(){ if(!S) return; hiAt = Date.now(); pub('hi', {nm: hiName(), j: S.j, ui, ce: camErr ? 1 : 0}); }
+  function hi(){ if(!S) return; hiAt = Date.now(); pub('hi', {nm: hiName(), j: S.j, ui, ce: camErr ? 1 : 0, e: ROLE === 'screen' ? 1 : 0, cf: cfOf(cfg)}); }
 
   /* ---- who is here ---- */
   function homes(){   // the homes in the session, earliest first
@@ -6190,13 +6195,17 @@ const Together = (() => {
     if(!p){ p = {f: m.f, h: m.h, k: '', nm: '', j: 0, ui: null, ce: false, seen: 0, pc: null, tag: '', mk: 0, sig: '', vs: null, as: null}; peers.set(m.f, p); }
     p.h = m.h; p.k = m.k === 'c' || m.k === 'v' ? m.k : ''; p.seen = Date.now();
     if(m.y === 'hi'){
-      p.nm = nm(m.nm); p.j = Number(m.j) || 0; p.ce = !!m.ce;
+      p.nm = nm(m.nm); p.j = Number(m.j) || 0; p.ce = !!m.ce; p.e = !!m.e; p.cf = okCf(m.cf);
       const u = m.ui && typeof m.ui === 'object' ? {mu: m.ui.mu ? 1 : 0, co: m.ui.co ? 1 : 0, t: Number(m.ui.t) || 0} : null;
       p.ui = u; if(u && p.h === S.h && u.t > ui.t){ ui = u; applyUi(); }
       if(ROLE === 'remote' && p.h === S.h && p.ce && camAt === 's'){ camAt = 'p'; save(); toast('The big screen’s camera didn’t start, so this phone’s camera stays on.'); }
       tick();
     }
     else if(m.y === 'sdp' && typeof m.tag === 'string' && m.tag.length < 20 && okSdp(m.d)){ if(m.d.type === 'offer') onOffer(p, m); else onAnswer(p, m); }
+    else if(m.y === 'st' && m.st && typeof m.st === 'object') onSt(p, m.st);
+    else if(m.y === 'tp' && ROLE === 'screen' && typeof m.t0 === 'number') pub('tq', {to: m.f, t0: m.t0, t1: Date.now()});
+    else if(m.y === 'tq' && typeof m.t0 === 'number' && typeof m.t1 === 'number') onTq(p, m);
+    else if(m.y === 'go' && typeof m.key === 'string' && m.key.length < 40) onGo(m.key);
     paint();
   }
 
@@ -6288,11 +6297,152 @@ const Together = (() => {
     });
   }
 
+  /* ---- one workout on one clock (Stage B) ----
+     The engine is each home's big screen (or a phone that is its own big screen). A deliberate action there (start, pause, resume, skip,
+     back, +15 s, end) makes a new shared state with a higher version, and every engine takes the newest one. The leader, the earliest home's
+     engine, repeats its state every second; the others correct to it when they are more than 0.3 s off. Times travel on the leader's clock:
+     every other engine measures the gap between its clock and the leader's with quick back-and-forth messages (tp, tq). A phone with no
+     big screen becomes one when the shared workout starts. */
+  let rid = '', sv = 0, svh = '', off = 0, offS = [], offTo = '', pingAt = 0, hbAt = 0, seenSt = null, seenAt = 0, toldK = '', quietN = 0, autoN = 0;
+  const quiet = fn => { quietN++; try{ return fn(); }finally{ quietN--; } };
+  const auto = fn => { autoN++; try{ return fn(); }finally{ autoN--; } };
+  const CF = ['equip', 'wLen', 'sLen', 'pl'];
+  function resetShared(){ rid = ''; sv = 0; svh = ''; off = 0; offS = []; offTo = ''; seenSt = null; seenAt = 0; toldK = ''; }
+  function cfOf(c){ const r = {}; CF.forEach(k => { r[k] = c[k]; }); return r; }
+  function okCf(o){ const r = {}; if(o && typeof o === 'object') CF.forEach(k => { if(typeof o[k] === 'string' && o[k].length < 12) r[k] = o[k]; }); return r; }
+  const newer = (v, h) => v > sv || (v === sv && h > svh);
+  const remOf = () => run.paused ? run.remain : run.endAt - Date.now();
+  function leaderId(){   // the engine of the earliest home that has one
+    const hs = homes().slice(0, MAX), c = ROLE === 'screen' ? [{f: ME, h: S.h}] : [];
+    peers.forEach(p => { if(p.e) c.push({f: p.f, h: p.h}); });
+    let best = null, bi = 99;
+    c.forEach(x => { const i = hs.findIndex(o => o.h === x.h); if(i >= 0 && (i < bi || (i === bi && x.f < best.f))){ best = x; bi = i; } });
+    return best ? best.f : '';
+  }
+  function firstCf(){   // the inviting home's equipment, lengths and players: both homes build the same steps
+    const h0 = homes()[0]; if(!h0 || h0.h === S.h) return null;
+    let cf = null; peers.forEach(p => { if(p.h === h0.h && p.cf && Object.keys(p.cf).length === CF.length) cf = p.cf; });
+    return cf;
+  }
+  const homeEng = () => { let e = false; peers.forEach(p => { if(p.h === S.h && p.e) e = true; }); return e; };
+  const otherEng = () => { let e = false; peers.forEach(p => { if(p.h !== S.h && p.e && inSess(p.h)) e = true; }); return e; };
+  function mySt(a){
+    const o = {rid, v: sv, vh: svh};
+    if(run && rid){
+      Object.assign(o, {key: run.key, ti: run.title, cf: cfOf(run.cfg), i: run.idx, n: run.steps.length, d: Math.round(run.dur), p: run.paused ? 1 : 0,
+        r: run.paused ? Math.round(run.remain) : 0, e: run.paused ? 0 : Math.round(run.endAt + off)});
+      const x = SESS[run.key]; if(x && x.cw) o.cw = x.cw;
+    } else if(rid) o.fin = 1;
+    if(a){ o.a = a; o.by = hiName(); }
+    return o;
+  }
+  function pubSt(a){ hbAt = Date.now(); pub('st', {st: mySt(a)}); }
+  const overTxt = t => { const s = document.querySelector('#st-over strong'); if(s) setT(s, t); };
+  function note(a){   // the engine here did something on purpose
+    if(quietN || autoN || !S || ROLE !== 'screen') return;
+    if(a === 'start'){
+      const cf = firstCf();
+      if(run && cf && CF.some(k => cf[k] && cf[k] !== run.cfg[k])) quiet(() => startRun(run.key, Object.assign({}, run.cfg, cf)));
+      rid = run ? rnd(8) : '';
+    }
+    if(!rid) return;   // a workout started before the session: not shared
+    if(a === 'pause') overTxt('Paused');
+    sv++; svh = S.h; pubSt(a);
+  }
+  function setTime(st){
+    if(!run) return;
+    run.dur = Math.max(1000, Number(st.d) || run.dur);
+    if(st.p){ if(!run.paused) setPaused(true); run.remain = Math.max(0, Math.min(run.dur, Number(st.r) || 0)); }
+    else { const end = (Number(st.e) || 0) - off; if(run.paused) setPaused(false); run.endAt = end; run.remain = Math.max(0, end - Date.now()); }
+    run.lastSec = null; tick();
+  }
+  function adopt(st){
+    quiet(() => {
+      if(!st.rid) return;
+      if(st.fin){ if(run && rid === st.rid) finish(st.a !== 'end'); rid = st.rid; return; }
+      if(!run || rid !== st.rid){
+        if(st.cw && typeof st.key === 'string' && !own(SESS, st.key)) setCW([st.cw]);
+        if(typeof st.key !== 'string' || !own(SESS, st.key) || SESS[st.key].gone){ err = 'This workout isn’t in this app. Reload it to get the newest copy.'; return; }
+        rid = st.rid; err = '';
+        startRun(st.key, Object.assign({}, cfg, okCf(st.cf)), Number(st.i) || 0);
+      } else if(run.idx !== st.i) gotoStep(Math.max(0, Math.min(run.steps.length - 1, Number(st.i) || 0)));
+      setTime(st);
+    });
+  }
+  function fix(st){   // the leader's heartbeat, same version: correct the drift
+    if(!st.rid || st.rid !== rid || offTo !== st.from || offS.length < 2) return;
+    if(st.fin){ if(run && (run.idx < run.steps.length - 1 || remOf() > 1500)) quiet(() => finish(true)); return; }
+    if(!run) return;   // we finished a moment early
+    const now = Date.now(), mine = remOf(), theirs = st.p ? Number(st.r) : Number(st.e) - off - now;
+    if(run.idx !== st.i){
+      if((run.idx === st.i + 1 && theirs < 700) || (run.idx + 1 === st.i && mine < 700)) return;   // one of us is at the turn of a step
+      quiet(() => { gotoStep(Math.max(0, Math.min(run.steps.length - 1, Number(st.i) || 0))); setTime(st); });
+      return;
+    }
+    if(!!st.p !== run.paused || Math.abs(mine - theirs) > 300 || Math.abs(run.dur - st.d) > 50) quiet(() => setTime(st));
+  }
+  function tell(st, was){   // "Sam paused": what the other home did
+    const k = st.v + '.' + st.vh; if(!st.a || !st.by || st.vh === S.h || k === toldK) return; toldK = k;
+    const by = nm(st.by), a = st.a;
+    const t = a === 'pause' ? by + ' paused' : a === 'resume' ? by + ' resumed' : a === 'plus' ? by + ' added 15 seconds' : a === 'start' ? by + ' started ' + (nm(st.ti) || 'the workout')
+      : a === 'end' ? by + ' ended the workout' : a === 'go' ? (was >= 0 && st.i < was ? by + ' went back' : by + ' skipped ahead') : '';
+    if(!t) return;
+    if(ROLE === 'screen' && a === 'pause') overTxt(t);
+    toast(t);
+  }
+  const running = () => !!(seenSt && seenSt.rid && !seenSt.fin && Date.now() - seenAt < 6000);
+  function onSt(p, st){
+    if(typeof st.rid !== 'string' || st.rid.length > 12 || !inSess(p.h)) return;
+    const v = Number(st.v) || 0, vh = typeof st.vh === 'string' ? st.vh.slice(0, 12) : '', prev = seenSt ? seenSt.i : -1;
+    st = Object.assign({}, st, {v, vh, from: p.f});
+    if(!seenSt || v > seenSt.v || (v === seenSt.v && vh >= seenSt.vh)){ seenSt = st; seenAt = Date.now(); }
+    if(ROLE !== 'screen'){ tell(st, prev); follow(); return; }
+    if(newer(v, vh)){ sv = v; svh = vh; const was = run ? run.idx : -1; adopt(st); tell(st, was); }
+    else if(v === sv && vh === svh){ if(p.f === leaderId()) fix(st); }
+    else if(rid && p.f === leaderId() && Date.now() - hbAt > 800) pubSt();   // the leader missed our newer state: say it again
+  }
+  function onTq(p, m){
+    if(p.f !== offTo) return;
+    const t2 = Date.now(), rtt = t2 - m.t0; if(rtt < 0 || rtt > 10000) return;
+    offS.push({rtt, off: m.t1 + rtt / 2 - t2}); if(offS.length > 12) offS.shift();
+    off = offS.reduce((a, b) => b.rtt < a.rtt ? b : a).off;
+  }
+  function onGo(key){   // a home that can't build this workout asks the leader to start it
+    if(ROLE === 'screen' && leaderId() === ME && !run && own(SESS, key) && !SESS[key].gone) startRun(key);
+  }
+  function shared(t){
+    if(!S || ROLE !== 'screen') return;
+    const L = leaderId();
+    if(L === ME){
+      off = 0; offS = []; offTo = ME;
+      if(run && !rid && otherEng()){ rid = rnd(8); sv++; svh = S.h; pubSt('start'); }   // already working out when the friend came: they join in
+      else if(t - hbAt >= 1000) pubSt();   // with no workout too: an engine holding a newer one then says it again
+    } else if(L){
+      if(offTo !== L){ offTo = L; offS = []; off = 0; pingAt = 0; }
+      if(t - pingAt >= (offS.length < 5 ? 1000 : 10000)){ pingAt = t; pub('tp', {to: L, t0: t}); }
+    }
+  }
+  // A phone whose home has no big screen becomes one when the shared workout starts.
+  function follow(){
+    if(ROLE !== 'remote' || !S || !running() || S.nav === seenSt.rid || kind !== 'c' || screenLinked() || homeEng()) return;
+    joinRun();
+  }
+  function joinRun(){ S.nav = seenSt ? seenSt.rid : 'x'; S.sv = seenSt ? seenSt.v : 0; save(); toast('Joining the workout on this phone…'); setTimeout(() => playHere(), 500); }
+  function startTap(){
+    if(!S) return;
+    if(running() && !screenLinked() && !homeEng()){ buzz(); joinRun(); return; }
+    const key = S.w, has = own(SESS, key) && !SESS[key].gone;
+    if(has && screenLinked()){ send('start', {key, cfg: Object.assign({}, cfg), cw: SESS[key].cw ? [SESS[key].cw] : undefined}); return; }
+    buzz();
+    if(has && !homeEng()){ S.nav = 'self'; S.sv = seenSt ? seenSt.v : 0; save(); playHere(key); return; }
+    pub('go', {key}); toast('Starting it on ' + friend().nm + '’s screen…');
+  }
+
   /* ---- the phone and its big screen ---- */
   function beatScreen(){
     if(ROLE !== 'remote' || !Link.online()) return;
     beatAt = Date.now();
-    if(S) Link.pub('cmd', {id: 'tg' + rnd(8), t: 'tg', s: S.s, h: S.h, j: S.j, n: S.n || '', ti: S.ti || '', c: camAt, nm: hiName()}, false);
+    if(S) Link.pub('cmd', {id: 'tg' + rnd(8), t: 'tg', s: S.s, h: S.h, j: S.j, n: S.n || '', ti: S.ti || '', c: camAt, nm: hiName(), w: S.w || ''}, false);
     else if(byeLeft > 0){ byeLeft--; Link.pub('cmd', {id: 'tg' + rnd(8), t: 'tg', s: ''}, false); }
   }
   function fromPhone(c){
@@ -6300,19 +6450,19 @@ const Together = (() => {
     if(!c.s){ if(S) leave(''); return; }
     if(!SOK.test(String(c.s)) || !HOK.test(String(c.h || ''))) return;
     phoneAt = Date.now();
-    if(!S || S.s !== c.s || S.h !== c.h){ if(S) leave(''); S = {s: c.s, h: c.h, j: Number(c.j) || Date.now(), n: nm(c.n), ti: nm(c.ti)}; joinedAt = Date.now(); err = ''; lastFr = ''; ui = {mu: 0, co: 0, t: 0}; noTour(); connect(); }
-    S.me = nm(c.nm);
+    if(!S || S.s !== c.s || S.h !== c.h){ if(S) leave(''); S = {s: c.s, h: c.h, j: Number(c.j) || Date.now(), n: nm(c.n), ti: nm(c.ti)}; joinedAt = Date.now(); err = ''; lastFr = ''; ui = {mu: 0, co: 0, t: 0}; resetShared(); noTour(); connect(); }
+    S.me = nm(c.nm); S.w = typeof c.w === 'string' ? c.w.slice(0, 40) : '';
     if(c.c !== 's') camErr = false;
     setKind(c.c === 's' && !camErr ? 'c' : 'v');
     paint();
   }
 
   /* ---- joining and leaving ---- */
-  function save(){ if(ROLE !== 'remote') return; try{ if(S) sessionStorage.setItem('pw.tg', JSON.stringify(Object.assign({}, S, {camAt}))); else sessionStorage.removeItem('pw.tg'); }catch(e){} }
+  function save(){ if(ROLE !== 'remote' && !SOLO) return; try{ if(S) sessionStorage.setItem('pw.tg', JSON.stringify(Object.assign({}, S, {camAt}))); else sessionStorage.removeItem('pw.tg'); }catch(e){} }
   function begin(s){
     if(S) leave('');
     S = Object.assign({h: rnd(8), j: Date.now()}, s); joinedAt = Date.now(); err = ''; lastFr = ''; min = false; camAt = 'p'; camErr = false;
-    ui = {mu: 0, co: 0, t: Date.now()};
+    ui = {mu: 0, co: 0, t: Date.now()}; resetShared();
     save(); connect(); want(); keepAwake(true); beatScreen(); hi(); noTour(); showView(); paint();
   }
   function leave(note){
@@ -6320,7 +6470,7 @@ const Together = (() => {
     pub('bye');
     peers.forEach(drop); peers.clear(); kind = ''; stopMedia();
     const old = clients; clients = []; setTimeout(() => old.forEach(c => { try{ c.end(true); }catch(e){} }), 1200);
-    S = null; err = ''; leaveAsk = 0;
+    S = null; err = ''; leaveAsk = 0; resetShared();
     if(ROLE === 'remote'){ byeLeft = 3; beatScreen(); save(); }
     if(note) toast(note);
     showView(); paint();
@@ -6414,6 +6564,7 @@ const Together = (() => {
     $i('tg-vids').dataset.them = kind === 'c' && ok ? '1' : '0';
     setT($i('tg-ph'), kind === '' ? 'Your big screen has the camera and the sound.' : fr.o ? fr.nm + ' shows here once you’re connected.' : 'Your friend shows here once they join.');
     $i('tg-share').hidden = !(S.inv && !fr.o && S.url); setT($i('tg-url'), S.url || '');
+    { const sr = running(), go = $i('tg-go'); go.hidden = sr && (screenLinked() || homeEng()); setT(go, sr ? 'Join the workout' : 'Start ' + (S.ti || 'the workout')); }
     const mb = $i('tg-mute'); setT(mb, ui.mu ? 'Unmute' : 'Mute'); mb.setAttribute('aria-pressed', String(!!ui.mu));
     const cb = $i('tg-cam'); setT(cb, ui.co ? 'Camera on' : 'Camera off'); cb.setAttribute('aria-pressed', String(!!ui.co));
     const wh = $i('tg-where'); wh.hidden = !screenLinked() && camAt === 'p';
@@ -6436,6 +6587,7 @@ const Together = (() => {
     setT($i('tg-sn'), fr.o ? fr.nm : S.ti || 'Working out together');
     setT($i('tg-ss'), say(fr, true));
     box.dataset.them = ok ? '1' : '0';
+    { const g = $i('tg-sgo'); g.hidden = !!(run || done); setT(g, 'Start ' + (S.ti || 'the workout')); }
     const mb = $i('tg-smute'); mb.hidden = kind !== 'c'; setT(mb, ui.mu ? 'Unmute' : 'Mute'); mb.setAttribute('aria-pressed', String(!!ui.mu));
   }
 
@@ -6454,6 +6606,7 @@ const Together = (() => {
       $i('tg-min').addEventListener('click', () => { min = true; buzz(); showView(); paint(); });
       $i('tg-bar-open').addEventListener('click', () => { min = false; buzz(); showView(); paint(); });
       $i('tg-where').addEventListener('click', e => { const b = e.target.closest('button'); if(!b || !S || b.dataset.v === camAt) return; camAt = b.dataset.v === 's' ? 's' : 'p'; buzz(); save(); beatScreen(); paint(); });
+      $i('tg-go').addEventListener('click', startTap);
       $i('tg-leave').addEventListener('click', () => { if(leaveAsk > Date.now()){ buzz(); leave(''); } else { leaveAsk = Date.now() + 3000; buzz(); paint(); } });
       addEventListener('hashchange', fromHash);
       try{ const o = JSON.parse(sessionStorage.getItem('pw.tg') || 'null');   // a reload in the middle of a session joins it again
@@ -6462,6 +6615,10 @@ const Together = (() => {
       setTimeout(fromHash, 0);
     } else {
       $i('tg-smute').addEventListener('click', e => { e.stopPropagation(); setUi({mu: ui.mu ? 0 : 1}); });
+      $i('tg-sgo').addEventListener('click', e => { e.stopPropagation(); if(!S) return; const k = S.w; if(own(SESS, k) && !SESS[k].gone) startRun(k); else pub('go', {key: k}); });
+      if(SOLO) try{ const o = JSON.parse(sessionStorage.getItem('pw.tg') || 'null');   // this phone is its own big screen: it carries the session on
+        if(o && SOK.test(o.s) && HOK.test(o.h) && Date.now() - o.j < 6 * 3600000){ S = o; delete S.camAt; joinedAt = Date.now(); ui = {mu: 0, co: 0, t: Date.now()}; sv = Number(S.sv) || 0; connect(); setKind('c'); }
+      }catch(e){}
       $i('tg-sleave').addEventListener('click', e => { e.stopPropagation(); if(!S) return; pub('end'); leave(''); });
     }
     // a voice the browser held back starts with the next touch or key
@@ -6471,14 +6628,15 @@ const Together = (() => {
     setInterval(() => {
       if(!S && !byeLeft) return;
       const t = Date.now();
-      tick();
+      tick(); shared(t);
       if(S && t - hiAt >= 2000) hi();
       if(ROLE === 'remote' && t - beatAt >= 3000) beatScreen();
       paint();
     }, 1000);
   }
-  return {fromPhone, paint, view: () => ROLE === 'remote' && !!S && !min,
-    state: () => ({s: S && S.s, h: S && S.h, kind, camAt, ui, err, media: !!media, homes: S ? homes().length : 0,
+  return {fromPhone, paint, note, quiet, auto, on: () => !!S, view: () => ROLE === 'remote' && !!S && !min,
+    state: () => ({s: S && S.s, h: S && S.h, kind, camAt, ui, err, media: !!media, homes: S ? homes().length : 0, rid, sv, off: Math.round(off), offN: offS.length, lead: !!S && leaderId() === ME,
+      run: run && {key: run.key, i: run.idx, n: run.steps.length, p: run.paused, d: run.dur, end: run.paused ? null : run.endAt, rem: Math.round(run.paused ? run.remain : run.endAt - Date.now()), eq: run.cfg.equip, wl: run.cfg.wLen},
       peers: Array.from(peers.values(), p => ({h: S && p.h === S.h ? 'here' : 'friend', k: p.k, pc: cst(p.pc), vs: !!p.vs, as: !!p.as}))})};
 })();
 
@@ -8281,6 +8439,7 @@ function noteStep(){
 }
 // a rep set ends when the reps are in (Done), so 10 seconds or more of one counts as all of it
 function workDone(r){ let all = 0, did = 0; r.steps.forEach((s, i) => { if(s.k === 'work' || s.k === 'hold'){ const g = r.got[i] || 0; all += s.d; did += s.rp && g >= Math.min(10, s.d) ? s.d : Math.min(s.d, g); } }); return all ? did / all : 1; }
+function tgNote(a){ if(ROLE === 'screen') Together.note(a); }   // working out together: a change made on purpose goes to the other home
 function gotoStep(i){
   if(!run) return;
   noteStep(); liftAsk(i);
@@ -8291,13 +8450,14 @@ function gotoStep(i){
   run.figT0 = performance.now(); run.pausedAt = run.figT0;
   clearTimeout(phaseFlash);
   paintStep(); cue(s); saveRun(); pushState(); tick();
+  tgNote('go');
 }
 function tick(){
   if(!run) return;
   const s = run.steps[run.idx];
   let rem;
   if(run.paused) rem = run.remain;
-  else { rem = run.endAt - Date.now(); if(rem <= 0){ gotoStep(run.idx + 1); return; } run.remain = rem; }
+  else { rem = run.endAt - Date.now(); if(rem <= 0){ Together.auto(() => gotoStep(run.idx + 1)); return; } run.remain = rem; }
   const sec = Math.ceil(rem / 1000);
   if(sec !== run.lastSec){
     run.lastSec = sec;
@@ -8321,6 +8481,7 @@ function setPaused(p){
   E['st-over'].hidden = !p;
   if(p){ const r = $('#so-resume'); try{ r.focus({preventScroll: true}); }catch(e){} }
   beep(p ? 400 : 800, 0.12, 0.18); pushState();
+  tgNote(p ? 'pause' : 'resume');
 }
 function back(){
   if(!run) return;
@@ -8333,6 +8494,7 @@ function extend(ms){
   if(!run) return;
   run.dur += ms; run.remain += ms; if(!run.paused) run.endAt += ms;
   run.lastSec = null; beep(700, 0.08, 0.15); pushState();
+  tgNote('plus');
 }
 function startRun(key, c, at, paused){
   clearTimeout(doneTimer); done = null;
@@ -8342,9 +8504,9 @@ function startRun(key, c, at, paused){
   let prev = b.steps[0].blk;
   b.steps.forEach(s => { if(s.blk !== prev){ prev = s.blk; const n = document.createElement('s'); n.style.left = (100 * s.t0 / b.total).toFixed(2) + '%'; E['st-bar'].appendChild(n); } });
   uncrown(); paintDuel(); showView();
-  gotoStep(Math.max(0, Math.min(at || 0, b.steps.length - 1)));
-  if(paused) setPaused(true);
+  Together.quiet(() => { gotoStep(Math.max(0, Math.min(at || 0, b.steps.length - 1))); if(paused) setPaused(true); });
   if(armed) keepAwake(true);
+  tgNote('start');
 }
 // A canvas behind the finish text. It belongs to this one celebration.
 function backdrop(session, life, paintFrame){
@@ -8535,6 +8697,7 @@ function finish(natural){
   else Voice.say([PH.ended]);
   paintAsk(); showView(); pushState();
   doneTimer = setTimeout(goHome, 120000);
+  tgNote(natural ? 'fin' : 'end');
 }
 function goHome(){ if(done) Voice.stop(); clearTimeout(doneTimer); done = null; uncrown(); showView(); pushState(); }
 let toCardio = 0;
@@ -8636,7 +8799,7 @@ function arm(){
   keepAwake(true).then(paintNote);
   if(playNext && !run && own(SESS, playNext)){ const k = playNext; playNext = ''; startRun(k); pushState(); showView(); paintNote(); return; }
   const sv = LS.get('pw.run', null);
-  if(!run && sv && typeof sv.key === 'string' && own(SESS, sv.key) && Date.now() - sv.at < 7200000){
+  if(!run && sv && typeof sv.key === 'string' && own(SESS, sv.key) && Date.now() - sv.at < 7200000 && !Together.on()){
     startRun(sv.key, sv.cfg, sv.idx | 0, true); run.got = Array.isArray(sv.got) ? sv.got.map(n => Math.max(0, Number(n) || 0)) : run.steps.slice(0, sv.idx | 0).map(s => s.d); saveRun();
     if(typeof sv.at0 === 'number'){ run.at0 = sv.at0; saveRun(); paintDuel(); } toast('Picked up where you left off. Paused.');
   }
