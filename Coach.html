@@ -984,7 +984,7 @@ body[data-v="menu"] #bd-col{display:none}
   })();
   // the last ten sessions, as the client's big screen names them
   const s40 = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
-  const cleanHist = (a, n) => Array.isArray(a) ? a.filter(h => h && typeof h.at === 'number').slice(0, n || 60).map(h => ({at: h.at, ty: h.ty === 's' || h.ty === 'c' ? h.ty : h.ty === 'w' ? 'w' : /stretch/i.test(h.tg || '') ? 's' : 'w', ti: s40(h.ti, 40), tg: s40(h.tg, 24), min: Math.max(0, Math.round(Number(h.min) || 0)), full: !!h.full,
+  const cleanHist = (a, n) => Array.isArray(a) ? a.filter(h => h && typeof h.at === 'number').slice(0, n || 60).map(h => ({at: h.at, ty: h.ty === 's' || h.ty === 'c' ? h.ty : h.ty === 'w' ? 'w' : /stretch/i.test(h.tg || '') ? 's' : 'w', ti: s40(h.ti, 40), tg: s40(h.tg, 24), w: s40(h.w, 40), min: Math.max(0, Math.round(Number(h.min) || 0)), full: !!h.full,
     ok: h.ok === 1 ? 1 : h.ok === 0 ? 0 : null, pc: typeof h.pc === 'number' && h.pc >= 0 && h.pc <= 100 ? Math.round(h.pc) : null})) : null;
   /* The board keeps its own copy of each client's sessions, so the history grows past the 60 their screen keeps while the board is in use. */
   const HMAX = 240;
@@ -1377,7 +1377,7 @@ body[data-v="menu"] #bd-col{display:none}
     const m0 = new Date(now); m0.setHours(0, 0, 0, 0); m0.setDate(m0.getDate() - (m0.getDay() + 6) % 7);   // this week starts on Monday, as in their app
     const wk = (d && d.logs && d.logs.length ? d.logs : h).filter(k => k.at >= m0.getTime()).length, n = wide.has(room) ? 10 : 3;
     const day = t => { const a = ago(t); return a.charAt(0).toUpperCase() + a.slice(1); };
-    const row = (k, lab) => '<li><span>' + esc(lab) + '</span><span><b>' + esc(k.ti || 'Session') + '</b>' + (k.tg && k.tg !== k.ti ? ' · ' + esc(k.tg) : '') + (k.min ? ' · ' + k.min + ' min' : '') + (k.ok === 1 ? ' · <i class="ok">✓ finished</i>' : k.ok === 0 ? ' · <i>' + (k.full ? 'skipped a lot' : 'ended early') + (k.pc != null ? ' (' + k.pc + '%)' : '') + '</i>' : k.full ? '' : ' · <i>cut short</i>') + '</span></li>';
+    const row = (k, lab) => '<li><span>' + esc(lab) + '</span><span><b>' + esc(k.ti || 'Session') + '</b>' + (k.tg && k.tg !== k.ti ? ' · ' + esc(k.tg) : '') + (k.min ? ' · ' + k.min + ' min' : '') + (k.w ? ' · with ' + esc(k.w) : '') + (k.ok === 1 ? ' · <i class="ok">✓ finished</i>' : k.ok === 0 ? ' · <i>' + (k.full ? 'skipped a lot' : 'ended early') + (k.pc != null ? ' (' + k.pc + '%)' : '') + '</i>' : k.full ? '' : ' · <i>cut short</i>') + '</span></li>';
     const rows = h.slice(0, n).map(k => row(k, day(k.at))).join('');
     // the last 30 days in one line
     const m30 = h.filter(k => now - k.at < 30 * DAY), cnt = t => m30.filter(k => k.ty === t).length, pl = (x, a, b) => x + ' ' + (x === 1 ? a : b);

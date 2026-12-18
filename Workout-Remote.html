@@ -304,16 +304,33 @@ body[data-role="screen"] #tg-inv{display:none}
 .tg-where button{flex:1;min-height:46px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--muted);font:600 .92rem var(--body)}
 .tg-where button[aria-pressed="true"]{background:var(--text);color:var(--ink);border-color:transparent}
 #tg-leave{min-height:50px;background:transparent;color:var(--muted)}
+.tg-cheer{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tg-ch{min-height:56px;border-radius:16px;background:var(--panel);border:1px solid var(--line);font:1.7rem/1 system-ui,"Segoe UI Emoji","Apple Color Emoji",sans-serif}
+.tg-ch:active{transform:scale(.94)}
+#tg-scr[data-talk="1"]{box-shadow:0 0 0 .6vh var(--ok),0 0 5vh color-mix(in srgb,var(--ok) 55%,transparent)}
+#tg-scr[data-mode="pip"][data-big="1"]{top:12vh;bottom:auto;height:72vh}
+@media (orientation:portrait){#tg-scr[data-mode="pip"][data-big="1"]{top:7vh;height:auto;width:94vw}}
+#tg-scr[data-mode="pip"][data-big="1"] #tg-sn{font-size:clamp(1rem,5vh,2.6rem)}
+#tg-pops{position:fixed;inset:0;z-index:16;pointer-events:none;overflow:hidden}
+.tg-pop{position:absolute;bottom:14vh;display:flex;flex-direction:column;align-items:center;gap:.6vh;animation:tgPop 2.7s ease-out forwards}
+.tg-pop b{font:14vh/1 system-ui,"Segoe UI Emoji","Apple Color Emoji",sans-serif}
+.tg-pop small{padding:.4vh 1.2vh;border-radius:99px;background:#000a;color:#fff;font:700 clamp(.8rem,3vh,1.5rem) var(--body)}
+@keyframes tgPop{0%{transform:translateY(0) scale(.5);opacity:0}14%{transform:translateY(-4vh) scale(1.15);opacity:1}70%{opacity:1}100%{transform:translateY(-46vh) scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){.tg-pop{animation:none;bottom:40vh}}
 #tg-go{min-height:68px;border-radius:16px;border:0;background:var(--ok);color:var(--ink);font:800 1.5rem/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
 #tg-go[hidden],#tg-sgo[hidden]{display:none}
 .tg-sb #tg-sgo{background:var(--ok);color:var(--ink);border:0}
 #tg-dbg{margin:0;font:500 .7rem/1.3 ui-monospace,Menlo,Consolas,monospace;color:var(--muted);opacity:.7;word-break:break-word}
 #tg-bar{position:fixed;z-index:12;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:620px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:18px;background:var(--panel);border:1px solid var(--ok);box-shadow:0 8px 24px #0009}
 #tg-bar[hidden]{display:none}
+#tg-bar{flex-wrap:wrap}
+#tg-bar p{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tg-bar p{flex:1;margin:0;font:600 .95rem/1.25 var(--body)}
 #tg-bar button{min-height:46px;padding:0 14px;border-radius:12px;background:var(--raise);border:1px solid var(--line);color:var(--text);font:600 .95rem var(--body)}
-body.tg-on #v-home,body.tg-on #v-pad{padding-bottom:calc(max(18px,env(safe-area-inset-bottom)) + 96px)}
+body.tg-on #v-home,body.tg-on #v-pad{padding-bottom:calc(max(18px,env(safe-area-inset-bottom)) + 150px)}
 body.tg-on.cw-on #tg-bar{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 120px)}
+#tg-bar .tg-bar-ch{order:9;flex:1 0 100%;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#tg-bar .tg-ch{min-height:42px;padding:0;font-size:1.3rem;background:var(--panel)}
 #tg-scr{position:fixed;z-index:13;overflow:hidden;color:var(--text)}
 #tg-scr[hidden]{display:none}
 #tg-scr[data-mode="room"]{inset:0;background:var(--ink)}
@@ -339,6 +356,7 @@ body.tg-on.cw-on #tg-bar{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 120
 #tg-inv[hidden]{display:none}
 #toast{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:30;max-width:min(92vw,520px);padding:12px 18px;border-radius:14px;background:var(--text);color:var(--ink);font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+body.tg-on #toast{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 128px)}   /* above the together bar and its cheers */
 
 /* music: one panel (inline on the home view, a full sheet from the remote pad), a strip on the pad, the YouTube tile on the big screen, a silent copy of it in the remote's panel */
 .mu{display:grid;gap:12px;align-content:start;padding:18px 20px;border-radius:20px;background:var(--panel);border:1px solid var(--line)}
@@ -1046,14 +1064,16 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
   <div class="tg-share" id="tg-share" hidden><button id="tg-again" type="button">Send the link again</button><p id="tg-url"></p></div>
   <button id="tg-go" type="button" hidden>Start</button>
   <div class="tg-btns"><button id="tg-mute" type="button" aria-pressed="false">Mute</button><button id="tg-cam" type="button" aria-pressed="false">Camera off</button></div>
+  <div class="tg-cheer" role="group" aria-label="Cheer your friend on"><button class="tg-ch" type="button" data-c="0" aria-label="Send a clap">👏</button><button class="tg-ch" type="button" data-c="1" aria-label="Send a flame">🔥</button><button class="tg-ch" type="button" data-c="2" aria-label="Send a flexed arm">💪</button></div>
   <div class="tg-where" id="tg-where" role="group" aria-label="Which camera your friend sees" hidden><button type="button" data-v="p">This phone’s camera</button><button type="button" data-v="s">The big screen’s camera</button></div>
   <button id="tg-leave" type="button">Leave</button>
   <p id="tg-dbg"></p>
 </section>
-<div id="tg-bar" hidden role="region" aria-label="Working out together"><p id="tg-bar-t"></p><button id="tg-bar-mute" type="button" aria-pressed="false">Mute</button><button id="tg-bar-open" type="button">Open</button></div>
+<div id="tg-bar" hidden role="region" aria-label="Working out together"><p id="tg-bar-t"></p><button id="tg-bar-mute" type="button" aria-pressed="false">Mute</button><button id="tg-bar-open" type="button">Open</button><div class="tg-bar-ch" role="group" aria-label="Cheer your friend on"><button class="tg-ch" type="button" data-c="0" aria-label="Send a clap">👏</button><button class="tg-ch" type="button" data-c="1" aria-label="Send a flame">🔥</button><button class="tg-ch" type="button" data-c="2" aria-label="Send a flexed arm">💪</button></div></div>
 <div id="tg-scr" hidden data-mode="room" data-them="0" aria-label="Working out together"><video id="tg-sv" playsinline autoplay muted data-on="0"></video><video id="tg-sme" playsinline autoplay muted data-on="0"></video>
   <div class="tg-sb"><p><b id="tg-sn"></b><span id="tg-ss" role="status"></span></p><button id="tg-sgo" type="button" hidden>Start</button><button id="tg-smute" type="button" aria-pressed="false" hidden>Mute</button><button id="tg-sleave" type="button">Leave</button></div></div>
 <audio id="tg-a" autoplay></audio>
+<div id="tg-pops" aria-hidden="true"></div>
 <div class="cj" id="tg-d" hidden role="dialog" aria-modal="true" aria-labelledby="tg-d-h">
   <div class="cj-box"><h3 id="tg-d-h"></h3><p id="tg-d-p"></p>
     <label class="note" for="tg-d-nm">Your name, as your friend sees it</label><input id="tg-d-nm" maxlength="30" autocomplete="name" placeholder="Your name">
@@ -5566,7 +5586,7 @@ function saveData(publish){
   if(publish && ROLE === 'screen'){ dataT = Date.now(); LS.set('pw.dataT', dataT); pubData(); }
 }
 // For the coach board: every session kept (up to 60) by name, category and kind, so the board needs no copy of the session list.
-const histOut = () => logs.slice(0, 60).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null; return {at: l.at, ty: l.type === 's' || l.type === 'c' ? l.type : 'w', ti: S ? S.title : str(l.ti), tg: S ? S.tag : str(l.tg), min: l.min || 0, full: l.full ? 1 : 0, ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : undefined, pc: typeof l.pc === 'number' ? l.pc : undefined}; });
+const histOut = () => logs.slice(0, 60).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null; return {at: l.at, ty: l.type === 's' || l.type === 'c' ? l.type : 'w', ti: S ? S.title : str(l.ti), tg: S ? S.tag : str(l.tg), min: l.min || 0, full: l.full ? 1 : 0, ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : undefined, pc: typeof l.pc === 'number' ? l.pc : undefined, w: typeof l.w === 'string' && l.w ? str(l.w).slice(0, 40) : undefined}; });
 const pubData = () => Link.pub('data', {t: dataT, cv: 2, cw: cws, mn: MENU.map(k => [k, SESS[k].title, SESS[k].type === 's' ? 's' : 'w']), cfg, logs: logs.slice(0, 40), hist: histOut(), stk: stkSave(), music: Music.lib(), pls: Music.pls(), plan, forms: forms.slice(0, 60), fst, lf: lift}, true);
 // The big screen sends its saved settings and history every time it connects. One that has none of its own waits first, so whatever the room
 // already holds reaches it before it speaks, and then speaks with the lowest stamp there is, so real data always wins over its blank slate.
@@ -5888,6 +5908,7 @@ const Coach = (() => {
 
   function onAsk(m){
     const t = Date.now();
+    if(Together.on()){ if(ROLE === 'screen' || !screenLinked()) pub('busy', {to: m.f}); return; }   // working out with a friend: one call at a time
     if(cfg.look !== '1'){ if(ROLE === 'screen' || !screenLinked()) pub('nolook', {to: m.f}); return; }
     if(okC(m.f)){ pub('allow', {c: m.f, ok: 1}); return; }
     if((nope.get(m.f) || 0) > t){ pub('allow', {c: m.f, ok: 0}); return; }
@@ -5941,6 +5962,7 @@ const Coach = (() => {
       else if(m.y === 'stop') goOff('They ended the call from their remote.');
       else if(m.y === 'allow' && m.c === ME && askSt === 'ask'){ if(m.ok){ okd = true; askSt = ''; goOn(); } else { askSt = 'no'; paint(); } }
       else if(m.y === 'nolook' && askSt === 'ask'){ askSt = 'off'; paint(); }
+      else if(m.y === 'busy' && askSt === 'ask'){ askSt = 'busy'; paint(); }
       else if(m.y === 'fc' && m.r === 'r') onFc(m);
       return;
     }
@@ -6027,7 +6049,7 @@ const Coach = (() => {
     const go = $i('cc-go'); go.dataset.on = on ? '1' : '0'; go.disabled = busy; setT(go, busy ? 'Starting…' : on ? 'Leave screen' : askSt === 'ask' ? 'Asking… (tap to stop)' : 'Ask to look in');
     const hint = document.querySelector('#cc-me .cc-hint');
     if(hint) setT(hint, askSt === 'ask' ? 'Asking them now. Their phone shows Yes or Not now.' : askSt === 'no' ? 'They said not now. You can ask again later.'
-      : askSt === 'off' ? 'They haven’t turned on look-ins. They can, on the Coach page of their app (menu, top right), under Coach may ask to look in.' : askSt === 'none' ? 'No answer. Their app may be closed, or not updated yet.'
+      : askSt === 'off' ? 'They haven’t turned on look-ins. They can, on the Coach page of their app (menu, top right), under Coach may ask to look in.' : askSt === 'busy' ? 'They’re working out with a friend on a video call right now. Ask again after.' : askSt === 'none' ? 'No answer. Their app may be closed, or not updated yet.'
       : 'Ask to look in: their phone shows Yes or Not now. On Yes you come on their screen with camera and voice and see them through their camera. Hold the talk button while you speak and let go to listen.');
     const b = $i('cc-talk'); b.disabled = !on; b.dataset.on = talking ? '1' : '0'; setT(b, talking ? 'Talking…' : 'Hold to talk');
   }
@@ -6206,6 +6228,8 @@ const Together = (() => {
     else if(m.y === 'tp' && ROLE === 'screen' && typeof m.t0 === 'number') pub('tq', {to: m.f, t0: m.t0, t1: Date.now()});
     else if(m.y === 'tq' && typeof m.t0 === 'number' && typeof m.t1 === 'number') onTq(p, m);
     else if(m.y === 'go' && typeof m.key === 'string' && m.key.length < 40) onGo(m.key);
+    else if(m.y === 'tk') onTalk(p);
+    else if(m.y === 'ch') onCheer(p, m);
     paint();
   }
 
@@ -6228,11 +6252,11 @@ const Together = (() => {
     mediaJob = gum({video: VID, audio: MIC}).catch(e => { if(e && e.name === 'NotAllowedError') throw e; return gum({audio: MIC}).then(s => { err = 'The camera didn’t start, so your friend hears you but can’t see you.'; return s; }); })
       .then(s => { mediaJob = null;
         if(kind !== 'c' || !S){ s.getTracks().forEach(t => t.stop()); return; }
-        media = s; camErr = false; applyUi(); peers.forEach(p => { if(p.pc) setTracks(p.pc); }); hi(); paint(); },
+        media = s; camErr = false; applyUi(); vadStart(); peers.forEach(p => { if(p.pc) setTracks(p.pc); }); hi(); paint(); },
       e => { mediaJob = null; camErr = true;
         err = e && e.name === 'NotAllowedError' ? 'Allow the camera and microphone to work out together.' : 'Couldn’t start the camera and microphone.'; hi(); paint(); });
   }
-  function stopMedia(){ if(media){ media.getTracks().forEach(t => { try{ t.stop(); }catch(e){} }); media = null; } peers.forEach(p => { if(p.pc) setTracks(p.pc); }); }
+  function stopMedia(){ vadStop(); if(media){ media.getTracks().forEach(t => { try{ t.stop(); }catch(e){} }); media = null; } peers.forEach(p => { if(p.pc) setTracks(p.pc); }); }
   // Muted and camera off switch the tracks off (silence, black frames): nothing to renegotiate, and back on at once.
   function applyUi(){ if(!media) return; media.getAudioTracks().forEach(t => { t.enabled = !ui.mu; }); media.getVideoTracks().forEach(t => { t.enabled = !ui.co; }); }
   function setUi(o){ ui = Object.assign({}, ui, o, {t: Date.now()}); applyUi(); buzz(); hi(); paint(); }
@@ -6438,6 +6462,48 @@ const Together = (() => {
     pub('go', {key}); toast('Starting it on ' + friend().nm + '’s screen…');
   }
 
+  /* ---- talking and cheers (Stage C) ----
+     Each call device listens to its own mic (after mute, echo cancelling and noise cutting) and says 'tk' while its person talks; the other
+     home's big screen dips its music. A cheer ('ch') pops up on the other home's big screen with a short sound. */
+  const TALK = 0.035, EMO = ['👏', '🔥', '💪'];
+  let vad = null, talkAt = 0, talkOn = false, talkSent = 0, heardAt = 0, cheerAt = 0;
+  function vadStart(){
+    const tr = media && media.getAudioTracks()[0]; if(vad || !tr) return;
+    try{ const ctx = new (window.AudioContext || window.webkitAudioContext)(), an = ctx.createAnalyser(); an.fftSize = 1024;
+      ctx.createMediaStreamSource(new MediaStream([tr])).connect(an); if(ctx.state !== 'running') ctx.resume().catch(() => {});
+      vad = {ctx, an, tr, d: new Float32Array(1024), loud: 0}; }catch(e){ vad = null; }
+  }
+  function vadStop(){ if(vad){ try{ vad.ctx.close(); }catch(e){} vad = null; } talkOn = false; }
+  function vadTick(){
+    if(!vad || !S || kind !== 'c' || ui.mu || vad.tr.readyState !== 'live'){ talkOn = false; return; }
+    vad.an.getFloatTimeDomainData(vad.d); let s = 0; for(let i = 0; i < vad.d.length; i++) s += vad.d[i] * vad.d[i];
+    vad.loud = ((vad.loud << 1) | (Math.sqrt(s / vad.d.length) > TALK ? 1 : 0)) & 255;   // the last 0.8 s, a bit per tenth
+    let n = 0; for(let b = vad.loud; b; b &= b - 1) n++;
+    const t = Date.now(); if(n >= 4) talkAt = t;   // voice in half of it: talking, not a clank of a weight
+    const on = t - talkAt < 1200;
+    if(on && (!talkOn || t - talkSent > 1000)){ talkSent = t; pub('tk'); }
+    talkOn = on;
+  }
+  setInterval(vadTick, 100);
+  const fromFriend = p => !!(S && p.h !== S.h && inSess(p.h));
+  function onTalk(p){ if(!fromFriend(p)) return; heardAt = Date.now(); if(ROLE === 'screen') Music.duck(2); }
+  function cheer(c){
+    if(!S || !(c >= 0 && c < EMO.length)) return;
+    const t = Date.now(); if(t - cheerAt < 2000){ toast('One cheer every two seconds.'); return; }
+    cheerAt = t; buzz(); pub('ch', {c, by: hiName()});
+  }
+  function onCheer(p, m){
+    const c = Number(m.c); if(!fromFriend(p) || !(c >= 0 && c < EMO.length)) return;
+    const by = nm(m.by) || 'Your friend';
+    if(ROLE !== 'screen'){ toast(by + ' ' + EMO[c]); return; }
+    const box = $i('tg-pops'), el = document.createElement('span'), b = document.createElement('b'), sm = document.createElement('small');
+    el.className = 'tg-pop'; b.textContent = EMO[c]; sm.textContent = by; el.append(b, sm);
+    el.style.left = (6 + Math.random() * 30).toFixed(1) + 'vw';
+    box.appendChild(el); setTimeout(() => el.remove(), 2800);
+    beep(c === 1 ? 660 : 1046, 0.08, 0.16); setTimeout(() => beep(c === 1 ? 880 : 1318, 0.12, 0.16), 110);
+  }
+  const withName = () => { if(!S || !rid) return ''; const f = friend(); return f.o ? f.nm : lastFr; };   // a friend who dropped just before the end still counts
+
   /* ---- the phone and its big screen ---- */
   function beatScreen(){
     if(ROLE !== 'remote' || !Link.online()) return;
@@ -6587,6 +6653,8 @@ const Together = (() => {
     setT($i('tg-sn'), fr.o ? fr.nm : S.ti || 'Working out together');
     setT($i('tg-ss'), say(fr, true));
     box.dataset.them = ok ? '1' : '0';
+    box.dataset.talk = ok && Date.now() - heardAt < 1500 ? '1' : '0';
+    box.dataset.big = done || (run && (run.paused || ['rest', 'break'].includes(run.steps[run.idx].k))) ? '1' : '0';   // rests and the finish are for talking
     { const g = $i('tg-sgo'); g.hidden = !!(run || done); setT(g, 'Start ' + (S.ti || 'the workout')); }
     const mb = $i('tg-smute'); mb.hidden = kind !== 'c'; setT(mb, ui.mu ? 'Unmute' : 'Mute'); mb.setAttribute('aria-pressed', String(!!ui.mu));
   }
@@ -6622,21 +6690,24 @@ const Together = (() => {
       $i('tg-sleave').addEventListener('click', e => { e.stopPropagation(); if(!S) return; pub('end'); leave(''); });
     }
     // a voice the browser held back starts with the next touch or key
-    const wake = () => { const a = $i('tg-a'); if(a.srcObject && a.paused) a.play().catch(() => {}); ['tg-them', 'tg-sv', 'tg-sme', 'tg-me'].forEach(id => { const v = $i(id); if(v && v.srcObject && v.paused) v.play().catch(() => {}); }); };
+    const wake = () => { if(vad && vad.ctx.state !== 'running') vad.ctx.resume().catch(() => {}); const a = $i('tg-a'); if(a.srcObject && a.paused) a.play().catch(() => {}); ['tg-them', 'tg-sv', 'tg-sme', 'tg-me'].forEach(id => { const v = $i(id); if(v && v.srcObject && v.paused) v.play().catch(() => {}); }); };
     addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
     addEventListener('pagehide', () => { if(S) pub('bye'); });
+    document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.tg-ch'); if(b){ e.stopPropagation(); cheer(Number(b.dataset.c)); } }, true);
     setInterval(() => {
       if(!S && !byeLeft) return;
       const t = Date.now();
       tick(); shared(t);
+      if(ROLE === 'screen' && t - heardAt < 1500) Music.duck(2);   // the music stays down while the friend talks
       if(S && t - hiAt >= 2000) hi();
       if(ROLE === 'remote' && t - beatAt >= 3000) beatScreen();
       paint();
     }, 1000);
   }
-  return {fromPhone, paint, note, quiet, auto, on: () => !!S, view: () => ROLE === 'remote' && !!S && !min,
+  return {fromPhone, paint, note, quiet, auto, withName, on: () => !!S, view: () => ROLE === 'remote' && !!S && !min,
     state: () => ({s: S && S.s, h: S && S.h, kind, camAt, ui, err, media: !!media, homes: S ? homes().length : 0, rid, sv, off: Math.round(off), offN: offS.length, lead: !!S && leaderId() === ME,
       run: run && {key: run.key, i: run.idx, n: run.steps.length, p: run.paused, d: run.dur, end: run.paused ? null : run.endAt, rem: Math.round(run.paused ? run.remain : run.endAt - Date.now()), eq: run.cfg.equip, wl: run.cfg.wLen},
+      talk: talkOn, heard: Date.now() - heardAt < 1500, with: withName(),
       peers: Array.from(peers.values(), p => ({h: S && p.h === S.h ? 'here' : 'friend', k: p.k, pc: cst(p.pc), vs: !!p.vs, as: !!p.as}))})};
 })();
 
@@ -8658,7 +8729,7 @@ function finish(natural){
   const r = run, el = elapsed(), counted = natural || el / (r.total * 1000) >= 0.6, pc = Math.round(100 * workDone(r)), proper = natural && pc >= DONE_OK * 100;
   const min = Math.max(1, Math.round((natural ? r.total * 1000 : el) / 60000));
   run = null; saveRun(); clearTimeout(phaseFlash);
-  if(counted){ logs = [{at: Date.now(), key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0}].concat(logs).slice(0, 60); saveData(true); }
+  if(counted){ logs = [{at: Date.now(), key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0, w: Together.withName() || undefined}].concat(logs).slice(0, 60); saveData(true); }
   const cheer = proper ? nextCheer(r.type) : null;
   // With surprise outfits on, both of them turn up to the celebration in a new look, and it stays on until the next one.
   if(cheer && cfg.rk === '1' && applyCfg({k1: randKit(cfg.k1, cfg.l1), k2: randKit(cfg.k2, cfg.l2)})) saveData(true);
@@ -8681,7 +8752,7 @@ function finish(natural){
   const wt = weekTally();
   E['v-stage'].dataset.phase = 'done'; E['st-over'].hidden = true; E['st-view'].hidden = true;
   E['st-fig'].classList.remove('dual'); E['st-cv2'].hidden = true; E['st-tag1'].hidden = true; E['st-tag2'].hidden = true;
-  setT(E['st-where'], r.title); setT(E['st-total'], cheer ? min + ' min' : '');
+  setT(E['st-where'], r.title + (Together.withName() ? ' · with ' + Together.withName() : '')); setT(E['st-total'], cheer ? min + ' min' : '');
   setT(E['st-phase'], proper ? 'Done' : natural ? 'Session over' : 'Ended early');
   setT(E['st-name'], cheer ? cheer.text[0] : r.title);
   setT(E['st-cue'], cheer ? cheer.text[1] : min + ' min · ' + pc + '% of the work done' + (natural ? '. Do ' + Math.round(DONE_OK * 100) + '% to finish it properly.' : '') + (counted ? '' : ' · not counted'));
