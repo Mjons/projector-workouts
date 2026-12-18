@@ -1,7 +1,9 @@
-// The Worker that serves burntout.app. Deploy with: npx wrangler deploy
+// The Worker that serves burntout.app. Deploy with: npx wrangler deploy (from a clean copy of a commit; see README notes in worker/)
 // The site's files are the repo itself (minus what .assetsignore leaves out).
 // Files over 25 MiB live in the R2 bucket burntout-files and are served by worker/site.js.
+// /api/ is worker/api.js: accounts, sign-in, the coach board's locked copy (D1 "burntout" + R2 burntout-private), the move from github.io.
 // www.burntout.app is a separate tiny Worker in worker/www/ that redirects here.
+// Secrets (set with npx wrangler secret put NAME, never in this file): RESEND_API_KEY, TURNSTILE_SECRET_KEY, SERVER_KEY.
 {
   "name": "burntout",
   "main": "worker/site.js",
@@ -12,8 +14,18 @@
     "html_handling": "none"
   },
   "r2_buckets": [
-    { "binding": "FILES", "bucket_name": "burntout-files" }
+    { "binding": "FILES", "bucket_name": "burntout-files" },
+    { "binding": "PRIV", "bucket_name": "burntout-private" }
   ],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "burntout", "database_id": "42ca94fa-0f83-4b14-87e8-b73b0b858574", "migrations_dir": "worker/migrations" }
+  ],
+  "vars": {
+    "TURNSTILE_SITEKEY": "0x4AAAAAAG2k-0umxNRMpLR3"
+  },
+  "triggers": {
+    "crons": ["17 7 * * *"]
+  },
   "routes": [
     { "pattern": "burntout.app", "custom_domain": true }
   ],

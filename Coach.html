@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="move.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
 <meta name="robots" content="noindex">
@@ -227,7 +228,8 @@ b.hand{font-weight:800;color:inherit}
 #mn-list button{display:grid;gap:3px;justify-items:start;text-align:left;min-height:64px;padding:10px 40px 10px 14px;border-radius:14px;background:var(--card);position:relative;text-transform:none;letter-spacing:0}
 #mn-list button::after{content:"›";position:absolute;right:14px;top:50%;transform:translateY(-50%);font:700 1.5rem/1 var(--display);color:var(--muted)}
 #mn-list b{font:800 1.15rem var(--display);letter-spacing:.06em;text-transform:uppercase} #mn-list span{font:500 .88rem var(--body);color:var(--muted)}
-#mn-name{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px} #mn-name p{margin:0;color:var(--muted);font-size:.9rem} #mn-name .row{display:flex;gap:8px;flex-wrap:wrap} #mn-name input{flex:1 1 10em}
+#mn-name{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
+#acct0{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px} #acct0 p{margin:0;color:var(--muted);font-size:.92rem} #acct0 .row{display:flex;gap:8px;flex-wrap:wrap} #mn-name p{margin:0;color:var(--muted);font-size:.9rem} #mn-name .row{display:flex;gap:8px;flex-wrap:wrap} #mn-name input{flex:1 1 10em}
 #mn-cl{display:grid;gap:12px}
 .ml{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
 .ml button{min-height:0;padding:0;display:grid;grid-template-rows:auto auto;overflow:hidden;border-radius:12px;text-transform:none;letter-spacing:0;text-align:left}
@@ -270,6 +272,7 @@ body[data-v="menu"] #bd-col{display:none}
         <p>Your clients see it on your invites, plans and workouts.</p>
         <div class="row"><input id="me0-in" maxlength="20" autocomplete="name" placeholder="Your name" aria-label="Your name"><button class="pri" id="me0-go">Save</button></div>
       </section>
+      <section id="acct0" hidden aria-label="Your account"><b id="acct0-h"></b><p id="acct0-p"></p><div class="row"><button class="pri" id="acct0-go"></button><button id="acct0-x" hidden>Not now</button></div></section>
       <section id="joins" hidden aria-label="Asking to join"></section>
       <section id="nd" hidden aria-labelledby="nd-h"><b id="nd-h">Needs you</b><ul id="nd-l"></ul></section>
       <section id="gn" hidden aria-labelledby="gn-h"><b id="gn-h">Good news</b><ul id="gn-l"></ul></section>
@@ -331,6 +334,7 @@ body[data-v="menu"] #bd-col{display:none}
     <section id="mn" hidden aria-labelledby="mn-h">
       <header class="cp-hd"><button id="mn-back" class="back">‹ Board</button><h2 id="mn-h">Menu</h2></header>
       <nav id="mn-list" aria-label="Menu">
+        <button data-pg="acct"><b>Your account</b><span data-acct-status>Save your board to an account</span></button>
         <button data-pg="wk"><b>Workouts</b><span id="mn-s-wk"></span></button>
         <button data-pg="cl"><b>Clients</b><span id="mn-s-cl">Every client, your invite link, or add someone by their code</span></button>
         <button data-pg="sf"><b>Sign-up form</b><span id="mn-s-sf"></span></button>
@@ -388,9 +392,10 @@ body[data-v="menu"] #bd-col{display:none}
         <div class="row"><textarea id="vr-in" rows="2" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="4000" placeholder="Paste from Metered: the iceServers snippet, or username and password" aria-label="Video relay details"></textarea><button id="vr-save">Save</button></div>
         <p id="vr-st"></p>
       </section>
+      <section id="acct" class="mn-pg" hidden aria-label="Your account"></section>
       <section id="keep" class="mn-pg" hidden aria-label="Keep this board safe">
         <b>Keep this board safe</b>
-        <p>Your clients, workouts, plans and history live on this phone only. Move them to a new phone, or keep a backup file.</p>
+        <p>Your clients, workouts, plans and history are on this device. Save them to your account (Menu → Your account) and they’re on every device you sign in on, and safe if this one is lost. You can also move them to a new phone by hand, or keep a backup file.</p>
         <p id="keep-ios" hidden>On iPhone and iPad: tap Share, then Add to Home Screen, and open the board from there. Otherwise Safari may clear it after a week without a visit.</p>
         <div class="row"><button id="hand-go">Move to another phone</button><button id="bk-go">Save a backup</button><button id="bk-in">Restore a backup</button></div>
         <input type="file" id="bk-file" accept=".json,application/json" hidden>
@@ -417,6 +422,7 @@ body[data-v="menu"] #bd-col{display:none}
       <div class="row"><button class="pri" id="lv-send">Send</button><button id="lv-drop">Discard</button><button id="lv-stay">Keep editing</button></div></div>
   </div>
 </main>
+<script src="account.js"></script>
 <script>
 (() => {
   'use strict';
@@ -988,7 +994,8 @@ body[data-v="menu"] #bd-col{display:none}
     ok: h.ok === 1 ? 1 : h.ok === 0 ? 0 : null, pc: typeof h.pc === 'number' && h.pc >= 0 && h.pc <= 100 ? Math.round(h.pc) : null})) : null;
   /* The board keeps its own copy of each client's sessions, so the history grows past the 60 their screen keeps while the board is in use. */
   const HMAX = 240;
-  let HS = (() => { const o = LS.get('pw.coachHist', {}), r = {}; if(o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(k => { const h = cleanHist(o[k], HMAX); if(h && h.length) r[k] = h; }); return r; })();
+  const loadHS = () => { const o = LS.get('pw.coachHist', {}), r = {}; if(o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(k => { const h = cleanHist(o[k], HMAX); if(h && h.length) r[k] = h; }); return r; };
+  let HS = loadHS();
   const saveHS = () => { const r = {}; clients.forEach(c => { if(HS[c.room]) r[c.room] = HS[c.room]; }); HS = r; LS.set('pw.coachHist', HS); };
   function keepHist(room, h){
     if(!h || !h.length) return;
@@ -1429,7 +1436,8 @@ body[data-v="menu"] #bd-col{display:none}
 
   /* ---- workouts: built with the app's own builder (in the panel above), kept on this phone, sent to clients locked with each phone's key ---- */
   const WK = /^u[a-z0-9]{6}$/;
-  let wks = (Array.isArray(LS.get('pw.coachWk', [])) ? LS.get('pw.coachWk', []) : []).filter(w => w && WK.test(w.id) && Array.isArray(w.cs)).slice(0, 50), sendId = '';
+  const loadWk = () => (Array.isArray(LS.get('pw.coachWk', [])) ? LS.get('pw.coachWk', []) : []).filter(w => w && WK.test(w.id) && Array.isArray(w.cs)).slice(0, 50);
+  let wks = loadWk(), sendId = '';
   const saveWk = () => LS.set('pw.coachWk', wks);
   const wkPost = () => { const fr = $('wk-f'); if(fr.contentWindow) fr.contentWindow.postMessage({pw: 'board', t: 'lib', list: wks, me: myName()}, location.origin); };
   function openWk(){
@@ -2040,7 +2048,7 @@ body[data-v="menu"] #bd-col{display:none}
      and never move in the page: hiding a page leaves them loaded. ---- */
   let nameFrom = false, leaveAct = null, navD = 0, navMb = 0, mnFrom = 'board';
   const TABS = ['ov', 'plan', 'lift', 'meals'];
-  const PG = {name: 'mn-name', cl: 'mn-cl', wk: 'wk', sf: 'sf', vr: 'vr', keep: 'keep', help: 'help'}, PGT = {name: 'Your name', cl: 'Clients', wk: 'Workouts', sf: 'Sign-up form', vr: 'Video calls', keep: 'Keep this board safe', help: 'Help and tours'};
+  const PG = {acct: 'acct', name: 'mn-name', cl: 'mn-cl', wk: 'wk', sf: 'sf', vr: 'vr', keep: 'keep', help: 'help'}, PGT = {acct: 'Your account', name: 'Your name', cl: 'Clients', wk: 'Workouts', sf: 'Sign-up form', vr: 'Video calls', keep: 'Keep this board safe', help: 'Help and tours'};
   function why(where, t, nameBtn){ $(where + '-why').hidden = !t; setT($(where + '-why-t'), t || ''); $(where + '-why-go').hidden = !nameBtn; }
   // no name yet: off to Your name, and back once it's typed. Coming back to the page without one, it says so in place.
   function needName(msg, where){ if(popping){ why(where, msg, true); return; } toast(msg); nameFrom = true; openMenu('name'); }
@@ -2243,7 +2251,7 @@ body[data-v="menu"] #bd-col{display:none}
       {go: board, at: '#nd', t: 'Needs you: who missed a planned day, went quiet, struggled, sent an injury note or is waiting on you. Tap a row to open them; Done hides it. Away on their page mutes Missed and Quiet while they’re away.'},
       {go: board, at: '#busy', t: 'Busy hides every Ask to look in button, for when you can’t take a call.'},
       {go: () => menu('vr'), at: '#vr', t: 'Video calls: set up a relay once, so look-in video gets through any network. Your clients set nothing.'},
-      {go: () => menu('keep'), at: '#keep', t: 'Your board lives on this phone only. Move it to a new phone, or save a backup file locked with a password.'}
+      {go: () => menu('keep'), at: '#keep', t: 'Save your board to your account (Menu → Your account) and it’s on every device you sign in on. You can also move it to a new phone by hand, or save a backup file locked with a password.'}
     ];
     function start(k){ const adv = k === 'a'; Tour.start(adv ? 'Advanced tour' : 'Getting started', adv ? ADV : BASIC, {onEnd: () => mark(k), fin: () => { if(adv) board(); }}); }
     $('tut-b').addEventListener('click', () => start('b'));
@@ -2255,11 +2263,42 @@ body[data-v="menu"] #bd-col{display:none}
     }
     return {start};
   })();
+  /* ---- your account (account.js): sign in, and the board kept the same on every device signed in. The sync reads and writes the KEEP keys;
+     when it brings changes from another device, the board reads them again here. ---- */
+  function reloadStore(){
+    const was = new Set(clients.map(c => c.room)), hadProf = prof ? prof.id : '';
+    clients = clean(LS.get('pw.clients', [])); HS = loadHS(); wks = loadWk();
+    prof = cleanProf(LS.get('pw.coachProf', null));
+    if(prof && prof.id !== hadProf) conns.forEach(c => { if(c.connected) c.subscribe(inTopic(), {qos: 1}); });
+    clients.forEach(c => { if(!was.has(c.room)) watch(c.room); });
+    { const now = new Set(clients.map(c => c.room));   // removed on another device: take their card off here too
+      for(const room of was) if(!now.has(room)){ if(calling === room) end(); if(plRoom === room) plRoom = ''; if(lwRoom === room) lwRoom = ''; if(cards[room]){ cards[room].remove(); delete cards[room]; } } }
+    if(view === 'client' && !clients.some(c => c.room === cpRoom)) apply({v: 'board', d: 0}); else { paint(); paintMenu(); }
+    if(view === 'menu' && mnPg === 'wk') wkPost();
+    { const n = myName(); if(document.activeElement !== $('me')) $('me').value = n; }
+  }
+  let acct0X = LS.get('pw.acct0x', 0) || 0;
+  function paintAcct0(signed, open){
+    const A = window.BTAccount, box = $('acct0');
+    if(!A || !A.here || (signed && open)){ box.hidden = true; return; }
+    const has = hasBoard();
+    if(signed){ setT($('acct0-h'), 'This device can’t open your board yet'); setT($('acct0-p'), 'Use your recovery code, or approve it from a device you’re signed in on.'); setT($('acct0-go'), 'Open my board'); $('acct0-x').hidden = true; box.hidden = false; return; }
+    if(!has){ setT($('acct0-h'), 'Already use the coach board?'); setT($('acct0-p'), 'Sign in to bring your clients and workouts to this device.'); setT($('acct0-go'), 'Sign in'); $('acct0-go').dataset.to = 'in'; $('acct0-x').hidden = true; box.hidden = false; return; }
+    if(Date.now() - acct0X < 3 * 864e5){ box.hidden = true; return; }
+    setT($('acct0-h'), 'Your board is only on this device'); setT($('acct0-p'), 'Save it to an account: then it’s on every device you sign in on, and safe if this one is lost.'); setT($('acct0-go'), 'Save it'); $('acct0-go').dataset.to = 'new-email'; $('acct0-x').hidden = false; box.hidden = false;
+  }
+  $('acct0-go').addEventListener('click', () => { const A = window.BTAccount; openMenu('acct'); if(A){ if(A.signedIn && !A.unlocked) A.open('unlock'); else if(!A.signedIn) A.open($('acct0-go').dataset.to || 'home'); } });
+  $('acct0-x').addEventListener('click', () => { acct0X = Date.now(); LS.set('pw.acct0x', acct0X); $('acct0').hidden = true; });
+  if(window.BTAccount) window.BTAccount.mount($('acct'), {
+    keys: KEEP, spec: {'pw.clients': {list: 'room'}, 'pw.coachWk': {list: 'id'}, 'pw.coachHist': {hist: 'at', max: HMAX}},
+    refresh: reloadStore, busy: () => !!dirty() || !$('lv').hidden || !!take, name: myName, toast,
+    onStatus: (signed, open) => paintAcct0(signed, open)
+  });
   window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end, get view(){ return cur(); }, openClient, setTab, openMenu, back, dirty, tour: Tours, Tour, save, formSweep, needsOf, goodOf};
   // opened from a coach link's "Add to my coach board": the room arrives in the address
   { const m = /[#&]add=([a-z0-9-]{4,24})/i.exec(location.hash || ''); if(m){ add(location.hash, ''); try{ history.replaceState(null, '', location.pathname); }catch(e){} } }
   try{ history.replaceState({v: 'board', d: 0}, ''); }catch(e){} apply({v: 'board', d: 0});
-  connect(); paint(); setInterval(paint, 1000);
+  connect(); paint(); setInterval(() => { paint(); if(window.BTAccount) paintAcct0(window.BTAccount.signedIn, window.BTAccount.unlocked); }, 1000);
 })();
 </script>
 </body>

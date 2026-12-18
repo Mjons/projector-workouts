@@ -19,3 +19,5 @@ voice/model.tar.gz
 Claude outputs
 FEEDBACK_ALTHETRAINER.md
 *.zip
+package.json
+package-lock.json

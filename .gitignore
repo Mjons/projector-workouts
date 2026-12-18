@@ -3,3 +3,4 @@ nul
 .claude/
 .wrangler/
 .dev.vars*
+node_modules/

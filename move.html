@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="robots" content="noindex">
+<title>Moving to burntout.app</title>
+<style>
+html,body{height:100%;margin:0}
+body{display:grid;place-content:center;gap:14px;padding:24px;box-sizing:border-box;background:#0b1220;color:#f4f0e6;font:500 1.05rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center}
+h1{margin:0;font-size:1.25rem}
+p{margin:0;color:#9ba8c0;max-width:30em}
+a{color:#f4f0e6;padding:12px 18px;border-radius:12px;border:1px solid #2b3854;background:#141d30;text-decoration:none;justify-self:center}
+</style>
+</head>
+<body>
+<h1 id="h">Bringing your things over…</h1>
+<p id="p">One moment.</p>
+<script>
+/* The other half of move.js: the old github.io page posted this browser's saved data here, locked with a key that came in the address
+   after the #. Put it back (localStorage, waiting meal photos, music files), then open the page that was asked for. */
+(async () => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const unb64u = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(s).length + 3) % 4)), c => c.charCodeAt(0));
+  const [id, k, t] = (location.hash || '#').slice(1).split('.');
+  try{ history.replaceState(null, '', location.pathname); }catch(e){}   // the key leaves the address bar and history
+  let target = '/';
+  try{ const s = new TextDecoder().decode(unb64u(t || '')); if(/^\/(?!\/)/.test(s)) target = s; }catch(e){}
+  const go = () => location.replace(target);
+  const fail = (h, p) => {
+    $('h').textContent = h; $('p').textContent = p;
+    const back = document.createElement('a'); back.href = 'https://mjons.github.io/projector-workouts' + target.replace(/#.*$/, '').replace(/\?.*$/, '') + '?handover=1'; back.textContent = 'Go back and try again'; document.body.appendChild(back);
+    const on = document.createElement('a'); on.href = target; on.textContent = 'Carry on without it'; document.body.appendChild(on);
+  };
+  const putIdb = (name, store, keyPath, rows) => new Promise(res => {
+    if(!rows.length) return res();
+    const r = indexedDB.open(name, 1);
+    r.onupgradeneeded = () => { const db = r.result; if(!db.objectStoreNames.contains(store)) db.createObjectStore(store, keyPath ? {keyPath} : undefined); };
+    r.onerror = () => res();
+    r.onsuccess = () => {
+      const db = r.result, tx = db.transaction(store, 'readwrite'), s = tx.objectStore(store);
+      rows.forEach(x => { try{ if(keyPath) s.put(x); else s.put(x[1], x[0]); }catch(e){} });
+      tx.oncomplete = tx.onerror = tx.onabort = () => { db.close(); res(); };
+    };
+  });
+  try{
+    if(!/^[a-z0-9]{20}$/.test(id || '') || !k){ go(); return; }
+    let done = null; try{ done = localStorage.getItem('pw.movedIn'); }catch(e){}
+    const r = await fetch('/api/move/' + id, {cache: 'no-store'});
+    if(r.status === 404){ if(done){ go(); return; } fail('That move link was already used', 'If your things didn’t arrive, go back and try again.'); return; }
+    if(!r.ok) throw new Error('status ' + r.status);
+    const buf = new Uint8Array(await r.arrayBuffer());
+    const key = await crypto.subtle.importKey('raw', unb64u(k), 'AES-GCM', false, ['decrypt']);
+    const plain = new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: buf.slice(0, 12)}, key, buf.slice(12)));
+    const n = new DataView(plain.buffer).getUint32(0), d = JSON.parse(new TextDecoder().decode(plain.subarray(4, 4 + n)));
+    if(!d || d.v !== 1) throw new Error('bad data');
+    // a browser that already moved in, or is signed in to an account, has the newer copy: fill in what is missing, never write over it
+    let mine = !!done; try{ mine = mine || !!localStorage.getItem('bt.sync') || !!localStorage.getItem('bt.vault'); }catch(e){}
+    Object.keys(d.ls || {}).forEach(name => { if(/^(pw\.|cardio|fathom\.)/.test(name) && name !== 'pw.moved' && typeof d.ls[name] === 'string'){ try{ if(!mine || localStorage.getItem(name) == null) localStorage.setItem(name, d.ls[name]); }catch(e){} } });
+    await putIdb('pw-meals', 'out', 'id', (d.meals || []).filter(x => x && x.id));
+    let off = 4 + n; const files = [];
+    (d.music || []).forEach(m => { const bytes = plain.subarray(off, off + m.size); off += m.size; files.push([m.k, new File([bytes], m.name || m.k, {type: m.type || ''})]); });
+    await putIdb('pw-music', 'files', null, files);
+    try{ localStorage.setItem('pw.movedIn', String(Date.now())); localStorage.removeItem('pw.moved'); }catch(e){}
+    if(d.skipped){ $('h').textContent = 'Moved'; $('p').textContent = d.skipped + (d.skipped === 1 ? ' music file was' : ' music files were') + ' too big to bring along. Add them again in Music.'; setTimeout(go, 3500); return; }
+    go();
+  }catch(e){
+    fail('Couldn’t bring your things over', 'Nothing was lost: it’s all still at the old address.');
+  }
+})();
+</script>
+</body>
+</html>

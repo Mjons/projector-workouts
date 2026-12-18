@@ -1,0 +1,594 @@
+/* burntout.app accounts, on the device: sign-up and sign-in, the vault key, and keeping a board the same on every device.
+
+   The vault key (32 random bytes) locks everything the server keeps for this account. It never goes to the server unlocked. It reaches a
+   device in one of four ways, each a locked copy kept on the server:
+     - a passkey: the device's lock gives a secret (WebAuthn "PRF") that unlocks one copy, so a synced passkey brings the key with it;
+     - a password: stretched on the device; half is sent to sign in, the other half unlocks a copy and is never sent;
+     - the recovery code: 24 characters shown once at sign-up;
+     - another signed-in device: it locks a copy for the new device only (a one-time key pair, matched by a 6-digit code).
+   From the vault key a device works out the key that locks the board, and a "vault proof" the server checks before any change to locked data.
+
+   Used by Coach.html: BTAccount.mount(sectionElement, hooks). Nothing here runs unless the page asks. */
+(() => {
+  'use strict';
+  const HERE = location.hostname === 'burntout.app' || location.hostname === 'localhost';
+  const te = new TextEncoder(), td = new TextDecoder();
+  const b64u = u8 => { let s = ''; for(let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64u = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(s).length + 3) % 4)), c => c.charCodeAt(0));
+  const rand = n => crypto.getRandomValues(new Uint8Array(n));
+  const LSget = (k, d) => { try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } };
+  const LSset = (k, v) => { try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+
+  /* ---------- crypto ---------- */
+  const PRF_SALT = (async () => new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode('burntout vault prf v1'))))();
+  async function hkdf(bytes, info, usage){
+    const k = await crypto.subtle.importKey('raw', bytes, 'HKDF', false, ['deriveKey', 'deriveBits']);
+    if(usage === 'bits') return new Uint8Array(await crypto.subtle.deriveBits({name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: te.encode(info)}, k, 256));
+    return crypto.subtle.deriveKey({name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: te.encode(info)}, k, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+  }
+  // lock / unlock the 32-byte vault key with some other secret (a PRF output, half a password, the recovery code, a shared ECDH secret)
+  async function wrap(vk, material){
+    const key = await hkdf(material, 'bt wrap v1'), iv = rand(12);
+    return JSON.stringify({iv: b64u(iv), ct: b64u(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, vk)))});
+  }
+  async function unwrap(w, material){
+    const o = typeof w === 'string' ? JSON.parse(w) : w, key = await hkdf(material, 'bt wrap v1');
+    const vk = new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64u(o.iv)}, key, unb64u(o.ct)));
+    if(vk.length !== 32) throw new Error('bad key');
+    return vk;
+  }
+  const vaultProof = async vk => b64u(await hkdf(vk, 'bt vault proof v1', 'bits'));
+  const boardKey = vk => hkdf(vk, 'bt board v1');
+  async function stretch(password, saltB64, iterations, bits){
+    const base = await crypto.subtle.importKey('raw', te.encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: unb64u(saltB64), iterations}, base, bits));
+  }
+  const PW_IT = 600000, RC_IT = 100000;
+  async function pwParts(password, salt){ const b = await stretch(password, salt, PW_IT, 512); return {auth: b64u(b.slice(0, 32)), mat: b.slice(32)}; }
+  const RC_AL = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const newRecovery = () => Array.from(rand(24), b => RC_AL[b % 31]).join('').replace(/(.{4})(?!$)/g, '$1-');
+  const rcNorm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  const rcMat = (code, salt) => stretch(rcNorm(code), salt, RC_IT, 256);
+  async function seal(obj, key){
+    let u = te.encode(JSON.stringify(obj)), z = 0;
+    if(typeof CompressionStream !== 'undefined'){ try{ u = new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); z = 1; }catch(e){} }
+    const iv = rand(12);
+    return {v: 1, z, iv: b64u(iv), ct: b64u(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, u)))};
+  }
+  async function unseal(env, key){
+    let u = new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64u(env.iv)}, key, unb64u(env.ct)));
+    if(env.z) u = new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    return JSON.parse(td.decode(u));
+  }
+  // a password seen in a data leak (Have I Been Pwned; only the first 5 characters of its SHA-1 leave the device)
+  async function leaked(pw){
+    try{
+      const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', te.encode(pw))), b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+      const r = await fetch('https://api.pwnedpasswords.com/range/' + h.slice(0, 5), {headers: {'Add-Padding': 'true'}});
+      if(!r.ok) return false;
+      return (await r.text()).split('\n').some(l => { const [s, n] = l.trim().split(':'); return s === h.slice(5) && Number(n) > 0; });
+    }catch(e){ return false; }   // offline: don't block
+  }
+
+  /* ---------- the server ---------- */
+  async function api(path, body, vp){
+    const h = {'x-bt': '1'}; if(body) h['content-type'] = 'application/json'; if(vp) h['x-vp'] = vp;
+    let r;
+    try{ r = await fetch('/api/' + path, {method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store'}); }
+    catch(e){ const x = new Error('No connection. Check the internet and try again.'); x.status = 0; throw x; }
+    let j = {}; try{ j = await r.json(); }catch(e){}
+    if(!r.ok){ const x = new Error(j.error || 'Something went wrong (' + r.status + ').'); x.status = r.status; x.data = j; throw x; }
+    return j;
+  }
+  let cfgP = null;
+  const config = () => cfgP || (cfgP = api('config').catch(e => { cfgP = null; throw e; }));
+
+  /* ---------- this device: who it is, and the vault key when it has it ---------- */
+  const deviceLabel = () => {
+    const u = navigator.userAgent || '';
+    const os = /iPhone/.test(u) ? 'iPhone' : /iPad|Macintosh.*Mobile/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS X|Macintosh/.test(u) ? 'Mac' : /CrOS/.test(u) ? 'Chromebook' : /Linux/.test(u) ? 'Linux' : 'Device';
+    const br = /Edg\//.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : 'browser';
+    const home = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone ? ', home screen' : '';
+    return os + ' · ' + br + home;
+  };
+  const VKEY = 'bt.vault', SKEY = 'bt.sync';
+  let meNow = null;        // what the server says about the account, when signed in
+  let vk = null, vp = '', bkey = null;   // the vault key, its proof, the board's key: only while this device holds the key
+  let vkAcct = '';
+  async function holdVault(key, acct){
+    vk = key; vkAcct = acct; vp = await vaultProof(key); bkey = await boardKey(key);
+    LSset(VKEY, {a: acct, k: b64u(key)});
+  }
+  function dropVault(){ vk = null; vp = ''; bkey = null; vkAcct = ''; LSset(VKEY, null); LSset(SKEY, null); }
+  async function loadVault(){
+    const v = LSget(VKEY, null);
+    if(v && typeof v.a === 'string' && typeof v.k === 'string'){ try{ await holdVault(unb64u(v.k), v.a); }catch(e){ dropVault(); } }
+  }
+
+  /* ---------- passkeys ---------- */
+  const pkOk = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
+  const toCreate = o => Object.assign({}, o, {challenge: unb64u(o.challenge), user: Object.assign({}, o.user, {id: unb64u(o.user.id)}),
+    excludeCredentials: (o.excludeCredentials || []).map(c => Object.assign({}, c, {id: unb64u(c.id)}))});
+  const toGet = o => Object.assign({}, o, {challenge: unb64u(o.challenge), allowCredentials: (o.allowCredentials || []).map(c => Object.assign({}, c, {id: unb64u(c.id)}))});
+  // only what the server needs: never the PRF secret
+  const regJSON = c => ({id: c.id, rawId: b64u(new Uint8Array(c.rawId)), type: c.type, authenticatorAttachment: c.authenticatorAttachment || undefined, clientExtensionResults: {},
+    response: {clientDataJSON: b64u(new Uint8Array(c.response.clientDataJSON)), attestationObject: b64u(new Uint8Array(c.response.attestationObject)),
+      transports: c.response.getTransports ? c.response.getTransports() : []}});
+  const authJSON = c => ({id: c.id, rawId: b64u(new Uint8Array(c.rawId)), type: c.type, authenticatorAttachment: c.authenticatorAttachment || undefined, clientExtensionResults: {},
+    response: {clientDataJSON: b64u(new Uint8Array(c.response.clientDataJSON)), authenticatorData: b64u(new Uint8Array(c.response.authenticatorData)),
+      signature: b64u(new Uint8Array(c.response.signature)), userHandle: c.response.userHandle ? b64u(new Uint8Array(c.response.userHandle)) : undefined}});
+  const prfOut = c => { try{ const r = c.getClientExtensionResults().prf; return r && r.results && r.results.first ? new Uint8Array(r.results.first) : null; }catch(e){ return null; } };
+  const pkErr = e => e && (e.name === 'NotAllowedError' || e.name === 'AbortError') ? new Error('Cancelled. Tap the button to try again.')
+    : e && e.name === 'InvalidStateError' ? new Error('This device already has a passkey for this account.') : e;
+  async function pkCreate(options){
+    const pub = toCreate(options); pub.extensions = Object.assign({}, pub.extensions, {prf: {eval: {first: await PRF_SALT}}});
+    let c; try{ c = await navigator.credentials.create({publicKey: pub}); }catch(e){ throw pkErr(e); }
+    let ex = {}; try{ ex = c.getClientExtensionResults() || {}; }catch(e){}
+    return {c, json: regJSON(c), prf: prfOut(c), prfOn: !!(ex.prf && (ex.prf.enabled || ex.prf.results))};
+  }
+  // ask an existing passkey for its PRF secret only (no server: the challenge is local and nothing is sent)
+  async function pkPrf(credId){
+    try{
+      const c = await navigator.credentials.get({publicKey: {challenge: rand(32), allowCredentials: [{type: 'public-key', id: unb64u(credId)}], userVerification: 'required', timeout: 120000,
+        extensions: {prf: {eval: {first: await PRF_SALT}}}}});
+      return prfOut(c);
+    }catch(e){ return null; }
+  }
+
+  /* ---------- account actions ---------- */
+  let pendingPrf = null;   // signed in with a passkey whose PRF secret had no locked copy yet: add one once the vault is open {cred, prf}
+  async function afterUnlock(){
+    if(pendingPrf && vk){ const p = pendingPrf; pendingPrf = null; try{ await api('pk/wrap', {id: p.cred, prf_wrap: await wrap(vk, p.prf)}, vp); }catch(e){} }
+    try{ meNow = (await api('me')).me; }catch(e){}
+    Sync.kick(true);
+  }
+  async function signUp(o){   // o: {ticket, name, method: 'passkey'|'password', password}
+    const key = rand(32), proof = await vaultProof(key), rc = newRecovery(), rcSalt = b64u(rand(16));
+    const body = {ticket: o.ticket, name: o.name, label: deviceLabel(), vp: proof, rc_salt: rcSalt, rc_wrap: await wrap(key, await rcMat(rc, rcSalt))};
+    let r, cred = '', needPrf = false;
+    if(o.method === 'passkey'){
+      const reg = await api('pk/reg', {ticket: o.ticket, name: o.name});
+      const pk = await pkCreate(reg.options);
+      body.method = 'passkey'; body.rid = reg.rid; body.reg = pk.json;
+      if(pk.prf) body.prf_wrap = await wrap(key, pk.prf); else needPrf = true;
+      r = await api('signup', body); cred = r.cred || pk.json.id;
+    } else {
+      const salt = b64u(rand(16)), parts = await pwParts(o.password, salt);
+      Object.assign(body, {method: 'password', pw_salt: salt, pw_auth: parts.auth, pw_wrap: await wrap(key, parts.mat)});
+      r = await api('signup', body);
+    }
+    meNow = r.me; await holdVault(key, r.me.id);
+    if(needPrf){ const prf = await pkPrf(cred); if(prf){ try{ await api('pk/wrap', {id: cred, prf_wrap: await wrap(key, prf)}, vp); }catch(e){} } }
+    try{ meNow = (await api('me')).me; }catch(e){}
+    Sync.kick(true);
+    return rc;
+  }
+  async function signInPasskey(){
+    const a = await api('pk/auth', {});
+    const pub = toGet(a.options); pub.extensions = {prf: {eval: {first: await PRF_SALT}}};
+    let c; try{ c = await navigator.credentials.get({publicKey: pub}); }catch(e){ throw pkErr(e); }
+    const r = await api('pk/verify', {rid: a.rid, resp: authJSON(c), label: deviceLabel()});
+    meNow = r.me; if(vkAcct && vkAcct !== r.me.id) dropVault();
+    const prf = prfOut(c);
+    if(r.prf_wrap && prf){ try{ await holdVault(await unwrap(r.prf_wrap, prf), r.me.id); await afterUnlock(); return true; }catch(e){} }
+    if(prf && !r.prf_wrap) pendingPrf = {cred: r.cred || c.id, prf};
+    return !!vk;   // false: signed in, but this device still needs the recovery code or another device's OK
+  }
+  async function signInPassword(email, password){
+    const {salt} = await api('pw/salt', {email});
+    const parts = await pwParts(password, salt);
+    const r = await api('pw/signin', {email, auth: parts.auth, label: deviceLabel()});
+    meNow = r.me; if(vkAcct && vkAcct !== r.me.id) dropVault();
+    await holdVault(await unwrap(r.pw_wrap, parts.mat), r.me.id); await afterUnlock();
+    return true;
+  }
+  let rcLocked = null;   // after an email sign-in: the recovery code's locked copy
+  async function signInEmail(ticket){
+    const r = await api('signin/email', {ticket, label: deviceLabel()});
+    meNow = r.me; if(vkAcct && vkAcct !== r.me.id) dropVault();
+    rcLocked = r.rc_wrap ? {salt: r.rc_salt, wrap: r.rc_wrap} : null;
+    return !!vk;
+  }
+  async function unlockRecovery(code){
+    if(!rcLocked) throw new Error('Sign in again first.');
+    let key; try{ key = await unwrap(rcLocked.wrap, await rcMat(code, rcLocked.salt)); }catch(e){ throw new Error('That recovery code doesn’t match. Check it and try again.'); }
+    await holdVault(key, meNow.id); rcLocked = null; await afterUnlock();
+  }
+  // approval, on the new device: a one-time key pair; the code shown is how the other device finds it
+  const EC = {name: 'ECDH', namedCurve: 'P-256'};
+  const fp = async pubB64 => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', unb64u(pubB64))).slice(0, 3), b => b.toString(16).padStart(2, '0')).join('').toUpperCase().replace(/(.{3})/, '$1 ');
+  async function shared(priv, pubB64){
+    const pub = await crypto.subtle.importKey('raw', unb64u(pubB64), EC, false, []);
+    return new Uint8Array(await crypto.subtle.deriveBits({name: 'ECDH', public: pub}, priv, 256));
+  }
+  let ask = null;
+  async function askStart(){
+    askStop();
+    const kp = await crypto.subtle.generateKey(EC, false, ['deriveBits']);
+    const pub = b64u(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
+    const r = await api('ap/start', {pub, label: deviceLabel()});
+    ask = {id: r.id, secret: r.secret, code: r.code, priv: kp.privateKey, fp: await fp(pub), until: Date.now() + 10 * 60e3};
+    return ask;
+  }
+  function askStop(){ if(ask && ask.t) clearTimeout(ask.t); ask = null; }
+  async function askPoll(){   // resolves true once approved; false while waiting
+    if(!ask) throw new Error('Start again.');
+    const r = await api('ap/poll', {id: ask.id, secret: ask.secret});
+    if(r.wait) return false;
+    const key = await unwrap(r.wrap, await shared(ask.priv, r.epub));
+    meNow = r.me; await holdVault(key, r.me.id); askStop(); await afterUnlock();
+    return true;
+  }
+  // approval, on the signed-in device
+  async function approveFind(code){ const r = await api('ap/find', {code}); r.fp = await fp(r.pub); return r; }
+  async function approveOk(req){
+    if(!vk) throw new Error('This device can’t open your data.');
+    const kp = await crypto.subtle.generateKey(EC, true, ['deriveBits']);
+    const epub = b64u(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
+    await api('ap/ok', {id: req.id, epub, wrap: await wrap(vk, await shared(kp.privateKey, req.pub))}, vp);
+  }
+  async function addPasskey(){
+    const reg = await api('pk/reg', {});
+    const pk = await pkCreate(reg.options);
+    const body = {rid: reg.rid, reg: pk.json, label: deviceLabel()};
+    if(pk.prf) body.prf_wrap = await wrap(vk, pk.prf);
+    const r = await api('pk/add', body, vp); meNow = r.me;
+    if(!pk.prf){ const prf = await pkPrf(r.cred || pk.json.id); if(prf){ try{ await api('pk/wrap', {id: r.cred || pk.json.id, prf_wrap: await wrap(vk, prf)}, vp); meNow = (await api('me')).me; }catch(e){} } }
+  }
+  async function setPassword(password){
+    const salt = b64u(rand(16)), parts = await pwParts(password, salt);
+    meNow = (await api('pw/set', {pw_salt: salt, pw_auth: parts.auth, pw_wrap: await wrap(vk, parts.mat)}, vp)).me;
+  }
+  async function newRecoveryCode(){
+    const rc = newRecovery(), salt = b64u(rand(16));
+    meNow = (await api('rc/set', {rc_salt: salt, rc_wrap: await wrap(vk, await rcMat(rc, salt))}, vp)).me;
+    return rc;
+  }
+  async function signOut(){ try{ await api('signout', {}); }catch(e){} meNow = null; dropVault(); Sync.reset(); }
+
+  /* ---------- keeping a board the same everywhere ----------
+     The board is some localStorage keys (hooks.keys). After each sync this device remembers a short hash of every value it last agreed
+     with the server, so when both sides changed it can tell who changed what: a whole value, or an item in a list (clients by room,
+     workouts by id). Sessions in a history list are joined. When the same thing changed on both sides, this device's copy wins. */
+  const hash = s => { if(s == null) return '-'; let a = 0x811c9dc5, b = 0x9747b28c; for(let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822507) ^ (b >>> 13); } return (a >>> 0).toString(16) + (b >>> 0).toString(16); };
+  const parse = (s, d) => { try{ const v = JSON.parse(s); return v == null ? d : v; }catch(e){ return d; } };
+  function baseOf(vals, spec){
+    const w = {}, l = {};
+    Object.keys(vals).forEach(k => { w[k] = hash(vals[k]);
+      if(spec[k] && spec[k].list){ const m = {}; (Array.isArray(parse(vals[k], [])) ? parse(vals[k], []) : []).forEach(x => { if(x && x[spec[k].list] != null) m[x[spec[k].list]] = hash(JSON.stringify(x)); }); l[k] = m; } });
+    return {w, l};
+  }
+  function merge(L, R, B, keys, spec){
+    const out = {};
+    keys.forEach(k => {
+      const sp = spec[k] || {}, l = L[k], r = R[k];
+      if(l === r){ out[k] = l; return; }
+      if(sp.list){
+        const id = sp.list, la = parse(l, []), ra = parse(r, []), base = (B && B.l && B.l[k]) || null;
+        const lm = new Map((Array.isArray(la) ? la : []).filter(x => x && x[id] != null).map(x => [x[id], x])), rm = new Map((Array.isArray(ra) ? ra : []).filter(x => x && x[id] != null).map(x => [x[id], x]));
+        // the server's order first, then what is only here: two devices then come out with the same list, not each its own order
+        const res = [];
+        rm.forEach((y, i) => {
+          const bh = base && base[i];
+          if(lm.has(i)){ const x = lm.get(i); res.push(hash(JSON.stringify(x)) === bh ? y : x); }   // changed here (or both): this device's copy
+          else if(!(bh && hash(JSON.stringify(y)) === bh)) res.push(y);   // removed here and not changed there since: drop
+        });
+        lm.forEach((x, i) => { if(rm.has(i)) return; const bh = base && base[i]; if(!(bh && hash(JSON.stringify(x)) === bh)) res.push(x); });   // new here, or changed here after the other side removed it: keep
+        out[k] = l == null && r == null ? undefined : JSON.stringify(res);
+        return;
+      }
+      if(sp.hist){
+        const at = sp.hist, lo = parse(l, {}), ro = parse(r, {}), res = {};
+        new Set(Object.keys(ro || {}).concat(Object.keys(lo || {}))).forEach(room => {
+          const by = new Map(); (Array.isArray(ro[room]) ? ro[room] : []).forEach(x => x && by.set(x[at], x)); (Array.isArray(lo[room]) ? lo[room] : []).forEach(x => x && by.set(x[at], x));
+          res[room] = Array.from(by.values()).sort((a, b) => (b[at] || 0) - (a[at] || 0)).slice(0, sp.max || 240);
+        });
+        out[k] = l == null && r == null ? undefined : JSON.stringify(res);
+        return;
+      }
+      const bh = B && B.w ? B.w[k] : undefined;
+      out[k] = hash(l) === bh ? r : hash(r) === bh ? l : (l != null ? l : r);
+    });
+    return out;
+  }
+  const Sync = (() => {
+    let hooks = null, st = LSget(SKEY, null), busy = false, last = {}, quietAt = 0, timer = 0, headAt = 0, state = 'idle', stAt = 0, waitMerge = null;
+    const tell = (s) => { state = s; stAt = Date.now(); if(hooks && hooks.status) try{ hooks.status(s); }catch(e){} paintStatus(); };
+    const read = () => { const o = {}; hooks.keys.forEach(k => { let v = null; try{ v = localStorage.getItem(k); }catch(e){} o[k] = v == null ? undefined : v; }); return o; };
+    const save = s => { st = s; LSset(SKEY, s); };
+    function write(vals){
+      const changed = [];
+      hooks.keys.forEach(k => { let cur = null; try{ cur = localStorage.getItem(k); }catch(e){} const v = vals[k] == null ? null : vals[k];
+        if(cur !== v){ changed.push(k); try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(e){} } });
+      if(changed.length && hooks.refresh) try{ hooks.refresh(changed); }catch(e){ console.warn(e); }
+      return changed;
+    }
+    const pack = vals => { const k = {}; hooks.keys.forEach(n => { if(vals[n] != null) k[n] = vals[n]; }); return {v: 1, t: 'board', at: Date.now(), keys: k}; };
+    const unpack = b => { const o = {}; hooks.keys.forEach(n => { o[n] = b && b.keys && typeof b.keys[n] === 'string' ? b.keys[n] : undefined; }); return o; };
+    async function push(vals, base){
+      for(let i = 0; i < 4; i++){
+        try{
+          const r = await api('board', {base, env: await seal(pack(vals), bkey)}, vp);
+          save({a: vkAcct, ver: r.ver, h: baseOf(vals, hooks.spec || {})}); last = vals; return true;
+        }catch(e){
+          if(e.status !== 409) throw e;
+          const remote = e.data && e.data.env ? unpack(await unseal(e.data.env, bkey)) : {};
+          vals = merge(vals, remote, st && st.a === vkAcct ? st.h : null, hooks.keys, hooks.spec || {});
+          write(vals); vals = read(); base = e.data.ver;
+        }
+      }
+      return false;
+    }
+    async function run(force){
+      if(busy || !hooks || !vk || !meNow) return;
+      if(hooks.busy && hooks.busy()){ return; }
+      busy = true;
+      try{
+        if(!st || st.a !== vkAcct) save({a: vkAcct, ver: 0, h: null});
+        const local = read(), changed = hooks.keys.some(k => local[k] !== last[k]);
+        if(changed){ last = local; quietAt = Date.now(); }
+        const now = Date.now();
+        let remoteVer = null;
+        if(force || now - headAt > 30000){ headAt = now; remoteVer = (await api('board?head=1')).ver || 0; }
+        if(remoteVer != null && remoteVer > st.ver){
+          tell('syncing');
+          const r = await api('board');
+          const remote = r.env ? unpack(await unseal(r.env, bkey)) : {};
+          const merged = merge(local, remote, st.ver ? st.h : null, hooks.keys, hooks.spec || {});
+          write(merged); const after = read();
+          save({a: vkAcct, ver: r.ver, h: baseOf(remote, hooks.spec || {})}); last = after;
+          const same = hooks.keys.every(k => after[k] === remote[k]);
+          if(!same) await push(after, r.ver);
+          tell('saved');
+        } else {
+          const base = st.h ? st.h.w : null;
+          const differs = !base || hooks.keys.some(k => hash(local[k]) !== base[k]);
+          const hasAny = hooks.keys.some(k => local[k] != null);
+          if(differs && (hasAny || st.ver) && (force || now - quietAt > 2500)){ tell('saving'); await push(local, st.ver); tell('saved'); }
+          else if(state !== 'saved' && state !== 'saving' && !differs) tell('saved');
+        }
+      }catch(e){
+        if(e.status === 401){ meNow = null; tell('out'); }
+        else if(e.status === 403){ dropVault(); tell('locked'); }
+        else tell(e.status === 0 ? 'offline' : 'error');
+      }finally{ busy = false; }
+    }
+    function loop(){ clearTimeout(timer); timer = setTimeout(() => { if(!document.hidden) run(false).finally(loop); else loop(); }, 3000); }
+    document.addEventListener('visibilitychange', () => { if(!document.hidden){ headAt = 0; run(true); } });
+    addEventListener('online', () => { headAt = 0; run(true); });
+    return {
+      attach(h){ hooks = h; last = {}; loop(); },
+      kick(force){ headAt = 0; return run(!!force); },
+      reset(){ st = null; last = {}; LSset(SKEY, null); tell('idle'); },
+      get state(){ return state; }, get at(){ return stAt; }, get ver(){ return st ? st.ver : 0; }
+    };
+  })();
+
+  /* ---------- the "Your account" page ---------- */
+  let root = null, H = {}, ui = {step: 'home'}, tsId = null, tsTok = '';
+  const el = (t, a, ...kids) => { const e = document.createElement(t); if(a) Object.keys(a).forEach(k => { if(k === 'on') Object.keys(a.on).forEach(ev => e.addEventListener(ev, a.on[ev])); else if(k === 'text') e.textContent = a.text; else if(a[k] != null && a[k] !== false) e.setAttribute(k, a[k] === true ? '' : a[k]); }); kids.flat().forEach(c => { if(c != null && c !== false) e.append(c.nodeType ? c : String(c)); }); return e; };
+  const btn = (text, on, pri, id) => el('button', {type: 'button', class: pri ? 'pri' : null, id, on: {click: on}}, text);
+  const say = (m) => { if(H.toast) H.toast(m); };
+  const go = (step, extra) => { ui = Object.assign({}, extra || {}, {step}); render(); };
+  const ago = t => { if(!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' minutes ago' : m < 1440 ? Math.round(m / 60) + ' hours ago' : new Date(t).toLocaleDateString([], {day: 'numeric', month: 'short', year: 'numeric'}); };
+  function statusText(){
+    if(!HERE) return 'Accounts work on burntout.app';
+    if(!meNow) return 'Not signed in: this board is on this device only';
+    if(!vk) return 'Signed in, but this device can’t open your data yet';
+    const s = Sync.state;
+    return s === 'saving' || s === 'syncing' ? 'Saving…' : s === 'offline' ? 'Offline: saves when you’re back online' : s === 'error' ? 'Couldn’t save just now; trying again' : 'Saved to your account' + (meNow.email ? ' · ' + meNow.email : '');
+  }
+  function paintStatus(){ const s = statusText(); document.querySelectorAll('[data-acct-status]').forEach(n => { if(n.textContent !== s) n.textContent = s; }); if(H.onStatus) try{ H.onStatus(!!meNow, !!vk); }catch(e){} }
+  async function busyRun(btnEl, fn){
+    const was = btnEl ? btnEl.textContent : ''; if(btnEl){ btnEl.disabled = true; btnEl.textContent = 'One moment…'; }
+    try{ await fn(); }catch(e){ ui.err = e && e.message || String(e); render(); }
+    finally{ if(btnEl && btnEl.isConnected){ btnEl.disabled = false; btnEl.textContent = was; } }
+  }
+  async function turnstile(box){
+    const c = await config().catch(() => ({}));
+    if(!c.turnstile){ tsTok = 'none'; return; }
+    await new Promise((res) => {
+      if(window.turnstile) return res();
+      const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true; s.onload = res; s.onerror = res; document.head.appendChild(s);
+    });
+    if(!window.turnstile){ tsTok = ''; return; }
+    tsTok = '';
+    try{ tsId = window.turnstile.render(box, {sitekey: c.turnstile, appearance: 'interaction-only', callback: t => { tsTok = t; }, 'expired-callback': () => { tsTok = ''; }}); }catch(e){}
+  }
+  const tsWait = async () => { for(let i = 0; i < 60 && !tsTok; i++) await new Promise(r => setTimeout(r, 250)); return tsTok; };
+  const tsReset = () => { tsTok = ''; try{ if(window.turnstile && tsId != null) window.turnstile.reset(tsId); }catch(e){} };
+
+  function field(id, label, attrs){ return el('label', {class: 'ac-f', for: id}, el('span', null, label), el('input', Object.assign({id}, attrs))); }
+  const val = id => { const e = document.getElementById(id); return e ? e.value : ''; };
+  const errBox = () => ui.err ? el('p', {class: 'ac-err', role: 'alert'}, ui.err) : null;
+  const linkPrivacy = () => el('p', {class: 'ac-fine'}, 'How your data is kept: ', el('a', {href: 'privacy.html', target: '_blank', rel: 'noopener'}, 'privacy'), '.');
+
+  function render(){
+    if(!root) return;
+    const err = ui.err; ui.err = '';
+    const out = [];
+    const S = ui.step;
+    if(!HERE){
+      out.push(el('p', null, 'Accounts work on burntout.app. Open the board there to save it to an account.'));
+    } else if(S === 'home' && !meNow){
+      out.push(el('p', null, 'Save your board to an account, so it’s on every phone, tablet or computer you sign in on, and safe if you lose this phone.'),
+        el('p', {class: 'ac-fine'}, 'Everything is locked on your device before it’s saved. Not even burntout.app can read it.'),
+        el('div', {class: 'row'}, btn('Create an account', () => go('new-email'), true, 'ac-new'), btn('Sign in', () => go('in'), false, 'ac-in')),
+        linkPrivacy());
+    } else if(S === 'new-email' || S === 'in-email'){
+      const isNew = S === 'new-email';
+      out.push(el('p', null, isNew ? 'Your name, and an email address to sign in and recover your account. We send a 6-digit code to check it.' : 'We’ll email you a 6-digit code.'),
+        isNew ? field('ac-name', 'Your name', {maxlength: 40, autocomplete: 'name', value: ui.name || (H.name ? H.name() : '')}) : null,
+        field('ac-email', 'Email', {type: 'email', inputmode: 'email', autocomplete: 'email', autocapitalize: 'none', spellcheck: 'false', maxlength: 120, value: ui.email || ''}),
+        el('div', {id: 'ac-ts', class: 'ac-ts'}),
+        el('div', {class: 'row'}, btn('Send code', e => busyRun(e.target, async () => {
+          const email = val('ac-email').trim(), name = isNew ? val('ac-name').trim() : '';
+          if(isNew && !name){ throw new Error('Type your name.'); }
+          if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('That email address doesn’t look right.');
+          const ts = await tsWait();
+          await api('email/send', {email, ts}); tsReset();
+          go(isNew ? 'new-code' : 'in-code', {email, name});
+        }), true, 'ac-send'), btn('Back', () => go(isNew ? 'home' : 'in'))));
+      setTimeout(() => { const b = document.getElementById('ac-ts'); if(b) turnstile(b); }, 0);
+    } else if(S === 'new-code' || S === 'in-code'){
+      const isNew = S === 'new-code';
+      out.push(el('p', null, 'We sent a code to ', el('b', null, ui.email), '. Type it here. (Check spam if it isn’t there in a minute.)'),
+        field('ac-code', '6-digit code', {inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, placeholder: '000000'}),
+        el('div', {class: 'row'}, btn('Check', e => busyRun(e.target, async () => {
+          const r = await api('email/check', {email: ui.email, code: val('ac-code')});
+          if(isNew && r.exists){ go('exists', {email: ui.email, ticket: r.ticket}); return; }
+          if(isNew) { go('new-how', {email: ui.email, name: ui.name, ticket: r.ticket}); return; }
+          if(!r.exists){ go('none', {email: ui.email}); return; }
+          const ok = await signInEmail(r.ticket);
+          if(ok){ await afterUnlock(); go('home'); } else go('unlock');
+        }), true, 'ac-check'), btn('Back', () => go(isNew ? 'new-email' : 'in-email', {email: ui.email, name: ui.name}))));
+    } else if(S === 'exists'){
+      out.push(el('p', null, 'There’s already an account with ', el('b', null, ui.email), '. Sign in to it instead?'),
+        el('div', {class: 'row'}, btn('Sign in', e => busyRun(e.target, async () => { const ok = await signInEmail(ui.ticket); if(ok){ await afterUnlock(); go('home'); } else go('unlock'); }), true), btn('Back', () => go('home'))));
+    } else if(S === 'none'){
+      out.push(el('p', null, 'There’s no account with ', el('b', null, ui.email), ' yet.'),
+        el('div', {class: 'row'}, btn('Create one', () => go('new-email', {email: ui.email}), true), btn('Back', () => go('in'))));
+    } else if(S === 'new-how'){
+      out.push(el('p', null, 'How do you want to sign in?'),
+        pkOk() ? el('div', {class: 'ac-opt'}, btn('Use this device’s lock', e => busyRun(e.target, async () => {
+          const rc = await signUp({ticket: ui.ticket, name: ui.name, method: 'passkey'}); go('rc', {rc, fresh: true});
+        }), true, 'ac-pk'), el('p', {class: 'ac-fine'}, 'Face, fingerprint, or the PIN you unlock it with. Nothing to remember, and nobody can trick it out of you. Your face never leaves the device.')) : null,
+        el('div', {class: 'ac-opt'}, btn('Use a password instead', () => go('new-pw', ui), !pkOk(), 'ac-pwopt')),
+        el('div', {class: 'row'}, btn('Back', () => go('home'))));
+    } else if(S === 'new-pw' || S === 'set-pw'){
+      const isNew = S === 'new-pw';
+      out.push(el('p', null, isNew ? 'Pick a password: at least 10 characters. A few random words work well.' : 'Your new password: at least 10 characters.'),
+        field('ac-pw1', 'Password', {type: 'password', autocomplete: 'new-password', minlength: 10, maxlength: 200}),
+        field('ac-pw2', 'Same again', {type: 'password', autocomplete: 'new-password', minlength: 10, maxlength: 200}),
+        el('div', {class: 'row'}, btn(isNew ? 'Create account' : 'Save password', e => busyRun(e.target, async () => {
+          const a = val('ac-pw1'), b = val('ac-pw2');
+          if(a.length < 10) throw new Error('Use at least 10 characters.');
+          if(a !== b) throw new Error('The two passwords aren’t the same.');
+          if(await leaked(a)) throw new Error('That password has shown up in a data leak somewhere, so it isn’t safe. Pick another.');
+          if(isNew){ const rc = await signUp({ticket: ui.ticket, name: ui.name, method: 'password', password: a}); go('rc', {rc, fresh: true}); }
+          else { await setPassword(a); say('Password saved.'); go('home'); }
+        }), true, 'ac-pwgo'), btn('Back', () => go(isNew ? 'new-how' : 'home', ui))));
+    } else if(S === 'rc'){
+      out.push(el('p', null, ui.fresh ? 'You’re in. One last thing: your recovery code.' : 'Your new recovery code. The old one no longer works.'),
+        el('p', {class: 'ac-rc', id: 'ac-rc'}, ui.rc),
+        el('p', null, 'You need it only if you lose every device at the same time. Without it, nobody can open your data, not even us. Save it in your password manager, or write it down and keep it somewhere safe.'),
+        el('div', {class: 'row'}, btn('Copy', async () => { try{ await navigator.clipboard.writeText(ui.rc); say('Copied. Paste it into your password manager.'); }catch(e){ say('Couldn’t copy. Write it down instead.'); } }),
+          btn('Save as a file', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['burntout.app recovery code for ' + (meNow && meNow.email || 'your account') + '\n\n' + ui.rc + '\n\nKeep this safe. You need it only if you lose every device you sign in on.\n'], {type: 'text/plain'})); a.download = 'burntout-recovery-code.txt'; document.body.appendChild(a); a.click(); a.remove(); })),
+        field('ac-rc4', 'To check you saved it, type its last 4 characters', {maxlength: 4, autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false'}),
+        el('div', {class: 'row'}, btn('Done', () => { if(rcNorm(val('ac-rc4')) !== rcNorm(ui.rc).slice(-4)){ ui.err = 'That isn’t the end of the code. Check what you saved.'; render(); return; } go('home'); say('All set. Your board is saved to your account.'); }, true, 'ac-rcdone')));
+    } else if(S === 'in'){
+      out.push(el('p', null, 'Sign in to bring your board to this device.'),
+        pkOk() ? el('div', {class: 'ac-opt'}, btn('Use this device’s lock', e => busyRun(e.target, async () => { const ok = await signInPasskey(); if(ok) go('home'); else go('unlock'); }), true, 'ac-inpk'),
+          el('p', {class: 'ac-fine'}, 'Face, fingerprint or PIN. On a computer you can use your phone: pick “a phone or tablet” and scan the code.')) : null,
+        el('div', {class: 'ac-opt'}, btn('Use my password', () => go('in-pw'), !pkOk(), 'ac-inpw')),
+        el('div', {class: 'ac-opt'}, btn('Approve from my other device', e => busyRun(e.target, async () => { await askStart(); go('ask'); }), false, 'ac-inask'),
+          el('p', {class: 'ac-fine'}, 'Your phone (or wherever you’re signed in) okays this device.')),
+        el('div', {class: 'ac-opt'}, btn('Email me a code', () => go('in-email'), false, 'ac-inem'), el('p', {class: 'ac-fine'}, 'Then your recovery code opens your data.')),
+        el('div', {class: 'row'}, btn('Back', () => go('home'))));
+    } else if(S === 'in-pw'){
+      out.push(field('ac-iemail', 'Email', {type: 'email', inputmode: 'email', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: 120}),
+        field('ac-ipw', 'Password', {type: 'password', autocomplete: 'current-password', maxlength: 200}),
+        el('div', {class: 'row'}, btn('Sign in', e => busyRun(e.target, async () => { await signInPassword(val('ac-iemail').trim(), val('ac-ipw')); go('home'); say('Signed in.'); }), true, 'ac-ipwgo'), btn('Back', () => go('in'))),
+        el('p', {class: 'ac-fine'}, 'Forgot it? Go back and pick Email me a code, then use your recovery code.'));
+    } else if(S === 'ask'){
+      const a = ask;
+      out.push(el('p', null, 'On your other device, open the coach board, then Menu → Your account → Approve a new device, and type this code:'),
+        el('p', {class: 'ac-code', id: 'ac-askcode'}, a ? a.code.slice(0, 3) + ' ' + a.code.slice(3) : '…'),
+        el('p', {class: 'ac-fine'}, a ? 'It will show this device as “' + deviceLabel() + '” with the check letters ' + a.fp + '. Waiting…' : ''),
+        el('div', {class: 'row'}, btn('Cancel', () => { askStop(); go(meNow ? 'unlock' : 'in'); })));
+      if(a && !a.t){
+        const tick = async () => {
+          if(ask !== a) return;
+          try{ if(await askPoll()){ go('home'); say('Approved. Your board is coming in.'); return; } }
+          catch(e){ if(e.status === 403 || e.status === 410 || e.status === 404){ askStop(); go(meNow ? 'unlock' : 'in', {err: e.message}); return; } }
+          if(ask === a){ if(Date.now() > a.until){ askStop(); go(meNow ? 'unlock' : 'in', {err: 'That ran out. Start again.'}); return; } a.t = setTimeout(tick, 2500); }
+        };
+        a.t = setTimeout(tick, 2500);
+      }
+    } else if(S === 'unlock'){
+      out.push(el('p', null, 'You’re signed in' + (meNow && meNow.email ? ' as ' + meNow.email : '') + ', but this device can’t open your data yet. Use one of these:'),
+        rcLocked ? el('div', {class: 'ac-opt'}, field('ac-rcin', 'Your recovery code', {autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false', maxlength: 40, placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX'}),
+          btn('Open my data', e => busyRun(e.target, async () => { await unlockRecovery(val('ac-rcin')); go('home'); say('Unlocked. Your board is coming in.'); }), true, 'ac-rcgo')) : null,
+        el('div', {class: 'ac-opt'}, btn('Approve from my other device', e => busyRun(e.target, async () => { await askStart(); go('ask'); }), !rcLocked, 'ac-unask')),
+        !rcLocked ? el('div', {class: 'ac-opt'}, btn('Use my recovery code', () => go('in-email'), false), el('p', {class: 'ac-fine'}, 'We email you a code first.')) : null,
+        el('div', {class: 'row'}, btn('Sign out', e => busyRun(e.target, async () => { await signOut(); go('home'); }), false, 'ac-unout')));
+    } else if(S === 'approve'){
+      out.push(el('p', null, 'Type the code the new device shows.'),
+        field('ac-apcode', 'Code', {inputmode: 'numeric', autocomplete: 'off', maxlength: 7, placeholder: '000 000'}),
+        el('div', {class: 'row'}, btn('Find it', e => busyRun(e.target, async () => { const r = await approveFind(val('ac-apcode').replace(/\D/g, '')); go('approve2', {req: r}); }), true, 'ac-apfind'), btn('Back', () => go('home'))));
+    } else if(S === 'approve2'){
+      const r = ui.req;
+      out.push(el('p', null, 'Let ', el('b', null, r.label || 'this device'), ' into your account?'),
+        el('p', null, 'Check the new device shows the same letters: ', el('b', {class: 'ac-fp'}, r.fp)),
+        el('p', {class: 'ac-fine'}, 'Only say yes if you just asked for it yourself, on a device in front of you.'),
+        el('div', {class: 'row'}, btn('Yes, let it in', e => busyRun(e.target, async () => { await approveOk(r); say('Done. The new device is opening your board.'); meNow = (await api('me')).me; go('home'); }), true, 'ac-apok'),
+          btn('No', async () => { try{ await api('ap/no', {id: r.id}); }catch(e){} go('home'); })));
+    } else if(S === 'delete'){
+      out.push(el('p', null, 'Delete your account? Your board stays on this device, but it’s removed from the server and from every other device’s sign-in. This can’t be undone after 30 days.'),
+        el('div', {class: 'row'}, btn('Delete my account', e => busyRun(e.target, async () => { await api('account/delete', {}, vp); meNow = null; dropVault(); Sync.reset(); go('home'); say('Account deleted. The board is still on this device.'); }), false, 'ac-delgo'), btn('Keep it', () => go('home'), true)));
+    } else if(meNow && !vk){
+      go('unlock'); return;
+    } else if(meNow){   // signed in, home
+      const m = meNow, pks = m.passkeys || [], dev = m.devices || [];
+      out.push(el('p', {class: 'ac-who'}, el('b', null, m.name || 'Your account'), m.email ? ' · ' + m.email : ''),
+        el('p', {class: 'ac-st', 'data-acct-status': ''}, statusText()),
+        el('h3', null, 'Ways to sign in'),
+        el('ul', {class: 'ac-list'}, pks.map(p => el('li', null, el('span', null, 'Passkey: ' + (p.label || 'a device') + (p.prf ? '' : ' (signs in; opens your data only with another device’s OK)')),
+            btn('Remove', e => busyRun(e.target, async () => { meNow = (await api('pk/remove', {id: p.id}, vp)).me; render(); })))),
+          m.hasPw ? el('li', null, el('span', null, 'Password'), btn('Change', () => go('set-pw')), pks.length ? btn('Remove', e => busyRun(e.target, async () => { meNow = (await api('pw/remove', {}, vp)).me; render(); })) : null) : null),
+        el('div', {class: 'row'}, pkOk() ? btn('Add this device’s lock', e => busyRun(e.target, async () => { await addPasskey(); say('Added. This device signs in with its lock now.'); render(); }), false, 'ac-addpk') : null,
+          !m.hasPw ? btn('Add a password', () => go('set-pw')) : null),
+        el('h3', null, 'Signed-in devices'),
+        el('ul', {class: 'ac-list'}, dev.map(d => el('li', null, el('span', null, (d.label || 'A device') + (d.here ? ' (this one)' : '') + ' · ' + ago(d.last)),
+          d.here ? null : btn('Remove', e => busyRun(e.target, async () => { meNow = (await api('device/remove', {id: d.id})).me; render(); }))))),
+        el('div', {class: 'row'}, btn('Approve a new device', () => go('approve'), true, 'ac-approve')),
+        el('h3', null, 'Recovery code'),
+        el('p', {class: 'ac-fine'}, 'Lost it? Make a new one. The old one stops working.'),
+        el('div', {class: 'row'}, btn('Make a new recovery code', e => busyRun(e.target, async () => { const rc = await newRecoveryCode(); go('rc', {rc}); }), false, 'ac-newrc')),
+        el('h3', null, 'This device'),
+        el('div', {class: 'row'}, btn('Sign out', e => busyRun(e.target, async () => { await signOut(); go('home'); say('Signed out. The board stays on this device until you clear it.'); }), false, 'ac-out'),
+          btn('Delete account…', () => go('delete'), false, 'ac-del')),
+        linkPrivacy());
+    }
+    const e2 = err ? el('p', {class: 'ac-err', role: 'alert'}, err) : null;
+    root.replaceChildren(...[e2].concat(out).filter(Boolean));
+    const f = root.querySelector('input:not([type=hidden])'); if(f && ui.focus !== false && document.activeElement === document.body) setTimeout(() => { try{ f.focus({preventScroll: true}); }catch(x){} }, 30);
+    paintStatus();
+  }
+
+  const css = '#acct .ac-f{display:grid;gap:4px;margin:8px 0} #acct .ac-f span{font-size:.9rem;color:var(--muted,#9ba8c0)} #acct .ac-f input{width:100%;box-sizing:border-box}'
+    + ' #acct .ac-err{color:#ff8a7a;font-weight:600} #acct .ac-fine{font-size:.88rem;color:var(--muted,#9ba8c0);margin:4px 0 0} #acct .ac-opt{margin:10px 0}'
+    + ' #acct .ac-rc,#acct .ac-code{font:700 1.35rem/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;word-break:break-all;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);user-select:all}'
+    + ' #acct .ac-code{font-size:2rem;text-align:center} #acct h3{font-size:1rem;margin:18px 0 6px} #acct .ac-list{list-style:none;padding:0;margin:0;display:grid;gap:6px}'
+    + ' #acct .ac-list li{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04)}'
+    + ' #acct .ac-st{font-weight:600} #acct .ac-ts{min-height:0} #acct .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px} #acct a{color:inherit;text-decoration:underline}';
+
+  async function start(){
+    if(!HERE) return;
+    await loadVault();
+    try{ meNow = (await api('me')).me; }catch(e){ meNow = null; }
+    if(meNow && vkAcct && vkAcct !== meNow.id) dropVault();
+    if(!meNow && vk){ /* signed out elsewhere (removed device): keep nothing */ dropVault(); }
+    render(); paintStatus();
+    if(meNow && vk) Sync.kick(true);
+  }
+
+  window.BTAccount = {
+    // hooks: {keys, spec, refresh(changedKeys), busy(), name(), toast(msg), onStatus(signedIn, unlocked)}
+    mount(section, hooks){
+      root = section; H = hooks || {};
+      if(!document.getElementById('bt-acct-css')){ const s = document.createElement('style'); s.id = 'bt-acct-css'; s.textContent = css; document.head.appendChild(s); }
+      if(HERE) Sync.attach({keys: H.keys, spec: H.spec, refresh: H.refresh, busy: H.busy, status: () => {}});
+      start();
+    },
+    open(step){
+      go(step || 'home');
+      if((step || 'home') === 'home' && meNow) api('me').then(r => { if(r.me && ui.step === 'home'){ meNow = r.me; render(); } }, () => {});   // fresh devices list
+    },
+    get signedIn(){ return !!meNow; }, get unlocked(){ return !!vk; }, get here(){ return HERE; },
+    status: statusText,
+    sync: () => Sync.kick(true),
+    // for tests
+    _t: {merge, baseOf, hash, wrap, unwrap, rcNorm, get me(){ return meNow; }, get ver(){ return Sync.ver; }, get state(){ return Sync.state; }}
+  };
+})();

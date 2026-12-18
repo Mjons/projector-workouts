@@ -1,7 +1,10 @@
 // burntout.app: the site's own files come from the Worker's static assets (see wrangler.jsonc).
 // This code runs only when no asset matches the address:
 //   - "/" and folder addresses get their index.html (html_handling is "none" so every .html address stays as it was on GitHub Pages);
-//   - the two files over Cloudflare's 25 MiB asset limit come from the R2 bucket burntout-files, with byte ranges so video can seek.
+//   - the two files over Cloudflare's 25 MiB asset limit come from the R2 bucket burntout-files, with byte ranges so video can seek;
+//   - /api/ is the server (worker/api.js): accounts, sign-in, the coach board's locked copy, and the move from github.io.
+
+import {api, nightly} from './api.js';
 
 const BIG = {
   '/media/proworkouts-trailer.mp4': 'video/mp4',
@@ -9,8 +12,9 @@ const BIG = {
 };
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/api/')) return api(req, env, ctx);
     const type = BIG[url.pathname];
     if (type) return big(req, env, url.pathname.slice(1), type);
     if (url.pathname.endsWith('/')) {
@@ -19,6 +23,9 @@ export default {
       if (res.status !== 404) return res;
     }
     return env.ASSETS.fetch(req);
+  },
+  async scheduled(ev, env, ctx) {
+    ctx.waitUntil(nightly(env));
   }
 };
 

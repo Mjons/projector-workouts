@@ -1,0 +1,537 @@
+// burntout.app's server: accounts, sign-in, the coach board's locked copy, and the one-time move from the old github.io address.
+//
+// What the server keeps is locked on the person's own device first. Every account has a "vault key" that never comes here unlocked:
+// it reaches a new device locked with a passkey's PRF secret, a stretched password, the recovery code, or another signed-in device.
+// A device that holds the vault key also works out a "vault proof" from it; the server keeps only a hash of that proof and asks for it
+// before anything that changes the account's locked data, so someone who only got into the email can't spoil the board.
+//
+// All routes are under /api/. Every call must carry the header "x-bt: 1" (a cross-site form can't), except /api/move, which the old
+// github.io pages post to across sites.
+
+import {
+  generateRegistrationOptions, verifyRegistrationResponse,
+  generateAuthenticationOptions, verifyAuthenticationResponse
+} from '@simplewebauthn/server';
+
+const YEAR = 365 * 864e5, MIN = 60e3;
+const enc = new TextEncoder();
+const now = () => Date.now();
+
+/* ---------- small helpers ---------- */
+const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(s).length + 3) % 4)), c => c.charCodeAt(0));
+const rnd = n => b64u(crypto.getRandomValues(new Uint8Array(n)));
+const AL = 'abcdefghijkmnpqrstuvwxyz23456789';
+const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => AL[b % 32]).join('');
+const digits6 = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
+async function sha(s) { const d = await crypto.subtle.digest('SHA-256', typeof s === 'string' ? enc.encode(s) : s); return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join(''); }
+async function hmac(key, s) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(key), {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(s)));
+}
+function same(a, b) { a = String(a); b = String(b); if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
+const json = (o, status = 200, headers = {}) => new Response(JSON.stringify(o), {status, headers: Object.assign({'content-type': 'application/json', 'cache-control': 'no-store'}, headers)});
+const fail = (status, error, extra) => json(Object.assign({error}, extra || {}), status);
+const str = (v, max) => typeof v === 'string' && v.length <= max ? v : null;
+const B64 = /^[A-Za-z0-9_-]+$/;
+const blob = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max && B64.test(v) ? v : null;
+const wrapOk = v => { try { const o = JSON.parse(v); return v.length < 600 && blob(o.iv, 32) && blob(o.ct, 200) ? v : null; } catch (e) { return null; } };
+const cleanEmail = v => { const e = typeof v === 'string' ? v.trim().toLowerCase() : ''; return e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : null; };
+const cleanLabel = v => (typeof v === 'string' ? v : '').replace(/[\u0000-\u001f]/g, '').slice(0, 60) || 'A device';
+const ipOf = req => req.headers.get('cf-connecting-ip') || 'local';
+
+function cookie(req, name) {
+  const c = req.headers.get('cookie') || '';
+  const m = new RegExp('(?:^|;\\s*)' + name + '=([^;]+)').exec(c);
+  return m ? m[1] : '';
+}
+const setCookie = tok => 'bt=' + tok + '; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=' + Math.floor(YEAR / 1000);
+const clearCookie = 'bt=; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
+
+// the passkey "relying party": burntout.app, or localhost while testing
+function rpOf(url, env) {
+  // the local test server (wrangler dev rewrites every address to burntout.app, so it can't be read from the request)
+  if (env.DEV) return {id: 'localhost', origin: env.DEV_ORIGIN || 'http://localhost:8799'};
+  if (url.hostname === 'burntout.app') return {id: 'burntout.app', origin: 'https://burntout.app'};
+  return null;
+}
+
+/* ---------- limits on tries ---------- */
+async function limit(env, k, max, secs) {
+  const t = now(), r = await env.DB.prepare('SELECT n, reset FROM rl WHERE k = ?').bind(k).first();
+  if (!r || r.reset < t) { await env.DB.prepare('INSERT OR REPLACE INTO rl (k, n, reset) VALUES (?, 1, ?)').bind(k, t + secs * 1000).run(); return true; }
+  if (r.n >= max) return false;
+  await env.DB.prepare('UPDATE rl SET n = n + 1 WHERE k = ?').bind(k).run();
+  return true;
+}
+const slow = () => fail(429, 'Too many tries. Wait a few minutes and try again.');
+
+/* ---------- email ---------- */
+async function sendMail(env, to, subject, text) {
+  if (env.DEV || !env.RESEND_API_KEY) {   // testing: keep it in the outbox table instead
+    await env.DB.prepare('INSERT INTO outbox (email, subject, body, at) VALUES (?, ?, ?, ?)').bind(to, subject, text, now()).run();
+    return true;
+  }
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json'},
+    body: JSON.stringify({from: 'burntout.app <noreply@burntout.app>', to: [to], subject, text})
+  });
+  return r.ok;
+}
+async function human(env, token, ip) {
+  if (!env.TURNSTILE_SECRET_KEY) return true;
+  const f = new FormData(); f.append('secret', env.TURNSTILE_SECRET_KEY); f.append('response', String(token || '')); f.append('remoteip', ip);
+  try {
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {method: 'POST', body: f});
+    const j = await r.json(); return !!j.success;
+  } catch (e) { return false; }
+}
+
+/* ---------- sessions ---------- */
+async function who(req, env) {
+  const tok = cookie(req, 'bt'); if (!tok || tok.length > 80) return null;
+  const id = await sha(tok);
+  const s = await env.DB.prepare('SELECT s.id, s.account, s.label, s.last, s.exp, a.kind, a.name, a.email, a.deleted FROM sessions s JOIN accounts a ON a.id = s.account WHERE s.id = ?').bind(id).first();
+  if (!s || s.exp < now() || s.deleted) return null;
+  if (now() - s.last > 3600e3) await env.DB.prepare('UPDATE sessions SET last = ?, exp = ? WHERE id = ?').bind(now(), now() + YEAR, id).run();
+  return s;
+}
+async function newSession(env, account, label) {
+  const tok = rnd(32), t = now();
+  await env.DB.prepare('INSERT INTO sessions (id, account, label, created, last, exp) VALUES (?, ?, ?, ?, ?, ?)').bind(await sha(tok), account, cleanLabel(label), t, t, t + YEAR).run();
+  return tok;
+}
+async function vaultOk(req, env, account) {
+  const vp = req.headers.get('x-vp') || '';
+  if (!blob(vp, 64)) return false;
+  const a = await env.DB.prepare('SELECT vp_hash FROM accounts WHERE id = ?').bind(account).first();
+  return !!a && same(await sha(vp), a.vp_hash);
+}
+async function me(env, account, sid) {
+  const a = await env.DB.prepare('SELECT id, kind, name, email, pw_hash, rc_wrap, created FROM accounts WHERE id = ?').bind(account).first();
+  if (!a) return null;
+  const pk = (await env.DB.prepare('SELECT id, label, created, last, prf_wrap FROM passkeys WHERE account = ? ORDER BY created').bind(account).all()).results;
+  const ss = (await env.DB.prepare('SELECT id, label, created, last FROM sessions WHERE account = ? AND exp > ? ORDER BY last DESC').bind(account, now()).all()).results;
+  const b = await env.DB.prepare('SELECT ver, at FROM boards WHERE account = ?').bind(account).first();
+  return {
+    id: a.id, kind: a.kind, name: a.name, email: a.email, created: a.created, hasPw: !!a.pw_hash, hasRc: !!a.rc_wrap,
+    passkeys: pk.map(p => ({id: p.id, label: p.label, created: p.created, last: p.last, prf: !!p.prf_wrap})),
+    devices: ss.map(s => ({id: s.id.slice(0, 16), label: s.label, created: s.created, last: s.last, here: s.id === sid})),
+    board: b ? {ver: b.ver, at: b.at} : null
+  };
+}
+async function signedIn(env, account, label, extra, notify, ctx) {
+  const tok = await newSession(env, account, label);
+  const m = await me(env, account, await sha(tok));
+  if (notify && m.email) {
+    const when = new Date().toUTCString();
+    const p = sendMail(env, m.email, 'New sign-in to your burntout.app account',
+      'Your burntout.app account was just signed in on: ' + cleanLabel(label) + '\n' + when + '\n\n' +
+      'If this was you, there is nothing to do.\nIf it wasn\'t, open your board, go to Menu > Your account, remove that device, and change your password if you use one.');
+    if (ctx) ctx.waitUntil(p.catch(() => {})); else await p.catch(() => {});
+  }
+  return json(Object.assign({me: m}, extra || {}), 200, {'set-cookie': setCookie(tok)});
+}
+
+/* ---------- pending items (passkey challenges, email tickets) ---------- */
+async function putPending(env, data, mins) { const id = rnd(18); await env.DB.prepare('INSERT INTO pending (id, data, exp) VALUES (?, ?, ?)').bind(id, JSON.stringify(data), now() + mins * MIN).run(); return id; }
+async function getPending(env, id, kind) {
+  if (!blob(id, 40)) return null;
+  const r = await env.DB.prepare('SELECT data, exp FROM pending WHERE id = ?').bind(id).first();
+  if (!r || r.exp < now()) return null;
+  const d = JSON.parse(r.data); return d.t === kind ? d : null;
+}
+const dropPending = (env, id) => env.DB.prepare('DELETE FROM pending WHERE id = ?').bind(id).run();
+const ticketOf = (env, id) => getPending(env, id, 'ticket');
+
+/* ---------- the routes ---------- */
+export async function api(req, env, ctx) {
+  const url = new URL(req.url), p = url.pathname.slice(5), M = req.method;
+  if (p === 'move' || p.startsWith('move/')) return move(req, env, url, p);
+  if (req.headers.get('x-bt') !== '1') return fail(403, 'Not allowed.');
+  if (M !== 'GET' && M !== 'POST') return fail(405, 'Not allowed.');
+  let body = {};
+  if (M === 'POST') {
+    const len = Number(req.headers.get('content-length') || 0);
+    if (len > 25e6) return fail(413, 'Too big.');
+    try { body = await req.json(); } catch (e) { return fail(400, 'Bad request.'); }
+    if (!body || typeof body !== 'object') return fail(400, 'Bad request.');
+  }
+  const ip = ipOf(req);
+  try {
+    const h = ROUTES[M + ' ' + p];
+    if (!h) return fail(404, 'Not found.');
+    return await h({req, env, ctx, url, body, ip});
+  } catch (e) {
+    console.log('api error', p, e && e.stack || e);
+    return fail(500, 'Something went wrong on the server. Try again.');
+  }
+}
+
+const ROUTES = {
+  'GET config': ({env}) => json({turnstile: env.TURNSTILE_SITEKEY || '', dev: !!env.DEV}),
+
+  'GET me': async ({req, env}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    return json({me: await me(env, s.account, s.id)});
+  },
+
+  /* email: a 6-digit code proves the address, and gives a ticket for the next step */
+  'POST email/send': async ({env, body, ip}) => {
+    const email = cleanEmail(body.email); if (!email) return fail(400, 'That email address doesn’t look right.');
+    if (!await limit(env, 'em:' + email, 5, 3600) || !await limit(env, 'emip:' + ip, 20, 3600)) return slow();
+    if (!await human(env, body.ts, ip)) return fail(400, 'The robot check didn’t pass. Try again.');
+    const code = digits6();
+    await env.DB.prepare('INSERT OR REPLACE INTO codes (email, hash, exp, tries, sent) VALUES (?, ?, ?, 0, ?)').bind(email, await sha(email + ':' + code), now() + 10 * MIN, now()).run();
+    const ok = await sendMail(env, email, 'Your burntout.app code: ' + code,
+      'Your code is ' + code + '\n\nType it on the page that asked for it. It works for 10 minutes.\nIf you didn\'t ask for a code, you can ignore this email.');
+    return ok ? json({ok: true}) : fail(502, 'The email couldn’t be sent. Try again in a minute.');
+  },
+  'POST email/check': async ({env, body}) => {
+    const email = cleanEmail(body.email), code = String(body.code || '').replace(/\D/g, '');
+    if (!email || code.length !== 6) return fail(400, 'Type the 6 digits from the email.');
+    const r = await env.DB.prepare('SELECT hash, exp, tries FROM codes WHERE email = ?').bind(email).first();
+    if (!r || r.exp < now()) return fail(400, 'That code has run out. Ask for a new one.');
+    if (r.tries >= 5) return fail(429, 'Too many wrong codes. Ask for a new one.');
+    if (!same(await sha(email + ':' + code), r.hash)) { await env.DB.prepare('UPDATE codes SET tries = tries + 1 WHERE email = ?').bind(email).run(); return fail(400, 'That code isn’t right. Check the email and try again.'); }
+    await env.DB.prepare('DELETE FROM codes WHERE email = ?').bind(email).run();
+    const ticket = await putPending(env, {t: 'ticket', email}, 30);
+    const a = await env.DB.prepare('SELECT id, kind, pw_hash, rc_wrap FROM accounts WHERE email = ? AND deleted IS NULL').bind(email).first();
+    return json({ticket, exists: !!a, kind: a ? a.kind : null, hasPw: !!(a && a.pw_hash), hasRc: !!(a && a.rc_wrap)});
+  },
+  // signed in by email: the vault still needs the recovery code, or another device's OK
+  'POST signin/email': async ({env, body, ctx}) => {
+    const t = await ticketOf(env, body.ticket); if (!t) return fail(400, 'That step ran out. Start again.');
+    const a = await env.DB.prepare('SELECT id, rc_salt, rc_wrap FROM accounts WHERE email = ? AND deleted IS NULL').bind(t.email).first();
+    if (!a) return fail(404, 'No account with that email.');
+    await dropPending(env, body.ticket);
+    return signedIn(env, a.id, body.label, {rc_salt: a.rc_salt, rc_wrap: a.rc_wrap}, false, ctx);
+  },
+
+  /* passkeys */
+  'POST pk/reg': async ({req, env, url, body}) => {
+    const rp = rpOf(url, env); if (!rp) return fail(400, 'Passkeys only work on burntout.app.');
+    let acct, email, name, existing = [];
+    const s = await who(req, env);
+    if (s) { acct = s.account; email = s.email || ''; name = s.name;
+      existing = (await env.DB.prepare('SELECT id, transports FROM passkeys WHERE account = ?').bind(acct).all()).results; }
+    else {
+      const t = await ticketOf(env, body.ticket); if (!t) return fail(400, 'That step ran out. Start again.');
+      if (await env.DB.prepare('SELECT id FROM accounts WHERE email = ?').bind(t.email).first()) return fail(409, 'There’s already an account with that email. Sign in instead.');
+      acct = rid(16); email = t.email; name = str(body.name, 40) || email;
+    }
+    const opts = await generateRegistrationOptions({
+      rpName: 'burntout.app', rpID: rp.id, userID: enc.encode(acct), userName: email || name, userDisplayName: name || email,
+      attestationType: 'none', authenticatorSelection: {residentKey: 'required', userVerification: 'required'},
+      excludeCredentials: existing.map(c => ({id: c.id, transports: c.transports ? JSON.parse(c.transports) : undefined})),
+      timeout: 120000
+    });
+    const rid1 = await putPending(env, {t: 'reg', acct, email, challenge: opts.challenge, add: !!s}, 10);
+    return json({rid: rid1, options: opts});
+  },
+  'POST pk/auth': async ({req, env, url, ip}) => {
+    const rp = rpOf(url, env); if (!rp) return fail(400, 'Passkeys only work on burntout.app.');
+    if (!await limit(env, 'pkip:' + ip, 40, 600)) return slow();
+    const opts = await generateAuthenticationOptions({rpID: rp.id, userVerification: 'required', allowCredentials: [], timeout: 120000});
+    return json({rid: await putPending(env, {t: 'auth', challenge: opts.challenge}, 10), options: opts});
+  },
+  'POST pk/verify': async ({req, env, url, body, ctx}) => {
+    const rp = rpOf(url, env); if (!rp) return fail(400, 'Passkeys only work on burntout.app.');
+    const pd = await getPending(env, body.rid, 'auth'); if (!pd) return fail(400, 'That took too long. Try again.');
+    const resp = body.resp; if (!resp || typeof resp.id !== 'string') return fail(400, 'Bad request.');
+    const c = await env.DB.prepare('SELECT p.*, a.deleted FROM passkeys p JOIN accounts a ON a.id = p.account WHERE p.id = ?').bind(resp.id).first();
+    if (!c || c.deleted) return fail(404, 'That passkey isn’t on any account here. It may have been removed.');
+    let v;
+    try {
+      v = await verifyAuthenticationResponse({response: resp, expectedChallenge: pd.challenge, expectedOrigin: rp.origin, expectedRPID: rp.id, requireUserVerification: true,
+        credential: {id: c.id, publicKey: unb64u(c.pub), counter: c.counter, transports: c.transports ? JSON.parse(c.transports) : undefined}});
+    } catch (e) { return fail(400, 'That passkey didn’t check out. Try again.'); }
+    if (!v.verified) return fail(400, 'That passkey didn’t check out. Try again.');
+    await dropPending(env, body.rid);
+    await env.DB.prepare('UPDATE passkeys SET counter = ?, last = ? WHERE id = ?').bind(v.authenticationInfo.newCounter, now(), c.id).run();
+    return signedIn(env, c.account, body.label, {prf_wrap: c.prf_wrap, cred: c.id}, true, ctx);
+  },
+  // a passkey added to a signed-in account (the vault key goes with it when the device gives a PRF secret)
+  'POST pk/add': async ({req, env, url, body}) => {
+    const rp = rpOf(url, env); if (!rp) return fail(400, 'Passkeys only work on burntout.app.');
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!await vaultOk(req, env, s.account)) return fail(403, 'This device can’t open your data yet.');
+    const pd = await getPending(env, body.rid, 'reg'); if (!pd || pd.acct !== s.account) return fail(400, 'That took too long. Try again.');
+    const r = await regCheck(rp, pd, body.reg); if (!r) return fail(400, 'That passkey didn’t check out. Try again.');
+    await dropPending(env, body.rid);
+    await env.DB.prepare('INSERT INTO passkeys (id, account, pub, counter, transports, prf_wrap, label, created, last) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(r.id, s.account, r.pub, r.counter, r.transports, body.prf_wrap ? wrapOk(body.prf_wrap) : null, cleanLabel(body.label), now(), now()).run();
+    return json({me: await me(env, s.account, s.id), cred: r.id});
+  },
+  // the vault key locked with a passkey's PRF secret, added after the passkey was made (some phones only give the secret when it's used)
+  'POST pk/wrap': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!await vaultOk(req, env, s.account)) return fail(403, 'This device can’t open your data yet.');
+    const w = wrapOk(String(body.prf_wrap || '')); if (!w || !str(body.id, 1400)) return fail(400, 'Bad request.');
+    await env.DB.prepare('UPDATE passkeys SET prf_wrap = ? WHERE id = ? AND account = ?').bind(w, body.id, s.account).run();
+    return json({ok: true});
+  },
+  'POST pk/remove': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!await vaultOk(req, env, s.account)) return fail(403, 'This device can’t open your data yet.');
+    const a = await env.DB.prepare('SELECT pw_hash FROM accounts WHERE id = ?').bind(s.account).first();
+    const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE account = ?').bind(s.account).first()).n;
+    if (n <= 1 && !a.pw_hash) return fail(400, 'This is your only way to sign in. Add a password or another passkey first.');
+    await env.DB.prepare('DELETE FROM passkeys WHERE id = ? AND account = ?').bind(String(body.id || ''), s.account).run();
+    return json({me: await me(env, s.account, s.id)});
+  },
+
+  /* a new account: email proven, then a passkey or a password, the recovery code's locked copy and the vault proof */
+  'POST signup': async ({req, env, url, body, ctx}) => {
+    const t = await ticketOf(env, body.ticket); if (!t) return fail(400, 'That step ran out. Start again.');
+    if (await env.DB.prepare('SELECT id FROM accounts WHERE email = ?').bind(t.email).first()) return fail(409, 'There’s already an account with that email. Sign in instead.');
+    const name = (str(body.name, 40) || '').trim(); if (!name) return fail(400, 'Type your name.');
+    const vp = blob(body.vp, 64), rcSalt = blob(body.rc_salt, 40), rcWrap = wrapOk(String(body.rc_wrap || ''));
+    if (!vp || !rcSalt || !rcWrap) return fail(400, 'Bad request.');
+    let acct, pk = null, pw = null;
+    if (body.method === 'passkey') {
+      const rp = rpOf(url, env); if (!rp) return fail(400, 'Passkeys only work on burntout.app.');
+      const pd = await getPending(env, body.rid, 'reg'); if (!pd || pd.add || pd.email !== t.email) return fail(400, 'That took too long. Start again.');
+      pk = await regCheck(rp, pd, body.reg); if (!pk) return fail(400, 'That passkey didn’t check out. Try again.');
+      acct = pd.acct; await dropPending(env, body.rid);
+    } else if (body.method === 'password') {
+      const salt = blob(body.pw_salt, 40), auth = blob(body.pw_auth, 64), wrap = wrapOk(String(body.pw_wrap || ''));
+      if (!salt || !auth || !wrap) return fail(400, 'Bad request.');
+      pw = {salt, hash: await sha(auth), wrap}; acct = rid(16);
+    } else return fail(400, 'Bad request.');
+    const tm = now();
+    await env.DB.prepare('INSERT INTO accounts (id, kind, name, email, pw_salt, pw_hash, pw_wrap, rc_salt, rc_wrap, vp_hash, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(acct, 'coach', name, t.email, pw ? pw.salt : null, pw ? pw.hash : null, pw ? pw.wrap : null, rcSalt, rcWrap, await sha(vp), tm).run();
+    if (pk) await env.DB.prepare('INSERT INTO passkeys (id, account, pub, counter, transports, prf_wrap, label, created, last) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(pk.id, acct, pk.pub, pk.counter, pk.transports, body.prf_wrap ? wrapOk(body.prf_wrap) : null, cleanLabel(body.label), tm, tm).run();
+    await dropPending(env, body.ticket);
+    return signedIn(env, acct, body.label, pk ? {cred: pk.id} : {}, false, ctx);
+  },
+
+  /* passwords: the phone stretches the password with the account's salt; half is sent (as "auth"), the other half unlocks the vault */
+  'POST pw/salt': async ({env, body, ip}) => {
+    const email = cleanEmail(body.email); if (!email) return fail(400, 'That email address doesn’t look right.');
+    if (!await limit(env, 'pwsip:' + ip, 40, 600)) return slow();
+    const a = await env.DB.prepare('SELECT pw_salt FROM accounts WHERE email = ? AND deleted IS NULL').bind(email).first();
+    // an address with no password gets a made-up salt that never changes, so this can't be used to find out who has an account
+    const salt = a && a.pw_salt ? a.pw_salt : b64u(await hmac(env.SERVER_KEY || 'dev', 'salt:' + email)).slice(0, 22);
+    return json({salt});
+  },
+  'POST pw/signin': async ({env, body, ip, ctx}) => {
+    const email = cleanEmail(body.email), auth = blob(body.auth, 64);
+    if (!email || !auth) return fail(400, 'Type your email and password.');
+    if (!await limit(env, 'pwa:' + email, 8, 900) || !await limit(env, 'pwip:' + ip, 30, 900)) return slow();
+    const a = await env.DB.prepare('SELECT id, pw_hash, pw_wrap FROM accounts WHERE email = ? AND deleted IS NULL').bind(email).first();
+    if (!a || !a.pw_hash || !same(await sha(auth), a.pw_hash)) return fail(401, 'That email and password don’t match.');
+    return signedIn(env, a.id, body.label, {pw_wrap: a.pw_wrap}, true, ctx);
+  },
+  'POST pw/set': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!await vaultOk(req, env, s.account)) return fail(403, 'This device can’t open your data yet.');
+    const salt = blob(body.pw_salt, 40), auth = blob(body.pw_auth, 64), wrap = wrapOk(String(body.pw_wrap || ''));
+    if (!salt || !auth || !wrap) return fail(400, 'Bad request.');
+    await env.DB.prepare('UPDATE accounts SET pw_salt = ?, pw_hash = ?, pw_wrap = ? WHERE id = ?').bind(salt, await sha(auth), wrap, s.account).run();
+    return json({me: await me(env, s.account, s.id)});
+  },
+  'POST pw/remove': async ({req, env}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!await vaultOk(req, env, s.account)) return fail(403, 'This device can’t open your data yet.');
+    const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE account = ?').bind(s.account).first()).n;
+    if (!n) return fail(400, 'Your password is your only way to sign in. Add a passkey first.');
+    await env.DB.prepare('UPDATE accounts SET pw_salt = NULL, pw_hash = NULL, pw_wrap = NULL WHERE id = ?').bind(s.account).run();
+    return json({me: await me(env, s.account, s.id)});
+  },
+  'POST rc/set': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!await vaultOk(req, env, s.account)) return fail(403, 'This device can’t open your data yet.');
+    const salt = blob(body.rc_salt, 40), wrap = wrapOk(String(body.rc_wrap || ''));
+    if (!salt || !wrap) return fail(400, 'Bad request.');
+    await env.DB.prepare('UPDATE accounts SET rc_salt = ?, rc_wrap = ? WHERE id = ?').bind(salt, wrap, s.account).run();
+    return json({me: await me(env, s.account, s.id)});
+  },
+  'POST name': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    const name = (str(body.name, 40) || '').trim(); if (!name) return fail(400, 'Type your name.');
+    await env.DB.prepare('UPDATE accounts SET name = ? WHERE id = ?').bind(name, s.account).run();
+    return json({ok: true});
+  },
+
+  /* devices */
+  'POST signout': async ({req, env}) => {
+    const s = await who(req, env); if (s) await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(s.id).run();
+    return json({ok: true}, 200, {'set-cookie': clearCookie});
+  },
+  'POST device/remove': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    const id = String(body.id || ''); if (!/^[0-9a-f]{16}$/.test(id)) return fail(400, 'Bad request.');
+    await env.DB.prepare('DELETE FROM sessions WHERE account = ? AND substr(id, 1, 16) = ? AND id <> ?').bind(s.account, id, s.id).run();
+    return json({me: await me(env, s.account, s.id)});
+  },
+  'POST account/delete': async ({req, env}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!await vaultOk(req, env, s.account)) return fail(403, 'This device can’t open your data yet.');
+    await env.DB.prepare('UPDATE accounts SET deleted = ?, email = NULL WHERE id = ?').bind(now(), s.account).run();
+    await env.DB.prepare('DELETE FROM sessions WHERE account = ?').bind(s.account).run();
+    await env.DB.prepare('DELETE FROM passkeys WHERE account = ?').bind(s.account).run();
+    return json({ok: true}, 200, {'set-cookie': clearCookie});
+  },
+
+  /* the coach board: one locked copy, with a version number so two devices never overwrite each other unseen */
+  'GET board': async ({req, env, url}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    const b = await env.DB.prepare('SELECT ver, at FROM boards WHERE account = ?').bind(s.account).first();
+    if (!b) return json({ver: 0});
+    if (url.searchParams.get('head')) return json({ver: b.ver, at: b.at});   // just the version: is there anything new?
+    const o = await env.PRIV.get('b/' + s.account + '/' + pad(b.ver));
+    return json({ver: b.ver, at: b.at, env: o ? JSON.parse(await o.text()) : null});
+  },
+  'POST board': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!await vaultOk(req, env, s.account)) return fail(403, 'This device can’t open your data yet.');
+    const e = body.env, base = Number(body.base) || 0;
+    if (!e || typeof e !== 'object' || !blob(e.iv, 32) || !blob(e.ct, 24e6)) return fail(400, 'Bad request.');
+    const cur = await env.DB.prepare('SELECT ver FROM boards WHERE account = ?').bind(s.account).first();
+    const have = cur ? cur.ver : 0;
+    if (have !== base) {   // someone else saved first: send theirs back to merge
+      const o = have ? await env.PRIV.get('b/' + s.account + '/' + pad(have)) : null;
+      return json({conflict: true, ver: have, env: o ? JSON.parse(await o.text()) : null}, 409);
+    }
+    const ver = have + 1, text = JSON.stringify({v: e.v || 1, z: e.z ? 1 : 0, iv: e.iv, ct: e.ct});
+    await env.PRIV.put('b/' + s.account + '/' + pad(ver), text);
+    const r = have
+      ? await env.DB.prepare('UPDATE boards SET ver = ?, at = ?, size = ? WHERE account = ? AND ver = ?').bind(ver, now(), text.length, s.account, have).run()
+      : await env.DB.prepare('INSERT OR IGNORE INTO boards (account, ver, at, size) VALUES (?, ?, ?, ?)').bind(s.account, ver, now(), text.length).run();
+    if (!r.meta || !r.meta.changes) {   // lost a race in the last moment
+      await env.PRIV.delete('b/' + s.account + '/' + pad(ver));
+      const c2 = await env.DB.prepare('SELECT ver FROM boards WHERE account = ?').bind(s.account).first();
+      const o = c2 ? await env.PRIV.get('b/' + s.account + '/' + pad(c2.ver)) : null;
+      return json({conflict: true, ver: c2 ? c2.ver : 0, env: o ? JSON.parse(await o.text()) : null}, 409);
+    }
+    return json({ver});
+  },
+
+  /* approve a new device from one that's signed in */
+  'POST ap/start': async ({env, body, ip}) => {
+    if (!await limit(env, 'apip:' + ip, 12, 600)) return slow();
+    const pub = blob(body.pub, 100); if (!pub) return fail(400, 'Bad request.');
+    let code = '';
+    for (let i = 0; i < 6 && !code; i++) { const c = digits6(); if (!await env.DB.prepare('SELECT id FROM approvals WHERE code = ? AND exp > ?').bind(c, now()).first()) code = c; }
+    if (!code) return fail(503, 'Try again.');
+    const id = rid(16), secret = rnd(24);
+    await env.DB.prepare('INSERT INTO approvals (id, code, secret, pub, label, exp) VALUES (?, ?, ?, ?, ?, ?)').bind(id, code, await sha(secret), pub, cleanLabel(body.label), now() + 10 * MIN).run();
+    return json({id, code, secret});
+  },
+  'POST ap/poll': async ({req, env, body}) => {
+    const r = await env.DB.prepare('SELECT * FROM approvals WHERE id = ?').bind(String(body.id || '')).first();
+    if (!r || !same(await sha(String(body.secret || '')), r.secret)) return fail(404, 'Not found.');
+    if (r.exp < now() && !r.token) return fail(410, 'That ran out. Start again.');
+    if (r.account === 'no') { await env.DB.prepare('DELETE FROM approvals WHERE id = ?').bind(r.id).run(); return fail(403, 'The other device said no.'); }
+    if (!r.token) return json({wait: true});
+    await env.DB.prepare('DELETE FROM approvals WHERE id = ?').bind(r.id).run();
+    // already signed in here (a passkey that couldn't open the data): the new sign-in replaces the old, so the device is listed once
+    const old = await who(req, env);
+    if (old && old.account === r.account) await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(old.id).run();
+    const m = await me(env, r.account, await sha(r.token));
+    return json({me: m, epub: r.epub, wrap: r.wrap}, 200, {'set-cookie': setCookie(r.token)});
+  },
+  'POST ap/find': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!await limit(env, 'apf:' + s.account, 10, 600)) return slow();
+    const code = String(body.code || '').replace(/\D/g, '');
+    const r = await env.DB.prepare('SELECT id, pub, label FROM approvals WHERE code = ? AND exp > ? AND account IS NULL').bind(code, now()).first();
+    if (!r) return fail(404, 'No device is waiting with that code. Check the code on the new device.');
+    return json({id: r.id, pub: r.pub, label: r.label});
+  },
+  'POST ap/ok': async ({req, env, body, ctx}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!await vaultOk(req, env, s.account)) return fail(403, 'This device can’t open your data yet.');
+    const epub = blob(body.epub, 100), wrap = wrapOk(String(body.wrap || ''));
+    if (!epub || !wrap) return fail(400, 'Bad request.');
+    const r = await env.DB.prepare('SELECT id, label FROM approvals WHERE id = ? AND exp > ? AND account IS NULL').bind(String(body.id || ''), now()).first();
+    if (!r) return fail(410, 'That device stopped waiting. Start again on it.');
+    const tok = await newSession(env, s.account, r.label);
+    await env.DB.prepare('UPDATE approvals SET account = ?, epub = ?, wrap = ?, token = ?, exp = ? WHERE id = ?').bind(s.account, epub, wrap, tok, now() + 10 * MIN, r.id).run();
+    if (s.email) ctx.waitUntil(sendMail(env, s.email, 'New sign-in to your burntout.app account',
+      'You approved a new device on your burntout.app account: ' + (r.label || 'a device') + '\n' + new Date().toUTCString() + '\n\nIf this wasn\'t you, open Menu > Your account and remove it.').catch(() => {}));
+    return json({ok: true});
+  },
+  'POST ap/no': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    await env.DB.prepare('UPDATE approvals SET account = ? WHERE id = ? AND account IS NULL').bind('no', String(body.id || '')).run();
+    return json({ok: true});
+  },
+
+  /* testing only */
+  'GET dev/outbox': async ({env, url}) => {
+    if (!env.DEV) return fail(404, 'Not found.');
+    const r = await env.DB.prepare('SELECT email, subject, body, at FROM outbox WHERE email = ? ORDER BY id DESC LIMIT 1').bind(String(url.searchParams.get('email') || '').toLowerCase()).first();
+    return json(r || {});
+  }
+};
+
+async function regCheck(rp, pd, reg) {
+  if (!reg || typeof reg.id !== 'string') return null;
+  try {
+    const v = await verifyRegistrationResponse({response: reg, expectedChallenge: pd.challenge, expectedOrigin: rp.origin, expectedRPID: rp.id, requireUserVerification: true});
+    if (!v.verified || !v.registrationInfo) return null;
+    const c = v.registrationInfo.credential;
+    return {id: c.id, pub: b64u(c.publicKey), counter: c.counter || 0, transports: JSON.stringify(c.transports || reg.response && reg.response.transports || [])};
+  } catch (e) { return null; }
+}
+const pad = n => String(n).padStart(10, '0');
+
+/* ---------- the move from mjons.github.io: the old page posts its data locked with a key that stays in the address (after #) ---------- */
+async function move(req, env, url, p) {
+  const origin = req.headers.get('origin') || '';
+  const from = ['https://mjons.github.io'].concat(env.DEV && env.MOVE_FROM ? String(env.MOVE_FROM).split(',') : []);
+  const cors = from.includes(origin) ? {'access-control-allow-origin': origin, vary: 'origin'} : {};
+  if (req.method === 'OPTIONS') return new Response(null, {status: 204, headers: Object.assign({'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600'}, cors)});
+  if (p === 'move' && req.method === 'POST') {
+    if (!cors['access-control-allow-origin']) return fail(403, 'Not allowed.');
+    if (!await limit(env, 'mvip:' + ipOf(req), 30, 3600)) return json({error: 'slow'}, 429, cors);
+    const len = Number(req.headers.get('content-length') || 0);
+    if (!(len > 0) || len > 95e6) return json({error: 'size'}, 413, cors);
+    const id = rid(20);
+    await env.PRIV.put('m/' + id, req.body, {customMetadata: {at: String(now())}});
+    return json({id}, 200, cors);
+  }
+  const m = /^move\/([a-z0-9]{20})$/.exec(p);
+  if (m && req.method === 'GET') {
+    const o = await env.PRIV.get('m/' + m[1]);
+    if (!o) return fail(404, 'Not found.');
+    const buf = await o.arrayBuffer();
+    await env.PRIV.delete('m/' + m[1]);
+    return new Response(buf, {headers: {'content-type': 'application/octet-stream', 'cache-control': 'no-store'}});
+  }
+  return fail(404, 'Not found.');
+}
+
+/* ---------- every night: a copy of the database kept 30 days, old board copies and moves cleared, deleted accounts purged ---------- */
+export async function nightly(env) {
+  const t = now(), cut = t - 30 * 864e5, day = new Date(t).toISOString().slice(0, 10);
+  const out = {at: t};
+  for (const tb of ['accounts', 'passkeys', 'sessions', 'boards']) out[tb] = (await env.DB.prepare('SELECT * FROM ' + tb).all()).results;
+  await env.PRIV.put('backup/db-' + day + '.json', JSON.stringify(out));
+  const each = async (prefix, fn) => { let cur; do { const l = await env.PRIV.list({prefix, cursor: cur, limit: 1000}); for (const o of l.objects) await fn(o); cur = l.truncated ? l.cursor : null; } while (cur); };
+  await each('backup/', async o => { if (o.uploaded.getTime() < cut) await env.PRIV.delete(o.key); });
+  await each('m/', async o => { if (o.uploaded.getTime() < t - 864e5) await env.PRIV.delete(o.key); });
+  const latest = new Map((await env.DB.prepare('SELECT account, ver FROM boards').all()).results.map(b => [b.account, pad(b.ver)]));
+  await each('b/', async o => { const [, acct, ver] = o.key.split('/'); if (latest.get(acct) !== ver && o.uploaded.getTime() < cut) await env.PRIV.delete(o.key); });
+  const gone = (await env.DB.prepare('SELECT id FROM accounts WHERE deleted IS NOT NULL AND deleted < ?').bind(cut).all()).results;
+  for (const a of gone) {
+    await each('b/' + a.id + '/', async o => { await env.PRIV.delete(o.key); });
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM boards WHERE account = ?').bind(a.id),
+      env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(a.id)
+    ]);
+  }
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sessions WHERE exp < ?').bind(t),
+    env.DB.prepare('DELETE FROM codes WHERE exp < ?').bind(t),
+    env.DB.prepare('DELETE FROM pending WHERE exp < ?').bind(t),
+    env.DB.prepare('DELETE FROM approvals WHERE exp < ?').bind(t - 864e5),
+    env.DB.prepare('DELETE FROM rl WHERE reset < ?').bind(t),
+    env.DB.prepare('DELETE FROM outbox WHERE at < ?').bind(t - 7 * 864e5)
+  ]);
+}
