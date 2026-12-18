@@ -1,2 +1,23 @@
-earth-day.jpg: NASA Visible Earth, "Blue Marble: Land Surface, Shallow Water, and Shaded Topography" (land_shallow_topo), by Reto Stöckli, NASA Goddard Space Flight Center. Public domain. Resized to 2048 x 1024.
-earth-mask.png: made from earth-day.jpg for Prism Run's living Earth. Red: where the sea is. Green: open sea, away from coasts.
+Textures for Prism Run's living Earth (cardio/living-earth.js) and its Moon (cardio/moon.js). All are made from NASA maps, which are in the public domain.
+
+earth-land.jpg (4096 x 2048), earth-land-2k.jpg: the land's colour.
+  NASA Visible Earth, "Blue Marble Next Generation w/ Topography and Bathymetry", July 2004 (world.topo.bathy.200407), by Reto Stöckli, NASA Earth Observatory.
+
+earth-data.jpg (4096 x 2048), earth-data-2k.jpg: three maps in one picture.
+  Red: clouds. NASA Visible Earth, "Blue Marble: Clouds" (cloud_combined), by Reto Stöckli, NASA Goddard Space Flight Center.
+  Green: height. Below 0.42 is sea (darker is deeper), above 0.58 is land (lighter is higher).
+    Sea depth from NASA Visible Earth, "Bathymetry" (gebco_08_rev_bath, from the GEBCO_08 grid); land height from "Topography" (srtm_ramp2), NASA Earth Observatory.
+  Blue: city lights. NASA Earth Observatory, "Black Marble" 2016 (BlackMarble_2016_3km), by Joshua Stevens, with Suomi NPP VIIRS data from Miguel Román, NASA GSFC.
+
+earth-snow.jpg (2048 x 1024): where winter snow lies in the north.
+  The difference between Blue Marble Next Generation January 2004 and July 2004 (world.topo.bathy.200401 and 200407).
+
+The files were fetched from eoimages.gsfc.nasa.gov (through the Internet Archive's copy) and built with a small Python script (Pillow and numpy).
+
+moon-color.jpg (2048 x 1024): the Moon's colour.
+  NASA Scientific Visualization Studio, "CGI Moon Kit" (lroc_color_poles_4k), from the Lunar Reconnaissance Orbiter Camera's wide-angle mosaic.
+
+moon-relief.jpg (2048 x 1024): the lie of the Moon's ground. Red and green: its slope to the east and to the north (drawn three times steeper); blue: its height.
+  Worked out from the same kit's height map (ldem_16_uint, Lunar Orbiter Laser Altimeter), NASA SVS / LRO.
+
+The Moon files were fetched from svs.gsfc.nasa.gov (through the Internet Archive's copy) and built the same way.

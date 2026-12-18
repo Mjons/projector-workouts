@@ -1,7 +1,10 @@
-/* A living Earth for Prism Run: real land and shallow seas from NASA's Blue Marble (land_shallow_topo, public domain; earth/earth-day.jpg),
-   with the ocean's currents drawn as glowing flow lines that move: the Gulf Stream, Kuroshio, Agulhas, Brazil and East Australian currents,
-   the Antarctic Circumpolar Current and the equatorial bands, and eddies that swell, fade and drift west, thickest beside the big currents.
-   Green plankton blooms pulse, clouds drift, the sea glints and the atmosphere glows; the night edge has city lights.
+/* A living Earth for Prism Run, built from NASA's public-domain maps (earth/CREDITS.txt): the land's real colour, the sea floor's real depth,
+   one day's real clouds, the real city lights of the night side and the real reach of winter snow.
+   The sea is coloured by its depth: navy over the abyss, lighter over the ridges, turquoise over the shelves and along the coasts.
+   Over it the ocean's currents are drawn as glowing flow lines that move: the Gulf Stream, Kuroshio, Agulhas, Brazil and East Australian currents,
+   the cold currents of the eastern shores, the Antarctic Circumpolar Current and the equatorial bands, and eddies that swell, fade and drift west.
+   The planet breathes: the seasons go round every minute and a half, so snow comes down over the north and melts back while the sea ice of each pole
+   grows and shrinks; plankton blooms pulse; the clouds drift, are kneaded and throw shadows; the sea glints; the air glows blue at the rim and orange at dusk.
 
    How the currents work: a stream function psi(lon, lat, time) is drawn into a small texture (the "flow pass", every frame or two).
    Its contour lines are the streamlines, so drawing every few levels of psi gives the swirls round each eddy and the bundles of lines along
@@ -10,11 +13,22 @@
 
 // the currents: points (lon, lat) in the direction of flow; J strength, w half-width (degrees), meanders m (degrees) starting m0 degrees along
 const JETS = [
-  {name: 'Gulf Stream', J: 1.5, w: 0.6, m: 1.0, m0: 16, k: 0.55, om: 0.11, boost: 1, pts: [[-90, 23], [-86.5, 25.6], [-83, 24.2], [-80.2, 25.6], [-79.6, 29], [-77.6, 32.4], [-75, 35.3], [-70, 37.6], [-62, 39.6], [-54, 40.8], [-46, 42.3], [-39, 45], [-31, 48.5], [-22, 52.5], [-12, 57]]},
+  {name: 'Gulf Stream', J: 1.5, w: 0.6, m: 1.0, m0: 16, k: 0.55, om: 0.11, boost: 1, pts: [[-90, 23], [-86.5, 25.6], [-83, 24.2], [-80.2, 25.6], [-79.6, 29], [-77.6, 32.4], [-75, 35.3], [-70, 37.6], [-62, 39.6], [-54, 40.8], [-46, 42.3], [-39, 45], [-31, 48.5], [-22, 52.5], [-12, 57], [-4, 61.5], [4, 65.5], [11, 69.5]]},
   {name: 'Kuroshio', J: 1.3, w: 0.8, m: 1.2, m0: 22, k: 0.6, om: 0.09, boost: 1, pts: [[122, 21], [123.5, 25], [127, 28.6], [131, 31.2], [136, 33.6], [141, 35.2], [147, 36], [155, 37], [165, 38], [176, 39]]},
   {name: 'Agulhas', J: 1.2, w: 0.8, m: 1.4, m0: 10, k: 0.5, om: 0.1, boost: 1, pts: [[41, -24], [36, -29], [31, -32.5], [26, -35.6], [21, -38], [17.5, -39.6], [18, -41.8], [24, -41.3], [32, -40.6], [44, -41], [60, -42.5]]},
   {name: 'Brazil', J: 0.8, w: 0.9, m: 1.3, m0: 14, k: 0.45, om: 0.08, boost: 0.7, pts: [[-35, -9], [-38.5, -18], [-44, -26], [-49.5, -33], [-53, -37.5], [-50.5, -40.5], [-41, -42.5], [-26, -44]]},
-  {name: 'East Australian', J: 0.8, w: 0.8, m: 1.2, m0: 10, k: 0.5, om: 0.09, boost: 0.7, pts: [[154.5, -19], [154, -25], [153.6, -29], [153, -32.5], [152, -35], [157, -36.5], [166, -36], [173, -34]]}
+  {name: 'East Australian', J: 0.8, w: 0.8, m: 1.2, m0: 10, k: 0.5, om: 0.09, boost: 0.7, pts: [[154.5, -19], [154, -25], [153.6, -29], [153, -32.5], [152, -35], [157, -36.5], [166, -36], [173, -34]]},
+  // the cold currents of the eastern shores, and the ones that come down from the Arctic
+  {name: 'Humboldt', J: 0.6, w: 1.1, m: 0.8, m0: 12, k: 0.5, om: 0.08, boost: 0.5, pts: [[-76.5, -46], [-75, -37], [-73, -28], [-73.5, -20], [-78.5, -13], [-83, -6], [-91, -1.5]]},
+  {name: 'Benguela', J: 0.55, w: 1.1, m: 0.8, m0: 10, k: 0.5, om: 0.08, boost: 0.5, pts: [[16.5, -35], [14, -28], [11, -21], [9.5, -14], [5, -8]]},
+  {name: 'California', J: 0.5, w: 1.1, m: 0.8, m0: 10, k: 0.5, om: 0.07, boost: 0.5, pts: [[-127, 47], [-126.5, 41], [-123.5, 35], [-119, 29], [-115.5, 23], [-117, 16]]},
+  {name: 'Canary', J: 0.45, w: 1.1, m: 0.7, m0: 10, k: 0.5, om: 0.07, boost: 0.4, pts: [[-12, 41], [-12, 35], [-15.5, 29], [-19, 22], [-22, 14]]},
+  {name: 'Oyashio', J: 0.6, w: 0.9, m: 0.9, m0: 8, k: 0.55, om: 0.09, boost: 0.6, pts: [[165, 54.5], [159, 49.5], [152, 45], [146.5, 41.5], [148, 38.5]]},
+  {name: 'Labrador', J: 0.6, w: 0.9, m: 0.8, m0: 8, k: 0.55, om: 0.09, boost: 0.6, pts: [[-59, 61], [-55.5, 55.5], [-51.5, 50.5], [-48, 46.5], [-50, 43]]},
+  {name: 'East Greenland', J: 0.5, w: 0.9, m: 0.6, m0: 8, k: 0.5, om: 0.08, boost: 0.4, pts: [[-8, 77], [-16, 72], [-25, 67.5], [-35, 63.5], [-42, 59.5]]},
+  {name: 'Somali', J: 0.7, w: 0.9, m: 0.9, m0: 8, k: 0.5, om: 0.1, boost: 0.6, pts: [[42, -3.5], [47, 1.5], [51, 7], [54.5, 12], [59, 16]]},
+  {name: 'Leeuwin', J: 0.45, w: 0.9, m: 0.7, m0: 8, k: 0.5, om: 0.08, boost: 0.4, pts: [[112.5, -21], [112.8, -27], [114, -33.5], [117.5, -36], [125, -35.5]]},
+  {name: 'Alaska', J: 0.5, w: 1.0, m: 0.7, m0: 8, k: 0.5, om: 0.08, boost: 0.4, pts: [[-136, 50], [-139, 56], [-146.5, 59], [-153, 57], [-162, 53.5]]}
 ];
 // broad bands that run round the globe: lat, J (+ eastward), w
 const BANDS = [{lat: -55, J: 1.25, w: 3.4, mer: 1.6, n: 20}, {lat: 15, J: -0.45, w: 5}, {lat: 7, J: 0.38, w: 1.7}, {lat: -3.5, J: -0.55, w: 4}, {lat: 45, J: 0.25, w: 6, mer: 2, n: 9}];
@@ -65,10 +79,13 @@ export function makeEarth({T, R, quality = () => 2, radius = 300}){
   const group = new T.Group(), tilt = new T.Group(), spin = new T.Group();
   tilt.rotation.z = 23.4 * Math.PI / 180; group.add(tilt); tilt.add(spin);
   const base = new URL('./earth/', import.meta.url).href, load = new T.TextureLoader();
-  let left = 2, loaded = false, hidden = false; const ready = () => { if(--left === 0){ loaded = true; group.visible = !hidden; } };
+  // the big maps (4096 wide) on a phone that can hold them, the small ones otherwise
+  const big = q >= 2 && R.capabilities.maxTextureSize >= 4096 && !(navigator.deviceMemory && navigator.deviceMemory < 4), sfx = big ? '' : '-2k';
+  let left = 3, loaded = false, hidden = false;
+  const ready = tex => { try{ R.initTexture(tex); }catch(e){} if(--left === 0){ loaded = true; group.visible = !hidden; } };
   group.visible = false;
-  const day = load.load(base + 'earth-day.jpg', ready, undefined, () => {}); day.colorSpace = T.SRGBColorSpace; day.anisotropy = 4;
-  const mask = load.load(base + 'earth-mask.png', ready, undefined, () => {});
+  const tex = (file, srgb) => { const t = load.load(base + file, ready, undefined, () => {}); if(srgb) t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; t.anisotropy = 4; return t; };
+  const land = tex('earth-land' + sfx + '.jpg', true), data = tex('earth-data' + sfx + '.jpg', false), snow = tex('earth-snow.jpg', false);
 
   // the flow pass: psi into a small texture
   const FW = q >= 2 ? 1024 : 512, FH = FW / 2;
@@ -79,21 +96,34 @@ export function makeEarth({T, R, quality = () => 2, radius = 300}){
   fsScene.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({uniforms: flowU, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: FLOW_FS})));
 
-  const U = {uDay: {value: day}, uMask: {value: mask}, uFlow: {value: rt.texture}, uFS: {value: new T.Vector2(FW, FH)}, uT: {value: 0}, uSun: {value: new T.Vector3(1, 0, 0)}, uStreak: {value: q >= 2 ? 1 : 0}, uDoom: {value: 0}};
-  const earthMat = new T.ShaderMaterial({uniforms: U,
-    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj;
-      void main(){ vUv = uv; vObj = normalize(position); vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform sampler2D uDay, uMask, uFlow; uniform vec2 uFS; uniform float uT, uStreak, uDoom; uniform vec3 uSun;
-      varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj;
+  // shared by the ground and the clouds: east and north on the map, in the world; noise that has no seam; the textures' size
+  const VS = `varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj; varying vec3 vE; varying vec3 vNo;
+    void main(){ vUv = uv; vObj = normalize(position); mat3 m = mat3(modelMatrix); vN = normalize(m * normal);
+      vec3 e = vec3(vObj.z, 0.0, -vObj.x); e = normalize(e + vec3(1e-5, 0.0, 0.0)); vE = normalize(m * e); vNo = normalize(m * cross(vObj, e));
+      vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+  const NOISE3 = `float h3(vec3 p){ p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
+
+  const U = {uLand: {value: land}, uData: {value: data}, uSnow: {value: snow}, uFlow: {value: rt.texture}, uFS: {value: new T.Vector2(FW, FH)}, uT: {value: 0}, uSun: {value: new T.Vector3(1, 0, 0)},
+    uStreak: {value: q >= 2 ? 1 : 0}, uFine: {value: q >= 2 ? 1 : 0}, uDoom: {value: 0}, uSeason: {value: 0}, uCloud: {value: 0}, uLines: {value: 1}};
+  const earthMat = new T.ShaderMaterial({uniforms: U, vertexShader: VS,
+    fragmentShader: `uniform sampler2D uLand, uData, uSnow, uFlow; uniform vec2 uFS; uniform float uT, uStreak, uFine, uDoom, uSeason, uCloud, uLines; uniform vec3 uSun;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj; varying vec3 vE; varying vec3 vNo;
       vec3 h33(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
       float hash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      ${NOISE3}
       float psiT(vec2 ij){ vec4 c = texture2D(uFlow, (ij + 0.5) / uFS); return (c.r * 255.0 + c.g) / 255.0 * 12.0 - 6.0; }
       float psiAt(vec2 uv){ vec2 f = uv * uFS - 0.5, i = floor(f), w = f - i; i.y = clamp(i.y, 0.0, uFS.y - 2.0);
         return mix(mix(psiT(i), psiT(i + vec2(1, 0)), w.x), mix(psiT(i + vec2(0, 1)), psiT(i + vec2(1, 1)), w.x), w.y); }
       void main(){
         vec2 uv = vUv; float lon = uv.x * 360.0 - 180.0, lat = uv.y * 180.0 - 90.0, cl = max(cos(radians(lat)), 0.05);
-        vec3 dayC = texture2D(uDay, uv).rgb; vec4 mk = texture2D(uMask, uv); float sea = mk.r, open = mk.g;
+        // the maps: clouds, height (sea floor below 0.42, land above 0.58) and city lights in one picture; the land's colour in another
+        vec3 dat = texture2D(uData, uv).rgb; float hgt = dat.g, hb = texture2D(uData, uv, 3.5).g, hs = texture2D(uData, uv, 1.6).g;
+        float sea = 1.0 - smoothstep(0.47, 0.53, hgt), depth = clamp((0.42 - hgt) / 0.42, 0.0, 1.0), elev = clamp((hgt - 0.58) / 0.42, 0.0, 1.0);
+        vec3 landC = texture2D(uLand, uv).rgb;
+        float nA = n3(vObj * 9.0 + vec3(0.0, uT * 0.012, 0.0)), nB = n3(vObj * 34.0 - vec3(uT * 0.01, 0.0, 0.0)), nC = n3(vObj * 95.0);
         // the sea's flow: psi, its contour lines, and the speed from its slope (degrees of lon and lat per texel)
         vec2 tx = 1.0 / uFS; float psi = psiAt(uv);
         float dl = 360.0 / uFS.x, dp = 180.0 / uFS.y;
@@ -109,31 +139,57 @@ export function makeEarth({T, R, quality = () => 2, radius = 300}){
           float ph = fract(uT * 0.07), wgt = abs(1.0 - 2.0 * ph);
           for(int s = -3; s <= 3; s++){ vec2 o = dir * float(s) * 0.55; streak += mix(vnoise(P + o - vel * ph * 9.0), vnoise(P + o + 37.0 - vel * fract(ph + 0.5) * 9.0), wgt); }
           streak = smoothstep(0.5, 0.78, streak / 7.0); }
-        // the sea: deep blue, the shallows from the map, plankton blooms that come and go
-        float depth = vnoise(vec2(lon, lat) * 0.08 + 3.0);
-        vec3 ocean = mix(vec3(0.003, 0.005, 0.03), vec3(0.007, 0.016, 0.06), depth);
-        float shallow = smoothstep(0.12, 0.35, dayC.g - dayC.r * 0.4 - 0.05) * (1.0 - open * 0.7);
-        ocean = mix(ocean, dayC * 1.15, shallow);
-        float pl = smoothstep(0.5, 0.85, vnoise(vec2(lon * cl, lat) * 0.12 + vec2(uT * 0.006, 0.0)) * 0.6 + vnoise(vec2(lon, lat) * 0.4 - uT * 0.01) * 0.4);
-        pl *= (smoothstep(30.0, 52.0, abs(lat)) * 0.8 + (1.0 - open) * 0.7) * (0.7 + 0.3 * sin(uT * 0.25 + lon * 0.05));
-        ocean = mix(ocean, vec3(0.02, 0.12, 0.09), clamp(pl, 0.0, 1.0) * 0.6);
+        // the sea: navy over the deep, lighter over the ridges, turquoise over the shelves and along the coasts, milky green where plankton blooms
+        vec3 ocean = mix(vec3(0.009, 0.046, 0.16), vec3(0.003, 0.013, 0.062), smoothstep(0.08, 0.7, depth)) * (0.8 + 0.4 * nA);
+        float warm = 1.0 - 0.7 * smoothstep(56.0, 72.0, abs(lat));
+        // (the shelf is read from a slightly blurred depth, so its edge is soft; "coast" is how near the land is)
+        float shelf = 1.0 - smoothstep(0.02, 0.15, clamp((0.42 - hs) / 0.42, 0.0, 1.0)), coast = smoothstep(0.36, 0.5, hb);
+        float tq = shelf * warm * (0.45 + 0.35 * nB + 0.35 * coast);
+        ocean = mix(ocean, vec3(0.016, 0.19, 0.31), clamp(tq, 0.0, 1.0));
+        ocean = mix(ocean, vec3(0.07, 0.44, 0.47), shelf * coast * warm * smoothstep(0.25, 0.8, nA * 0.55 + nB * 0.45 + coast * 0.25) * 0.75);
+        float pl = smoothstep(0.5, 0.8, nA * 0.6 + nB * 0.4) * (smoothstep(34.0, 54.0, abs(lat)) * 0.8 + coast * 0.6) * (0.7 + 0.3 * sin(uT * 0.25 + lon * 0.05));
+        ocean = mix(ocean, vec3(0.02, 0.17, 0.14), clamp(pl, 0.0, 1.0) * 0.5);
+        // sea ice: it grows in each pole's winter and melts back in its summer, with a ragged, drifting edge and dark leads
+        float rag = (nA - 0.5) * 7.0 + (nB - 0.5) * 3.0;
+        float eS = mix(-58.5, -67.5, uSeason) + 2.2 * sin(radians(lon) * 2.0 + 1.0) + 1.5 * sin(radians(lon) * 5.0);
+        float eN = min(mix(80.0, 63.0, uSeason) + 13.0 * exp(-pow((lon - 12.0) / 42.0, 2.0)) - 5.0 * exp(-pow((lon + 80.0) / 30.0, 2.0)), 83.5);
+        float iceAmt = max(smoothstep(eS + 1.6, eS - 1.6, lat + rag), smoothstep(eN - 1.6, eN + 1.6, lat + rag));
+        float ice = sea * smoothstep(0.3, 0.7, iceAmt + (nC - 0.5) * 0.9 * (1.0 - abs(2.0 * iceAmt - 1.0)));
+        float leads = 1.0 - (1.0 - smoothstep(0.0, 0.03, abs(n3(vObj * 48.0 + 3.0) - 0.5))) * 0.3 * smoothstep(0.35, 0.6, nB) - 0.12 * nC;
         // the flow lines breathe: a slow swell of light that runs along the currents
-        vec3 lc = vec3(0.5, 0.86, 1.0) * (0.85 + 0.15 * sin(uT * 0.5 - psi * 1.3));
-        float flowK = sea * smoothstep(0.0, 0.6, open + shallow * 0.3), kk = pow(k, 1.3);
-        ocean += lc * flowK * (line * (0.035 + 0.95 * kk) * 0.6 + fine * (0.015 + 0.5 * kk) * 0.35 + streak * (0.03 + 1.1 * kk) * 0.55 + kk * 0.1);
-        vec3 land = pow(dayC, vec3(0.92)) * 1.08;
+        vec3 lc = vec3(0.55, 0.86, 1.0) * (0.85 + 0.15 * sin(uT * 0.5 - psi * 1.3));
+        float flowK = sea * (0.2 + 0.8 * smoothstep(0.03, 0.22, depth)) * (1.0 - ice) * (1.0 - smoothstep(79.0, 85.0, abs(lat))) * uLines, kk = pow(k, 1.3);
+        ocean = mix(ocean, ocean * 0.45, flowK * smoothstep(0.02, 0.35, kk));   // the sea darkens under a strong current, so its lines glow
+        ocean += flowK * (lc * (line * (0.05 + 1.5 * kk) * 0.6 + fine * (0.02 + 0.8 * kk) * 0.35 + streak * (0.04 + 1.7 * kk) * 0.55) + vec3(0.02, 0.16, 1.0) * kk * 0.55);
+        ocean = mix(ocean, vec3(0.46, 0.52, 0.60) * leads, ice);
+        // the land: winter snow comes down from the north and goes back; lakes take the colour of the shallows
+        float snowLine = mix(76.0, 30.0, uSeason * uSeason);
+        float snowK = texture2D(uSnow, uv).r * smoothstep(snowLine - 5.0, snowLine + 5.0, lat + (nB - 0.5) * 9.0 + elev * 22.0);
+        vec3 land = pow(landC, vec3(0.94)) * 1.1;
+        float lake = (1.0 - sea) * smoothstep(1.35, 1.9, landC.b / max(landC.r, 0.004)) * smoothstep(0.16, 0.05, landC.g);
+        land = mix(land, vec3(0.02, 0.19, 0.30), lake * 0.75);
+        land = mix(land, vec3(0.74, 0.79, 0.86), snowK * 0.85);
         vec3 col = mix(land, ocean, sea);
-        // light: day, a soft edge, the night side's cities; a glint of sun on the sea; the air at the rim
-        vec3 n = normalize(vN), L = normalize(uSun), V = normalize(cameraPosition - vW);
-        float ndl = dot(n, L), dayK = smoothstep(-0.12, 0.3, ndl);
-        col *= 0.06 + 0.98 * dayK * (0.55 + 0.45 * smoothstep(-0.1, 0.7, ndl));
-        vec2 tg = vec2(lon, lat) * 3.2, tc = floor(tg);
-        float town = (1.0 - sea) * step(0.93, hash(tc)) * smoothstep(0.3, 0.05, length(fract(tg) - 0.5 - 0.3 * (vec2(hash(tc + 5.0), hash(tc + 9.0)) - 0.5))) * 0.7 * smoothstep(-55.0, -30.0, lat) * (1.0 - smoothstep(62.0, 70.0, lat)) * (1.0 - smoothstep(0.55, 0.8, dayC.r + dayC.g * 0.3));
-        town *= 1.0 - uDoom;
-        col += vec3(1.0, 0.72, 0.35) * town * (1.0 - dayK) * (0.6 + 0.4 * sin(uT * 3.0 + lon * 7.0 + lat * 3.0));
-        col += vec3(1.0, 0.92, 0.75) * pow(max(dot(reflect(-L, n), V), 0.0), 140.0) * sea * 0.25 * dayK;
-        float fr = pow(1.0 - max(dot(n, V), 0.0), 3.0);
-        col += mix(vec3(0.25, 0.5, 1.0), vec3(1.0, 0.3, 0.08), uDoom) * fr * (0.15 + 0.55 * dayK);
+        // light: day, a soft edge with a little sunset in it; mountains catch the low sun; clouds throw shadows
+        vec3 n = normalize(vN), L = normalize(uSun), V = normalize(cameraPosition - vW), E = normalize(vE), No = normalize(vNo);
+        float ndl = dot(n, L), dayK = smoothstep(-0.12, 0.3, ndl), sE = dot(L, E), sN = dot(L, No), relief = 1.0, shadow = 1.0;
+        vec2 toSun = vec2(sE / cl * 0.0019, sN * 0.0038) / max(ndl, 0.3);
+        if(uFine > 0.5){ vec2 px = vec2(1.0 / 2048.0, 1.0 / 1024.0);
+          float hE = max(texture2D(uData, uv + vec2(px.x, 0.0)).g, 0.58) - max(texture2D(uData, uv - vec2(px.x, 0.0)).g, 0.58), hN = max(texture2D(uData, uv + vec2(0.0, px.y)).g, 0.58) - max(texture2D(uData, uv - vec2(0.0, px.y)).g, 0.58);
+          relief = clamp(1.0 - (hE / cl * sE + hN * sN) * 9.0 * (1.0 - sea), 0.45, 1.6);
+          shadow = 1.0 - 0.5 * smoothstep(0.12, 0.6, texture2D(uData, uv - vec2(uCloud, 0.0) + toSun * 1.6).r) * smoothstep(-0.05, 0.25, ndl); }
+        float tw = exp(-pow((ndl - 0.05) / 0.1, 2.0));
+        col *= (0.03 + 1.02 * dayK * (0.55 + 0.45 * smoothstep(-0.1, 0.7, ndl)) * relief * shadow) * mix(vec3(1.0), vec3(1.0, 0.78, 0.6), tw * 0.5);
+        // the night side's cities
+        float town = pow(dat.b, 1.25) * (1.0 - sea * 0.5) * (1.0 - uDoom);
+        col += vec3(1.0, 0.74, 0.40) * town * 2.4 * (1.0 - dayK) * (0.75 + 0.25 * sin(uT * 3.0 + lon * 7.0 + lat * 3.0));
+        // the sun on the sea: a small hot glint inside a wide soft one
+        float rv = max(dot(reflect(-L, n), V), 0.0), wet = max(sea * (1.0 - ice * 0.8), lake);
+        col += vec3(1.0, 0.93, 0.78) * (pow(rv, 110.0) * 0.4 * (0.6 + 0.8 * nC) + pow(rv, 26.0) * 0.2 + pow(rv, 7.0) * 0.07) * wet * dayK * shadow;
+        // the air: blue haze that thickens towards the rim, orange where day meets night
+        float fr = pow(1.0 - max(dot(n, V), 0.0), 2.6);
+        vec3 air = mix(vec3(0.20, 0.47, 1.0), vec3(1.0, 0.3, 0.08), uDoom);
+        col = col * (1.0 - 0.5 * fr) + air * (fr * 0.8 + 0.022) * (0.04 + 0.96 * dayK) + vec3(1.0, 0.42, 0.14) * tw * fr * 0.3 * (1.0 - uDoom);
         // the end of the world: the crust breaks into plates, fire shows in the cracks and spreads, the lights go out
         if(uDoom > 0.001){ vec3 P = vObj * 5.5, ci = floor(P), cf = fract(P); float f1 = 9.0, f2 = 9.0;
           for(int x = -1; x <= 1; x++) for(int y = -1; y <= 1; y++) for(int z = -1; z <= 1; z++){ vec3 o = vec3(float(x), float(y), float(z)); float d = length(o + h33(ci + o) - cf); if(d < f1){ f2 = f1; f1 = d; } else if(d < f2) f2 = d; }
@@ -147,33 +203,39 @@ export function makeEarth({T, R, quality = () => 2, radius = 300}){
   const SEG = q >= 2 ? [128, 96] : [80, 60];
   const earth = new T.Mesh(new T.SphereGeometry(radius, SEG[0], SEG[1]), earthMat); spin.add(earth);
 
-  // clouds: thin and drifting, a little faster than the ground
-  const cloudU = {uT: {value: 0}, uSun: U.uSun, uDoom: U.uDoom};
-  const clouds = new T.Mesh(new T.SphereGeometry(radius * 1.012, SEG[0], SEG[1]), new T.ShaderMaterial({uniforms: cloudU, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec3 vP; varying vec3 vN; void main(){ vP = normalize(position); vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uT, uDoom; uniform vec3 uSun; varying vec3 vP; varying vec3 vN;
-      float h3(vec3 p){ p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-      float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
-      float fbm(vec3 p){ float a = 0.5, s = 0.0; for(int k = 0; k < 5; k++){ s += a * n3(p); p = p * 2.07 + vec3(5.1, 1.7, 3.3); a *= 0.5; } return s; }
-      void main(){ float c = cos(uT * 0.004), s = sin(uT * 0.004); vec3 p = vec3(vP.x * c - vP.z * s, vP.y, vP.x * s + vP.z * c);
-        // wisps: the noise is squeezed north-south so clouds stretch along the winds, and bent by a second noise
-        vec3 w = p * 3.0 + vec3(fbm(p * 2.0 + uT * 0.01), fbm(p * 2.0 + 9.0), 0.0) * 1.1;
-        float lat = abs(vP.y), d = smoothstep(0.58, 0.74, fbm(vec3(w.x * 1.7, w.y * 4.2, w.z * 1.7) + vec3(0.0, uT * 0.004, 0.0))) * (0.35 + 0.65 * smoothstep(0.15, 0.6, lat));
-        float l = smoothstep(-0.15, 0.4, dot(normalize(vN), normalize(uSun)));
-        gl_FragColor = vec4(mix(vec3(0.95, 0.97, 1.0), vec3(0.35, 0.2, 0.15), uDoom) * (0.12 + 0.95 * l), d * 0.6 * (1.0 - 0.7 * uDoom));
+  // clouds: the real weather of one day, from NASA's cloud map, drifting a little faster than the ground and slowly kneaded so it is never still
+  const cloudU = {uData: U.uData, uT: U.uT, uSun: U.uSun, uDoom: U.uDoom, uCloud: U.uCloud};
+  const clouds = new T.Mesh(new T.SphereGeometry(radius * 1.012, SEG[0], SEG[1]), new T.ShaderMaterial({uniforms: cloudU, transparent: true, depthWrite: false, vertexShader: VS,
+    fragmentShader: `uniform sampler2D uData; uniform float uT, uDoom, uCloud; uniform vec3 uSun;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj; varying vec3 vE; varying vec3 vNo;
+      void main(){ float lat = vUv.y * 180.0 - 90.0, cl = max(cos(radians(lat)), 0.05);
+        vec2 uv = vUv - vec2(uCloud, 0.0) + 0.0022 * vec2(sin(vUv.y * 43.0 + uT * 0.05) + sin(vUv.x * 31.4 + uT * 0.03), sin(vUv.x * 62.8 - uT * 0.04));
+        vec3 n = normalize(vN), L = normalize(uSun), V = normalize(cameraPosition - vW);
+        float ndl = dot(n, L), l = smoothstep(-0.15, 0.4, ndl);
+        vec2 toSun = vec2(dot(L, normalize(vE)) / cl * 0.0019, dot(L, normalize(vNo)) * 0.0038) / max(ndl, 0.3);
+        float c = texture2D(uData, uv).r, c2 = texture2D(uData, uv + toSun * 1.2).r;
+        // the poles' unbroken cover is thinned, so the ice below shows
+        float d = smoothstep(0.16, 0.72, c) * mix(0.4, 1.0, smoothstep(-82.0, -58.0, lat)) * mix(1.0, 0.55, smoothstep(68.0, 84.0, lat));
+        // thick cloud is whiter; the side away from the sun is shaded; the evening edge turns orange
+        float tw = exp(-pow((ndl - 0.05) / 0.11, 2.0)), fr = pow(1.0 - max(dot(n, V), 0.0), 2.6);
+        vec3 col = mix(vec3(0.70, 0.77, 0.86), vec3(1.0), smoothstep(0.25, 0.85, c)) * clamp(1.0 + (c - c2) * 2.4, 0.55, 1.2) * mix(vec3(1.0), vec3(1.0, 0.6, 0.4), tw * 0.8);
+        col = mix(col, vec3(0.35, 0.2, 0.15), uDoom) * (0.03 + 1.05 * l);
+        col = col * (1.0 - 0.4 * fr) + mix(vec3(0.20, 0.47, 1.0), vec3(1.0, 0.3, 0.08), uDoom) * fr * 0.6 * (0.04 + 0.96 * l);
+        gl_FragColor = vec4(col, d * 0.9 * (1.0 - 0.7 * uDoom));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`}));
   clouds.renderOrder = 1; spin.add(clouds);
 
-  // the air: a soft blue halo round the edge, breathing slowly
-  const haloU = {uK: {value: 1}, uDoom: U.uDoom};
+  // the air: a soft blue halo round the sunlit edge, breathing slowly; the night edge is all but dark
+  const haloU = {uK: {value: 1}, uDoom: U.uDoom, uSun: U.uSun};
   const halo = new T.Mesh(new T.SphereGeometry(radius * 1.05, 64, 40), new T.ShaderMaterial({uniforms: haloU, side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+    vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vNw; void main(){ vN = normalize(normalMatrix * normal); vNw = normalize(mat3(modelMatrix) * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
     // seen from outside, the back of this shell: 0 at its own edge, strongest where it meets the Earth's edge (cos = 0.305 for a shell 1.05 times as big)
-    fragmentShader: `uniform float uK, uDoom; varying vec3 vN; varying vec3 vV;
-      void main(){ float x = -dot(normalize(vN), normalize(vV)), i = pow(smoothstep(0.0, 0.305, x), 2.4); gl_FragColor = vec4(mix(vec3(0.18, 0.45, 1.0), vec3(1.0, 0.25, 0.05), uDoom) * i * 0.9 * uK * (1.0 + uDoom), i * uK);
+    fragmentShader: `uniform float uK, uDoom; uniform vec3 uSun; varying vec3 vN; varying vec3 vV; varying vec3 vNw;
+      void main(){ float x = -dot(normalize(vN), normalize(vV)), g = smoothstep(0.0, 0.305, x), i = pow(g, 2.4), sl = dot(normalize(vNw), normalize(uSun)), day = mix(0.05 + 0.95 * smoothstep(-0.3, 0.35, sl), 1.0, uDoom);
+        vec3 c = mix(mix(vec3(0.16, 0.42, 1.0), vec3(0.45, 0.75, 1.0), pow(g, 8.0)), vec3(1.0, 0.25, 0.05), uDoom) + vec3(0.9, 0.3, 0.05) * exp(-pow(sl / 0.16, 2.0)) * 0.5 * (1.0 - uDoom);
+        gl_FragColor = vec4(c * i * 1.05 * uK * day * (1.0 + uDoom), i * uK * day);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`}));
@@ -188,25 +250,27 @@ export function makeEarth({T, R, quality = () => 2, radius = 300}){
     spin.rotation.y = spin0; return best;
   }
   const frustum = new T.Frustum(), PM = new T.Matrix4(), SPH = new T.Sphere();
+  const YEAR = 84;   // seconds for the seasons to go round once: the snow and the sea ice breathe in and out
   let tick = 0;
-  return {group, radius, face,
+  return {group, radius, face, uniforms: U,
     get loaded(){ return loaded; },
     // 0: alive. Up to 1: the crust cracks and burns (the World-Eater's doing)
     doom(k){ U.uDoom.value = k; },
     // taken out of the sky, or put back
     hide(h){ hidden = !!h; group.visible = loaded && !hidden; },
-    // turn: extra spin (radians); sun: world direction to the light
+    // turn: how far the globe has turned (radians); sun: world direction to the light
     update(t, turn, sun, cam){
-      spin.rotation.y = spin0 + turn; U.uT.value = t; cloudU.uT.value = t; flowU.uT.value = t; if(sun) U.uSun.value.copy(sun).normalize();
+      spin.rotation.y = spin0 + turn; U.uT.value = t; flowU.uT.value = t; if(sun) U.uSun.value.copy(sun).normalize();
+      U.uSeason.value = 0.5 - 0.5 * Math.cos(t * TAU / YEAR); U.uCloud.value = (t * 0.00035) % 1;
       haloU.uK.value = 0.9 + 0.1 * Math.sin(t * 0.45);
       if(!group.visible || !cam) return;
       PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); frustum.setFromProjectionMatrix(PM); SPH.set(group.position, radius * 1.1);
       if(!frustum.intersectsSphere(SPH)) return;   // out of sight: the currents wait
       // the currents change slowly, so their picture is redrawn only every few frames (the streaks still slide every frame); less often when far or on a struggling phone
-      const qq = quality(); U.uStreak.value = qq >= 2 ? 1 : 0;
+      const qq = quality(); U.uStreak.value = qq >= 2 ? 1 : 0; U.uFine.value = qq >= 2 ? 1 : 0;
       const every = (qq >= 2 ? 2 : 4) * (cam.position.distanceTo(group.position) > radius * 6 ? 3 : 1);
       if(tick++ % every) return;
       const prev = R.getRenderTarget(); R.setRenderTarget(rt); R.render(fsScene, fsCam); R.setRenderTarget(prev);
     },
-    dispose(){ rt.dispose(); }};
+    dispose(){ rt.dispose(); [land, data, snow].forEach(x => x.dispose()); }};
 }

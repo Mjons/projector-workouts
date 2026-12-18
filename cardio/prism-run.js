@@ -8,6 +8,9 @@
 import {clamp, lerp, smooth, monotone, makeTrack, particles, makeLaps, miniMap, fmt, director} from './circuit.js';
 import {makeDive,planets} from './planet-dive.js';
 import {makeEarth} from './living-earth.js';
+import {makeStarWhales} from './star-whale.js';
+import {makeMoon} from './moon.js';
+import {makeGasGiant, makeIceWorld} from './prism-planets.js';
 import {makeDrifters} from './space-drifters.js';
 import {makeEater} from './world-eater.js';
 
@@ -284,13 +287,8 @@ export default function prismRun(kit){
 
   // the ice planet below the bridge, with aurora curtains hanging over the Aurora Climb
   const ICE = V(-60, -175, -430);
-  const iceTex = (() => {   // frozen bands, dark cracks and a few bright frost fields, painted once
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const g = cv.getContext('2d');
-    for(let y = 0; y < 256; y++){ const b = 0.5 + 0.5 * Math.sin(y * 0.11) * Math.sin(y * 0.037 + 1.3); g.fillStyle = `hsl(${198 + b * 22}, ${48 + b * 22}%, ${52 + b * 26}%)`; g.fillRect(0, y, 512, 1); }
-    for(let k = 0; k < 26; k++){ g.fillStyle = `hsla(${rr(185, 215)}, 80%, ${rr(78, 94)}%, ${rr(0.25, 0.6)})`; g.beginPath(); g.ellipse(rr(0, 512), rr(30, 226), rr(20, 70), rr(6, 22), 0, 0, TAU); g.fill(); }
-    g.lineWidth = 1.6; for(let k = 0; k < 70; k++){ let x = rr(0, 512), y = rr(10, 246); g.strokeStyle = `hsla(220, 70%, ${rr(22, 38)}%, ${rr(0.35, 0.8)})`; g.beginPath(); g.moveTo(x, y); for(let j = 0; j < 7; j++){ x += rr(-22, 22); y += rr(-9, 9); g.lineTo(x, y); } g.stroke(); }
-    const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; return t; })();
-  const icePlanet = mesh(new T.SphereGeometry(150, 48, 32), std(0xffffff, {map: iceTex, roughness: 0.6, emissive: 0x1a3050}), scene, ICE.x, ICE.y, ICE.z);
+  // the frozen moon (prism-planets.js): cracked ice with a glowing sea underneath
+  const iceWorld = makeIceWorld({T, radius: 150, sunDir: V(SUN.x - ICE.x, SUN.y - ICE.y + 120, SUN.z - ICE.z)}), icePlanet = iceWorld.mesh; icePlanet.position.copy(ICE); scene.add(icePlanet);
   icePlanet.rotation.z = 0.35;
   const curtainU = {uT: {value: 0}, uPulse: {value: 0}, uA: {value: 0}};
   const curtainMat = glowMat({uniforms: curtainU, vertexShader: 'uniform float uT; varying vec2 vUv; void main(){ vUv = uv; vec3 p = position; p.x += sin(uv.x * 18.0 + uT * 0.6) * 3.0 * uv.y; p.z += cos(uv.x * 13.0 - uT * 0.5) * 3.0 * uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
@@ -311,22 +309,8 @@ export default function prismRun(kit){
   // the ringed planet: the road corkscrews down through its rings
   const RP = V(55, -42, 290), RNORM = V(-0.28, 0.92, -0.27).normalize();
   const ringPlanet = new T.Group(); ringPlanet.position.copy(RP); ringPlanet.quaternion.setFromUnitVectors(V(0, 1, 0), RNORM); scene.add(ringPlanet);
-  const planetU = {uT: {value: 0}, uSun: {value: V(0, 1, 0)}, uFlash: {value: 0}};
-  mesh(new T.SphereGeometry(76, 64, 40), new T.ShaderMaterial({uniforms: planetU,
-    vertexShader: 'varying vec3 vP; varying vec3 vN; void main(){ vP = position; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: NOISE + `uniform float uT, uFlash; uniform vec3 uSun; varying vec3 vP; varying vec3 vN;
-      void main(){ float lat = vP.y / 76.0; float b = fbm(vec3(lat * 9.0, vP.x * 0.01 + uT * 0.01, vP.z * 0.01)); float bands = sin(lat * 26.0 + b * 4.0) * 0.5 + 0.5;
-        vec3 col = mix(vec3(0.12, 0.42, 0.24), vec3(0.62, 0.9, 0.55), bands * 0.7 + b * 0.3); float d = max(dot(normalize(vN), normalize(uSun)), 0.0); col *= 0.12 + 1.05 * d;
-        float bolt = step(0.82, noise(vP * 0.08 + vec3(floor(uT * 7.0)))) * (1.0 - smoothstep(0.0, 0.25, d)) * uFlash; col += vec3(0.7, 0.85, 1.0) * bolt * 1.6;
-        gl_FragColor = vec4(col, 1.0);` + END}), ringPlanet);
-  const ringU = {uT: {value: 0}, uWave: {value: 0}};
-  const rings = mesh(new T.RingGeometry(104, 215, 200, 2), new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: ringU,
-    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: NOISE + `uniform float uT, uWave; varying vec2 vP;
-      void main(){ float r = length(vP), w = uWave * sin(r * 0.09 - uT * 2.2) * 2.0; float b = noise(vec3((r + w) * 0.35, 0.0, 0.0)) * 0.6 + noise(vec3((r + w) * 1.6, 2.0, 0.0)) * 0.4;
-        float gap = smoothstep(150.0, 152.0, r) * (1.0 - smoothstep(158.0, 160.0, r)); float edge = smoothstep(104.0, 112.0, r) * (1.0 - smoothstep(200.0, 215.0, r));
-        vec3 col = mix(vec3(0.75, 0.9, 0.7), vec3(1.0, 0.95, 0.8), b); float a = edge * (0.25 + b * 0.55) * (1.0 - gap * 0.9);
-        gl_FragColor = vec4(col, a);` + END}), ringPlanet); rings.rotation.x = -Math.PI / 2; rings.renderOrder = 1;
+  // its globe and rings are drawn in prism-planets.js: sliding belts, storms, ringlets, and each one's shadow on the other
+  const gas = makeGasGiant({T, radius: 76, ringIn: 104, ringOut: 215, gap: [150, 160], sunDir: V(SUN.x - RP.x, SUN.y - RP.y + 120, SUN.z - RP.z), quat: ringPlanet.quaternion}), planetU = gas.U, ringU = gas.ringU, rings = gas.rings; ringPlanet.add(gas.globe, rings);
   const poleGlow = mesh(new T.TorusGeometry(26, 5, 8, 48), glowMat({uniforms: {uT: curtainU.uT}, vertexShader: VS_UV, fragmentShader: 'uniform float uT; varying vec2 vUv; void main(){ float a = 0.5 + 0.3 * sin(vUv.x * 30.0 + uT * 2.0); gl_FragColor = vec4(vec3(0.3, 1.0, 0.6) * a, a);' + END}), ringPlanet, 0, 72, 0);
   poleGlow.rotation.x = Math.PI / 2; poleGlow.visible = false;
   const moon = mesh(new T.SphereGeometry(20, 28, 18), std(0xc8c0b8, {roughness: 1, flatShading: true, emissive: 0x2a2620}), scene); moon.visible = false;
@@ -360,12 +344,18 @@ export default function prismRun(kit){
   const photon = mesh(new T.RingGeometry(18.2, 19.6, 96, 1), basic(0xffe8c0, {transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide}), bhGroup);
   const bhGlow = glow(0xff9a50, 120, 0.3); bhGroup.add(bhGlow);
 
-  // the living Earth (living-earth.js): ahead and to the right through Whale Deep, left behind as the road bends away; the North Atlantic faces you, its currents glowing and swirling
-  const EARTH = V(1450, 10, 400), earth = makeEarth({T, R, quality: () => kit.quality ?? 2, radius: 260});
+  // the living Earth (living-earth.js): ahead and to the right through Whale Deep, left behind as the road bends away. It turns all the time, once in EARTH_DAY seconds,
+  // so every pass shows another part of the world: day, the evening edge, and the city lights of the night side
+  const EARTH = V(1450, 10, 400), EARTH_DAY = 150, earth = makeEarth({T, R, quality: () => kit.quality ?? 2, radius: 260});
   earth.group.position.copy(EARTH); scene.add(earth.group);
   { const p = fr(2060, {}); earth.face(-45, 30, V(p.x - EARTH.x, p.y + 6 - EARTH.y, p.z - EARTH.z)); }
   // light from the sun, swung round a little so the evening edge shows
   const earthSun = V(SUN.x - EARTH.x, SUN.y - EARTH.y + 260, SUN.z - EARTH.z).normalize().applyAxisAngle(V(0, 1, 0), -0.85);
+  // the Moon (moon.js): a quarter of the Earth's width, as the real one is, once round the Earth in MOON_MONTH seconds. Its orbit faces Whale Deep (tipped back a little),
+  // so from the glass road the Moon stays about as far away as the Earth and looks its true size beside it. Only its distance from the Earth is not to scale
+  const MOON_MONTH = 400, moonN = vec(fr(2050, {})).sub(EARTH).setY(0).normalize().multiplyScalar(Math.cos(0.3)).add(V(0, Math.sin(0.3), 0));
+  const luna = makeMoon({T, R, radius: 260 * 0.2727, center: EARTH, dist: 470, period: MOON_MONTH, normal: moonN, sunDir: earthSun, earthR: 260, at0: 0}); scene.add(luna.group);
+  moon.geometry = new T.SphereGeometry(20, 48, 32); moon.material = std(0xe6d2b8, {map: luna.uniforms.uCol.value, roughness: 1, emissive: 0x14110d});   // the little moon that crosses the rings gets a cratered face too
   // the World-Eater (world-eater.js): on lap 3 it comes through a tear in space beside the Earth, and eats it; the Earth is back on lap 4
   const eater = makeEater({T, R, scene, earth, earthPos: EARTH, viewFrom: vec(fr(2000, {})), sunPos: SUN, pools: {fire, dust, glitter}, sfx, kit, NOISE, glowTex, quality: () => kit.quality ?? 2});
   const EATER_ALWAYS = new URLSearchParams(location.search).get('eater') === '1';   // tests only: every lap is lap 3
@@ -391,29 +381,9 @@ export default function prismRun(kit){
   const stk = []; for(let i = 0; i < NSTK; i++){ const a = rr(0, TAU), r = rr(8, 28); stk.push({a, r, s: rr(-20, 80)}); }
 
   /* ---------- creatures and craft ---------- */
-  // the star whale: dark blue, a pale belly, constellations in its skin; it swims with its tail
-  const starTex = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 256);
-    for(let k = 0; k < 260; k++){ const x = rnd() * 512, y = rnd() * 256, r = rnd() < 0.08 ? 2.6 : 1.2; g.fillStyle = rnd() < 0.5 ? '#9ff0ff' : '#ffffff'; g.globalAlpha = rr(0.4, 1); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
-    g.globalAlpha = 0.5; g.strokeStyle = '#7fe8ff'; g.lineWidth = 1.2; for(let k = 0; k < 9; k++){ let x = rnd() * 512, y = rr(40, 200); g.beginPath(); g.moveTo(x, y); for(let j = 0; j < 4; j++){ x += rr(-40, 40); y += rr(-25, 25); g.lineTo(x, y); g.fillStyle = '#fff'; g.fillRect(x - 2, y - 2, 4, 4); } g.stroke(); }
-    g.globalAlpha = 1; for(let x = 0; x < 512; x += 14){ g.fillStyle = '#5fe8ff'; g.beginPath(); g.arc(x, 128 + Math.sin(x * 0.05) * 6, 2.2, 0, TAU); g.fill(); }   // a line of lights along each side
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
-  const whaleGeo = (() => { const g = new T.SphereGeometry(1, 36, 22); g.rotateX(Math.PI / 2); const p = g.attributes.position, cl = []; const c = new T.Color(), top = new T.Color(0x182a5c), belly = new T.Color(0x9cb8e8);
-    for(let i = 0; i < p.count; i++){ const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = (z + 1) / 2, a = Math.atan2(y, x);
-      const R0 = 0.16 + 0.84 * Math.pow(Math.sin(Math.PI * Math.pow(0.1 + 0.9 * t, 0.85)), 0.75), close = Math.min(1, Math.sqrt(Math.max(0, 1 - z * z)) * 5);
-      const r = R0 * close; const yy = Math.sin(a) * r * (Math.sin(a) < 0 ? 0.82 : 1); p.setXYZ(i, Math.cos(a) * r, yy, z * 3.1);
-      const groove = y < -0.2 && t < 0.5 ? 0.25 * (0.5 + 0.5 * Math.sin(a * 40)) : 0; c.copy(top).lerp(belly, smooth(0.05, -0.55, Math.sin(a)) - groove); cl.push(c.r, c.g, c.b); }
-    g.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); return g; })();
-  const FLUKE = (() => { const sh = new T.Shape(); sh.moveTo(0, 0); sh.bezierCurveTo(0.6, 0.3, 1.5, 0.5, 1.9, 1.1); sh.bezierCurveTo(1.3, 1.0, 0.7, 1.0, 0, 0.55); sh.bezierCurveTo(-0.7, 1.0, -1.3, 1.0, -1.9, 1.1); sh.bezierCurveTo(-1.5, 0.5, -0.6, 0.3, 0, 0);
-    const g = new T.ExtrudeGeometry(sh, {depth: 0.08, bevelEnabled: false}); g.rotateX(Math.PI / 2); g.translate(0, 0.04, 0); return g; })();
-  const whaleMat = std(0xffffff, {vertexColors: true, roughness: 0.55, emissiveMap: starTex, emissive: 0xffffff, emissiveIntensity: 1.2});
-  const finMat = std(0x22346a, {roughness: 0.55, emissiveMap: starTex, emissive: 0xffffff, emissiveIntensity: 1.0});
-  function whale(){
-    const g = new T.Group(), body = mesh(whaleGeo, whaleMat, g);
-    for(const sd of [-1, 1]){ const e = mesh(SPH_LO, basic(0xffffff), g, sd * 0.66, 0.05, -2.2, 0.09); mesh(SPH_LO, basic(0x0a0a20), e, sd * 0.4, 0, -0.5, 0.6); }
-    const fins = [-1, 1].map(sd => { const f = new T.Group(); f.position.set(sd * 0.75, -0.35, -1.0); g.add(f); const m = mesh(SPH, finMat, f, sd * 0.8, 0, 0.3, 0.95, 0.07, 0.36); m.rotation.y = sd * -0.5; return f; });
-    const tail = new T.Group(); tail.position.set(0, 0, 3.0); g.add(tail); mesh(FLUKE, finMat, tail, 0, 0, 0.05);
-    return {g, update(dt, t, swim, beat){ tail.rotation.x = Math.sin(t * 1.5 * (beat || 1)) * 0.38 * swim; body.rotation.x = Math.sin(t * 1.5 * (beat || 1) - 1.2) * 0.04 * swim; fins.forEach((f, i) => { f.rotation.z = (i ? -1 : 1) * (0.25 + Math.sin(t * 0.9) * 0.12); }); }};
-  }
+  // the star whale (star-whale.js): a humpback with the night sky inside it. It sings in light: a band runs from nose to tail and rings spread out
+  const starWhales = makeStarWhales({T, scene, sunDir: earthSun, earthPos: EARTH});
+  let whaleN = 0; const whale = () => starWhales.make(3 - whaleN++ % 4);
   // jellyfish: a glowing bell with a bright rim, and tentacles that trail and sway
   const bellGeo = new T.SphereGeometry(1, 28, 14, 0, TAU, 0, Math.PI * 0.55);
   function jelly(col){
@@ -546,6 +516,12 @@ export default function prismRun(kit){
 
   /* ---------- sounds and things to say ---------- */
   sfx.add('pr-whale', (p, tone) => { tone({f: 170, f2: 92, dur: 3.4, vib: 5, vibAmt: 0.04, vol: 0.13 * p.vol, a: 0.9}); tone({f: 340, f2: 250, at: 1.4, dur: 2.4, vol: 0.05 * p.vol, a: 0.6, vib: 3}); tone({f: 90, f2: 130, at: 2.6, dur: 2, vol: 0.08 * p.vol, a: 0.5}); });
+  sfx.add('pr-song', (p, tone) => { const n = p.n || 0, v = p.vol;   // 0 a greeting, 1 a short call, 2 far away and low, 3 a calf
+    if(n === 0){ tone({f: 105, f2: 178, dur: 2.3, vib: 4.5, vibAmt: 0.03, vol: 0.13 * v, a: 0.7}); tone({f: 210, f2: 356, dur: 2.3, vol: 0.035 * v, a: 0.8}); tone({f: 330, f2: 560, at: 2.1, dur: 0.7, vol: 0.07 * v, a: 0.15});
+      tone({f: 520, f2: 240, at: 2.9, dur: 1.9, vib: 6, vibAmt: 0.03, vol: 0.08 * v, a: 0.3}); tone({f: 74, f2: 58, at: 4.3, dur: 1.6, type: 'sawtooth', lp: 260, vol: 0.09 * v, a: 0.4}); }
+    else if(n === 1){ tone({f: 240, f2: 420, dur: 1.1, vol: 0.08 * v, a: 0.3}); tone({f: 420, f2: 300, at: 1, dur: 1.4, vib: 5, vibAmt: 0.04, vol: 0.07 * v, a: 0.2}); tone({f: 120, f2: 95, at: 1.8, dur: 1.8, vol: 0.1 * v, a: 0.5}); }
+    else if(n === 2){ tone({f: 150, f2: 82, dur: 4, vib: 4, vibAmt: 0.04, vol: 0.11 * v, a: 1.2}); tone({f: 300, f2: 220, at: 1.6, dur: 2.6, vol: 0.04 * v, a: 0.8}); tone({f: 66, f2: 96, at: 3.2, dur: 2.4, type: 'sawtooth', lp: 240, vol: 0.07 * v, a: 0.8}); }
+    else { tone({f: 620, f2: 980, dur: 0.35, vol: 0.06 * v, a: 0.05}); tone({f: 760, f2: 1240, at: 0.42, dur: 0.4, vol: 0.06 * v, a: 0.05}); tone({f: 900, f2: 520, at: 0.9, dur: 0.6, vib: 9, vibAmt: 0.05, vol: 0.05 * v, a: 0.08}); } });
   sfx.add('pr-flare', (p, tone, hiss) => { hiss({type: 'lowpass', f: 700, f2: 120, dur: 3, vol: 0.45 * p.vol, a: 0.4}); tone({f: 70, f2: 38, type: 'sawtooth', lp: 380, dur: 2.6, vol: 0.22 * p.vol, a: 0.3}); });
   sfx.add('pr-warp', (p, tone, hiss) => { tone({f: 110, f2: 1900, type: 'sawtooth', lp: 3200, dur: 2.6, vol: 0.14 * p.vol, a: 0.7}); hiss({f: 700, f2: 6000, q: 0.7, dur: 2.8, vol: 0.22 * p.vol, a: 0.9}); });
   sfx.add('pr-chime', (p, tone) => { const n = p.n || 1; tone({f: 880 * n, dur: 0.9, vol: 0.06 * p.vol, a: 0.005, pan: p.pan}); tone({f: 1320 * n, dur: 0.7, vol: 0.03 * p.vol, at: 0.02, pan: p.pan}); });
@@ -577,9 +553,13 @@ export default function prismRun(kit){
     jelly: ['Space jellyfish!', 'They glow!', 'Don’t touch the tentacles.'],
     big: ['Under the big one!', 'It’s right above me!'],
     bloom: ['So many!', 'Jelly party!'],
-    whale: ['A whale! In SPACE!', 'Hello, big friend!', 'It’s looking at me!'],
-    pod: ['A whole family!', 'Baby whale!', 'Look at it loop!'],
-    earth: ['Is that… home?', 'Look at the oceans swirl!', 'Hi, Earth!', 'You can see the Gulf Stream!'],
+    under: ['Something’s under the glass…', 'What is THAT down there?', 'Big shadow. Very big shadow.'],
+    whale: ['A whale! In SPACE!', 'Hello, big friend!', 'It’s looking at me!', 'It sings in colours!'],
+    roll: ['It’s rolling right over me!', 'Stardust! I’m covered in stardust!', 'Show-off.'],
+    bye: ['It’s going home.', 'Bye, big friend!', 'Say hi to Earth for me.'],
+    pod: ['A whole family!', 'Baby whale!', 'Look at it loop!', 'They’re answering each other!'],
+    calf: ['The little one wants to race!', 'Hello, small friend!', 'It’s doing loops round me!'],
+    earth: ['Is that… home?', 'Look at the oceans swirl!', 'Hi, Earth!', 'You can see the Gulf Stream!', 'And there’s the Moon!'],
     breach: ['It went UNDER me!', 'WHOA! Starlight shower!', 'Best. Thing. Ever.'],
     meteor: ['Shooting stars!', 'Make a wish! Lots of wishes!'],
     impact: ['Boom!', 'That was close!', 'Space rocks are rude.'],
@@ -750,21 +730,63 @@ export default function prismRun(kit){
       if(riderS() > 1950 || riderS() < 1600){ js.forEach(o => give('jelly', o.j)); return false; } });
   }
   // 7 · Whale Deep
-  function whaleScene(){ const v = vers.whale; kit.banner('Whale Deep', 'The road turns to glass', 'cute'); sfx.play('pr-whale', {vol: 0.7}); let t = 0;
-    if(v === 0){ const w = grab('whale'); later(5, () => { if(vers.eater) return; say('whale', 0); sfx.play('pr-whale'); spot(w.g, 12, 30); });
-      act(dt => { t += dt; const s = riderS(), fl = vers.eater ? Math.max(0, t - 4) : 0, q = at3(s + 40 - smooth(0, 10, t) * 12 + fl * fl * 9, 24 + fl * fl * 5, 2 + Math.sin(t * 0.3) * 2, Q1); w.g.position.set(q.x, q.y, q.z); orient(w.g, q); w.g.scale.setScalar(5.5);
-        const look = smooth(8, 12, t) * (1 - smooth(22, 28, t)); w.g.rotateY(look * 0.45); w.update(dt, t, 1 + fl); if(t > 42 || s > 2240 || fl > 5){ give('whale', w); return false; } }); }
-    if(v === 1){ const pod = [grab('whale'), grab('whale'), grab('whale')], calf = grab('whale'); later(3, () => { kit.banner('A pod of whales', 'With a calf!', 'cute'); say('pod', 1); sfx.play('pr-whale'); spot(pod[0].g, 14, 30); });
-      act(dt => { t += dt; const s = riderS(); pod.forEach((w, i) => { const q = at3(s + 30 + i * 22, (i % 2 ? 1 : -1) * (34 + i * 8), 8 - i * 6 + Math.sin(t * 0.25 + i) * 3, Q1); w.g.position.set(q.x, q.y, q.z); orient(w.g, q); w.g.scale.setScalar(6 - i); w.update(dt, t + i, 0.8); });
-        const a = t * 0.55, q = at3(s + 16, Math.cos(a) * 12, 4 + Math.sin(a) * 12, Q2); calf.g.position.set(q.x, q.y, q.z); orient(calf.g, q); calf.g.rotateZ(-a); calf.g.scale.setScalar(1.6); calf.update(dt, t * 1.6, 1.3);
-        if(t > 44 || s > 2240){ pod.forEach(w => give('whale', w)); give('whale', calf); return false; } }); }
-    if(v === 2){ const w = grab('whale'); let breached = false; later(4, () => { kit.banner('Under the glass…', 'Something huge', 'cute'); sfx.play('pr-whale', {vol: 1}); });
-      act(dt => { t += dt; const s = riderS(), u = smooth(4, 16, t), b = clamp((t - 18) / 6, 0, 1);
-        let q; if(b <= 0) q = at3(s + lerp(80, 6, u), 0, -11 + Math.sin(t * 0.4), Q1); else { const a = b * Math.PI; q = at3(s + 26, lerp(-34, 34, b), -8 + Math.sin(a) * 30, Q1); }
-        w.g.position.set(q.x, q.y, q.z); orient(w.g, q); if(b > 0){ w.g.rotateY(-Math.PI / 2); w.g.rotateX(Math.cos(b * Math.PI) * 0.9); } w.g.scale.setScalar(10); w.update(dt, t, 1, 0.7);
-        if(b > 0 && !breached){ breached = true; kit.banner('BREACH!', 'Starlight shower', 'gold'); say('breach', 0.6); sfx.play('pr-whale', {vol: 1}); takes.push({from: clock, to: clock + 5.5, kind: 'breach'}); }
-        if(b > 0.35 && b < 0.85) for(let k = per(500, dt); k > 0; k--){ glitter.add(q.x + rr(-12, 12), q.y + rr(-3, 3), q.z + rr(-12, 12), rr(-4, 4), rr(-2, 6), rr(-4, 4), rr(2, 4), rr(0.3, 0.7), 0.1, 1); }
-        if(t > 30 || s > 2240){ give('whale', w); return false; } }); }
+  // a whale goes where its path says and faces the way it is moving; roll is in radians about its own length
+  const WV = V(), WD = V(), WU = V(), WX = V(), WQ = {}, whaleLook = {k: 0, want: 0, p: V()}; let riderV = 0;
+  const pathOf = keys => { const f = [1, 2, 3, 4].map(i => monotone(keys.map(k => [k[0], k[i] || 0]))); return (t, o) => { o.ds = f[0](t); o.off = f[1](t); o.up = f[2](t); o.roll = f[3](t); return o; }; };
+  function swimTo(w, q, dt, sc, roll){ const st = w.st || (w.st = {p: V(), d: V(), ok: false, sp: 0});
+    WV.set(q.x, q.y, q.z); if(!st.ok){ st.p.copy(WV); st.d.set(q.fx, q.fy, q.fz); st.ok = true; st.sp = 6; }
+    if(dt > 0){ WD.copy(WV).sub(st.p).divideScalar(dt); const sp = WD.length(); st.sp += (sp - st.sp) * Math.min(1, dt * 3); WD.x += q.fx * 5; WD.y += q.fy * 5; WD.z += q.fz * 5;   // it leans into a move more than it turns to face it
+      if(WD.lengthSq() > 1) st.d.lerp(WD.normalize(), Math.min(1, dt * 2.4)).normalize(); }
+    st.p.copy(WV); w.g.position.copy(WV); WD.copy(st.d).negate(); WU.set(q.ux, q.uy, q.uz); WX.crossVectors(WU, WD); if(WX.lengthSq() < 0.002) WX.set(q.rx, q.ry, q.rz); WX.normalize(); WU.crossVectors(WD, WX).normalize();
+    M4.makeBasis(WX, WU, WD); w.g.quaternion.setFromRotationMatrix(M4); if(roll) w.g.rotateZ(roll); w.g.scale.setScalar(sc);
+    return st; }
+  const swimHow = (w, dt, t, k) => { const sp = w.st.sp; w.update(dt, t, clamp(0.5 + sp / 13, 0.5, 1.6) * (k || 1), clamp(0.45 + sp / 11, 0.6, 2)); };
+  // stardust: a trail off the flukes, a blow from the top of the head, a shower off the whole of it
+  function wake(w, dt, rate, sc){ if(w.st.sp < 1.5) return; for(const nm of ['flukeL', 'flukeR']){ w.point(nm, WV); for(let k = per(rate, dt); k > 0; k--) glitter.add(WV.x + rr(-0.4, 0.4) * sc, WV.y + rr(-0.2, 0.2) * sc, WV.z + rr(-0.4, 0.4) * sc, rr(-0.5, 0.5), rr(-0.5, 0.5), rr(-0.5, 0.5), rr(2.2, 4), 0.07 * sc, 0.02 * sc, 0.9); } }
+  function blow(w, n, sc){ w.point('blow', WV); WU.set(0, 1, 0).applyQuaternion(w.g.quaternion); for(let k = 0; k < n; k++){ const sp = rr(1, 2.2) * sc; cyan.add(WV.x, WV.y, WV.z, WU.x * sp + rr(-0.3, 0.3) * sc, WU.y * sp + rr(-0.3, 0.3) * sc, WU.z * sp + rr(-0.3, 0.3) * sc, rr(0.9, 1.9), 0.1 * sc, 0.5 * sc, 0.75); } }
+  function shower(w, dt, rate, sc){ const p = w.g.position; for(let k = per(rate, dt); k > 0; k--) glitter.add(p.x + rr(-2.4, 2.4) * sc, p.y + rr(-0.6, 0.6) * sc, p.z + rr(-2.4, 2.4) * sc, rr(-1, 1), rr(-3.5, -0.8), rr(-1, 1), rr(2.5, 4.5), rr(0.25, 0.6), 0.08, 1); }
+  // a song: the sound, the band of light down its body, and rings of light spreading from its head
+  function sing(w, n, size, vol, col){ sfx.play('pr-song', {n, vol: vol ?? 1}); w.sing(1, n === 3 ? 1.2 : 0.6); w.point('head', WV); for(let k = 0; k < 3; k++) starWhales.ring(WV, size * (1 - k * 0.12), col ?? 0x66eeff, 3.4, null, k * 0.45, 0.7); }
+  function whaleScene(){ const v = vers.whale; kit.banner('Whale Deep', 'The road turns to glass', 'cute'); sfx.play('pr-song', {n: 2, vol: 0.55}); let t = 0;
+    const rate = () => clamp(riderV / 6.5, 1, 1.8), out = (s, list) => { if(s > 2245 || s < 1900){ list.forEach(w => give('whale', w)); return true; } };
+    // lap 1: it comes up from under the glass, looks you in the eye and sings, rolls right over the road in a shower of stardust, and swims off toward the Earth
+    if(v === 0){ const w = grab('whale'), SC = 7, path = pathOf([[0, -40, 2, -10.5, 0], [5, 18, 0, -10, 0], [9, 46, -8, -7, 0.15], [13, 38, -17, 3, 0.45], [19, 33, -15.5, 4, 0.3], [23, 38, -7, 10.5, -1.5], [26.5, 40, 5, 12, -3.7], [30, 44, 19, 6, -TAU], [35, 80, 27, 9, -TAU], [41, 160, 40, 22, -TAU], [47, 300, 60, -40, -TAU]]);
+      w.st = null; w.tint(0); const did = {}, once = (k, at) => { if(t >= at && !did[k]){ did[k] = 1; return true; } };
+      act(dt => { const s = riderS(), fl = vers.eater ? Math.max(0, t - 5) : 0; t += dt * (fl ? 1 : rate()); const o = path(Math.min(t, fl ? 9 + fl * 0.4 : 99), WQ);
+        swimTo(w, at3(s + o.ds + fl * fl * 11, o.off - fl * 3, o.up + fl * fl * 4, Q1), dt, SC, o.roll); swimHow(w, dt, clock, 1 + fl * 0.4); wake(w, dt, 34, SC);
+        if(!fl){ whaleLook.want = smooth(8, 12.5, t) * (1 - smooth(32, 38, t)) * 0.5; whaleLook.p.copy(w.g.position);
+          if(once('under', 2.5)) say('under', 0);
+          if(once('hello', 13.2)){ kit.banner('A star whale', 'It sings in light', 'gold'); sing(w, 0, 46); say('whale', 1.2); spot(w.g, 14, 24); }
+          if(once('blow', 16.4)) sfx.play('pr-whoosh', {vol: 0.5}); if(t > 16.4 && t < 17.6) blow(w, per(160, dt), SC);
+          if(once('roll', 22.2)){ sing(w, 1, 40); say('roll', 2.2); } if(t > 22.5 && t < 31) shower(w, dt, 170, SC);
+          if(once('bye', 35)){ kit.banner('Homeward', 'It is heading for the Earth', 'cute'); sing(w, 2, 90, 0.8); say('bye', 1.5); } }
+        if(t > 48 || fl > 5 || out(s, [w])){ give('whale', w); return false; } }); }
+    // lap 2: a pod swims by in line, singing to each other, while the calf comes over to loop round you
+    if(v === 1){ const pod = [grab('whale'), grab('whale'), grab('whale')], calf = grab('whale'), SCS = [6.2, 5.2, 4.6], all = pod.concat(calf), did = {}, once = (k, at) => { if(t >= at && !did[k]){ did[k] = 1; return true; } };
+      const path = pathOf([[0, -34, -24, 9, 0], [7, 34, -25, 5, 0], [15, 46, -22, 4, 0.15], [23, 52, -4, 13, 0], [29, 56, 24, 8, -0.15], [37, 115, 40, 13, 0], [46, 260, 62, 22, 0]]);
+      pod.forEach((w, i) => { w.st = null; w.tint(i); }); calf.st = null; calf.tint(3); const CQ = {};
+      act(dt => { const s = riderS(); t += dt * rate();
+        pod.forEach((w, i) => { const o = path(t - i * 1.6, WQ); swimTo(w, at3(s + o.ds + i * 9, o.off - i * 5 * (1 - smooth(20, 30, t)), o.up - i * 3.5 + Math.sin(clock * 0.3 + i * 2) * 1.5, Q1), dt, SCS[i], o.roll); swimHow(w, dt, clock + i * 3); wake(w, dt, 14, SCS[i]); });
+        // the calf: with its mother, then over to you for a few loops, then called back
+        const play = smooth(5, 9, t) * (1 - smooth(25, 30, t)), a = t * 0.62, m = path(t + 0.8, CQ), q = at3(s + lerp(m.ds - 9, 17, play), lerp(m.off + 7, Math.cos(a) * 8.5, play), lerp(m.up - 4, 2.6 + Math.sin(a) * 8.5, play), Q2);
+        swimTo(calf, q, dt, 1.9, play * Math.sin(a * 2) * 0.5); swimHow(calf, dt, clock * 1.3, 1.25); wake(calf, dt, 18, 1.9);
+        whaleLook.want = smooth(3, 7, t) * (1 - smooth(30, 36, t)) * 0.3; whaleLook.p.copy(pod[0].g.position).lerp(calf.g.position, 0.5);
+        if(once('pod', 3)){ kit.banner('A pod of star whales', 'With a calf!', 'gold'); say('pod', 1); spot(pod[0].g, 14, 26); }
+        if(once('s0', 5)) sing(pod[0], 0, 44); if(once('s1', 8.2)) sing(pod[1], 1, 36, 0.8, 0xffc070); if(once('s2', 10.4)) sing(pod[2], 1, 32, 0.7, 0x70ffc0);
+        if(once('c1', 12)){ sing(calf, 3, 12, 0.9, 0xff9ae0); say('calf', 0.8); spot(calf.g, 4, 12); } if(once('c2', 18)){ sing(calf, 3, 12, 0.9, 0xff9ae0); blow(calf, 40, 1.9); }
+        if(once('call', 24.5)){ kit.banner('Time to go', 'Its mother is calling', 'cute'); sing(pod[0], 1, 50); } if(once('ans', 26.5)) sing(calf, 3, 12, 0.9, 0xff9ae0);
+        if(once('bye', 36)){ sing(pod[0], 2, 90, 0.8); later(1.4, () => sing(pod[1], 2, 70, 0.4, 0xffc070)); }
+        if(t > 48 || out(s, all)){ all.forEach(w => give('whale', w)); return false; } }); }
+    // later laps: the big one. It passes under the glass, then breaches right over the road
+    if(v === 2){ const w = grab('whale'), SC = 10, path = pathOf([[0, 90, 4, -15, 0], [9, 22, 0, -14, 0], [15, 12, -24, -17, 0], [18, 26, -40, -13, 0.3], [21.2, 31, 0, 27, 1.7], [24.4, 36, 40, -13, 3.14], [31, 110, 70, -36, 3.14]]);
+      w.st = null; w.tint(0); let above = false; const did = {}, once = (k, at) => { if(t >= at && !did[k]){ did[k] = 1; return true; } };
+      act(dt => { const s = riderS(); t += dt * rate(); const o = path(t, WQ), q = at3(s + o.ds, o.off, o.up, Q1); swimTo(w, q, dt, SC, o.roll); swimHow(w, dt, clock, t > 17 && t < 25 ? 1.4 : 1); wake(w, dt, 30, SC);
+        if(once('under', 4)){ kit.banner('Under the glass…', 'Something huge', 'cute'); sing(w, 2, 60, 1); say('under', 1); }
+        const up = o.up > -1; if(up !== above && t > 17){ above = up; const r = at3(s + o.ds, o.off, 0.2, Q2); WV.set(r.x, r.y, r.z); WD.set(r.ux, r.uy, r.uz); for(let k = 0; k < 3; k++) starWhales.ring(WV, 90 - k * 16, 0x9fe8ff, 2.8, WD, k * 0.3, 0.9);
+          hear('pr-boom', r.x, r.z, {vol: 0.6}); for(let k = 0; k < 160; k++) glitter.add(r.x + rr(-9, 9), r.y, r.z + rr(-9, 9), rr(-6, 6), rr(4, 16) * (up ? 1 : 0.6), rr(-6, 6), rr(1.6, 3.2), rr(0.3, 0.7), 0.1, 1);
+          if(up){ kit.banner('BREACH!', 'Starlight shower', 'gold'); say('breach', 0.6); sing(w, 0, 70); takes.push({from: clock, to: clock + 5.5, kind: 'breach'}); } }
+        if(above) shower(w, dt, 420, SC * 0.6);
+        if(t > 32 || out(s, [w])){ give('whale', w); return false; } }); }
   }
   // the living Earth, after the whales have had their moment
   function earthScene(){ if(!earth.group.visible || vers.eater) return; spot(earth.group, 260, 30);
@@ -821,7 +843,7 @@ export default function prismRun(kit){
     log('Course open' + (duoOn() ? ' (Prism Duo)' : '')); }
   function leave(){ kit.scene.add(bike); bike.quaternion.identity(); bike.visible = true; (kit.bOwn || []).forEach(m => { m.visible = !m.userData.off; }); unmountRower(); skiff.g.visible = false; tow.visible = false; pairD = 0; threat.hidden = true; S.circ = null; chase = null; heartLevel = 0; }
   // a new ride starts with an empty stage
-  function clearScenes(){ actors.length = 0; timers.length = 0; takes.length = 0; spots.length = 0; cineDir.reset(); inUse.forEach((k, c) => { scene.remove(c.g); stock[k].push(c); }); inUse.clear(); chase = null; warp = null; threat.hidden = true; heartLevel = 0; eater.stop(); drifters.reset();
+  function clearScenes(){ actors.length = 0; timers.length = 0; takes.length = 0; spots.length = 0; cineDir.reset(); inUse.forEach((k, c) => { scene.remove(c.g); stock[k].push(c); }); inUse.clear(); chase = null; warp = null; threat.hidden = true; heartLevel = 0; eater.stop(); drifters.reset(); starWhales.clear(); whaleLook.want = 0;
     [ship, astro.g, saucer.g, comet, moon, fireWall, tunnel, ducks.sea].forEach(o => { o.visible = false; }); ducks.list.forEach(d => { d.g.visible = false; }); meteors.forEach(m => { m.live = false; m.m.visible = false; }); if(ghost) ghost.visible = false;
     flares.forEach(f => { f.visible = false; }); planetU.uFlash.value = 0; ringU.uWave.value = 0; pools.forEach(p => p.clear()); }
 
@@ -850,7 +872,7 @@ export default function prismRun(kit){
     const sNow = laps.st.s, inWarp = !!warp && sNow >= AT.warp - 1; let v = B.who ? B.v : 0;
     if(duo) v = pairV(pdt, !paused && !S.ward && laps.st.count <= 0 && !inWarp);
     if(inWarp) v = warp.v;
-    let before = prevS; laps.frame(dt, v, duo ? (B.who ? B.w : 0) + (W.who ? W.w : 0) : B.w); const s = laps.st.s; if(started){ started = false; before = s; }
+    riderV = v; let before = prevS; laps.frame(dt, v, duo ? (B.who ? B.w : 0) + (W.who ? W.w : 0) : B.w); const s = laps.st.s; if(started){ started = false; before = s; }
     else if(laps.st.jumped){ before = track.wrap(laps.st.jumped.to - 0.5); clearScenes(); camInit = false; }   // the remote's Next scene: leave the last scene behind, but still set off what starts this one
     const fork=openFork(), route=s<1000?early:dive;
     if(fork) S.circ.fork={lap:lapNo,id:fork.start,left:fork===early?'Solar Skim':'Nebula Garden',
@@ -898,7 +920,7 @@ export default function prismRun(kit){
     station.userData.ring.rotation.z += dt * 0.05; sunU.uT.value = t; sunLoops.forEach(l => { if(l.m.visible){ l.m.material.uniforms.uT.value = t; l.m.material.uniforms.uGrow.value = 0.55 + 0.5 * Math.sin(t * l.sp + l.ph); } });
     flares.forEach(f => { f.material.uniforms.uT.value = t; }); fireWall.material.uniforms.uT.value = t;
     curtainU.uT.value = t; curtainU.uPulse.value = Math.max(0, curtainU.uPulse.value - dt * 2.5); curtainU.uA.value = 0.5 + 0.5 * smooth(1000, 1100, s) * (1 - smooth(1380, 1450, s));
-    planetU.uT.value = t; ringU.uT.value = t; diskU.uT.value = t; tunnelU.uT.value = t;
+    planetU.uT.value = t; iceWorld.U.uT.value = t; diskU.uT.value = t; tunnelU.uT.value = t;
     lens.quaternion.copy(cam.quaternion); photon.quaternion.copy(cam.quaternion);
     if(sNow > 1380 && sNow < 1700) chunksStep(dt); if(t % 0.5 < dt || (sNow > 600 && sNow < 1100) || (sNow > 2200 && sNow < 2650)) rocksStep(dt);
     hoops.forEach(h => { if(h.userData.flash){ h.userData.flash = Math.max(0, h.userData.flash - dt); h.scale.setScalar(1 + h.userData.flash * 0.4); } });
@@ -922,9 +944,11 @@ export default function prismRun(kit){
     sunL.position.set(q.x + (SUN.x - q.x) * 0.2, q.y + 60, q.z + (SUN.z - q.z) * 0.2); sunL.target.position.set(q.x, q.y, q.z); planetU.uSun.value.set(SUN.x - RP.x, SUN.y - RP.y + 120, SUN.z - RP.z).normalize();
     pools.forEach(p => p.step(pdt));
     camStep(dt, s, v, q, qb);
+    starWhales.step(pdt, cam);
     early.update(s,t,cam);
     dive.update(s, t, cam);
-    earth.update(t, TAU * (s - 2060) / LAP, earthSun, cam);   // the Earth turns as you ride: once a lap, so the start line joins up
+    earth.update(t, TAU * t / EARTH_DAY, earthSun, cam);   // the Earth turns by the clock, whether you ride or rest
+    luna.hide(earth.loaded && !earth.group.visible); luna.update(t, cam);
     // draw
     const w = R.domElement.clientWidth, h = R.domElement.clientHeight;
     if(R.domElement.width !== Math.round(w * R.getPixelRatio()) || R.domElement.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false);
@@ -972,10 +996,13 @@ export default function prismRun(kit){
       if(tk.kind === 'flare'){ const a = at3(tk.s + 22, -30, 4, Q2); tPos.set(a.x, a.y, a.z); tLook.set(q.x + q.ux * 8, q.y + q.uy * 8 + 6, q.z + q.uz * 8); }
       if(tk.kind === 'eater'){ const F = eater.focus, dx = F.x - q.x, dz = F.z - q.z, dl = Math.hypot(dx, dz) || 1; tPos.set(q.x - dx / dl * 13 + dz / dl * 3, q.y + 4.2, q.z - dz / dl * 13 - dx / dl * 3); tLook.set(F.x, F.y - 60, F.z); }
       if(tk.kind === 'bridge'){ const a = at3(AT.bridge + 8, 16, -5, Q2); tPos.set(a.x, a.y, a.z); tLook.set(q.x, q.y + 1, q.z); }
-      if(tk.kind === 'breach'){ const a = at3(s + 30, 0, -40, Q2); const b = at3(s - 6, 0, 30, Q1); tPos.set(b.x, b.y, b.z); tLook.set(a.x, a.y + 20, a.z); } }
+      if(tk.kind === 'breach'){ const a = at3(s + 30, 0, 12, Q2); const b = at3(s - 15, -9, 8, Q1); tPos.set(b.x, b.y, b.z); tLook.set(a.x, a.y, a.z); } }
     if(k > 0.001){ wPos.lerp(tPos, k); wLook.lerp(tLook, k); wUp.lerp(V(0, 1, 0), k * 0.6).normalize(); }
     // behind the bike, the camera leans toward the World-Eater so it stays in the picture (you stay in it too)
     if(!fp && !cine && !diving && eater.gaze > 0.001){ const g = eater.gaze * (1 - k) * 0.55; tPos.copy(wLook).sub(wPos).normalize(); tLook.copy(eater.focus).sub(wPos).normalize(); tPos.lerp(tLook, g).normalize(); wLook.copy(wPos).addScaledVector(tPos, 15.5); f += 7 * eater.gaze; }
+    // and toward a whale that has come to say hello
+    { const g = whaleLook.k = lerp(whaleLook.k, whaleLook.want, Math.min(1, dt * 2.5)); whaleLook.want = 0;
+      if(g > 0.002 && !cine && !diving){ const gg = g * (1 - k) * (fp ? 0.7 : 1); tPos.copy(wLook).sub(wPos).normalize(); tLook.copy(whaleLook.p).sub(wPos).normalize(); tPos.lerp(tLook, gg).normalize(); wLook.copy(wPos).addScaledVector(tPos, fp ? 12 : 15.5); if(!fp) f += 6 * g; } }
     // in first person you turn your head to the World-Eater
     if(fp && eater.lookK > 0.001){ tPos.copy(wLook).sub(wPos).normalize(); tLook.copy(eater.focus).sub(wPos).normalize(); tPos.lerp(tLook, eater.lookK * 0.6).normalize(); wLook.copy(wPos).addScaledVector(tPos, 12); }
     if(!camInit || cut){ cPos.copy(wPos); cLook.copy(wLook); cUp.copy(wUp); camInit = true; }
@@ -990,5 +1017,5 @@ export default function prismRun(kit){
   const go = (s, lap) => { if(lap && lap !== laps.st.lap){ laps.st.lap = lap; planLap(lap); prevS = laps.st.s; }
     let from = prevS; const total = track.ahead(from, s); if(total < 600) for(let d = 0; d < total; d += 50){ const to = track.wrap(from + Math.min(50, total - d)); passCues(from, to); from = to; }
     laps.st.s = s; prevS = s; camInit = false; cineDir.reset(); return 'at ' + s + ' lap ' + laps.st.lap; };
-  return {enter, leave, frame, scene, track, laps, api: {chooseFork, get vers(){ return vers; }, cam, eater, drifters, earth, planLap, go, fr, stock, actors, spots, get shot(){ return cineDir.shot; }, get gateLit(){ return gateLit; }, skiff, get pair(){ return pairD; }, set pair(d){ pairD = clamp(d, -DMAX, DMAX); }}};
+  return {enter, leave, frame, scene, track, laps, api: {chooseFork, get vers(){ return vers; }, cam, eater, drifters, earth, moon: luna, planLap, go, fr, stock, actors, spots, get shot(){ return cineDir.shot; }, get gateLit(){ return gateLit; }, skiff, get pair(){ return pairD; }, set pair(d){ pairD = clamp(d, -DMAX, DMAX); }}};
 }
