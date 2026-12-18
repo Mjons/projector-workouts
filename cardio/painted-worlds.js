@@ -9,6 +9,8 @@
 import {clamp, lerp, smooth, monotone, makeTrack, trackField, particles, makeLaps, miniMap, director} from './circuit.js';
 import {PALETTES, makeLook, applyPalette} from './painted-look.js';
 import {makeLife} from './painted-life.js';
+import {paintBanks, growBanks} from './painted-banks.js';
+import {paintVista} from './painted-vistas.js';
 
 export default function paintedWorlds(kit){
   const {T, R, S, CARDIO, sfx} = kit;
@@ -160,9 +162,28 @@ export default function paintedWorlds(kit){
           // the edges: a band of the place's light colour, broken into dashes; dots down the middle
           float edge = smoothstep(0.78, 0.82, e) * (1.0 - smoothstep(0.93, 0.97, e));
           float dash = step(0.38, fract(along / 3.2));
+          // Ink strokes on land, paired filaments on the airborne roads.
+          float sky=smoothstep(1335.,1360.,vS)*(1.-smoothstep(1940.,1963.,vS));
+          float wild=smoothstep(270.,306.,vS)*(1.-smoothstep(2910.,2940.,vS))*(1.-sky);
+          if(sky>0.){
+            float thread=1.-smoothstep(.01,.033,abs(e-.65-.035*sin(along*.44)));
+            col=mix(col,col*vec3(.79,.66,.88),sky*(.6+.28*sin(vU*16.+sin(along*.3))));
+            edge=mix(edge,max(thread*.72,1.-smoothstep(.025,.06,abs(e-.89))),sky);
+            dash=mix(dash,.8+.2*sin(along*.96-uT*1.5),sky);
+          }
+          if(wild>0.){
+            float sweep=sin(along*.29+vU*3.)+.38*sin(along*.93-vU*1.8);
+            float brush=e+.045*sweep;
+            float veining=sin(brush*48.+sweep*1.8);
+            float shade=smoothstep(.28,.5,sin(along*.36+vU*1.8)+.6*sin(along*.77-vU*4.));
+            col*=1.-wild*(.08+.26*shade+.065*step(.48,veining)*smoothstep(-.2,.5,sweep));
+            col=mix(col,vB,.24*wild*smoothstep(.74,.95,brush));
+            edge=mix(edge,1.-smoothstep(.012,.048,abs(brush-.86)),wild);
+            dash=mix(dash,smoothstep(-.62,-.37,sin(along*1.35+vU*3.)+.55*sweep),wild);
+          }
           col = mix(col, vB, edge * dash);
           col = mix(col, vA * 0.72, smoothstep(0.96, 1.0, e));
-          float dc = length(vec2(fract(along / 4.0) - 0.5, e * 1.4)) ; col = mix(col, vB, smoothstep(0.11, 0.08, dc) * 0.85);
+          float dc = length(vec2(fract(along / 4.0) - 0.5, e * 1.4)) ; col = mix(col, vB, (1.-smoothstep(0.08, 0.11, dc)) * 0.85 * (1.-wild));
           // the wave of dashes each turn of the pedals sends up the road
           float age = uT - uPulseT, pd = vS - (uPulseS + 3.0 + age * 24.0), pulse = exp(-pd * pd * 0.05) * exp(-age * 1.4) * smoothstep(0.0, 0.1, age);
           float pdash = step(0.5, fract(e * 3.0 + along * 0.0)) * step(0.3, fract(along / 1.6));
@@ -223,7 +244,9 @@ export default function paintedWorlds(kit){
       pos[j * 3] = x; pos[j * 3 + 1] = y; pos[j * 3 + 2] = z; keep[j] = I >= 0 && D < W && D <= FA.D[j] + cell * 1.5 && (!FB || D <= FB.D[j] + cell * 1.5) ? 1 : 0; c.set(paint(D, x, z, s, y - yr)); colA.set([c.r, c.g, c.b], j * 3); }
     const idx = []; for(let gz = 0; gz < nz - 1; gz++) for(let gx = 0; gx < nx - 1; gx++){ const a = gz * nx + gx, b = a + 1, cc = a + nx, d = cc + 1; if(keep[a] + keep[b] + keep[cc] + keep[d] >= 3) idx.push(a, cc, b, b, cc, d); }
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('color', new T.BufferAttribute(colA, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const m = new T.Mesh(geo, look.painted({vc: true, rim: 0, dash: opt.dash ?? 0.55, shadeMix: 0.45})); m.renderOrder = 0; P.g.add(m); P.ground = m;
+    const bank = paintBanks(T,P,track,F,geo,AT,RY);
+    const m = new T.Mesh(geo, look.painted({vc: true, rim: 0, dash: opt.dash ?? 0.55, shadeMix: 0.45, bank})); m.renderOrder = 0; P.g.add(m); P.ground = m;
+    if(bank) m.material.uniforms.uRayShadow={value:new T.Vector2(-100,0)};
     P.groundY = (s, off) => { const q = flatAt(s, off, Q4); const D = Math.abs(off); return track.Y[Math.round(track.wrap(s) * N / L) % N] + prof(D, q.x, q.z, s); };
     return m;
   }
@@ -259,7 +282,7 @@ export default function paintedWorlds(kit){
     for(let s = -60; s < 340; s += rr(14, 22)) for(const side of [-1, 1]){ const off = side * rr(30, 40), w = rr(10, 16), h = rr(7, 16), d = rr(10, 16), q = flatAt(s, off, Q2), yaw = yawTo(q);
       blocks.push({geo: BOX, pos: [q.x, P.groundY(s, off) + h / 2, q.z], scl: [w, h, d], rot: [0, yaw, 0], col: winC});
       blocks.push({geo: BOX, pos: [q.x - Math.sin(yaw) * 0, P.groundY(s, off) + h + 0.4, q.z], scl: [w * 0.9, 0.8, d * 0.9], rot: [0, yaw, 0], col: '#f0a24a'}); }
-    P.g.add(kit.sculpt(blocks, look.painted({vc: true, rim: 0.8, dash: 0})));
+    P.g.add(kit.sculpt(blocks, look.painted({vc: true, rim: 0.25, dash: 0, facade:true})));
     // halo trees and ringed lamp posts along the boulevard
     for(let s = -40; s < 300; s += 26) for(const side of [-1, 1]){ const t = life.haloTree(); t.g.scale.setScalar(rr(0.9, 1.2)); stand(P, t.g, s + rr(-4, 4), side * rr(19, 22), rr(0, TAU)); }
     const postM = look.painted({color: '#2a2a5a', rim: 0.8}), ringM = life.glowP('#ffe27a');
@@ -328,7 +351,7 @@ export default function paintedWorlds(kit){
       const cm = life.glowP('#bff4ff'); for(let i = 0; i < 40; i++){ const d = new T.Mesh(new T.SphereGeometry(rr(0.8, 1.8), 6, 4), cm); const a = rr(-0.8, 0.8); d.position.set(Math.sin(a) * 88, rr(95, 122), Math.cos(a) * 70); mes.add(d); }
       const q = flatAt((P.sec.from + P.sec.to) / 2 + 60, -260, Q2); mes.position.set(q.x, 0, q.z); mes.lookAt(P.center.x, 0, P.center.z); P.g.add(mes); P.mesa = mes; }
     P.moss = [];
-    for(let i = 0; i < 4; i++){ const m = life.mossback({scale: rr(0.9, 1.25)}); const s = P.sec.from + 40 + i * 80, off = (i % 2 ? 1 : -1) * rr(20, 30); stand(P, m.g, s, off, i % 2 ? -0.4 : 0.4); P.moss.push({m, s, off}); }
+    for(let i = 0; i < 4; i++){ const m = life.mossback({scale: rr(1.45, 1.9)}); const s = P.sec.from + 40 + i * 80, off = i%2 ? rr(21,25) : -rr(11,15); stand(P, m.g, s, off, i % 2 ? -0.4 : 0.4); P.moss.push({m, s, off}); }
     P.mantas = []; for(let i = 0; i < 5; i++){ const m = life.manta({scale: rr(0.9, 1.4), top: pick(['#5f9a58', '#7aa84a', '#4a8a6a'])}); P.g.add(m.g); P.mantas.push({m, ph: rr(0, TAU), r: rr(50, 110), h: rr(26, 60), c: flatAt(rr(P.sec.from, P.sec.to), rr(-80, 80), {}), sp: rr(0.05, 0.09) * (i % 2 ? 1 : -1)}); }
     // lightning between the rods: a few jagged lines that flicker
     P.bolts = []; const boltM = look.painted({color: '#fffbd0', emis: 1, rim: 0, fogK: 0.3});
@@ -350,6 +373,7 @@ export default function paintedWorlds(kit){
     ground(P, 170, 4, (D, x, z) => D < 12 ? flat12(D) : smooth(12, 50, D) * (vn(x * 0.05, 2, z * 0.05) * 6) + smooth(50, 170, D) * 16,
       (D, x, z) => { if(D < 3.6) return '#22344a'; const v = vn(x * 0.12, 3, z * 0.12); if(D > 5 && v > 0.74) return '#4fd6c0'; if(D > 5 && v > 0.7) return '#ff7a5a'; return vn(x * 0.04, 1, z * 0.04) > 0.55 ? '#2a4a52' : '#24384c'; });
     silhouettes(P, 'jungle', 3.3);
+    growBanks({T,P,look,flatAt,AT});
     // trunks and the branches that arch over the road (well above it)
     const barkM = look.painted({color: '#2a2c54', rim: 1, dash: 0.4});
     for(let i = 0; i < 22; i++){ const s = rr(P.sec.from, P.sec.to), side = rnd() < 0.5 ? -1 : 1, off = side * rr(16, 60), q = flatAt(s, off, Q2), gy = P.groundY(s, off), h = rr(26, 46);
@@ -368,7 +392,7 @@ export default function paintedWorlds(kit){
     P.flies = life.flutterers(18, ['#7affd0', '#ffd34a', '#ff8ad0', '#9ad0ff']); P.flies.list.forEach((f, i) => { const q = flatAt(rr(P.sec.from, P.sec.to), (i % 2 ? 1 : -1) * rr(20, 32), {}); f.home.set(q.x, P.groundY(q.s, 10) + rr(3, 9), q.z); P.g.add(f.g); });
     // the frog-beast on its log, beside the road on the left
     { const lg = new T.Mesh(new T.CylinderGeometry(1.8, 2.2, 22, 10), look.painted({color: '#3a2a4a', rim: 1, dash: 0.5})); lg.rotation.z = Math.PI / 2; const q = flatAt(AT.frog, -22, Q2); lg.position.set(q.x, P.groundY(AT.frog, -22) + 1.2, q.z); lg.rotation.y = yawTo(q); P.g.add(lg); }
-    P.frog = life.frogBeast(); stand(P, P.frog.g, AT.frog, -22, Math.PI / 2 + 0.4, 2.6); P.frogHome = P.frog.g.position.clone(); P.frogRot = P.frog.g.rotation.y;
+    P.frog = life.frogBeast(); stand(P, P.frog.g, AT.frog, -17, Math.PI / 2 + 0.4, 2.6); P.frog.g.scale.multiplyScalar(1.35); P.frogHome = P.frog.g.position.clone(); P.frogRot = P.frog.g.rotation.y;
     P.upd.push((dt, t, s) => { P.flies.update(dt, t); const d = AT.frog - s; P.frog.update(dt, t, d > -30 && d < 80 ? clamp(-d * 0.012, -0.8, 0.9) : 0);
       if(rnd() < dt * 8){ const q = flatAt(s + rr(0, 80), (rnd() < 0.5 ? -1 : 1) * rr(6, 30), Q2); spores.add(q.x, P.groundY(q.s, 10) + rr(0.5, 6), q.z, rr(-0.3, 0.3), rr(0.1, 0.6), rr(-0.3, 0.3), rr(3, 6), rr(0.15, 0.3), 0.05, 1); } });
   }
@@ -424,13 +448,21 @@ export default function paintedWorlds(kit){
       const fallM = new T.ShaderMaterial({toneMapped: false, transparent: true, side: T.DoubleSide, uniforms: Object.assign({}, U),
         vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: `uniform float uT; varying vec2 vUv; float h(float x){ return fract(sin(x * 91.3) * 437.5); }
-          void main(){ float col = floor(vUv.x * 14.0), sp = 0.6 + h(col) * 0.6, y = fract(vUv.y * 3.0 + uT * sp + h(col + 3.0)); float strip = step(0.25, fract(vUv.x * 14.0));
-            vec3 c = mix(vec3(0.42, 0.72, 0.86), vec3(0.85, 0.95, 1.0), step(0.55, y)); c = mix(c, vec3(0.2, 0.45, 0.65), step(0.85, y) * 0.6);
-            gl_FragColor = vec4(c, strip * 0.92 * smoothstep(0.0, 0.08, vUv.y));
+          void main(){
+            float x=(vUv.x-.5)*(.8+.2*vUv.y)+.5+.009*sin(16.*vUv.y+uT*2.);
+            float lane=floor(x*26.), seed=h(lane);
+            float foam=fract(vUv.y*1.6+uT*(.7+.3*seed)+h(lane+1.));
+            vec3 c=mix(vec3(.07,.29,.42),vec3(.34,.74,.78),seed);
+            c=mix(c,vec3(.89,.96,.88),smoothstep(.63,.7,foam+seed*.24));
+            c+=vec3(.36,.45,.48)*(1.-smoothstep(.0,.17,vUv.y));
+            gl_FragColor=vec4(c,smoothstep(.0,.14,min(x,1.-x)+seed*.07));
             #include <colorspace_fragment>
           }`});
-      const fall = new T.Mesh(new T.PlaneGeometry(7, 30, 1, 1), fallM); fall.position.set(-2, 16, 8.4); rg.add(fall); P.fall = fallM;
-      const q = flatAt(AT.pool + 8, -58, Q2); rg.position.set(q.x, P.groundY(AT.pool, -40) - 1, q.z); rg.lookAt(pool.x, rg.position.y, pool.z); P.g.add(rg); P.rock = rg; }
+      const fall = new T.Mesh(new T.PlaneGeometry(10, 32), fallM); fall.position.set(-2, 15, 9.3); rg.add(fall); P.fall = fallM;
+      const q = flatAt(AT.pool + 12, -47, Q2); rg.position.set(q.x, P.groundY(AT.pool, -40) - 1, q.z); rg.lookAt(pool.x, rg.position.y, pool.z);
+      rg.scale.set(1.32,1.45,1.18); P.g.add(rg); P.rock = rg;
+      P.sprayOrigin=rg.localToWorld(V(-2,1,9.3)); }
+    growBanks({T,P,look,flatAt,AT});
     // the arch over the road, hung with plants
     { const ag = new T.Group(), rock = (p, n) => n.y > 0.5 ? '#4aa05a' : '#2c2048', q0 = flatAt(AT.arch, -22, {}), q1 = flatAt(AT.arch + 6, 22, {}), y0 = P.groundY(AT.arch, -22), y1 = P.groundY(AT.arch, 22), top = track.Y[Math.round(AT.arch * N / L)] + 19;
       const pts = [V(q0.x, y0 - 2, q0.z), V(lerp(q0.x, q1.x, 0.25), top - 3, lerp(q0.z, q1.z, 0.25)), V(lerp(q0.x, q1.x, 0.5), top, lerp(q0.z, q1.z, 0.5)), V(lerp(q0.x, q1.x, 0.75), top - 3, lerp(q0.z, q1.z, 0.75)), V(q1.x, y1 - 2, q1.z)];
@@ -442,10 +474,10 @@ export default function paintedWorlds(kit){
     const cg = [life.coralGeo(11), life.coralGeo(23), life.coralGeo(37)];
     cg.forEach((g, i) => scatter(P, g, look.painted({vc: true, rim: 0.8}), 26, P.sec.from - 10, P.sec.to + 10, 17, 60, [0.9, 2.4]));
     P.drinkers = [];
-    const herd = [[AT.pool - 6, -26, 1.0, 'pool'], [AT.pool + 30, -60, 1.1, 'graze'], [AT.pool + 60, -70, 0.95, 'graze'], [P.sec.from + 60, 46, 1.15, 'graze'], [P.sec.from + 120, 70, 1.0, 'graze'], [AT.pool - 40, -48, 0.6, 'calf']];
+    const herd = [[AT.pool - 6, -14, 1.85, 'pool'], [AT.pool + 30, -29, 1.55, 'graze'], [AT.pool + 65, -22, 1.35, 'graze'], [P.sec.from + 60, 28, 1.55, 'graze'], [AT.pool + 8, 29, 1.45, 'graze'], [AT.pool - 10, -19, .88, 'calf']];
     herd.forEach(([s, off, sc, role], i) => { const d = life.drinker({scale: sc, red: role === 'calf' ? '#e8606a' : undefined}); stand(P, d.g, s, off, role === 'pool' ? -Math.PI / 2 - 0.3 : rr(-1, 1) + (off > 0 ? Math.PI : 0)); P.drinkers.push({d, s, off, role, home: d.g.position.clone(), yaw: d.g.rotation.y}); });
     P.upd.push((dt, t, s) => { P.drinkers.forEach((o, i) => { const walk = o.walk || 0; o.d.update(dt, t, walk, o.role === 'pool' ? (Math.sin(t * 0.25) > -0.3 && !P.sprayOn ? 1 : 0) : o.role === 'graze' && !walk ? (Math.sin(t * 0.2 + i * 2) > 0.4 ? 0.8 : 0) : 0); if(o.go) o.go(dt, t); });
-      if(rnd() < dt * 14){ const r = P.rock.position; mist.add(r.x + rr(-6, 6), r.y + rr(0, 4), r.z + rr(-6, 6), rr(-1, 1), rr(0.5, 1.5), rr(-1, 1), rr(2, 4), rr(3, 6), rr(6, 10), 0.35); } });
+      if(rnd() < dt * 14){ const r = P.sprayOrigin; mist.add(r.x + rr(-6, 6), r.y + rr(0, 4), r.z + rr(-6, 6), rr(-1, 1), rr(0.5, 1.5), rr(-1, 1), rr(2, 4), rr(3, 6), rr(6, 10), 0.35); } });
   }
 
   /* ----- 8 and 9. Ember Wood and The Grinner: burnt trunks over lava, green seed pods, red-eyed critters, and the beast ----- */
@@ -456,7 +488,7 @@ export default function paintedWorlds(kit){
       (D, x, z) => { if(D < 3.6) return '#3a1c2a'; const l = vn(x * 0.04, 2, z * 0.04); if(D > 6 && l > 0.66) return hot ? '#ffd04a' : '#ffb02a'; if(D > 6 && l > 0.6) return '#ff6a1a'; return vn(x * 0.1, 3, z * 0.1) > 0.6 ? '#5a1a2a' : hot ? '#8a2626' : '#a0302a'; }, {pre: hot ? 0 : 30, post: hot ? 30 : 0});
     silhouettes(P, 'forest', hot ? 8.8 : 7.1);
     const trunkG = new T.CylinderGeometry(0.7, 1.1, 1, 7); trunkG.translate(0, 0.5, 0);
-    scatter(P, trunkG, look.painted({color: '#1e1428', rim: 1.4, dash: 0.5}), 70, P.sec.from, P.sec.to, 17, 90, [1, 1.6], m => { m.scale.y = rr(18, 46); m.rotation.z = rr(-0.12, 0.12); m.rotation.x = rr(-0.12, 0.12); });
+    scatter(P, trunkG, look.painted({color: '#391330', flat:true}), 70, P.sec.from, P.sec.to, 17, 90, [1, 1.6], m => { m.scale.y = rr(18, 46); m.rotation.z = rr(-0.12, 0.12); m.rotation.x = rr(-0.12, 0.12); });
     const bushG = kit.sculpt([kit.ball(0, 1.2, 0, 2.2, 1.6, 2.0, (p, n) => n.y > 0.3 ? '#3a6ab8' : '#24407a'), kit.ball(1.4, 2.2, 0.3, 1.2, 1.0, 1.2, '#3a6ab8'), kit.ball(-1.2, 2.0, -0.4, 1.1, 0.9, 1.1, '#2e5aa0')]).geometry;
     scatter(P, bushG, look.painted({vc: true, rim: 1.3}), 30, P.sec.from, P.sec.to, 17, 40, [0.7, 1.4]);
     // seed pods hanging high in the trunks
@@ -560,6 +592,9 @@ export default function paintedWorlds(kit){
           float n = vn2(p * 0.03) * 0.65 + vn2(p * 0.11) * 0.35;
           float haze = step(0.5, n), frost = step(0.63, n);
           vec3 col = mix(uClear, uHaze, haze); col = mix(col, uFrost, frost);
+          // Long, broken reflections below the moving aurora.
+          float light=sin(p.x*.19+p.y*.09+1.8*n+sin(uT*.33+p.y*.07));
+          col+=mix(vec3(.16,.04,.26),vec3(.02,.38,.26),n)*smoothstep(.2,.87,light)*(1.-frost);
           float a = mix(0.2, 0.5, haze); a = mix(a, 0.92, frost);
           float e = edge(p * 0.07), e2 = edge(p * 0.23 + 4.0);
           float crack = max(smoothstep(0.09, 0.035, e), smoothstep(0.06, 0.02, e2) * 0.7 * (1.0 - frost));
@@ -634,6 +669,8 @@ export default function paintedWorlds(kit){
     if(WT.distanceToSquared(P.whale.g.position) > 0.01){ P.whale.g.lookAt(WT); P.whale.g.rotateY(Math.PI); } }
   const ORDER = SECTORS.map(q => places[q.key]);
   const ALLP = [...ORDER, LAG];
+  const paintedGrounds=ORDER.filter(p=>p.ground);
+  for(const P of ALLP) paintVista({T,P,look,flatAt:P===LAG?brFlat:flatAt,at3,AT});
   const placeAt = s => onBranch(s) ? LAG : ORDER[secOf(track.wrap(s))];
   curtainClouds(LAG, BR.from, {c1: '#c8d4f0', c2: '#ffffff', c3: '#9aa8d8'});
   // the lagoon road on the mini map: pale and dashed until it is the road you will take
@@ -683,7 +720,7 @@ export default function paintedWorlds(kit){
     strokeKick = Math.max(0, strokeKick - dt * 2);
     ride.update(dt, t, W.who ? clamp(W.v / 6, 0.1, 1) : 0.15, rs.caught && W.v > 0.5 ? 1 : 0);
     // the shadow on whatever is under the manta
-    const P = placeAt(sS); if(P.ground && !inAir(sS)){ const fq = landAt(sS, DUO_OFF, Q1); blobR.position.set(fq.x, P.groundY(sS, DUO_OFF) + 0.06, fq.z); blobR.rotation.set(-Math.PI / 2, 0, -yawTo(fq)); blobR.visible = true; } else blobR.visible = false;
+    const P = placeAt(sS); if(P.ground && !inAir(sS) && P===LAG){ const fq = landAt(sS, DUO_OFF, Q1); blobR.position.set(fq.x, P.groundY(sS, DUO_OFF) + 0.06, fq.z); blobR.rotation.set(-Math.PI / 2, 0, -yawTo(fq)); blobR.visible = true; } else blobR.visible = false;
     const both = !!(S.bike.who && W.who); towK = lerp(towK, both ? (towing ? 1 : smooth(DMAX - 5, DMAX, Math.abs(pairD)) * 0.45) : 0, Math.min(1, dt * 4));
     tow.visible = towK > 0.02 && !!qb;
     if(tow.visible){ TA.set(qb.x + qb.ux * 1.2, qb.y + qb.uy * 1.2, qb.z + qb.uz * 1.2); TB.set(q.x + q.ux * 0.3, q.y + q.uy * 0.3, q.z + q.uz * 0.3);
@@ -1027,6 +1064,9 @@ export default function paintedWorlds(kit){
     keyL.position.set(q.x, q.y, q.z).addScaledVector(U.uLitDir.value, 60); keyL.target.position.set(q.x, q.y, q.z);
     rimL.position.set(q.x - U.uLitDir.value.x * 60, q.y + 20, q.z - U.uLitDir.value.z * 60); rimL.target.position.set(q.x, q.y, q.z);
     blobM.color.copy(U.uShade.value);
+    const mantaS=s-pairD/2;
+    for(const bank of paintedGrounds) bank.ground.material.uniforms.uRayShadow.value.set(
+      ride.g.visible && !inAir(mantaS) && !onBranch(mantaS) ? track.wrap(mantaS) : -100,DUO_OFF);
     U.uFlash.value = Math.max(0, U.uFlash.value - dt * 0.5);
     ALLP.forEach(pl => { if(pl.g.visible) pl.upd.forEach(f => { try{ f(pdt, t, s, v); }catch(e){ log('Place error (' + pl.key + '): ' + e.message); } }); });
     // something new now and then, anywhere: a drifting jelly-light, a shooting star

@@ -44,7 +44,9 @@ export function makeLook(T){
     const m = new T.ShaderMaterial({
       uniforms: u, vertexColors: !!o.vc, side: o.side ?? T.FrontSide, transparent: (o.alpha ?? 1) < 1 || !!o.transparent, depthWrite: o.depthWrite ?? ((o.alpha ?? 1) >= 1), toneMapped: false,
       vertexShader: `uniform vec3 uColor; uniform float uWind, uT; varying vec3 vN; varying vec3 vW; varying vec3 vC;
+        ${o.bank ? 'varying vec2 vBank;' : ''}
         void main(){
+          ${o.bank ? 'vBank=uv;' : ''}
           #ifdef USE_INSTANCING
             mat4 m = modelMatrix * instanceMatrix;
           #else
@@ -63,6 +65,7 @@ export function makeLook(T){
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: PARS + GRAIN + FOG + `
+        ${o.bank ? 'varying vec2 vBank; uniform vec2 uRayShadow;' : ''}
         uniform float uRimK, uDash, uEmis, uShadeMix, uAlpha, uFlat, uFogK; varying vec3 vN; varying vec3 vW; varying vec3 vC;
         void main(){
           vec3 base = vC, col;
@@ -88,6 +91,18 @@ export function makeLook(T){
               col = mix(col, hi * 1.18 + 0.05, line * seg * b1 * uDash * near * smoothstep(0.93, 0.75, abs(n.y))); }   // on the sides of forms, not on flat ground
           }
           col += base * uEmis;
+          ${o.facade ? `
+            if(abs(normalize(vN).y)<.5){
+              vec2 grid=vec2(dot(vW.xz,normalize(vec2(-vN.z,vN.x)))*.61,vW.y*.45);
+              vec2 pane=abs(fract(grid)-.5);
+              float lit=pgHash(floor(grid));
+              float windowMask=(1.-smoothstep(.26,.31,pane.x))*(1.-smoothstep(.28,.32,pane.y));
+              col=mix(vec3(.026,.028,.14),vec3(.13,.055,.21),smoothstep(2.,18.,vW.y));
+              col+=vec3(.28,.065,.05)*step(.46,pane.y);
+              col=mix(col,lit<.35 ? vec3(.07,.12,.26) : mix(vec3(1.,.29,.1),vec3(1.,.86,.44),lit),windowMask);
+            }
+          ` : ''}
+          ${o.bank || ''}
           col = mix(col, pgFog(col, vW), uFogK);
           col += uFlash;
           col += (pgHash(gl_FragCoord.xy + floor(uT * 12.0) * 17.0) - 0.5) * 0.03 * uGrain;
