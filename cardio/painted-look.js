@@ -29,7 +29,7 @@ export function makeLook(T){
     uSky0: {value: C('#3b1d3e')}, uSky1: {value: C('#ff5d32')}, uSun: {value: C('#ff4b2b')}, uRing: {value: C('#ff8a4a')}, uCloud: {value: C('#5a1e3c')},
     uLitDir: {value: new T.Vector3(0.3, 0.8, 0.5).normalize()}, uSunDir: {value: new T.Vector3(0, 0.2, -1).normalize()}, uSunSize: {value: 0.3}, uStars: {value: 0},
     uFogNear: {value: 60}, uFogFar: {value: 600}, uCurtain: {value: 0}, uCam: {value: new T.Vector3()}, uT: {value: 0}, uGrain: {value: 1},
-    uDiscDir: {value: new T.Vector3(0.2, 0.55, -0.8).normalize()}, uDiscSize: {value: 0.12}, uDiscK: {value: 1}, uFlash: {value: 0}
+    uDiscDir: {value: new T.Vector3(0.2, 0.55, -0.8).normalize()}, uDiscSize: {value: 0.12}, uDiscK: {value: 1}, uDiscBurst: {value: 0}, uDiscRing: {value: 0}, uFlash: {value: 0}
   };
   // a hash with no visible pattern (the simple fract-of-big-numbers kind draws diagonal stripes on a screen grid)
   const GRAIN = `float pgHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }`;
@@ -118,7 +118,7 @@ export function makeLook(T){
   const skyMat = new T.ShaderMaterial({side: T.BackSide, depthWrite: false, depthTest: false, toneMapped: false, fog: false,
     uniforms: Object.assign({}, U),
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `uniform vec3 uSky0, uSky1, uSun, uRing, uCloud, uRim, uFog, uSunDir, uDiscDir; uniform float uSunSize, uStars, uT, uDiscSize, uDiscK, uCurtain, uFlash, uGrain; varying vec3 vD;
+    fragmentShader: `uniform vec3 uSky0, uSky1, uSun, uRing, uCloud, uRim, uFog, uSunDir, uDiscDir; uniform float uSunSize, uStars, uT, uDiscSize, uDiscK, uDiscBurst, uDiscRing, uCurtain, uFlash, uGrain; varying vec3 vD;
       ${GRAIN}
       float h3(vec3 p){ p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float n2(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); float a = h3(vec3(i, 1.0)), b = h3(vec3(i + vec2(1.0, 0.0), 1.0)), c = h3(vec3(i + vec2(0.0, 1.0), 1.0)), d = h3(vec3(i + 1.0, 1.0)); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
@@ -151,6 +151,10 @@ export function makeLook(T){
           vec3 dc = mix(vec3(0.98, 0.94, 0.2), vec3(0.42, 0.78, 0.28), smoothstep(0.25, 0.8, r));
           dc = mix(dc, dc * 1.2 + 0.08, smoothstep(0.0, 0.04, swirl) * (1.0 - smoothstep(0.08, 0.13, swirl)) * 0.6);
           float out1 = smoothstep(edge * 1.04, edge, r), out2 = smoothstep(edge * 1.32, edge * 1.24, r) * (1.0 - out1);
+          // at the top of the Sky Beam the disc bursts: flat rays turning slowly behind it, and a ripple of light going out
+          if(uDiscBurst > 0.001){ float rays = smoothstep(0.46, 0.5, abs(fract(an * 1.9099 + uT * 0.035) - 0.5) * 2.0 * 0.5 + 0.25), reach = 1.0 + 3.4 * uDiscBurst;
+            col = mix(col, mix(vec3(0.99, 0.88, 0.34), vec3(0.4, 0.82, 0.56), smoothstep(1.1, reach, r)), rays * smoothstep(reach, 1.0, r) * 0.5 * uDiscBurst * uDiscK);
+            float rr0 = 1.15 + 2.7 * uDiscRing; col = mix(col, vec3(1.0, 0.97, 0.8), smoothstep(0.1, 0.03, abs(r - rr0)) * (1.0 - uDiscRing) * step(0.001, uDiscRing) * 0.85 * uDiscK); }
           col = mix(col, vec3(0.22, 0.55, 0.62), out2 * 0.7 * uDiscK);
           col = mix(col, dc, out1 * uDiscK);
           col = mix(col, vec3(1.0, 0.25, 0.2), smoothstep(0.08, 0.04, r) * uDiscK);

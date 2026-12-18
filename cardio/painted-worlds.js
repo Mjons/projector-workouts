@@ -516,6 +516,8 @@ export default function paintedWorlds(kit){
           #include <colorspace_fragment>
         }`});
       P.beam = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 120, 14, 18), bm); P.beam.frustumCulled = false; P.beam.renderOrder = 4; P.g.add(P.beam); P.beamU = bm.uniforms; }
+    // a flock that crosses the great disc as you hang at the top: dark wings against the yellow
+    P.flock = life.flutterers(15, ['#2a1f5c', '#3b2a78', '#ff5a7a', '#241a4a', '#4a3a8c']); P.flock.list.forEach(f => { f.g.scale.setScalar(rr(7, 11)); f.g.visible = false; P.g.add(f.g); });
     // rings of light on the beam: one for each 3 s you held the sprint
     P.rings = [0, 1, 2, 3].map(i => { const m = new T.Mesh(new T.TorusGeometry(15, 0.8, 8, 48), life.glowP(['#ffe27a', '#7affd0', '#ff8ad0', '#9ad8ff'][i])); putOn(m, AT.crater + 30 + i * 26, 0, 0); m.visible = false; P.g.add(m); return m; });
     // the white planet that splashes into the dark, and the black hole beside it
@@ -931,7 +933,17 @@ export default function paintedWorlds(kit){
     P.rings.forEach((r, i) => { r.visible = i < beamLit; }); P.white.visible = vers.beam === 1; P.hole.visible = vers.beam === 1; P.nova.visible = vers.beam === 2; P.novaU.uK.value = 0;
     takes.push({from: clock + 0.3, to: clock + 5.2, kind: 'launch'}); }
   function topScene(){ const v = vers.beam, P = BEM; kit.banner(v === 1 ? 'A splashing world' : v === 2 ? 'Supernova!' : 'The great disc', v === 1 ? 'And a black hole beside it' : v === 2 ? 'A star just went green' : 'The landmark you saw from everywhere', 'gold'); say(v === 1 ? 'planet' : v === 2 ? 'nova' : 'top', 0.8);
-    takes.push({from: clock, to: clock + 6.5, kind: 'top'});
+    takes.push({from: clock, to: clock + 16, kind: 'top'});
+    // the float: the disc bursts into rays, three ripples go out from it, a flock crosses it, gold flecks rise round the two of you
+    { let t = 0, rip = -1; const D = U.uDiscDir.value, ax = V().crossVectors(D, V(0, 1, 0)).normalize(), c = fr(AT.top, {}), base = V(c.x, c.y - 26, c.z).addScaledVector(D, 150); sfx.play('pw-whoosh', {vol: 0.5});
+      P.flock.list.forEach((f, i) => { f.g.visible = true; f.row = Math.floor((i + 1) / 2) * (i % 2 ? 1 : -1); });
+      act(dt => { t += dt; const s = laps.st.s, u = s - AT.top, k = smooth(-10, 6, u) * (1 - smooth(34, 70, u)); U.uDiscBurst.value = k;
+        const n = Math.floor(t / 1.7); if(n > rip && n < 3 && u < 30){ rip = n; sfx.play('pw-chime', {n: [1, 1.25, 1.5][n], vol: 0.8}); } U.uDiscRing.value = rip >= 0 && t - rip * 1.7 < 1.7 ? (t - rip * 1.7) / 1.7 : 0;
+        // the flock: a loose V, left to right across the disc, wings beating
+        P.flock.list.forEach(f => { const a = Math.sin(t * f.sp * 0.45 + f.ph) * 0.8; f.ws.forEach((w, j) => { w.rotation.x = (j < 2 ? 1 : -1) * a; });
+          const along = -95 + t * 19 - Math.abs(f.row) * 6.5; f.g.position.copy(base).addScaledVector(ax, along).addScaledVector(D, f.row * 5); f.g.position.y += Math.sin(t * 1.3 + f.ph) * 2.2 + Math.abs(f.row) * 1.4 - 6; f.g.rotation.set(0, Math.atan2(ax.x, ax.z) - Math.PI / 2, 0); });
+        if(u > -6 && u < 26 && rnd() < dt * 26){ const q = fr(s + rr(-4, 10), Q2); sparks.add(q.x + rr(-9, 14), q.y + rr(-2, 4), q.z + rr(-9, 9), rr(-0.4, 0.4), rr(1.5, 3.5), rr(-0.4, 0.4), rr(1.2, 2.2), 0.5, 0.05, 1); }
+        if(u > 75 || u < -40 || t > 22){ U.uDiscBurst.value = 0; U.uDiscRing.value = 0; P.flock.list.forEach(f => { f.g.visible = false; }); return false; } }); }
     if(v === 1) spot(P.white, 200, 10);
     if(v === 2){ let t = 0; sfx.play('pw-boom', {vol: 1.5}); kit.flash(0.7); act(dt => { t += dt; P.novaU.uK.value = smooth(0, 7, t); if(t > 1 && t < 6 && rnd() < dt * 3){ const a = at3(laps.st.s + 200, rr(-200, 200), rr(60, 200), {}); const to = at3(laps.st.s - 80, rr(-60, 60), rr(-40, 20), {}); const m = life.meteor(); m.g.scale.setScalar(rr(3, 7)); scene.add(m.g); let u = 0; act(dd => { u += dd / 2.2; m.g.position.lerpVectors(V(a.x, a.y, a.z), V(to.x, to.y, to.z), u); m.rock.rotation.x += dd * 3; embers.add(m.g.position.x, m.g.position.y, m.g.position.z, 0, 0, 0, 0.8, 3, 0.5, 1); if(u >= 1){ scene.remove(m.g); return false; } }); }
       if(t > 9){ P.nova.visible = false; return false; } }); } }
@@ -954,7 +966,7 @@ export default function paintedWorlds(kit){
     JUN.frog.g.position.copy(JUN.frogHome); JUN.frog.g.rotation.set(0, JUN.frogRot, 0); CLD.city.g.position.copy(CLD.cityHome); FRG.ribbon.visible = false; FRG.dark.visible = false;
     SAV.drinkers.forEach(o => { o.walk = 0; o.go = null; o.d.g.position.copy(o.home); o.d.g.rotation.y = o.yaw; }); SAV.sprayOn = false; EMB.crits.forEach(o => { o.c.g.position.copy(o.home); });
     LAG.whaleMode = 'idle'; LAG.whaleGlow = 0.5; LAG.holes.forEach(h => { h.visible = false; }); LAG.shards.forEach(o => { o.live = false; o.m.visible = false; }); LAG.iceU.uSing.value = 0; LAG.auroraU.uA.value = 0.8;
-    BEM.white.visible = BEM.hole.visible = BEM.nova.visible = false; BEM.rings.forEach(r => { r.visible = false; }); BLV.crowd.position.y = 0; U.uFlash.value = 0; }
+    BEM.white.visible = BEM.hole.visible = BEM.nova.visible = false; BEM.rings.forEach(r => { r.visible = false; }); BEM.flock.list.forEach(f => { f.g.visible = false; }); U.uDiscBurst.value = 0; U.uDiscRing.value = 0; BLV.crowd.position.y = 0; U.uFlash.value = 0; }
 
   /* ---------- the camera ---------- */
   const cam = new T.PerspectiveCamera(58, 16 / 9, 0.2, 9000);
@@ -982,7 +994,7 @@ export default function paintedWorlds(kit){
     // shots of its own: the line-up, the strike, the leaps, the spray, the launch, the view from the top
     let k = 0; const cnt = laps.st.count;
     if(!fp && S.ride && cnt > 0){ k = 1 - smooth(0.4, 2.6, 3.4 - cnt); tPos.set(q.x + q.fx * 6 + q.rx * (lat0()) + q.ux * 1.8, q.y + q.fy * 6 + q.uy * 1.8, q.z + q.fz * 6 + q.rz * lat0()); tLook.set(q.x + q.ux * 1.4 + q.rx * lat0(), q.y + q.uy * 1.4, q.z + q.uz * 1.4 + q.rz * lat0()); }
-    for(let i = takes.length - 1; i >= 0; i--){ const tk = takes[i]; if(clock > tk.to){ takes.splice(i, 1); continue; } if(fp || cine || clock < tk.from) continue; const kk = smooth(tk.from, tk.from + 0.7, clock) * (1 - smooth(tk.to - 0.8, tk.to, clock)); if(kk <= k) continue; k = kk;
+    for(let i = takes.length - 1; i >= 0; i--){ const tk = takes[i]; if(clock > tk.to){ takes.splice(i, 1); continue; } if(fp || cine || clock < tk.from) continue; let kk = smooth(tk.from, tk.from + 0.7, clock) * (1 - smooth(tk.to - 0.8, tk.to, clock)); if(tk.kind === 'top') kk *= 1 - smooth(46, 66, s - AT.top); if(kk <= k) continue; k = kk;
       if(tk.kind === 'strike'){ const a = at3(s + 10, -26, 6, Q2); tPos.set(a.x, a.y, a.z); tLook.set(tk.p.x, tk.p.y + 10, tk.p.z); }
       if(tk.kind === 'leap'){ const a = at3(s + 16, 12, 2, Q2); tPos.set(a.x, a.y, a.z); tk.o.getWorldPosition(tLook); }
       if(tk.kind === 'grinLeap'){ const a = at3(s + 40, 4, 2.5, Q2); tPos.set(a.x, a.y, a.z); tLook.copy(GR.g.position); tLook.y += 3; }
@@ -992,7 +1004,12 @@ export default function paintedWorlds(kit){
       if(tk.kind === 'launch'){ const a = at3(s - 13, 5, 3.5, Q2); tPos.set(a.x, a.y, a.z); tLook.set(q.x + q.fx * 10 + q.ux * 3, q.y + q.fy * 10 + q.uy * 3, q.z + q.fz * 10 + q.uz * 3); }
       // at the top: behind you, looking past you to the great disc, so you and the disc share the picture
       // (above you, so the manta shows its back, not its belly; the disc high in the frame, the two of you low)
-      if(tk.kind === 'top'){ const D = U.uDiscDir.value, h = Math.hypot(D.x, D.z) || 1; tPos.set(q.x - D.x / h * 20, q.y + 3, q.z - D.z / h * 20); tLook.set(tPos.x + D.x / h * 30, tPos.y + 10.9, tPos.z + D.z / h * 30); } }
+      // Once you tip over the top the camera hangs back and climbs, a crane over the crest: it never drops behind the hill (the road used to fill the picture there).
+      // It holds the disc while you float, then tips down after you into the dive
+      if(tk.kind === 'top'){ const D = U.uDiscDir.value, h = Math.hypot(D.x, D.z) || 1, dx = D.x / h, dz = D.z / h, u = s - AT.top, past = smooth(0, 44, u), back = 20 - 8 * past;
+        // (never lower than the road under the camera, or the road between it and you)
+        tPos.set(q.x - dx * back, Math.max(q.y + 0.8 + 6 * past, fr(Math.max(AT.crater, s - back), Q2).y + 3.5, fr(Math.max(AT.crater, s - back * 0.5), Q1).y + 2.4), q.z - dz * back); f += 6 * kk * (1 - smooth(7, 38, u));
+        const dive = smooth(7, 38, u); tLook.set(lerp(tPos.x + dx * 30, q.x + dx * 4, dive), lerp(tPos.y + 13.6, q.y + 1, dive), lerp(tPos.z + dz * 30, q.z + dz * 4, dive)); } }
     if(k > 0.001){ wPos.lerp(tPos, k); wLook.lerp(tLook, k); wUp.lerp(V(0, 1, 0), k * 0.7).normalize(); }
     if(!camInit || cut){ cPos.copy(wPos); cLook.copy(wLook); cUp.copy(wUp); camInit = true; }
     const kp = fp || cine ? 1 : Math.min(1, dt * (beamOn ? 6 : 4)), kl = fp || cine ? 1 : Math.min(1, dt * 7);
@@ -1017,7 +1034,8 @@ export default function paintedWorlds(kit){
     // speed: the two of you together; the beam carries you at its own pace
     const sNow = laps.st.s, inBeam = sNow >= AT.crater - 1 && sNow < L - 0.5 && !!beamOn;
     let v = pairV(pdt, !paused && !S.ward && laps.st.count <= 0 && !inBeam);
-    if(inBeam){ v = BEAM_V; pairD = lerp(pairD, 0, Math.min(1, dt * 0.8)); }
+    // (over the top you float: the beam lets go, and for a few seconds the two of you hang in front of the great disc before the drop)
+    if(inBeam){ v = BEAM_V * (1 - 0.66 * Math.exp(-Math.pow((sNow - AT.top - 2) / 19, 2))); pairD = lerp(pairD, 0, Math.min(1, dt * 0.8)); }
     let before = prevS; laps.frame(dt, v, (B.who ? B.w : 0) + (W.who ? W.w : 0)); const s = laps.st.s; if(started){ started = false; before = s; }
     else if(laps.st.jumped){ before = track.wrap(laps.st.jumped.to - 0.5); clearScenes(); camInit = false; }
     if(laps.st.lap !== lapNo){ planLap(laps.st.lap); lapAt = clock; lapSign(); if(laps.st.newBest && laps.st.lapT < 1) say('best', 1); }
@@ -1058,7 +1076,7 @@ export default function paintedWorlds(kit){
     // where the sun and the light come from: each place's own, blended
     U.uSunDir.value.copy(A.sun).lerp(Bp.sun, k).normalize(); U.uLitDir.value.copy(A.lit).lerp(Bp.lit, k).normalize(); U.uDiscK.value = pr.disc;
     // the great disc: high over the lap, and up ahead when the beam takes you to it
-    { const bq = fr(AT.top, Q1), bd = V(bq.fx, 0, bq.fz).normalize(); U.uDiscDir.value.copy(bd).multiplyScalar(0.55).add(V(0, 0.62, 0)).normalize(); U.uDiscSize.value = 0.11 + 0.22 * smooth(AT.crater, AT.top, s) * (1 - smooth(AT.top + 40, AT.land, s)); }
+    { const bq = fr(AT.top, Q1), bd = V(bq.fx, 0, bq.fz).normalize(); U.uDiscDir.value.copy(bd).multiplyScalar(0.55).add(V(0, 0.62, 0)).normalize(); U.uDiscSize.value = 0.11 + 0.22 * smooth(AT.crater, AT.top, s) * (1 - smooth(AT.top + 40, AT.land, s)) + 0.05 * U.uDiscBurst.value; }
     if(P.key !== curKey){ curKey = P.key; }
     hemi.color.copy(U.uSky1.value).lerp(skyCol.set(0xffffff), 0.4); hemi.groundColor.copy(U.uShade.value); keyL.color.copy(U.uLit.value); rimL.color.copy(U.uRim.value);
     keyL.position.set(q.x, q.y, q.z).addScaledVector(U.uLitDir.value, 60); keyL.target.position.set(q.x, q.y, q.z);
