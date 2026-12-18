@@ -152,6 +152,11 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
         <button data-mode="fathom">Fathom</button>
       </div>
       <button id="skip" class="circ-only" disabled><span>Next scene ⏭</span><small id="skip-to"></small></button>
+      <section id="cams" aria-label="Camera view">
+        <h2>Camera</h2>
+        <div class="row cams no-row" style="margin-bottom:8px"><span class="lbl">Bike</span><button data-view="bike" data-v="chase">Chase</button><button data-view="bike" data-v="fp">1st person</button><button data-view="bike" data-v="cine">Cinematic</button></div>
+        <div class="row cams no-bike"><span class="lbl">Boat</span><button data-view="row" data-v="chase">Chase</button><button data-view="row" data-v="fp">1st person</button><button data-view="row" data-v="cine">Cinematic</button></div>
+      </section>
       <section id="fork" hidden aria-label="Choose your route">
         <h2 id="fork-distance"></h2>
         <div class="row">
@@ -221,12 +226,6 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
         <h2>Effort level</h2>
         <div class="row no-row" style="margin-bottom:8px"><span class="lbl">Bike</span><button data-lvl="bike" data-d="-1">−</button><span class="num" id="lv-bike">–</span><button data-lvl="bike" data-d="1">+</button></div>
         <div class="row no-bike"><span class="lbl">Rower</span><button data-lvl="row" data-d="-1">−</button><span class="num" id="lv-row">–</span><button data-lvl="row" data-d="1">+</button></div>
-      </section>
-
-      <section>
-        <h2>Camera</h2>
-        <div class="row cams no-row" style="margin-bottom:8px"><span class="lbl">Bike</span><button data-view="bike" data-v="chase">Chase</button><button data-view="bike" data-v="fp">1st person</button><button data-view="bike" data-v="cine">Cinematic</button></div>
-        <div class="row cams no-bike"><span class="lbl">Boat</span><button data-view="row" data-v="chase">Chase</button><button data-view="row" data-v="fp">1st person</button><button data-view="row" data-v="cine">Cinematic</button></div>
       </section>
 
       <section>
