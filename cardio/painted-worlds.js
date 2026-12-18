@@ -4,6 +4,7 @@
    The lap: Sunset Boulevard (start, easy), Impact Plain (push: meteors), Mossback Spires, Glow Jungle, Cloud Sea, Star Forge, Waterfall Savanna (the calm peak),
    Ember Wood (push), The Grinner (sprint: it chases you) and the Sky Beam that fires you up to the great disc and down onto the start line.
    Between places a curtain of painted cloud closes for a moment while the colours change. Laps 1-3 build up each place's set piece; from lap 4 each picks a version.
+   At the jungle the road forks: left is Glow Jungle, right is Frost Lagoon (the remote picks; odd laps go left and even laps right if nobody does).
    The plan is in Claude outputs/painted-worlds-plan.md; the look is painted-look.js, the creatures painted-life.js. */
 import {clamp, lerp, smooth, monotone, makeTrack, trackField, particles, makeLaps, miniMap, director} from './circuit.js';
 import {PALETTES, makeLook, applyPalette} from './painted-look.js';
@@ -37,7 +38,7 @@ export default function paintedWorlds(kit){
   SECTORS[0].color = '#ff8a4a'; SECTORS[3].color = '#3fd0c0'; SECTORS[4].color = '#ff7a96'; SECTORS[9].color = '#e8e030';
   const AT = {sign: 70, strike: 560, frog: 1190, pool: 2140, arch: 2050, leap: 2790, crater: 2962, top: 3110, land: 3236};
   // how strongly the cloud curtain closes at each border (Ember Wood and The Grinner are one wood)
-  const CURTAIN = {impact: 0.9, spires: 1, jungle: 1, clouds: 0.8, forge: 1, savanna: 1, ember: 1, grinner: 0, beam: 0.45, boulevard: 0.55};
+  const CURTAIN = {lagoon: 1, impact: 0.9, spires: 1, jungle: 1, clouds: 0.8, forge: 1, savanna: 1, ember: 1, grinner: 0, beam: 0.45, boulevard: 0.55};
   const HEIGHT = monotone([[0, 0], [288, 0], [480, -2], [662, 0], [840, 5], [1020, 3], [1180, 5], [1345, 4], [1500, 34], [1670, 70], [1810, 92], [1963, 66], [2150, 26], [2323, 0], [2614, 0], [2926, 0], [AT.crater, 1], [3060, 150], [AT.top, 188], [3160, 150], [AT.land - 6, 14], [LAP, 0]]);
   const track = makeTrack(T, {pts: PTS, lap: LAP, height: HEIGHT, half: () => HALF});
   const {L, N} = track;
@@ -60,19 +61,56 @@ export default function paintedWorlds(kit){
       const d = ux * fx + uy * fy + uz * fz; ux -= fx * d; uy -= fy * d; uz -= fz * d; ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
       FX[i] = fx; FY[i] = fy; FZ[i] = fz; UX[i] = ux; UY[i] = uy; UZ[i] = uz; RX[i] = fy * uz - fz * uy; RY[i] = fz * ux - fx * uz; RZ[i] = fx * uy - fy * ux; }
   }
-  function fr(s, o){
+  function mainFr(s, o){
     o = o || {}; const w = track.wrap(s), f = w * N / L, i = Math.min(N - 1, Math.floor(f)), u = f - i;
     o.x = lerp(PX[i], PX[i + 1], u); o.y = lerp(PY[i], PY[i + 1], u); o.z = lerp(PZ[i], PZ[i + 1], u);
     let fx = lerp(FX[i], FX[i + 1], u), fy = lerp(FY[i], FY[i + 1], u), fz = lerp(FZ[i], FZ[i + 1], u), l = Math.hypot(fx, fy, fz) || 1; o.fx = fx / l; o.fy = fy / l; o.fz = fz / l;
     let ux = lerp(UX[i], UX[i + 1], u), uy = lerp(UY[i], UY[i + 1], u), uz = lerp(UZ[i], UZ[i + 1], u); l = Math.hypot(ux, uy, uz) || 1; o.ux = ux / l; o.uy = uy / l; o.uz = uz / l;
     o.rx = o.fy * o.uz - o.fz * o.uy; o.ry = o.fz * o.ux - o.fx * o.uz; o.rz = o.fx * o.uy - o.fy * o.ux; o.s = w; return o;
   }
+  /* ---------- the fork: the right-hand road to Frost Lagoon, from the jungle border to the cloud border ----------
+     A second path that peels off to the right and dips into a basin, then comes back. It is measured so that its 325 lap metres
+     are spread evenly along it (it is about a tenth longer than the jungle road, so it rides a little faster).
+     BR.pick: the road chosen for this lap; BR.on: the road in use, fixed while you are within 40 m of either end. */
+  const BR = {from: 1020, to: 1345, on: false, pick: false, chosen: null, force: null, inWin: false, OFF: 75, DROP: 3};
+  { const fq = Q.get('fork'); if(fq === 'r') BR.force = true; if(fq === 'l') BR.force = false; }
+  {
+    const M = BR.to - BR.from, base = [], q = {}, qq = {};
+    const bump = s => smooth(BR.from, BR.from + 130, s) * smooth(BR.to, BR.to - 130, s);
+    for(let k = 0; k <= M * 2; k++){ const s = BR.from + k / 2; mainFr(s, q); const h = Math.hypot(q.fx, q.fz) || 1, b = bump(s); base.push([q.x - q.fz / h * BR.OFF * b, q.y - BR.DROP * b, q.z + q.fx / h * BR.OFF * b, s]); }
+    const cum = [0]; for(let k = 1; k < base.length; k++){ const a = base[k - 1], c = base[k]; cum.push(cum[k - 1] + Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2])); }
+    BR.len = cum[cum.length - 1]; BR.M = M;
+    const A = n => new Float32Array(n + 1); BR.X = A(M); BR.Y = A(M); BR.Z = A(M); BR.FX = A(M); BR.FY = A(M); BR.FZ = A(M); BR.UX = A(M); BR.UY = A(M); BR.UZ = A(M); BR.RX = A(M); BR.RY = A(M); BR.RZ = A(M); BR.B = A(M);
+    let j = 0; for(let k = 0; k <= M; k++){ const want = k / M * BR.len; while(j < cum.length - 2 && cum[j + 1] < want) j++; const u = clamp((want - cum[j]) / ((cum[j + 1] - cum[j]) || 1), 0, 1);
+      BR.X[k] = lerp(base[j][0], base[j + 1][0], u); BR.Y[k] = lerp(base[j][1], base[j + 1][1], u); BR.Z[k] = lerp(base[j][2], base[j + 1][2], u); BR.B[k] = bump(lerp(base[j][3], base[j + 1][3], u)); }
+    for(let k = 0; k <= M; k++){ const a = Math.max(0, k - 2), c = Math.min(M, k + 2); let fx = BR.X[c] - BR.X[a], fy = BR.Y[c] - BR.Y[a], fz = BR.Z[c] - BR.Z[a], l = Math.hypot(fx, fy, fz) || 1; fx /= l; fy /= l; fz /= l;
+      // up: level on the branch, the main road's banked up at its two ends, so the roll joins without a step
+      mainFr(BR.from + k, qq); const b = BR.B[k]; let ux = lerp(qq.ux, -fx * fy, b), uy = lerp(qq.uy, 1 - fy * fy, b), uz = lerp(qq.uz, -fz * fy, b);
+      const d = ux * fx + uy * fy + uz * fz; ux -= fx * d; uy -= fy * d; uz -= fz * d; l = Math.hypot(ux, uy, uz) || 1; ux /= l; uy /= l; uz /= l;
+      BR.FX[k] = fx; BR.FY[k] = fy; BR.FZ[k] = fz; BR.UX[k] = ux; BR.UY[k] = uy; BR.UZ[k] = uz; BR.RX[k] = fy * uz - fz * uy; BR.RY[k] = fz * ux - fx * uz; BR.RZ[k] = fx * uy - fy * ux; }
+    BR.track = {N: M, L: M, X: BR.X, Z: BR.Z};
+  }
+  function brFr(w, o){
+    o = o || {}; const f = clamp(w - BR.from, 0, BR.M), i = Math.min(BR.M - 1, Math.floor(f)), u = f - i;
+    o.x = lerp(BR.X[i], BR.X[i + 1], u); o.y = lerp(BR.Y[i], BR.Y[i + 1], u); o.z = lerp(BR.Z[i], BR.Z[i + 1], u);
+    let fx = lerp(BR.FX[i], BR.FX[i + 1], u), fy = lerp(BR.FY[i], BR.FY[i + 1], u), fz = lerp(BR.FZ[i], BR.FZ[i + 1], u), l = Math.hypot(fx, fy, fz) || 1; o.fx = fx / l; o.fy = fy / l; o.fz = fz / l;
+    let ux = lerp(BR.UX[i], BR.UX[i + 1], u), uy = lerp(BR.UY[i], BR.UY[i + 1], u), uz = lerp(BR.UZ[i], BR.UZ[i + 1], u); l = Math.hypot(ux, uy, uz) || 1; o.ux = ux / l; o.uy = uy / l; o.uz = uz / l;
+    o.rx = o.fy * o.uz - o.fz * o.uy; o.ry = o.fz * o.ux - o.fx * o.uz; o.rz = o.fx * o.uy - o.fy * o.ux; o.s = w; return o;
+  }
+  const onBranch = s => { if(!BR.on) return false; const w = track.wrap(s); return w > BR.from && w < BR.to; };
+  // where s is, as a frame: on the lagoon road while it is in use, else on the main road
+  function fr(s, o){ return onBranch(s) ? brFr(track.wrap(s), o) : mainFr(s, o); }
+  // a point beside the lagoon road on level ground (like flatAt)
+  function brFlat(s, off, o){ o = brFr(track.wrap(s), o); const h = Math.hypot(o.fx, o.fz) || 1; o.tx = o.fx / h; o.tz = o.fz / h; o.x += -o.tz * off; o.z += o.tx * off; return o; }
+  const brY = s => { const f = clamp(track.wrap(s) - BR.from, 0, BR.M), i = Math.min(BR.M - 1, Math.floor(f)); return lerp(BR.Y[i], BR.Y[i + 1], f - i); };
   const at3 = (s, off, up, o) => { o = fr(s, o); o.x += o.rx * off + o.ux * up; o.y += o.ry * off + o.uy * up; o.z += o.rz * off + o.uz * up; return o; };
   const M4 = new T.Matrix4(), B1 = V(0, 0, 0), B2 = V(0, 0, 0), B3 = V(0, 0, 0);
   function orient(obj, o){ M4.makeBasis(B1.set(o.rx, o.ry, o.rz), B2.set(o.ux, o.uy, o.uz), B3.set(-o.fx, -o.fy, -o.fz)); obj.quaternion.setFromRotationMatrix(M4); }
   const Q0 = {}, Q1 = {}, Q2 = {}, Q3 = {}, Q4 = {}, QB = {}, QS = {};
   // a point beside the road on level ground (no bank, no pitch): for things standing on the land
   const flatAt = (s, off, o) => { o = track.at(s, o); o.x += o.rx * off; o.z += o.rz * off; return o; };
+  // the same, on whichever road is in use at s
+  const landAt = (s, off, o) => onBranch(s) ? brFlat(s, off, o) : flatAt(s, off, o);
   const yawTo = (o) => Math.atan2(-o.tx, -o.tz);   // face along the road
 
   /* ---------- the look ---------- */
@@ -95,9 +133,9 @@ export default function paintedWorlds(kit){
   const per = (rate, dt) => { const x = rate * dt; return Math.floor(x) + (rnd() < x % 1 ? 1 : 0); };
 
   /* ---------- the road: a painted ribbon, its colour per place, dashes down both edges, dots down the middle ---------- */
-  const roadU = Object.assign({}, U, {uL: {value: L}, uRider: {value: 0}, uPulseS: {value: -999}, uPulseT: {value: -99}, uBeam: {value: V(SECTORS[9].from, AT.land, AT.top)}});
+  const roadU = Object.assign({}, U, {uL: {value: L}, uRider: {value: 0}, uPulseS: {value: -999}, uPulseT: {value: -99}, uBeam: {value: V(SECTORS[9].from, AT.land, AT.top)}, uBr: {value: V(BR.from, BR.to, 0)}});
   const ROADCOL = {boulevard: ['#f2b65a', '#fff0b0'], impact: ['#3e2e5c', '#9ff0ff'], spires: ['#d6a39a', '#fff2d0'], jungle: ['#22344a', '#7affd0'], clouds: ['#ffc4cc', '#ffffff'], forge: ['#fff0c8', '#ff9a3a'],
-    savanna: ['#ffc977', '#fff6d6'], ember: ['#3a1c2a', '#ffb02a'], grinner: ['#3a1c2a', '#ffd04a'], beam: ['#3c3a82', '#7ad8ff']};
+    savanna: ['#ffc977', '#fff6d6'], ember: ['#3a1c2a', '#ffb02a'], grinner: ['#3a1c2a', '#ffd04a'], beam: ['#3c3a82', '#7ad8ff'], lagoon: ['#4a5aa8', '#ffffff']};
   const road = (() => {
     const pos = new Float32Array((N + 1) * 6), aS = new Float32Array((N + 1) * 2), aU = new Float32Array((N + 1) * 2), cA = new Float32Array((N + 1) * 6), cB = new Float32Array((N + 1) * 6), idx = [];
     const ca = new T.Color(), cb = new T.Color(), cc = new T.Color(), cd = new T.Color();
@@ -107,13 +145,15 @@ export default function paintedWorlds(kit){
         cA.set([ca.r, ca.g, ca.b], j * 3); cB.set([cb.r, cb.g, cb.b], j * 3); }
       if(i < N){ const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aS', new T.BufferAttribute(aS, 1)); g.setAttribute('aU', new T.BufferAttribute(aU, 1));
-    g.setAttribute('aCa', new T.BufferAttribute(cA, 3)); g.setAttribute('aCb', new T.BufferAttribute(cB, 3)); g.setIndex(idx); g.computeBoundingSphere();
+    g.setAttribute('aCa', new T.BufferAttribute(cA, 3)); g.setAttribute('aCb', new T.BufferAttribute(cB, 3)); g.setAttribute('aBr', new T.BufferAttribute(new Float32Array((N + 1) * 2), 1)); g.setIndex(idx); g.computeBoundingSphere();
     const m = new T.Mesh(g, new T.ShaderMaterial({side: T.DoubleSide, toneMapped: false, uniforms: roadU, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      vertexShader: 'attribute float aS; attribute float aU; attribute vec3 aCa; attribute vec3 aCb; varying float vS; varying float vU; varying vec3 vA; varying vec3 vB; varying vec3 vW; void main(){ vS = aS; vU = aU; vA = aCa; vB = aCb; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `uniform vec3 uFog, uCam; uniform float uFogNear, uFogFar, uCurtain, uT, uL, uRider, uPulseS, uPulseT, uGrain, uFlash; uniform vec3 uBeam; varying float vS; varying float vU; varying vec3 vA; varying vec3 vB; varying vec3 vW;
+      vertexShader: 'attribute float aS; attribute float aU; attribute vec3 aCa; attribute vec3 aCb; attribute float aBr; varying float vS; varying float vU; varying vec3 vA; varying vec3 vB; varying vec3 vW; varying float vBr; void main(){ vS = aS; vU = aU; vA = aCa; vB = aCb; vBr = aBr; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform vec3 uFog, uCam; uniform float uFogNear, uFogFar, uCurtain, uT, uL, uRider, uPulseS, uPulseT, uGrain, uFlash; uniform vec3 uBeam, uBr; varying float vS; varying float vU; varying vec3 vA; varying vec3 vB; varying vec3 vW; varying float vBr;
         float pgHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         void main(){
           float ds = mod(vS - uRider + uL, uL); if(ds > 1300.0 && ds < uL - 220.0) discard;   // only the road near you is drawn
+          if(vBr < 0.5 && uBr.z > 0.5 && vS > uBr.x + 0.5 && vS < uBr.y - 0.5) discard;   // the jungle road, while you take the lagoon road
+          if(vBr > 0.5 && uBr.z < 0.5) discard;   // the lagoon road, while you don't
           float e = abs(vU), along = vS;
           vec3 col = vA;
           float beam = step(uBeam.x + 36.0, vS) * step(vS, uBeam.y - 10.0) * mix(1.0, 0.4, step(uBeam.z, vS));   // full light up the climb, softer on the slide down
@@ -136,13 +176,26 @@ export default function paintedWorlds(kit){
         }`}));
     m.frustumCulled = false; m.renderOrder = 1; scene.add(m); return m;
   })();
+  // the lagoon road: the same painted ribbon along the right-hand path, in the lagoon's colours (the spires' and the clouds' at its two ends)
+  {
+    const M = BR.M, pos = new Float32Array((M + 1) * 6), aS = new Float32Array((M + 1) * 2), aU = new Float32Array((M + 1) * 2), cA = new Float32Array((M + 1) * 6), cB = new Float32Array((M + 1) * 6), idx = [];
+    const ca = new T.Color(), cb = new T.Color(), cc = new T.Color();
+    for(let k = 0; k <= M; k++){ const e0 = smooth(14, 0, k), e1 = smooth(M - 14, M, k);
+      ca.set(ROADCOL.lagoon[0]).lerp(cc.set(ROADCOL.spires[0]), e0).lerp(cc.set(ROADCOL.clouds[0]), e1); cb.set(ROADCOL.lagoon[1]).lerp(cc.set(ROADCOL.spires[1]), e0).lerp(cc.set(ROADCOL.clouds[1]), e1);
+      for(let q = 0; q < 2; q++){ const sg = q ? 1 : -1, j = k * 2 + q; pos[j * 3] = BR.X[k] + BR.RX[k] * sg * HALF; pos[j * 3 + 1] = BR.Y[k] + BR.RY[k] * sg * HALF + 0.03; pos[j * 3 + 2] = BR.Z[k] + BR.RZ[k] * sg * HALF; aS[j] = BR.from + k; aU[j] = sg;
+        cA.set([ca.r, ca.g, ca.b], j * 3); cB.set([cb.r, cb.g, cb.b], j * 3); }
+      if(k < M){ const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aS', new T.BufferAttribute(aS, 1)); g.setAttribute('aU', new T.BufferAttribute(aU, 1));
+    g.setAttribute('aCa', new T.BufferAttribute(cA, 3)); g.setAttribute('aCb', new T.BufferAttribute(cB, 3)); g.setAttribute('aBr', new T.BufferAttribute(new Float32Array((M + 1) * 2).fill(1), 1)); g.setIndex(idx);
+    const m = new T.Mesh(g, road.material); m.frustumCulled = false; m.renderOrder = 1; scene.add(m); BR.road = m;
+  }
   function secOf(s){ let i = 0; for(let k = 0; k < SECTORS.length; k++) if(s >= SECTORS[k].from) i = k; return i; }
 
   /* ---------- the places ---------- */
   const places = {};
   // a place: its group (shown only near it), its far silhouettes, where its sun and light come from, and its set pieces
-  function place(key){
-    const sec = SECTORS.find(q => q.key === key), g = new T.Group(), sil = new T.Group(); scene.add(g); scene.add(sil); g.visible = sil.visible = false;
+  function place(key, sec0){
+    const sec = sec0 || SECTORS.find(q => q.key === key), g = new T.Group(), sil = new T.Group(); scene.add(g); scene.add(sil); g.visible = sil.visible = false;
     let fx = 0, fz = 0, cx = 0, cz = 0, cy = 0, n = 0; const o = {};
     for(let s = sec.from; s < sec.to; s += 4){ track.at(s, o); fx += o.tx; fz += o.tz; cx += o.x; cz += o.z; cy += o.y; n++; }
     const fl = Math.hypot(fx, fz) || 1, fwd = V(fx / fl, 0, fz / fl), right = V(-fwd.z, 0, fwd.x), center = V(cx / n, cy / n, cz / n), pal = sec.pal;
@@ -163,10 +216,11 @@ export default function paintedWorlds(kit){
     x0 -= W; x1 += W; z0 -= W; z1 += W; const nx = Math.ceil((x1 - x0) / cell) + 1, nz = Math.ceil((z1 - z0) / cell) + 1;
     const inS = s => { const a = track.wrap(s - s0); return a <= s1 - s0; };
     const F = trackField(track, x0, z0, cell, nx, nz, W + cell * 2, s => !inS(s)), FA = trackField(track, x0, z0, cell, nx, nz, W + cell * 2);   // FA: the whole road, so this ground never rises over another stretch of it
+    const FB = opt.avoidBr ? trackField(BR.track, x0, z0, cell, nx, nz, W + cell * 2) : null;   // and the lagoon road, beside the fork
     const pos = new Float32Array(nx * nz * 3), colA = new Float32Array(nx * nz * 3), keep = new Uint8Array(nx * nz), c = new T.Color();
     for(let gz = 0; gz < nz; gz++) for(let gx = 0; gx < nx; gx++){ const j = gz * nx + gx, x = x0 + gx * cell, z = z0 + gz * cell, I = F.I[j], D = Math.min(F.D[j], W + cell * 2);
       const si = I < 0 ? 0 : I, s = si * L / N, yr = I < 0 ? P.center.y : track.Y[si], y = yr + prof(D, x, z, s);
-      pos[j * 3] = x; pos[j * 3 + 1] = y; pos[j * 3 + 2] = z; keep[j] = I >= 0 && D < W && D <= FA.D[j] + cell * 1.5 ? 1 : 0; c.set(paint(D, x, z, s, y - yr)); colA.set([c.r, c.g, c.b], j * 3); }
+      pos[j * 3] = x; pos[j * 3 + 1] = y; pos[j * 3 + 2] = z; keep[j] = I >= 0 && D < W && D <= FA.D[j] + cell * 1.5 && (!FB || D <= FB.D[j] + cell * 1.5) ? 1 : 0; c.set(paint(D, x, z, s, y - yr)); colA.set([c.r, c.g, c.b], j * 3); }
     const idx = []; for(let gz = 0; gz < nz - 1; gz++) for(let gx = 0; gx < nx - 1; gx++){ const a = gz * nx + gx, b = a + 1, cc = a + nx, d = cc + 1; if(keep[a] + keep[b] + keep[cc] + keep[d] >= 3) idx.push(a, cc, b, b, cc, d); }
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('color', new T.BufferAttribute(colA, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const m = new T.Mesh(geo, look.painted({vc: true, rim: 0, dash: opt.dash ?? 0.55, shadeMix: 0.45})); m.renderOrder = 0; P.g.add(m); P.ground = m;
@@ -265,7 +319,7 @@ export default function paintedWorlds(kit){
   {
     const P = SPR;
     ground(P, 210, 5, (D, x, z) => D < 12 ? flat12(D) : smooth(12, 40, D) * vn(x * 0.06, 1, z * 0.06) * 2 + smooth(60, 200, D) * 22 * vn(x * 0.01, 7, z * 0.01),
-      (D, x, z) => { if(D < 3.6) return '#d6a39a'; const w = vn(x * 0.03, 5, z * 0.03); if(D > 20 && w > 0.66) return '#9ee6e0'; if(D > 20 && w > 0.63) return '#d8fff4'; return vn(x * 0.1, 0, z * 0.1) > 0.58 ? '#dca6a2' : '#c48a8c'; });
+      (D, x, z) => { if(D < 3.6) return '#d6a39a'; const w = vn(x * 0.03, 5, z * 0.03); if(D > 20 && w > 0.66) return '#9ee6e0'; if(D > 20 && w > 0.63) return '#d8fff4'; return vn(x * 0.1, 0, z * 0.1) > 0.58 ? '#dca6a2' : '#c48a8c'; }, {avoidBr: true});
     silhouettes(P, 'spires', 2.7);
     P.spires = [];
     for(let i = 0; i < 16; i++){ const s = rr(P.sec.from - 20, P.sec.to + 30), side = i % 2 ? 1 : -1, off = side * rr(26, 110), sp = life.spire(rr(18, 48), i * 1.7); stand(P, sp.g, s, off, rr(0, TAU)); P.spires.push(sp); }
@@ -465,7 +519,128 @@ export default function paintedWorlds(kit){
   curtainClouds(SAV, SAV.sec.from, {c1: '#f0c08a', c2: '#fff4d0', c3: '#c88a5a'});
   curtainClouds(EMB, EMB.sec.from, {c1: '#8a2a2a', c2: '#ff9a4a', c3: '#4a1424'});
   curtainClouds(BLV, 8, {c1: '#ff8a5a', c2: '#ffe0a0', c3: '#c8504a'});
+  /* ----- 4b. Frost Lagoon: the right-hand road at the jungle fork. A frozen lake under a periwinkle sky: clear ice over dark water,
+     frosted patches and cracks, ice spires, frost trees on the snowy shore, sleepy floe seals, aurora ribbons, and the Lantern Whale under the ice. ----- */
+  const LAG_SEC = {name: 'Frost Lagoon', key: 'lagoon', from: BR.from, to: BR.to, effort: 'Steady', say: 'Steady: across the ice', color: '#9ad8ff', pal: PALETTES.lagoon};
+  AT.breach = 1190;
+  const LAG = place('lagoon', LAG_SEC);
+  {
+    const P = LAG;
+    // height over the ice by distance from the lagoon road: the lake (its bed well below), the shore, the snow hills
+    const lagH = (D, x, z) => D < 86 ? -7 - vn(x * 0.03, 5, z * 0.03) * 2.5 : D < 104 ? lerp(-7, 0.6, smooth(86, 104, D)) : 0.6 + smooth(104, 190, D) * 28 * (0.45 + vn(x * 0.012, 9, z * 0.012));
+    const W = 190, cell = 4; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for(let k = 0; k <= BR.M; k++){ x0 = Math.min(x0, BR.X[k]); x1 = Math.max(x1, BR.X[k]); z0 = Math.min(z0, BR.Z[k]); z1 = Math.max(z1, BR.Z[k]); }
+    x0 -= W; x1 += W; z0 -= W; z1 += W; const nx = Math.ceil((x1 - x0) / cell) + 1, nz = Math.ceil((z1 - z0) / cell) + 1;
+    const F = trackField(BR.track, x0, z0, cell, nx, nz, W + cell * 2);
+    // the main road outside the jungle stretch: this ground stops where that road is nearer (as every place's ground does)
+    const FO = trackField(track, x0, z0, cell, nx, nz, W + cell * 2, s => s > BR.from - 20 && s < BR.to + 20);
+    const pos = new Float32Array(nx * nz * 3), ipos = new Float32Array(nx * nz * 3), colA = new Float32Array(nx * nz * 3), keep = new Uint8Array(nx * nz), ice = new Uint8Array(nx * nz), c = new T.Color();
+    for(let gz = 0; gz < nz; gz++) for(let gx = 0; gx < nx; gx++){ const j = gz * nx + gx, x = x0 + gx * cell, z = z0 + gz * cell, I = F.I[j], D = Math.min(F.D[j], W + cell * 2);
+      const yi = (I < 0 ? BR.Y[0] : BR.Y[I]) - 0.12, h = lagH(D, x, z), y = yi + h;
+      pos[j * 3] = x; pos[j * 3 + 1] = y; pos[j * 3 + 2] = z; ipos[j * 3] = x; ipos[j * 3 + 1] = yi; ipos[j * 3 + 2] = z;
+      keep[j] = I >= 0 && D < W && D <= FO.D[j] + cell * 1.5 ? 1 : 0; ice[j] = keep[j] && D < 101 ? 1 : 0;
+      const v = vn(x * 0.05, 2, z * 0.05);
+      c.set(h < -3 ? (v > 0.6 ? '#4a90c4' : '#3a7db8') : h < 0.3 ? '#cfd8f2' : vn(x * 0.03, 4, z * 0.03) > 0.62 ? '#c8c2ec' : v > 0.55 ? '#ffffff' : '#e6eaf8'); colA.set([c.r, c.g, c.b], j * 3); }
+    const quads = (mask) => { const idx = []; for(let gz = 0; gz < nz - 1; gz++) for(let gx = 0; gx < nx - 1; gx++){ const a = gz * nx + gx, b = a + 1, cc = a + nx, d = cc + 1; if(mask[a] + mask[b] + mask[cc] + mask[d] >= 3) idx.push(a, cc, b, b, cc, d); } return idx; };
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('color', new T.BufferAttribute(colA, 3)); geo.setIndex(quads(keep)); geo.computeVertexNormals();
+    P.ground = new T.Mesh(geo, look.painted({vc: true, rim: 0, dash: 0, shadeMix: 0.4})); P.g.add(P.ground);
+    // the ice: clear over the dark water, hazy and frosted patches, cracks; on lap 2 rings of light run out through the cracks
+    P.iceU = Object.assign({}, U, {uCrackT: {value: -99}, uCrackP: {value: V(0, 0, 0)}, uSing: {value: 0}, uClear: {value: new T.Color('#5a9ad0')}, uHaze: {value: new T.Color('#a9cbec')}, uFrost: {value: new T.Color('#f2f8ff')}, uGlow: {value: new T.Color('#21d6b0')}, uWhale: {value: V(0, -999, 0)}, uWGlow: {value: 0.5}});
+    const ig = new T.BufferGeometry(); ig.setAttribute('position', new T.BufferAttribute(ipos, 3)); ig.setIndex(quads(ice));
+    const iceM = new T.ShaderMaterial({transparent: true, depthWrite: false, toneMapped: false, uniforms: P.iceU,
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform vec3 uFog, uCam, uClear, uHaze, uFrost, uGlow, uCrackP, uWhale; uniform float uFogNear, uFogFar, uCurtain, uT, uGrain, uFlash, uCrackT, uSing, uWGlow; varying vec3 vW;
+        float h2(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+        float vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+        float edge(vec2 p){ vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
+          for(int y = -1; y <= 1; y++) for(int x = -1; x <= 1; x++){ vec2 g = vec2(float(x), float(y)); vec2 o = vec2(h2(i + g), h2(i + g + 17.0)); float d = length(g + o - f); if(d < d1){ d2 = d1; d1 = d; } else if(d < d2) d2 = d; }
+          return d2 - d1; }
+        void main(){
+          vec2 p = vW.xz;
+          float n = vn2(p * 0.03) * 0.65 + vn2(p * 0.11) * 0.35;
+          float haze = step(0.5, n), frost = step(0.63, n);
+          vec3 col = mix(uClear, uHaze, haze); col = mix(col, uFrost, frost);
+          float a = mix(0.2, 0.5, haze); a = mix(a, 0.92, frost);
+          float e = edge(p * 0.07), e2 = edge(p * 0.23 + 4.0);
+          float crack = max(smoothstep(0.09, 0.035, e), smoothstep(0.06, 0.02, e2) * 0.7 * (1.0 - frost));
+          col = mix(col, uFrost, crack * 0.9); a = max(a, crack * 0.95);
+          float age = uT - uCrackT, rd = length(p - uCrackP.xz), band = exp(-pow((rd - age * 18.0) / 6.0, 2.0)) * exp(-age * 0.25) * step(0.0, age);
+          float sing = band * uSing; col = mix(col, uGlow, clamp(crack * sing * 1.5, 0.0, 1.0)); col = mix(col, mix(col, uGlow, 0.22), sing * (1.0 - crack)); a = max(a, crack * sing);
+          // over the whale the ice clears, and its lanterns light it from below (in two flat rings, as a painter would)
+          float wd = length(p - uWhale.xz) + step(900.0, -uWhale.y) * 1e5;
+          float win = step(wd, 15.0), win2 = step(wd, 9.0);
+          a = mix(a, max(a * 0.6, 0.34), win); col = mix(col, mix(uClear, uGlow, 0.3 * uWGlow), win * (1.0 - crack)); col += uGlow * crack * win2 * 0.6 * uWGlow;
+          float d = length(uCam - vW); float f = smoothstep(uFogNear, uFogFar, d); f = max(f * f * (3.0 - 2.0 * f), uCurtain * smoothstep(6.0, 26.0, d));
+          col = mix(col, uFog, f); a = mix(a, 1.0, f);
+          col += uFlash; col += (h2(gl_FragCoord.xy + floor(uT * 12.0) * 17.0) - 0.5) * 0.03 * uGrain;
+          gl_FragColor = vec4(col, a);
+          #include <colorspace_fragment>
+        }`});
+    P.ice = new T.Mesh(ig, iceM); P.ice.renderOrder = 2; P.g.add(P.ice);
+    const DZ = s => BR.Y[clamp(Math.round(track.wrap(s) - BR.from), 0, BR.M)] - 0.12;
+    P.groundY = (s, off) => DZ(s) + Math.max(0, lagH(Math.abs(off), 0, 0));
+    silhouettes(P, 'spires', 7.7);
+    // put a thing on the land beside the lagoon road
+    const standL = (obj, s, off, yaw = 0, lift = 0) => { const q = brFlat(s, off, Q2); obj.position.set(q.x, P.groundY(s, off) + lift, q.z); obj.rotation.set(0, yawTo(q) + yaw, 0); P.g.add(obj); return obj; };
+    const scatterL = (geo, mat, n, near, far, sc, fn) => { const im = new T.InstancedMesh(geo, mat, n), m = new T.Object3D();
+      for(let i = 0; i < n; i++){ const s = rr(BR.from + 25, BR.to - 25), side = rnd() < 0.5 ? -1 : 1, off = side * rr(near, far), q = brFlat(s, off, Q2);
+        m.position.set(q.x, P.groundY(s, off), q.z); m.rotation.set(0, rr(0, TAU), 0); m.scale.setScalar(rr(sc[0], sc[1])); if(fn) fn(m, i, s, off); m.updateMatrix(); im.setMatrixAt(i, m.matrix); }
+      P.g.add(im); return im; };
+    // ice spires in clusters on the lake and the shore (clear of the manta's lane on the right), frost trees on the shore
+    const spM = look.painted({vc: true, rim: 1.5, dash: 0.3, shadeMix: 0.5});
+    [11, 29, 47, 83].forEach(sd => scatterL(life.iceSpireGeo(sd), spM, 13, 22, 150, [0.8, 2.2]));
+    const trM = look.painted({vc: true, rim: 1.1, wind: 0.2});
+    [5, 17].forEach(sd => scatterL(life.frostTreeGeo(sd), trM, 22, 106, 175, [0.9, 1.6]));
+    // floe seals beside the road (left ones nearer; the right ones past the manta's wings)
+    P.seals = [[1060, -15], [1100, 19], [1150, -21], [1230, 24], [1272, -14], [1305, 20]].map(([s, off]) => { const sl = life.floeSeal(); standL(sl.g, s, off, off < 0 ? -1.2 : 1.2); return {sl, s, off}; });
+    // snow moths
+    P.flies = life.flutterers(16, ['#ffffff', '#cfe8ff', '#ffd6f0', '#d8ccff']); P.flies.list.forEach((f, i) => { const s = rr(BR.from + 30, BR.to - 30), q = brFlat(s, (i % 2 ? 1 : -1) * rr(18, 30), Q2); f.home.set(q.x, DZ(s) + rr(3, 8), q.z); P.g.add(f.g); });
+    // the aurora: three ribbons of flat streaks hung high over the lake
+    P.auroraU = {uT: U.uT, uA: {value: 0.8}, uC1: {value: new T.Color('#24d8a0')}, uC2: {value: new T.Color('#f04ab4')}};
+    const aurM = new T.ShaderMaterial({transparent: true, depthWrite: false, toneMapped: false, side: T.DoubleSide, uniforms: P.auroraU,
+      vertexShader: 'uniform float uT; varying vec2 vUv; void main(){ vUv = uv; vec3 p = position; p.x += sin(uv.x * 7.0 + uT * 0.25) * 10.0 * uv.y; p.z += cos(uv.x * 5.0 + uT * 0.2) * 10.0 * uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+      fragmentShader: `uniform float uT, uA; uniform vec3 uC1, uC2; varying vec2 vUv;
+        void main(){ float x = vUv.x, y = vUv.y; float rays = step(0.45, fract(x * 46.0 + sin(x * 9.0 + uT * 0.4) * 0.8));
+          float body = smoothstep(0.0, 0.2, y) * (1.0 - smoothstep(0.55, 1.0, y)) * smoothstep(0.0, 0.08, x) * (1.0 - smoothstep(0.92, 1.0, x));
+          vec3 c = mix(uC1, uC2, step(0.62, y + sin(x * 20.0) * 0.04)); gl_FragColor = vec4(c, clamp(body * (0.45 + 0.45 * rays) * uA, 0.0, 0.92));
+          #include <colorspace_fragment>
+        }`});
+    [[1120, -230, 110, 520], [1230, 220, 130, 460], [1310, -40, 170, 600]].forEach(([s, off, hgt, len], i) => { const q = brFlat(s, off, {}), dx = q.tx, dz = q.tz, cols = 48, pg = new T.PlaneGeometry(1, 1, cols, 1), ps = pg.attributes.position, uv = pg.attributes.uv;
+      for(let k = 0; k < ps.count; k++){ const u = uv.getX(k), v = uv.getY(k), along = (u - 0.5) * len, bend = Math.sin(u * Math.PI * 1.6 + i) * 70;
+        ps.setXYZ(k, q.x + dx * along - dz * bend, DZ(s) + hgt + v * 110, q.z + dz * along + dx * bend); }
+      pg.computeBoundingSphere(); const am = new T.Mesh(pg, aurM); am.frustumCulled = false; am.renderOrder = -1; P.g.add(am); });
+    // the Lantern Whale, and the holes and shards for when it breaks out
+    P.whale = life.lanternWhale(); P.whale.g.scale.setScalar(1); P.g.add(P.whale.g); P.whaleMode = 'idle';
+    const holeG = new T.CircleGeometry(1, 18), hp = holeG.attributes.position; for(let k = 1; k < hp.count; k++){ const r = 1 + (k % 2 ? 0.25 : -0.1); hp.setXY(k, hp.getX(k) * r, hp.getY(k) * r); }
+    P.holes = [0, 1].map(() => { const h = new T.Group(), dark = new T.Mesh(holeG, look.painted({color: '#141a48', flat: true})), rimH = new T.Mesh(new T.RingGeometry(1.05, 1.5, 18), look.painted({color: '#ffffff', flat: true}));
+      dark.rotation.x = rimH.rotation.x = -Math.PI / 2; rimH.position.y = 0.02; h.add(dark, rimH); h.scale.setScalar(5); h.visible = false; P.g.add(h); return h; });
+    const shardG = new T.ConeGeometry(0.5, 2.2, 4), shardM = look.painted({color: '#dff2ff', rim: 1.6});
+    P.shards = Array.from({length: 14}, () => { const m = new T.Mesh(shardG, shardM); m.visible = false; P.g.add(m); return {m, v: V(0, 0, 0), w: V(0, 0, 0), live: false}; });
+    P.DZ = DZ;
+    P.upd.push((dt, t, s) => {
+      P.flies.update(dt, t); P.iceU.uSing.value = Math.max(0, P.iceU.uSing.value - dt * 0.05);
+      P.seals.forEach(o => { const d = o.s - track.wrap(s); o.sl.update(dt, t, d < 45 && d > -15 ? 1 : 0, o.off < 0 ? 0.6 : -0.6); });
+      // snow drifting down round you
+      if(onBranch(s) && rnd() < dt * 30){ const q = at3(s + rr(-10, 50), rr(-25, 25), rr(4, 18), Q4); mist.add(q.x, q.y, q.z, rr(-0.4, 0.4), -rr(0.6, 1.2), rr(-0.4, 0.4), rr(4, 7), rr(0.08, 0.16), 0, 1); }
+      // the whale on its own: a slow loop round the far side of the lake
+      if(P.whaleMode === 'idle'){ const a = t * 0.06, ws = 1180 + Math.cos(a) * 70, off = 46 + Math.sin(a) * 18; placeWhale(ws, off, -4.6, ws - Math.sin(a) * 4, off + Math.cos(a) * 2); }
+      P.whale.update(dt, t, 0.6, P.whaleGlow ?? 0.5); P.iceU.uWhale.value.copy(P.whale.g.position); if(P.whaleMode === 'breach') P.iceU.uWhale.value.y = -9999; P.iceU.uWGlow.value = P.whaleGlow ?? 0.5;
+      P.shards.forEach(o => { if(!o.live) return; o.v.y -= 14 * dt; o.m.position.addScaledVector(o.v, dt); o.m.rotation.x += o.w.x * dt; o.m.rotation.z += o.w.z * dt; if(o.m.position.y < P.whaleIce - 0.3){ o.live = false; o.m.visible = false; } });
+    });
+  }
+  // the whale at lap metres ws, off metres right of the lagoon road, depth under the ice; it faces the point (ts, toff)
+  const WT = V(0, 0, 0);
+  function placeWhale(ws, off, depth, ts, toff){ const P = LAG, q = brFlat(ws, off, Q4), y = P.DZ(ws) + depth; P.whale.g.position.set(q.x, y, q.z); const r = brFlat(ts, toff, Q4); WT.set(r.x, y, r.z);
+    if(WT.distanceToSquared(P.whale.g.position) > 0.01){ P.whale.g.lookAt(WT); P.whale.g.rotateY(Math.PI); } }
   const ORDER = SECTORS.map(q => places[q.key]);
+  const ALLP = [...ORDER, LAG];
+  const placeAt = s => onBranch(s) ? LAG : ORDER[secOf(track.wrap(s))];
+  curtainClouds(LAG, BR.from, {c1: '#c8d4f0', c2: '#ffffff', c3: '#9aa8d8'});
+  // the lagoon road on the mini map: pale and dashed until it is the road you will take
+  const QM = {}, BRMAP = []; for(let k = 0; k <= BR.M; k += 6) BRMAP.push([BR.X[k], BR.Z[k]]);
+  function drawBranch(c, X, sz){ const on = BR.inWin ? BR.on : BR.pick; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = sz * 0.05; c.beginPath(); BRMAP.forEach((p, i) => { const q = X(p[0], p[1]); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.stroke();
+    c.strokeStyle = LAG_SEC.color; c.lineWidth = sz * (on ? 0.032 : 0.016); c.setLineDash(on ? [] : [sz * 0.02, sz * 0.025]); c.beginPath(); BRMAP.forEach((p, i) => { const q = X(p[0], p[1]); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.stroke(); c.setLineDash([]); }
 
   /* ---------- the duo: the bike on the road, the rower on the manta beside it ---------- */
   const duoOn = () => true;   // this course is always for two (one person on either machine works too)
@@ -508,7 +683,7 @@ export default function paintedWorlds(kit){
     strokeKick = Math.max(0, strokeKick - dt * 2);
     ride.update(dt, t, W.who ? clamp(W.v / 6, 0.1, 1) : 0.15, rs.caught && W.v > 0.5 ? 1 : 0);
     // the shadow on whatever is under the manta
-    const P = ORDER[secOf(track.wrap(sS))]; if(P.ground && !inAir(sS)){ const fq = flatAt(sS, DUO_OFF, Q1); blobR.position.set(fq.x, P.groundY(sS, DUO_OFF) + 0.06, fq.z); blobR.rotation.set(-Math.PI / 2, 0, -yawTo(fq)); blobR.visible = true; } else blobR.visible = false;
+    const P = placeAt(sS); if(P.ground && !inAir(sS)){ const fq = landAt(sS, DUO_OFF, Q1); blobR.position.set(fq.x, P.groundY(sS, DUO_OFF) + 0.06, fq.z); blobR.rotation.set(-Math.PI / 2, 0, -yawTo(fq)); blobR.visible = true; } else blobR.visible = false;
     const both = !!(S.bike.who && W.who); towK = lerp(towK, both ? (towing ? 1 : smooth(DMAX - 5, DMAX, Math.abs(pairD)) * 0.45) : 0, Math.min(1, dt * 4));
     tow.visible = towK > 0.02 && !!qb;
     if(tow.visible){ TA.set(qb.x + qb.ux * 1.2, qb.y + qb.uy * 1.2, qb.z + qb.uz * 1.2); TB.set(q.x + q.ux * 0.3, q.y + q.uy * 0.3, q.z + q.uz * 0.3);
@@ -528,6 +703,8 @@ export default function paintedWorlds(kit){
   sfx.add('pw-chime', (p, tone) => { const n = p.n || 1; tone({f: 660 * n, dur: 1.0, vol: 0.06 * p.vol, a: 0.005, type: 'triangle'}); tone({f: 990 * n, at: 0.06, dur: 0.8, vol: 0.035 * p.vol, type: 'triangle'}); });
   sfx.add('pw-whoosh', (p, tone, hiss) => { hiss({f: 300, f2: 2600, q: 1.1, dur: 1.1, vol: 0.22 * p.vol, a: 0.35, pan: p.pan}); });
   sfx.add('pw-beam', (p, tone, hiss) => { tone({f: 110, f2: 880, type: 'sawtooth', lp: 2400, dur: 3, vol: 0.12 * p.vol, a: 0.6}); hiss({f: 600, f2: 5000, q: 0.7, dur: 3.2, vol: 0.2 * p.vol, a: 1}); tone({f: 220, f2: 1760, type: 'triangle', at: 0.4, dur: 2.6, vol: 0.06 * p.vol, a: 0.8}); });
+  sfx.add('pw-ice', (p, tone, hiss) => { hiss({type: 'highpass', f: 3000, dur: 0.25, vol: 0.3 * p.vol, a: 0.002, pan: p.pan}); tone({f: 1800, f2: 600, dur: 0.5, vol: 0.05 * p.vol, type: 'triangle', a: 0.003}); tone({f: 140, f2: 50, dur: 0.6, vol: 0.18 * p.vol, a: 0.005}); });
+  sfx.add('pw-whale', (p, tone) => { tone({f: 70, f2: 130, type: 'sine', dur: 2.4, vib: 2, vibAmt: 0.06, vol: 0.2 * p.vol, a: 0.6, pan: p.pan}); tone({f: 140, f2: 95, type: 'triangle', at: 1.6, dur: 2.0, vol: 0.08 * p.vol, a: 0.4, pan: p.pan}); });
   sfx.add('pw-splash', (p, tone, hiss) => { hiss({type: 'bandpass', f: 1200, f2: 500, q: 0.8, dur: 1.4, vol: 0.25 * p.vol, a: 0.05, pan: p.pan}); });
   const LINES = {
     boulevard: ['Look at that sun!', 'Everyone came out to watch!', 'Is that ship… landing?'],
@@ -541,6 +718,11 @@ export default function paintedWorlds(kit){
     frog: ['That frog is HUGE!', 'Don’t blink. It blinked.', 'Look at its spots!'],
     leap: ['IT JUMPED OVER US!', 'Flying frog!', 'Nope! Nope! Okay, it’s fine.'],
     spore: ['Spores! Don’t breathe!', 'Pop pop pop!'],
+    lagoon: ['Ice! Real ice!', 'It’s so quiet out here.', 'My breath is a cloud!'],
+    whale: ['Something BIG under us!', 'Look at its lights!', 'It’s swimming with us!'],
+    sing: ['The ice is singing!', 'Listen to that!', 'The cracks are glowing!'],
+    breach: ['IT JUMPED OUT!', 'Through the spray!', 'Whale in the sky!'],
+    seal: ['A seal said hi!', 'Sleepy seals!', 'Hello, round friend!'],
     clouds: ['We’re riding on clouds!', 'Pink clouds. Pink!', 'Up we go!'],
     jelly: ['Balloon jellies!', 'There’s a garden in that one!', 'Floaty!'],
     city: ['A city on fire jets!', 'It’s flying!', 'Who lives up there?'],
@@ -585,13 +767,14 @@ export default function paintedWorlds(kit){
   const passed = (a, b, x) => { const da = track.ahead(a, x), db = track.ahead(a, b); return db < 200 && da > 0 && da <= db; };
   const rider = {x: 0, y: 0, z: 0};
   const hear = (name, x, z, o) => { const d = Math.hypot(x - rider.x, z - rider.z); sfx.play(name, Object.assign({vol: clamp(1.8 / (1 + d / 22), 0.05, 1)}, o || {})); };
-  const KEYS = ['boulevard', 'impact', 'spires', 'jungle', 'clouds', 'forge', 'savanna', 'ember', 'grinner', 'beam'];
+  const KEYS = ['boulevard', 'impact', 'spires', 'jungle', 'lagoon', 'clouds', 'forge', 'savanna', 'ember', 'grinner', 'beam'];
   const VQ = Q.get('pv');   // tests: ?pv=2 makes every place show its third version
   function planLap(n){
     lapNo = n; vers = {};
     for(const k of KEYS){ let v = Math.min(2, n - 1); if(n >= 4){ do v = Math.floor(rnd() * 3); while(v === lastVers[k]); } if(VQ != null && /^[0-2]$/.test(VQ)) v = Number(VQ); vers[k] = v; lastVers[k] = v; }
+    BR.pick = BR.force ?? BR.chosen ?? (n % 2 === 0);   // nobody chose: odd laps the jungle, even laps the lagoon
     cues = [
-      {s: 30, fn: boulevardScene}, {s: IMP.sec.from + 6, fn: impactScene}, {s: SPR.sec.from + 10, fn: spiresScene}, {s: JUN.sec.from + 10, fn: jungleScene},
+      {s: 30, fn: boulevardScene}, {s: IMP.sec.from + 6, fn: impactScene}, {s: SPR.sec.from + 10, fn: spiresScene}, {s: JUN.sec.from + 10, fn: () => (BR.inWin ? BR.on : BR.pick) ? lagoonScene() : jungleScene()},
       {s: CLD.sec.from + 10, fn: cloudScene}, {s: FRG.sec.from + 8, fn: forgeScene}, {s: SAV.sec.from + 10, fn: savannaScene}, {s: EMB.sec.from + 8, fn: emberScene},
       {s: GRN.sec.from, fn: grinnerScene}, {s: AT.crater, fn: beamScene}, {s: AT.top - 8, fn: topScene}, {s: AT.land - 30, fn: landScene}
     ];
@@ -646,6 +829,38 @@ export default function paintedWorlds(kit){
     if(v === 1){ act(dt => { const s = laps.st.s; if(s > P.sec.to) return false; for(const o of P.pods.userData.list){ if(!o.pop && o.s - s < 25 && o.s - s > 0){ o.pop = true; const q = flatAt(o.s, o.off, Q2); for(let k = 0; k < 50; k++){ const a = rr(0, TAU); spores.add(q.x, P.groundY(o.s, o.off) + rr(16, 26), q.z, Math.cos(a) * rr(1, 5), rr(-2, 3), Math.sin(a) * rr(1, 5), rr(2, 4), rr(0.2, 0.5), 0.1, 1); } hear('pw-zap', q.x, q.z, {vol: 0.35}); } } }); P.pods.userData.list.forEach(o => { o.pop = false; }); }
     if(v === 2){ let t = 0; act(dt => { t += dt; const s = laps.st.s; if(s > GRN.sec.from + 40){ P.crits.forEach(o => { o.c.g.position.copy(o.home); }); return false; } P.crits.forEach((o, i) => { if(i > 4) return; const ws = s + 4 + i * 6, off = (i % 2 ? -1 : 1) * (13 + i), q = flatAt(ws, off, Q2); o.c.g.position.set(q.x, P.groundY(ws, off) + Math.abs(Math.sin(t * 9 + i)) * 0.6, q.z); o.c.g.rotation.y = yawTo(q); }); }); } }
 
+  /* Frost Lagoon: the whale swims with you; lap 2 the ice sings; lap 3 it breaks out across the road ahead */
+  function lagoonScene(){ const v = vers.lagoon, P = LAG; kit.banner('Frost Lagoon', v === 1 ? 'Listen: the ice is singing' : v === 2 ? 'Something big is coming up…' : 'Something under the ice', 'cute'); say('lagoon', 2.5);
+    later(7, () => { if(onBranch(laps.st.s)) say('seal', 0.3); });
+    P.whaleMode = 'glide'; P.whaleGlow = v === 1 ? 1 : 0.7; let t = 0, said = false, broke = false;
+    const path = (ws, k) => lerp(46, 25 + 5 * Math.sin((ws - BR.from) * 0.03), k);   // under the manta's side, so the rower looks down on it
+    act(dt => { t += dt; const s = laps.st.s; if(!onBranch(s)){ if(P.whaleMode === 'glide') P.whaleMode = 'idle'; return false; } if(P.whaleMode !== 'glide') return true;
+      const k = smooth(0, 7, t), ws = Math.min(BR.to - 20, s + lerp(70, 13, k) + Math.sin(t * 0.25) * 5);
+      placeWhale(ws, path(ws, k), -5, ws + 3, path(ws + 3, k));
+      if(!said && k > 0.8){ said = true; say('whale', 0.2); const p = P.whale.g.position; hear('pw-whale', p.x, p.z, {vol: 1}); spot(P.whale.g, 12, 10); }
+      if(v === 2 && !broke && s >= AT.breach - 34){ broke = true; breach(); } });
+    if(v === 1){ let acc = 1.5; act(dt => { const s = laps.st.s; if(!onBranch(s)){ P.auroraU.uA.value = 0.8; return false; } acc += dt; P.auroraU.uA.value = lerp(P.auroraU.uA.value, 1.7, Math.min(1, dt));
+      if(acc > 2.4){ acc = 0; P.iceU.uCrackT.value = clock; P.iceU.uCrackP.value.set(rider.x, rider.y, rider.z); P.iceU.uSing.value = 1; sfx.play('pw-chime', {n: pick([1, 1.25, 1.5, 2]), vol: 0.8}); } });
+      later(4, () => say('sing', 0)); } }
+  function breach(){ const P = LAG, cs = laps.st.s + 22, ice = P.DZ(cs); P.whaleIce = ice; P.whaleMode = 'breach';
+    const A = brFlat(cs - 4, 26, {}), B = brFlat(cs + 4, -26, {}), a = V(A.x, ice, A.z), b = V(B.x, ice, B.z), mid = a.clone().lerp(b, 0.5);
+    const burst = (p, n) => { for(let k = 0; k < n; k++) spray.add(p.x + rr(-3, 3), p.y + rr(0, 1.5), p.z + rr(-3, 3), rr(-4, 4), rr(6, 15), rr(-4, 4), rr(1.6, 2.8), rr(0.3, 0.7), 0.3, 1);
+      let m = 0; for(const o of P.shards){ if(o.live || m >= 7) continue; m++; o.live = true; o.m.visible = true; o.m.position.set(p.x + rr(-2, 2), p.y + 0.5, p.z + rr(-2, 2)); o.v.set(rr(-5, 5), rr(8, 14), rr(-5, 5)); o.w.set(rr(-6, 6), 0, rr(-6, 6)); }
+      hear('pw-ice', p.x, p.z, {vol: 1.2}); hear('pw-splash', p.x, p.z, {vol: 1.1}); };
+    P.holes[0].position.set(a.x, ice + 0.04, a.z); P.holes[0].visible = true; burst(a, 70); shake = 0.5;
+    kit.banner('It broke through!', 'Ride through the spray!', 'scary'); say('breach', 0.4); hear('pw-whale', mid.x, mid.z, {vol: 1.4});
+    takes.push({from: clock, to: clock + 4, kind: 'breach', o: P.whale.g}); spot(P.whale.g, 14, 6);
+    let t = 0, landed = false; const dur = 2.6, p0 = V(0, 0, 0), p1 = V(0, 0, 0);
+    const at = (u, o) => o.copy(a).lerp(b, u).setY(ice - 3 + Math.sin(u * Math.PI) * 17);
+    act(dt => { t += dt; const u = clamp(t / dur, 0, 1); at(u, p0); at(Math.min(1, u + 0.03), p1); if(u >= 1) p1.addScaledVector(p1.clone().sub(at(0.97, V(0, 0, 0))), 1).setY(p0.y - 1);
+      P.whale.g.position.copy(p0); P.whale.g.lookAt(p1); P.whale.g.rotateY(Math.PI);
+      if(p0.y > ice && rnd() < dt * 40) spray.add(p0.x + rr(-4, 4), p0.y + rr(-1, 1), p0.z + rr(-4, 4), rr(-1, 1), rr(-1, 1), rr(-1, 1), rr(1, 2), rr(0.25, 0.5), 0.3, 1);
+      // the spray hangs over the road where it crossed, so you ride through it
+      if(t < 6 && rnd() < dt * 60){ const q = brFlat(cs + rr(-3, 3), rr(-6, 6), Q4); spray.add(q.x, ice + rr(1, 7), q.z, rr(-0.6, 0.6), rr(-0.5, 0.8), rr(-0.6, 0.6), rr(1.2, 2.2), rr(0.25, 0.55), 0.2, 1); }
+      if(u >= 1 && !landed){ landed = true; P.holes[1].position.set(b.x, ice + 0.04, b.z); P.holes[1].visible = true; burst(b, 60); }
+      if(t > dur + 0.8){ P.whaleMode = 'idle'; return false; } });
+    later(14, () => { P.holes.forEach(h => { h.visible = false; }); }); }
+  function chooseFork(lap, id, side){ if(id !== BR.from || lap !== lapNo || !['left', 'right'].includes(side) || BR.inWin) return; BR.pick = side === 'right'; BR.chosen = BR.pick; }
   /* the Grinner: it chases the one of you who is behind; hold the sprint and it hangs back. On lap 3 it leaps over you and turns. */
   function startChase(name, kind, need, until){ chase = {name, kind, need, until, gap: 30, hitT: -9, t: 0}; }
   function grinnerScene(){ const v = vers.grinner; GR.g.visible = true; beamHeld = 0; beamLit = 0;
@@ -701,6 +916,7 @@ export default function paintedWorlds(kit){
     IMP.meteors.forEach(m => { m.live = false; m.m.g.visible = false; }); IMP.splash.g.visible = false; SPR.storm = false; SPR.bolts.forEach(b => { b.visible = false; }); SPR.mantas.forEach(o => { o.escort = false; });
     JUN.frog.g.position.copy(JUN.frogHome); JUN.frog.g.rotation.set(0, JUN.frogRot, 0); CLD.city.g.position.copy(CLD.cityHome); FRG.ribbon.visible = false; FRG.dark.visible = false;
     SAV.drinkers.forEach(o => { o.walk = 0; o.go = null; o.d.g.position.copy(o.home); o.d.g.rotation.y = o.yaw; }); SAV.sprayOn = false; EMB.crits.forEach(o => { o.c.g.position.copy(o.home); });
+    LAG.whaleMode = 'idle'; LAG.whaleGlow = 0.5; LAG.holes.forEach(h => { h.visible = false; }); LAG.shards.forEach(o => { o.live = false; o.m.visible = false; }); LAG.iceU.uSing.value = 0; LAG.auroraU.uA.value = 0.8;
     BEM.white.visible = BEM.hole.visible = BEM.nova.visible = false; BEM.rings.forEach(r => { r.visible = false; }); BLV.crowd.position.y = 0; U.uFlash.value = 0; }
 
   /* ---------- the camera ---------- */
@@ -733,6 +949,7 @@ export default function paintedWorlds(kit){
       if(tk.kind === 'strike'){ const a = at3(s + 10, -26, 6, Q2); tPos.set(a.x, a.y, a.z); tLook.set(tk.p.x, tk.p.y + 10, tk.p.z); }
       if(tk.kind === 'leap'){ const a = at3(s + 16, 12, 2, Q2); tPos.set(a.x, a.y, a.z); tk.o.getWorldPosition(tLook); }
       if(tk.kind === 'grinLeap'){ const a = at3(s + 40, 4, 2.5, Q2); tPos.set(a.x, a.y, a.z); tLook.copy(GR.g.position); tLook.y += 3; }
+      if(tk.kind === 'breach'){ const a = at3(s - 8, -7, 2.2, Q2); tPos.set(a.x, a.y, a.z); tk.o.getWorldPosition(tLook); }
       if(tk.kind === 'spray'){ const a = at3(s + 18, 16, 4, Q2); tPos.set(a.x, a.y, a.z); tk.o.getWorldPosition(tLook); tLook.y += 6; }
       // inside the beam (its wall is 14 m out), low and behind, so the two of you rise up the frame
       if(tk.kind === 'launch'){ const a = at3(s - 13, 5, 3.5, Q2); tPos.set(a.x, a.y, a.z); tLook.set(q.x + q.fx * 10 + q.ux * 3, q.y + q.fy * 10 + q.uy * 3, q.z + q.fz * 10 + q.uz * 3); }
@@ -744,7 +961,7 @@ export default function paintedWorlds(kit){
     const kp = fp || cine ? 1 : Math.min(1, dt * (beamOn ? 6 : 4)), kl = fp || cine ? 1 : Math.min(1, dt * 7);
     cPos.lerp(wPos, kp); cLook.lerp(wLook, kl); cUp.lerp(wUp, fp ? 1 : Math.min(1, dt * 4)).normalize();
     // keep the camera out of the land
-    const P = ORDER[laps.secOf(track.wrap(s))]; if(P.ground && !inAir(s) && !fp){ const gy = P.groundY(s, 0) + 0.8; if(cPos.y < gy) cPos.y = gy; }
+    const P = placeAt(s); if(P.ground && !inAir(s) && !fp){ const gy = P.groundY(s, 0) + 0.8; if(cPos.y < gy) cPos.y = gy; }
     shake = Math.max(0, shake - dt * 1.2); const sh = shake * shake * 0.4, tt = performance.now() / 1000;
     cam.position.set(cPos.x + Math.sin(tt * 37) * sh, cPos.y + Math.sin(tt * 43 + 1) * sh, cPos.z + Math.sin(tt * 31 + 2) * sh); cam.up.copy(cUp); cam.lookAt(cLook);
     fov = cut ? f : lerp(fov, f, Math.min(1, dt * 2)); if(Math.abs(cam.fov - fov) > 0.05){ cam.fov = fov; cam.updateProjectionMatrix(); }
@@ -768,6 +985,11 @@ export default function paintedWorlds(kit){
     else if(laps.st.jumped){ before = track.wrap(laps.st.jumped.to - 0.5); clearScenes(); camInit = false; }
     if(laps.st.lap !== lapNo){ planLap(laps.st.lap); lapAt = clock; lapSign(); if(laps.st.newBest && laps.st.lapT < 1) say('best', 1); }
     if(beamOn && s < AT.crater - 1 && s < 300){ beamOn = null; }
+    // the fork: which road you are on (fixed within 40 m of either end), the offer on the remote while you can still choose, the lagoon's name while you are on it
+    { const inWin = s >= BR.from - 40 && s < BR.to + 40; if(inWin && !BR.inWin) BR.on = BR.pick; if(!inWin) BR.on = false; BR.inWin = inWin; roadU.uBr.value.z = BR.on ? 1 : 0; BR.road.visible = BR.on;
+      if(S.circ){ if(onBranch(s)){ const c = S.circ.sec; c.name = LAG_SEC.name; c.say = LAG_SEC.say; c.color = LAG_SEC.color; }
+        if(secOf(s) === 2 && BR.pick) S.circ.next = LAG_SEC.name;
+        if(s >= SPR.sec.from && s < BR.from - 40 && laps.st.count <= 0) S.circ.fork = {lap: lapNo, id: BR.from, left: 'Glow Jungle', right: 'Frost Lagoon', side: BR.pick ? 'right' : 'left', metres: Math.ceil(BR.from - 40 - s)}; } }
     passCues(before, s);
     for(let i = timers.length - 1; i >= 0; i--) if(t >= timers[i].at){ const f = timers[i].fn; timers.splice(i, 1); try{ f(); }catch(e){ log('Timer error: ' + e.message); } }
     for(let i = actors.length - 1; i >= 0; i--){ let keep; try{ keep = actors[i](pdt); }catch(e){ keep = false; log('Scene error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } if(keep === false) actors.splice(i, 1); }
@@ -784,14 +1006,16 @@ export default function paintedWorlds(kit){
     duoLat = lerp(duoLat, mantaOn ? (bike.visible ? DUO_OFF / 2 : DUO_OFF) : 0, Math.min(1, dt * 1.5));
     { const shown = (bike.visible ? 1 : 0) | (mantaOn ? 2 : 0), was = duoShown; duoShown = shown;
       if(was && (was | shown) === 3 && was !== shown && (shown !== 3 ? was !== 3 : !!(B.who && W.who))){ kit.flash(0.35); sfx.play('pw-whoosh'); kit.banner(shown === 3 ? 'Two riders!' : 'Swap!', shown === 3 ? 'Bike on the road · the rower rides the manta' : shown === 2 ? 'You’re on the manta now' : 'You’re on the bike now', 'gold'); } }
-    { const P = ORDER[secOf(track.wrap(s + pairD / 2))]; if(bike.visible && P.ground && !inAir(s)){ blobB.visible = true; blobB.position.set(qb.x, qb.y + 0.05, qb.z); blobB.rotation.set(-Math.PI / 2, 0, -Math.atan2(-qb.fx, -qb.fz)); } else blobB.visible = false; }
+    { const P = placeAt(s + pairD / 2); if(bike.visible && P.ground && !inAir(s)){ blobB.visible = true; blobB.position.set(qb.x, qb.y + 0.05, qb.z); blobB.rotation.set(-Math.PI / 2, 0, -Math.atan2(-qb.fx, -qb.fz)); } else blobB.visible = false; }
     // the places: show the ones near you, blend their colours, close the curtain at the borders
-    const i = secOf(s), P = ORDER[i], nx = ORDER[(i + 1) % ORDER.length], pv = ORDER[(i + ORDER.length - 1) % ORDER.length];
+    const i = secOf(s); let P = ORDER[i], nx = ORDER[(i + 1) % ORDER.length], pv = ORDER[(i + ORDER.length - 1) % ORDER.length];
+    if(i === 3 && BR.on) P = LAG; if(i === 2 && (BR.inWin ? BR.on : BR.pick)) nx = LAG; if(i === 4 && BR.on) pv = LAG;
     ORDER.forEach((pl, j) => { const a = track.ahead(s, pl.sec.from), b = track.ahead(pl.sec.to, s); const near = j === i || (a < 140) || (b < 70 && b >= 0); pl.g.visible = near; });
+    { const lag = BR.inWin ? BR.on : BR.pick && track.ahead(s, BR.from) < 140; if(lag) JUN.g.visible = false; LAG.g.visible = lag; }
     const toNext = P.sec.to - s, fromStart = s - P.sec.from;
     let A = P, Bp = P, k = 0; if(toNext < 22){ Bp = nx; k = smooth(22, -22, toNext); } else if(fromStart < 22){ A = pv; k = smooth(-22, 22, fromStart); }
     const pr = applyPalette(T, U, A.pal, Bp.pal, k, tmpC);
-    const showSil = k < 0.5 ? A : Bp; ORDER.forEach(pl => { pl.sil.visible = pl === showSil; });
+    const showSil = k < 0.5 ? A : Bp; ALLP.forEach(pl => { pl.sil.visible = pl === showSil; });
     const near = Math.min(Math.abs(toNext), Math.abs(fromStart)), cur = toNext < fromStart ? CURTAIN[nx.key] : CURTAIN[P.key];
     U.uCurtain.value = (cur ?? 0) * Math.exp(-Math.pow(near / 15, 2)) * 0.9;
     // where the sun and the light come from: each place's own, blended
@@ -804,7 +1028,7 @@ export default function paintedWorlds(kit){
     rimL.position.set(q.x - U.uLitDir.value.x * 60, q.y + 20, q.z - U.uLitDir.value.z * 60); rimL.target.position.set(q.x, q.y, q.z);
     blobM.color.copy(U.uShade.value);
     U.uFlash.value = Math.max(0, U.uFlash.value - dt * 0.5);
-    ORDER.forEach(pl => { if(pl.g.visible) pl.upd.forEach(f => { try{ f(pdt, t, s, v); }catch(e){ log('Place error (' + pl.key + '): ' + e.message); } }); });
+    ALLP.forEach(pl => { if(pl.g.visible) pl.upd.forEach(f => { try{ f(pdt, t, s, v); }catch(e){ log('Place error (' + pl.key + '): ' + e.message); } }); });
     // something new now and then, anywhere: a drifting jelly-light, a shooting star
     if(rnd() < dt / 10 && U.uStars.value > 0.4){ const a = at3(s + rr(80, 300), rr(-300, 300), rr(80, 200), {}), d = V(rr(-1, 1), -rr(0.2, 0.6), rr(-1, 1)).normalize(); let u = 0; act(dd => { u += dd; for(let kk = 0; kk < 4; kk++) dots.add(a.x + d.x * u * 120, a.y + d.y * u * 120, a.z + d.z * u * 120, 0, 0, 0, 0.7, 1.4, 0.3, 1); return u < 1.1; }); }
     sfx.heartbeat(heartLevel, performance.now()); sfx.wind(inBeam ? 12 : v * 0.8);
@@ -821,7 +1045,7 @@ export default function paintedWorlds(kit){
     U.uGrain.value = kit.quality >= 2 ? 1 : 0.5;
     R.toneMappingExposure = 1.0; R.setScissorTest(false); R.setViewport(0, 0, w, h); R.setClearColor(skyCol.copy(U.uFog.value)); R.clear(); R.render(scene, cam); R.setScissorTest(true);
     try{ kit.CHAT.tick(dt); kit.CHAT.mark({kind: fpNow ? 'fp' : 'chase', lane: fpNow ? (S.view.bike === 'fp' ? 'bike' : 'row') : 'bike'}, cam, 0, 0, w, h, h); kit.CHAT.place(); }catch(e){}
-    map.draw(s, t, {over: (c, X, sz) => { if(!(S.bike.who && S.row.who)) return; const m = fr(s - pairD / 2, Q1), p = X(m.x + m.rx * DUO_OFF, m.z + m.rz * DUO_OFF); c.fillStyle = '#56d2e2'; c.strokeStyle = '#0b1220'; c.lineWidth = sz * 0.01; c.beginPath(); c.arc(p[0], p[1], sz * 0.022, 0, TAU); c.fill(); c.stroke(); }});
+    map.draw(s, t, {under: drawBranch, at: x => onBranch(x) ? brFlat(x, 0, QM) : null, over: (c, X, sz) => { if(!(S.bike.who && S.row.who)) return; const m = fr(s - pairD / 2, Q1), p = X(m.x + m.rx * DUO_OFF, m.z + m.rz * DUO_OFF); c.fillStyle = '#56d2e2'; c.strokeStyle = '#0b1220'; c.lineWidth = sz * 0.01; c.beginPath(); c.arc(p[0], p[1], sz * 0.022, 0, TAU); c.fill(); c.stroke(); }});
     prevS = s;
   }
   planLap(1);
@@ -830,5 +1054,5 @@ export default function paintedWorlds(kit){
     let from = prevS; const total = track.ahead(from, s); if(total < 600) for(let d = 0; d < total; d += 50){ const to = track.wrap(from + Math.min(50, total - d)); passCues(from, to); from = to; }
     laps.st.s = s; prevS = s; camInit = false; cineDir.reset(); return 'at ' + s + ' lap ' + laps.st.lap; };
   log('Built: ' + ORDER.length + ' places');
-  return {enter, leave, frame, scene, track, laps, api: {go, planLap, get vers(){ return vers; }, cam, places, ORDER, U, look, life, GR, ride, fr, at3, spots, actors, get shot(){ return cineDir.shot; }, get pair(){ return pairD; }, set pair(d){ pairD = clamp(d, -DMAX, DMAX); }, get beamLit(){ return beamLit; }, set beamLit(n){ beamLit = n; }, get chase(){ return chase; }}};
+  return {enter, leave, frame, scene, track, laps, api: {go, planLap, chooseFork, branch: BR, LAG, get vers(){ return vers; }, cam, places, ORDER, U, look, life, GR, ride, fr, at3, spots, actors, get shot(){ return cineDir.shot; }, get pair(){ return pairD; }, set pair(d){ pairD = clamp(d, -DMAX, DMAX); }, get beamLit(){ return beamLit; }, set beamLit(n){ beamLit = n; }, get chase(){ return chase; }}};
 }

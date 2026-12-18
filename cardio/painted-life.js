@@ -374,5 +374,76 @@ export function makeLife(kit, look){
     m.userData.top = top; m.userData.under = under; m.userData.half = half; return m;
   }
 
-  return {drinker, mossback, manta, frogBeast, flutterers, jelly, domeCity, grinner, critter, eggShip, pod, haloTree, coralGeo, spire, meteor, splash, figureGeo, forgeStar, crackedPlanet, cloud, ROCK, vn, spots, glowP, flat, glass, skin};
+
+  /* ---------- Frost Lagoon (the right-hand road at the jungle fork) ---------- */
+  const LOWS = new T.SphereGeometry(1, 8, 6);
+  const lowBall = (x, y, z, sx, sy, sz, col) => ({geo: LOWS, pos: [x, y, z], scl: [sx, sy, sz], col});
+
+  /* the Lantern Whale: a long indigo swimmer under the ice, a row of glowing lanterns down each side, four long fins. About 26 m; faces -z.
+     update(dt, t, swim 0..1, glow 0..1) */
+  function lanternWhale(){
+    const g = grp(), body = grp(g);
+    // its own skin: under the ice a bright rim would read as white rings, so almost none
+    const wsk = look.painted({vc: true, rim: 0.15, shadeMix: 0.7}), wskD = look.painted({vc: true, rim: 0.15, shadeMix: 0.7, side: T.DoubleSide});
+    const back = '#1c1f56', mott = '#2c3878', under = '#7a88c8', finC = '#2c3a80';
+    const hide = (p, n) => { if(n.y < -0.35) return C.set(under); return C.set(vn(p.x * 0.35, p.y * 0.35 + 2, p.z * 0.35) > 0.62 ? mott : back); };
+    body.add(S([ball(0, 0, -9, 2.6, 2.3, 3.4, hide), ball(0, -0.95, -9.4, 2.2, 1.15, 2.9, under), ball(0, 0.1, -4, 3.2, 2.8, 4.4, hide), ball(0, -0.1, 1.4, 2.8, 2.4, 4.0, hide), ball(0, 0.05, -6.6, 2.85, 2.5, 3.0, hide), ball(0, 0, -0.9, 3.0, 2.6, 3.2, hide),
+      ...[-7, -4.5, -2, 0.5, 3].map((z, i) => ball(0, 2.3 - Math.abs(z + 2) * 0.08, z, 0.42, 0.3, 0.7, i % 2 ? '#8a9ad8' : '#c8d0f4'))], wsk));
+    // eyes: dark, with a pale ring
+    for(const s of [-1, 1]){ M(new T.SphereGeometry(0.34, 10, 8), look.painted({color: '#10122e', rim: 1.6}), body, s * 2.05, 0.3, -10.4); M(new T.TorusGeometry(0.36, 0.07, 6, 18), glowP('#cfe8ff'), body, s * 2.08, 0.3, -10.4).rotation.y = s * 1.2; }
+    // the lanterns: two rows down each side, in their own glowing material so they can pulse
+    const lm = look.painted({color: '#9affe8', emis: 0.9, rim: 0, shadeMix: 0, fogK: 0.35}), lm2 = look.painted({color: '#ffe27a', emis: 0.9, rim: 0, shadeMix: 0, fogK: 0.35});
+    const wAt = z => z < -6 ? 2.45 : z < 0 ? 3.05 : 2.6 - (z - 0) * 0.12, dotsA = [], dotsB = [];
+    for(let z = -8.6; z <= 5.4; z += 1.4){ for(const s of [-1, 1]){ const w = wAt(z); (Math.round(z * 10) % 2 ? dotsA : dotsB).push(lowBall(s * w * 0.93, -0.35, z, 0.26, 0.26, 0.26, '#ffffff')); } }
+    body.add(S(dotsA, lm)); body.add(S(dotsB, lm2));
+    const fins = [];
+    for(const [x, y, z, len, wid, rear] of [[-2.7, -0.9, -5, 3.4, 1.3, 0], [2.7, -0.9, -5, 3.4, 1.3, 0], [-2.3, -0.7, 2.6, 2.0, 0.8, 1], [2.3, -0.7, 2.6, 2.0, 0.8, 1]]){
+      const s = Math.sign(x), f = grp(body, x, y, z); f.add(S([ball(s * len * 0.85, 0, 0.5, len, 0.22, wid, finC), lowBall(s * len * 1.7, 0, 1.0, 0.45, 0.16, 0.35, '#cfe8ff')], wskD)); fins.push({f, s, rear}); }
+    const tail = []; let par = body, at = [0, 0, 5.2];
+    for(let i = 0; i < 4; i++){ const r0 = 2.2 - i * 0.45, tg = grp(par, at[0], at[1], at[2]);
+      tg.add(S([tube([0, 0, 0], [0, 0.1, 2.4], r0, r0 - 0.42, back, 2)], wsk));
+      if(i === 3) tg.add(S([ball(-1.7, 0.1, 2.9, 2.1, 0.18, 0.95, finC), ball(1.7, 0.1, 2.9, 2.1, 0.18, 0.95, finC)], wskD));
+      tail.push(tg); par = tg; at = [0, 0.1, 2.4]; }
+    let ph = rr(0, TAU);
+    return {g, body, update(dt, t, swim = 1, glow = 0.5){
+      ph += dt * (0.9 + swim * 0.9);
+      tail.forEach((tg, i) => { tg.rotation.x = Math.sin(ph - i * 0.7) * (0.12 + swim * 0.1); });
+      body.rotation.x = Math.sin(ph + 1.2) * 0.04;
+      fins.forEach(({f, s, rear}) => { f.rotation.z = s * Math.sin(ph * (rear ? 1.2 : 1) - (rear ? 1 : 0)) * 0.28; f.rotation.y = s * Math.sin(ph * 0.5) * 0.12; });
+      const p = 0.5 + 0.5 * Math.sin(t * 2.4);
+      lm.userData.u.uEmis.value = 0.45 + glow * (0.5 + p * 0.6); lm2.userData.u.uEmis.value = 0.45 + glow * (0.5 + (1 - p) * 0.6); }};
+  }
+
+  /* floe seals: round and sleepy, lilac-white, on a little ice floe; they lift their heads as you pass. update(dt, t, look 0..1, yaw) */
+  function floeSeal(){
+    const g = grp(), body = grp(g, 0, 0.32, 0);
+    g.add(S([ball(0, 0, 0, 2.2, 0.32, 1.9, (p, n) => C.set(n.y > 0.5 ? '#f4f8ff' : '#9ab8e0'))]));
+    const coat = (p, n) => C.set(n.y < -0.3 ? '#cfc6ec' : vn(p.x * 2, p.y * 2, p.z * 2) > 0.66 ? '#d8d0f0' : '#f2eefc');
+    body.add(S([ball(0, 0.5, 0.25, 0.8, 0.55, 1.15, coat), lowBall(-0.62, 0.2, -0.2, 0.42, 0.12, 0.22, '#b8aee0'), lowBall(0.62, 0.2, -0.2, 0.42, 0.12, 0.22, '#b8aee0'), lowBall(0, 0.3, 1.35, 0.55, 0.12, 0.3, '#b8aee0')]));
+    const head = grp(body, 0, 0.75, -0.75);
+    head.add(S([ball(0, 0.15, -0.2, 0.5, 0.46, 0.5, coat), lowBall(0, 0.02, -0.62, 0.2, 0.15, 0.16, '#f2a8c8'), lowBall(-0.2, 0.28, -0.58, 0.09, 0.11, 0.06, '#1a1838'), lowBall(0.2, 0.28, -0.58, 0.09, 0.11, 0.06, '#1a1838')]));
+    let up = 0;
+    return {g, head, update(dt, t, lookUp = 0, yaw = 0){ up = lerp(up, lookUp, Math.min(1, dt * 1.5));
+      head.rotation.x = lerp(0.35, -0.45, up) + Math.sin(t * 1.3) * 0.03; head.rotation.y = lerp(0, yaw, up); body.scale.y = 1 + Math.sin(t * 1.1) * 0.025; }};
+  }
+
+  /* a cluster of ice spires: pale cones, white at the tips (one geometry, for instancing) */
+  function iceSpireGeo(seed){
+    let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, pieces = [];
+    const n = 3 + Math.floor(r() * 4);
+    for(let i = 0; i < n; i++){ const h = 3 + r() * (i ? 7 : 12), rad = 0.5 + r() * 1.2, a = r() * TAU, d = i ? 0.8 + r() * 2.2 : 0, tilt = i ? (r() - 0.5) * 0.4 : 0;
+      pieces.push(spike(Math.cos(a) * d, h / 2, Math.sin(a) * d, rad, h, rad * (0.7 + r() * 0.5), (p) => C.set(p.y > h * 0.72 ? '#f6fbff' : p.y > h * 0.3 ? '#c8e8f8' : '#9ec8ee'), [tilt, 0, (r() - 0.5) * 0.3])); }
+    return S(pieces).geometry;
+  }
+
+  /* a frost tree for the shore: a white-lilac trunk and puffs of pink and white */
+  function frostTreeGeo(seed){
+    let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, pieces = [];
+    const h = 5 + r() * 3, lean = (r() - 0.5) * 0.8;
+    pieces.push(tube([0, 0, 0], [lean, h, 0], 0.32, 0.18, '#e8e2f8', 0));
+    for(let i = 0; i < 4; i++){ const a = r() * TAU, d = 0.6 + r() * 1.2; pieces.push(lowBall(lean + Math.cos(a) * d, h - 0.4 + r() * 1.4, Math.sin(a) * d, 1.3 + r() * 0.8, 1.0 + r() * 0.5, 1.3 + r() * 0.8, i % 2 ? '#ffd0e4' : '#fff6fb')); }
+    return S(pieces).geometry;
+  }
+
+  return {lanternWhale, floeSeal, iceSpireGeo, frostTreeGeo, drinker, mossback, manta, frogBeast, flutterers, jelly, domeCity, grinner, critter, eggShip, pod, haloTree, coralGeo, spire, meteor, splash, figureGeo, forgeStar, crackedPlanet, cloud, ROCK, vn, spots, glowP, flat, glass, skin};
 }

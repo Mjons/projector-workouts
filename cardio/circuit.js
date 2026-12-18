@@ -177,7 +177,7 @@ export function miniMap(track, sectors, marks, el){
     // the start line
     { const p = track.at(0), a = X(p.x + p.rx * 9, p.z + p.rz * 9), b = X(p.x - p.rx * 9, p.z - p.rz * 9); c.strokeStyle = '#fff'; c.lineWidth = sz * 0.014; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
     // you, with a short tail showing which way you are going
-    const p = track.at(s), q = X(p.x, p.z), ang = Math.atan2(p.tz, p.tx);
+    const p = (extra && extra.at && extra.at(s)) || track.at(s), q = X(p.x, p.z), ang = Math.atan2(p.tz, p.tx);   // extra.at: a course's own point for s (a route off the main road)
     c.save(); c.translate(q[0], q[1]); c.rotate(ang); c.fillStyle = '#fff'; c.strokeStyle = '#0b1220'; c.lineWidth = sz * 0.014;
     c.beginPath(); c.moveTo(sz * 0.055, 0); c.lineTo(-sz * 0.035, sz * 0.035); c.lineTo(-sz * 0.02, 0); c.lineTo(-sz * 0.035, -sz * 0.035); c.closePath(); c.fill(); c.stroke(); c.restore();
     if(extra && extra.over) extra.over(c, X, sz);

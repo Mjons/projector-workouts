@@ -17,6 +17,8 @@ export const PALETTES = {
   savanna:   {sky0: '#8ed3c2', sky1: '#f7e2a2', fog: '#f3c47e', shade: '#3c2a5c', lit: '#ffe6a6', rim: '#ffd67e', sun: '#fff6d6', sunDir: [-30, 24], sunSize: 0.16, ring: '#fff0c0', cloud: '#d8f0e0', far: ['#ee9e4e', '#f3b666', '#f7cf8c'], stars: 0, fogNear: 80, fogFar: 760, disc: 0.35},
   ember:     {sky0: '#3c0e1c', sky1: '#ff6c2c', fog: '#e2532c', shade: '#2c1032', lit: '#ff9e4c', rim: '#ffd45e', sun: '#ff3a2a', sunDir: [10, 12], sunSize: 0.24, ring: '#ff7a3a', cloud: '#5a1424', far: ['#5c1428', '#962a2c', '#cc4a2c'], stars: 0, fogNear: 40, fogFar: 420, disc: 0.5},
   grinner:   {sky0: '#2c0816', sky1: '#ff5222', fog: '#c8401f', shade: '#260c2c', lit: '#ff9a44', rim: '#ffd45e', sun: '#ff2a1a', sunDir: [-10, 10], sunSize: 0.28, ring: '#ff6a2a', cloud: '#4a0e1c', far: ['#4a0e20', '#801e24', '#b83a26'], stars: 0, fogNear: 36, fogFar: 380, disc: 0.5},
+  // the one cold place (the right-hand road at the jungle fork): periwinkle over a white-gold horizon, lilac shade, white rims
+  lagoon:    {sky0: '#4a5cb0', sky1: '#ffe9d0', fog: '#d6def2', shade: '#5a5aa8', lit: '#fff6e8', rim: '#ffffff', sun: '#fff4d8', sunDir: [-35, 12], sunSize: 0.18, ring: '#ffd0e0', cloud: '#e8dcf4', far: ['#9aa8dc', '#b4bfe6', '#ccd4f0'], stars: 0.35, fogNear: 90, fogFar: 1000, disc: 1},
   beam:      {sky0: '#251a56', sky1: '#a35c98', fog: '#5e4288', shade: '#2c2866', lit: '#7ad8ff', rim: '#ff5a7a', sun: '#ff9a3a', sunDir: [140, 30], sunSize: 0.06, ring: '#ff5a2a', cloud: '#4a3a86', far: ['#3c3276', '#4a3c84', '#5c4892'], stars: 1, fogNear: 200, fogFar: 2400, disc: 1}
 };
 

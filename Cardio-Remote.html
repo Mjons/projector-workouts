@@ -332,7 +332,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
     $('shipsel').hidden = s.mode !== 'hyper' && s.mode !== 'duohd'; document.querySelectorAll('[data-ship]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ship === (s.ship || 'pod'))));   /* Hyperdrive: pick the ship */
     $('lanes').classList.toggle('one', !!circ && s.mode !== 'prismduo' && s.mode !== 'painted');
     if(circ) paintCirc(s);
-    const fork = (s.mode==='bike' || s.mode==='prismduo') && s.circ?.fork;
+    const fork = (s.mode==='bike' || s.mode==='prismduo' || s.mode==='painted') && s.circ?.fork;
     $('fork').hidden=!fork;
     if(fork){
       setT($('fork-distance'), 'Choose a route · '+fork.metres+' m');
