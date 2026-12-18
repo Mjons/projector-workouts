@@ -304,6 +304,28 @@ body[data-role="screen"] #tg-inv{display:none}
 .tg-where button{flex:1;min-height:46px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--muted);font:600 .92rem var(--body)}
 .tg-where button[aria-pressed="true"]{background:var(--text);color:var(--ink);border-color:transparent}
 #tg-leave{min-height:50px;background:transparent;color:var(--muted)}
+/* working out with a friend: their picture has its own place in the stage, small while working, large in rests and pauses */
+.st-tg{display:none;align-self:center;width:100%;aspect-ratio:4/3;max-height:100%;min-width:0}
+body[data-tg] .st-tg{display:block}
+body[data-tg="s"] .st-main{grid-template-columns:minmax(0,30fr) minmax(0,25fr) minmax(0,33fr) auto}
+body[data-tg="b"] .st-main{grid-template-columns:minmax(0,52fr) minmax(0,30fr) auto}
+body[data-tg="b"] .st-fig{display:none}
+body[data-tg="b"] .st-over{left:var(--tgr,0px);top:var(--tgmt,0px);bottom:var(--tgfb,0px);border-radius:2vh}   /* paused: the top line, the progress bar and the footer stay in view */
+@media (orientation:portrait){
+  body[data-tg] .st-tg{width:auto;height:100%;max-width:100%;justify-self:center}
+  body[data-tg="s"] .st-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,22vh) minmax(0,24vh) auto auto}
+  body[data-tg="b"] .st-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,40vh) auto auto}
+  body[data-tg="b"] .st-over{left:0;top:var(--tgb,0px)}
+}
+.tg-snd{display:grid;gap:8px;padding:12px;border-radius:16px;border:1px solid var(--line)}
+.tg-ml{display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 .95rem var(--body)}
+#tg-ml{display:flex;gap:6px}
+#tg-ml button{min-height:44px;min-width:58px;border-radius:12px;background:var(--raise);border:1px solid var(--line);color:var(--text);font:700 .95rem var(--body)}
+#tg-ml button[aria-pressed="true"]{background:var(--text);color:var(--ink);border-color:transparent}
+.tg-sw{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tg-sw button{min-height:50px;border-radius:12px;background:var(--raise);border:1px solid var(--line);color:var(--text);font:700 .95rem var(--body)}
+.tg-sw button[aria-pressed="true"]{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+#tg-snd-s{margin:0;color:var(--muted);font:500 .88rem/1.35 var(--body)}
 .tg-fd{display:grid;gap:6px}
 #tg-fd{min-height:56px;border-radius:16px;background:var(--raise);border:1px solid var(--line);color:var(--text);font:700 1.1rem var(--body)}
 #tg-fd[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
@@ -984,6 +1006,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
   <header class="st-top"><span id="st-where"></span><span id="st-duel"></span><span id="st-total"></span></header>
   <div class="st-bar" id="st-bar"><i id="st-fill"></i></div>
   <div class="st-main" id="st-main">
+    <div class="st-tg" id="st-tg" aria-hidden="true"></div>
     <div class="st-setup" id="st-setup"><p class="st-phase">Set up</p><h2 id="su-name"></h2><p class="su-note" id="su-note"></p><div class="su-grid" id="su-grid"></div></div>
     <div class="st-fig" id="st-fig"><canvas id="st-cv"></canvas><canvas id="st-cv2" hidden></canvas><b id="st-tag1" hidden></b><b id="st-tag2" hidden></b><span id="st-view" hidden>Seen from above</span></div>
     <div class="st-left" id="st-left">
@@ -1078,6 +1101,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
   <div class="tg-btns"><button id="tg-mute" type="button" aria-pressed="false">Mute</button><button id="tg-cam" type="button" aria-pressed="false">Camera off</button></div>
   <div class="tg-cheer" role="group" aria-label="Cheer your friend on"><button class="tg-ch" type="button" data-c="0" aria-label="Send a clap">👏</button><button class="tg-ch" type="button" data-c="1" aria-label="Send a flame">🔥</button><button class="tg-ch" type="button" data-c="2" aria-label="Send a flexed arm">💪</button></div>
   <div class="tg-fd"><button id="tg-fd" type="button" aria-pressed="false">Form duel: off</button><p id="tg-fd-s"></p></div>
+  <div class="tg-snd" role="group" aria-label="Sound while together"><div class="tg-ml"><span>Music while together</span><div id="tg-ml"><button type="button" data-v="50">50%</button><button type="button" data-v="70">70%</button><button type="button" data-v="100">100%</button></div></div><div class="tg-sw"><button id="tg-gate" type="button" aria-pressed="true">Mic filter: on</button><button id="tg-ot" type="button" aria-pressed="false">One at a time: off</button></div><p id="tg-snd-s"></p></div>
   <div class="tg-where" id="tg-where" role="group" aria-label="Which camera your friend sees" hidden><button type="button" data-v="p">This phone’s camera</button><button type="button" data-v="s">The big screen’s camera</button></div>
   <button id="tg-leave" type="button">Leave</button>
   <p id="tg-dbg"></p>
@@ -5034,7 +5058,7 @@ const Music = (() => {
   let intent = false, pend = null, lastPos = 0, lastIdx = 0, resumed = false, stalls = 0, wdPos = -1, wdMove = 0, loadAt = 0, offl = false, big = false;
   let yt = null, ytReady = false, ytAsked = false, ytThen = null, fresh = false;
   let audio = null, url = '', db = null, filesReady = false; const files = new Map();
-  let gain = 1, gainTo = 1, gainT = 0, duckT = 0, sig = '', lastEn = null;
+  let gain = 1, gainTo = 1, gainT = 0, duckT = 0, sig = '', lastEn = null, tgf = 1;   // tgf: the music level while working out with a friend
   const canPaste = !!(navigator.clipboard && navigator.clipboard.readText);
 
   const item = id => lib.find(x => x.id === id) || null;
@@ -5099,7 +5123,7 @@ const Music = (() => {
   function setPlaying(p){ if(p){ err = ''; fails = 0; } if(playing !== p){ playing = p; changed(); } }
 
   /* volume: one setting, turned down for a moment while the coach talks */
-  function applyVol(){ const v = Math.round(vol * gain); try{ if(audio) audio.volume = v / 100; }catch(e){} try{ if(ytReady) yt.setVolume(v); }catch(e){} }
+  function applyVol(){ const v = Math.round(vol * gain * tgf); try{ if(audio) audio.volume = v / 100; }catch(e){} try{ if(ytReady) yt.setVolume(v); }catch(e){} }
   function ramp(to){
     gainTo = to; clearInterval(gainT);
     gainT = setInterval(() => { const d = gainTo - gain; if(Math.abs(d) <= 0.1){ gain = gainTo; clearInterval(gainT); } else gain += d > 0 ? 0.1 : -0.1; applyVol(); }, 45);
@@ -5547,7 +5571,7 @@ const Music = (() => {
   // Marked as done once this phone holds real saved data and a little time has passed, so a saved list arriving from the link in the first moments can't swallow it.
   if(SCREEN && HTTP && !seeded){ const mark = () => { if(dataT > 1){ seeded = true; LS.set('pw.seed', 2); } else setTimeout(mark, 15000); }; setTimeout(mark, 15000); }
   if(SCREEN) restore();
-  return {paint, place, duck, onArm, cmd, state, view, sheet, setLib, lib: () => lib, pls: () => pls, line: () => playing && mode === 'f' ? 'Music: ' + title.slice(0, 34) : ''};
+  return {paint, place, duck, onArm, cmd, state, view, sheet, setLib, together: f => { f = Math.max(0.2, Math.min(1, Number(f) || 1)); if(f !== tgf){ tgf = f; applyVol(); } }, tgf: () => tgf, lib: () => lib, pls: () => pls, line: () => playing && mode === 'f' ? 'Music: ' + title.slice(0, 34) : ''};
 })();
 function buzz(){ try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){} }
 
@@ -6232,7 +6256,7 @@ const Together = (() => {
     p.h = m.h; p.k = m.k === 'c' || m.k === 'v' ? m.k : ''; p.seen = Date.now();
     if(m.y === 'hi'){
       p.nm = nm(m.nm); p.j = Number(m.j) || 0; p.ce = !!m.ce; p.e = !!m.e; p.cf = okCf(m.cf); p.fh = m.fh ? 1 : 0;
-      const u = m.ui && typeof m.ui === 'object' ? {mu: m.ui.mu ? 1 : 0, co: m.ui.co ? 1 : 0, fd: m.ui.fd ? 1 : 0, t: Number(m.ui.t) || 0} : null;
+      const u = m.ui && typeof m.ui === 'object' ? {mu: m.ui.mu ? 1 : 0, co: m.ui.co ? 1 : 0, fd: m.ui.fd ? 1 : 0, ng: m.ui.ng ? 1 : 0, ot: m.ui.ot ? 1 : 0, ml: [50, 70, 100].includes(Number(m.ui.ml)) ? Number(m.ui.ml) : 0, t: Number(m.ui.t) || 0} : null;
       p.ui = u; if(u && p.h === S.h && u.t > ui.t){ ui = u; applyUi(); }
       if(ROLE === 'remote' && p.h === S.h && p.ce && camAt === 's'){ camAt = 'p'; save(); toast('The big screen’s camera didn’t start, so this phone’s camera stays on.'); }
       tick();
@@ -6274,11 +6298,11 @@ const Together = (() => {
   function stopMedia(){ vadStop(); if(media){ media.getTracks().forEach(t => { try{ t.stop(); }catch(e){} }); media = null; } peers.forEach(p => { if(p.pc) setTracks(p.pc); }); }
   // Muted and camera off switch the tracks off (silence, black frames): nothing to renegotiate, and back on at once.
   function applyUi(){ if(!media) return; media.getAudioTracks().forEach(t => { t.enabled = !ui.mu; }); media.getVideoTracks().forEach(t => { t.enabled = !ui.co; }); }
-  function setUi(o){ ui = Object.assign({}, ui, o, {t: Date.now()}); if(S && 'fd' in o){ S.fd = ui.fd; save(); } applyUi(); buzz(); hi(); paint(); }
+  function setUi(o){ ui = Object.assign({}, ui, o, {t: Date.now()}); if(S && ['fd', 'ng', 'ot', 'ml'].some(k => k in o)){ S.u = {fd: ui.fd || 0, ng: ui.ng || 0, ot: ui.ot || 0, ml: ui.ml || 0}; save(); } applyUi(); buzz(); hi(); paint(); }
   function setTracks(pc){
     pc.getTransceivers().forEach(tr => {
       const k = tr.receiver && tr.receiver.track && tr.receiver.track.kind; if(!k || !/send/.test(tr.direction)) return;
-      const t = (kind === 'c' && media && (k === 'audio' ? media.getAudioTracks()[0] : media.getVideoTracks()[0])) || null;
+      const t = (kind === 'c' && media && (k === 'audio' ? micOut() : media.getVideoTracks()[0])) || null;
       if(tr.sender.track !== t) tr.sender.replaceTrack(t).catch(() => {});
     });
   }
@@ -6378,6 +6402,7 @@ const Together = (() => {
   function pubSt(a){ hbAt = Date.now(); pub('st', {st: mySt(a)}); }
   const overTxt = t => { const s = document.querySelector('#st-over strong'); if(s) setT(s, t); };
   function note(a){   // the engine here did something on purpose
+    if(ROLE === 'screen' && S) paintScreen();   // a new step or a pause: the friend's place in the stage changes with it
     const was = lastI; lastI = run ? run.idx : -1;   // to tell a skip from a step back
     if(quietN || autoN || !S || ROLE !== 'screen') return;
     if(a === 'start'){
@@ -6484,17 +6509,79 @@ const Together = (() => {
      home's big screen dips its music. A cheer ('ch') pops up on the other home's big screen with a short sound. */
   const TALK = 0.035, EMO = ['👏', '🔥', '💪'];
   let vad = null, talkAt = 0, talkOn = false, talkSent = 0, heardAt = 0, cheerAt = 0;
+  /* ---- the mic gate (Stage E1) ----
+     Echo cancelling removes only what this device plays itself, so music from the projector reaches the friend. The mic's sound goes out
+     through a small audio worklet: a 50 ms delay and a gate. The gate tracks the room's level (down fast, up slowly, so steady music sets the
+     floor) and opens when the sound is about 9 dB over it, i.e. someone talking near the phone; it closes 0.6 s after, to a whisper. It is
+     decided before the delay, so first words get through. The talk signal uses the gate's own reading, so music alone isn't talking.
+     Talk one at a time: while the friend has the floor, the gate stays shut. */
+  const GATE_JS = `class G extends AudioWorkletProcessor{
+  constructor(){ super(); this.on = 1; this.shut = 0; this.fl = -20; this.sm = -90; this.mn = 0; this.seg = 0; this.heard = 0; this.ring = []; this.hold = 0; this.g = 1; this.b = new Float32Array(8192); this.w = 0; this.n = 0; this.v = 0;
+    this.port.onmessage = e => { const m = e.data || {}; if('on' in m) this.on = m.on; if('shut' in m) this.shut = m.shut; }; }
+  process(I, O){
+    const i = I[0] && I[0][0], o = O[0] && O[0][0]; if(!o) return true;
+    const len = o.length, dt = len / sampleRate, L = Math.round(sampleRate * 0.05), B = this.b, N = B.length;
+    let s = 0; if(i) for(let k = 0; k < len; k++) s += i[k] * i[k];
+    const db = 20 * Math.log10(Math.sqrt(s / len) + 1e-9);
+    this.sm = this.sm <= -89 && db > -80 ? db : this.sm + (Math.max(-90, db) - this.sm) * Math.min(1, dt / 0.03);   /* the level over the last few hundredths: music's tiny ups and downs even out */
+    if(db > -80) this.heard = 1;
+    if(this.heard){   /* the room: the third-quietest tenth of the last 3 s, so speech gaps find the music; the digital silence of a mic starting up is no room */
+      const q = Math.max(-80, this.sm); this.mn = this.seg ? Math.min(this.mn, q) : q; this.seg += len;
+      if(this.seg >= sampleRate * 0.1){ this.ring.push(this.mn); if(this.ring.length > 30) this.ring.shift(); this.seg = 0; const r = this.ring.slice().sort((p, q) => p - q); this.fl = r[Math.min(2, r.length - 1)]; }
+    }
+    const over = this.sm > this.fl + 9 && this.sm > -52;
+    if(over){ this.hold = sampleRate * 0.6; this.v = 1; } else this.hold = Math.max(0, this.hold - len);
+    const want = !this.on ? 1 : this.shut ? 0.05 : this.hold > 0 ? 1 : 0.05;
+    for(let k = 0; k < len; k++){
+      B[this.w] = i ? i[k] : 0; const r = (this.w - L + N) % N; this.w = (this.w + 1) % N;
+      this.g += (want - this.g) * (want > this.g ? 0.004 : 0.0004);
+      o[k] = B[r] * this.g;
+    }
+    for(let c = 1; c < O[0].length; c++) O[0][c].set(o);
+    this.n += len; if(this.n >= sampleRate * 0.05){ this.n = 0; this.port.postMessage({v: this.v, o: this.hold > 0 ? 1 : 0, db: Math.round(db), fl: Math.round(this.fl)}); this.v = 0; }
+    return true;
+  }
+}
+registerProcessor('pw-gate', G);`;
+  let otShut = false;
+  const mlOf = () => [50, 70, 100].includes(ui.ml) ? ui.ml : 70;   // music while together, % of your usual
   function vadStart(){
     const tr = media && media.getAudioTracks()[0]; if(vad || !tr) return;
-    try{ const ctx = new (window.AudioContext || window.webkitAudioContext)(), an = ctx.createAnalyser(); an.fftSize = 1024;
-      ctx.createMediaStreamSource(new MediaStream([tr])).connect(an); if(ctx.state !== 'running') ctx.resume().catch(() => {});
-      vad = {ctx, an, tr, d: new Float32Array(1024), loud: 0}; }catch(e){ vad = null; }
+    try{
+      const ctx = new (window.AudioContext || window.webkitAudioContext)(), src = ctx.createMediaStreamSource(new MediaStream([tr])), an = ctx.createAnalyser();
+      an.fftSize = 1024; src.connect(an);
+      vad = {ctx, an, tr, d: new Float32Array(1024), loud: 0, wk: null, out: null, v: 0, o: 0, db: -99, fl: -99, sent: ''};
+      ctx.onstatechange = () => { if(vad && vad.ctx === ctx) retrack(); };
+      if(ctx.state !== 'running') ctx.resume().catch(() => {});
+      if(ctx.audioWorklet && window.AudioWorkletNode){
+        const u = URL.createObjectURL(new Blob([GATE_JS], {type: 'text/javascript'}));
+        ctx.audioWorklet.addModule(u).then(() => {
+          if(!vad || vad.ctx !== ctx) return;
+          const wk = new AudioWorkletNode(ctx, 'pw-gate', {numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1]}), dst = ctx.createMediaStreamDestination();
+          src.connect(wk); wk.connect(dst);
+          wk.port.onmessage = e => { const m = e.data || {}; if(vad && vad.wk === wk){ if(m.v) vad.v = 1; vad.o = m.o ? 1 : 0; vad.db = m.db; vad.fl = m.fl; } };
+          vad.wk = wk; vad.out = dst.stream.getAudioTracks()[0]; gateSet(); retrack();
+        }).catch(() => {}).then(() => URL.revokeObjectURL(u));
+      }
+    }catch(e){ vad = null; }
   }
   function vadStop(){ if(vad){ try{ vad.ctx.close(); }catch(e){} vad = null; } talkOn = false; }
+  const retrack = () => peers.forEach(p => { if(p.pc) setTracks(p.pc); });
+  // what goes to the friend: the gated mic once the worklet runs, else the mic itself
+  const micOut = () => (vad && vad.out && vad.ctx.state === 'running' && vad.tr.readyState === 'live' ? vad.out : media && media.getAudioTracks()[0]) || null;
+  const shutNow = () => !!(ui.ot && otShut && Date.now() - heardAt < 1500);
+  function gateSet(){
+    if(!vad || !vad.wk) return;
+    const on = ui.ng ? 0 : 1, shut = shutNow() ? 1 : 0, k = on + '.' + shut;
+    if(vad.sent !== k){ vad.sent = k; vad.wk.port.postMessage({on, shut}); }
+  }
   function vadTick(){
+    gateSet();
     if(!vad || !S || kind !== 'c' || ui.mu || vad.tr.readyState !== 'live'){ talkOn = false; return; }
-    vad.an.getFloatTimeDomainData(vad.d); let s = 0; for(let i = 0; i < vad.d.length; i++) s += vad.d[i] * vad.d[i];
-    vad.loud = ((vad.loud << 1) | (Math.sqrt(s / vad.d.length) > TALK ? 1 : 0)) & 255;   // the last 0.8 s, a bit per tenth
+    let loud;
+    if(vad.wk && vad.ctx.state === 'running'){ loud = vad.v === 1 && !shutNow(); vad.v = 0; }   // over the room's own level in this tenth
+    else { vad.an.getFloatTimeDomainData(vad.d); let s = 0; for(let i = 0; i < vad.d.length; i++) s += vad.d[i] * vad.d[i]; loud = Math.sqrt(s / vad.d.length) > TALK; }
+    vad.loud = ((vad.loud << 1) | (loud ? 1 : 0)) & 255;   // the last 0.8 s, a bit per tenth
     let n = 0; for(let b = vad.loud; b; b &= b - 1) n++;
     const t = Date.now(); if(n >= 4) talkAt = t;   // voice in half of it: talking, not a clank of a weight
     const on = t - talkAt < 1200;
@@ -6503,7 +6590,11 @@ const Together = (() => {
   }
   setInterval(vadTick, 100);
   const fromFriend = p => !!(S && p.h !== S.h && inSess(p.h));
-  function onTalk(p){ if(!fromFriend(p)) return; heardAt = Date.now(); if(ROLE === 'screen') Music.duck(2); }
+  function onTalk(p){
+    if(!fromFriend(p)) return;
+    const t = Date.now(); if(t - heardAt > 1500) otShut = !talkOn;   // a new turn: the friend has the floor unless you were already talking
+    heardAt = t; gateSet(); if(ROLE === 'screen') Music.duck(2);
+  }
   function cheer(c){
     if(!S || !(c >= 0 && c < EMO.length)) return;
     const t = Date.now(); if(t - cheerAt < 2000){ toast('One cheer every two seconds.'); return; }
@@ -6649,6 +6740,7 @@ const Together = (() => {
     peers.forEach(drop); peers.clear(); kind = ''; stopMedia();
     const old = clients; clients = []; setTimeout(() => old.forEach(c => { try{ c.end(true); }catch(e){} }), 1200);
     S = null; err = ''; leaveAsk = 0; resetShared();
+    if(ROLE === 'screen') Music.together(1);
     if(ROLE === 'remote'){ byeLeft = 3; beatScreen(); save(); }
     if(note) toast(note);
     showView(); paint();
@@ -6745,6 +6837,11 @@ const Together = (() => {
     { const sr = running(), go = $i('tg-go'); go.hidden = sr && (screenLinked() || homeEng()); setT(go, sr ? 'Join the workout' : 'Start ' + (S.ti || 'the workout')); }
     const mb = $i('tg-mute'); setT(mb, ui.mu ? 'Unmute' : 'Mute'); mb.setAttribute('aria-pressed', String(!!ui.mu));
     const cb = $i('tg-cam'); setT(cb, ui.co ? 'Camera on' : 'Camera off'); cb.setAttribute('aria-pressed', String(!!ui.co));
+    { const ml = mlOf(); $i('tg-ml').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === ml)));
+      const g = $i('tg-gate'); setT(g, ui.ng ? 'Mic filter: off' : 'Mic filter: on'); g.setAttribute('aria-pressed', String(!ui.ng));
+      const o = $i('tg-ot'); setT(o, ui.ot ? 'One at a time: on' : 'One at a time: off'); o.setAttribute('aria-pressed', String(!!ui.ot));
+      setT($i('tg-snd-s'), (ui.ng ? 'Your friend hears everything your mic picks up, your music too.' : 'Your mic sends only while you talk, so your friend doesn’t hear your music in the gaps.')
+        + (ui.ot ? ' While ' + fr.nm + ' talks, your mic waits.' : '') + ' Stand the phone nearer you than the speaker.'); }
     { const b = $i('tg-fd'), fu = fr.o && homeUi(fr.o.h), mine = !!ui.fd, theirs = !!(fu && fu.fd);
       setT(b, mine ? 'Form duel: on' : 'Form duel: off'); b.setAttribute('aria-pressed', String(mine));
       setT($i('tg-fd-s'), mine && theirs ? 'On for both of you. Film form scores each of you on the moves it knows. Stand side-on to the phone for those.'
@@ -6757,9 +6854,20 @@ const Together = (() => {
     setT($i('tg-dbg'), 'v' + V + ' · me ' + (kind || '-') + (media ? ' (cam ' + media.getVideoTracks().length + ', mic ' + media.getAudioTracks().length + ')' : '') + ' · ' + homes().length + ' home(s)'
       + pl.map(p => ' | ' + (p.h === S.h ? 'here ' : 'friend ') + (p.k || '-') + ': ' + cst(p.pc)).join(''));
   }
+  function place(box){   // in a workout the friend has a slot in the stage's own layout, so nothing of the workout is covered
+    const B = document.body, ph = $i('v-stage').dataset.phase || '', on = !!(S && run && !done && ph !== 'setup' && ph !== 'done');
+    const k = !on ? '' : box.dataset.big === '1' ? 'b' : 's';
+    if((B.dataset.tg || '') !== k){ if(k) B.dataset.tg = k; else delete B.dataset.tg; }
+    const r = k ? $i('st-tg').getBoundingClientRect() : null;
+    if(!r || r.width < 10){ if(box.style.left) ['left', 'top', 'width', 'height', 'right', 'bottom'].forEach(p => { box.style[p] = ''; }); return; }
+    Object.assign(box.style, {left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', right: 'auto', bottom: 'auto'});
+    B.style.setProperty('--tgr', Math.round(r.right + innerWidth * 0.015) + 'px'); B.style.setProperty('--tgb', Math.round(r.bottom + innerHeight * 0.012) + 'px');
+    const mt = $i('st-main').getBoundingClientRect().top, ft = document.querySelector('#v-stage .st-foot'); B.style.setProperty('--tgmt', Math.round(mt) + 'px');
+    if(ft) B.style.setProperty('--tgfb', Math.round(innerHeight - ft.getBoundingClientRect().top + innerHeight * 0.01) + 'px');
+  }
   function paintScreen(){
     const box = $i('tg-scr');
-    if(!S){ $i('tg-sc').hidden = true; if(!box.hidden){ box.hidden = true; setV($i('tg-sv'), null); setV($i('tg-sme'), null); setA(null); } return; }
+    if(!S){ $i('tg-sc').hidden = true; if(document.body.dataset.tg) place(box); if(!box.hidden){ box.hidden = true; setV($i('tg-sv'), null); setV($i('tg-sme'), null); setA(null); } return; }
     box.hidden = false; box.dataset.mode = run || done ? 'pip' : 'room';
     const fr = friend(), ok = !!(fr.p && fr.p.pc && live(fr.p.pc));
     setV($i('tg-sv'), ok ? fr.p.vs : null);
@@ -6772,6 +6880,7 @@ const Together = (() => {
     box.dataset.them = ok ? '1' : '0';
     box.dataset.talk = ok && Date.now() - heardAt < 1500 ? '1' : '0';
     box.dataset.big = done || (run && (run.paused || ['rest', 'break'].includes(run.steps[run.idx].k))) ? '1' : '0';   // rests and the finish are for talking
+    place(box);
     { const g = $i('tg-sgo'); g.hidden = !!(run || done); setT(g, 'Start ' + (S.ti || 'the workout')); }
     const mb = $i('tg-smute'); mb.hidden = kind !== 'c'; setT(mb, ui.mu ? 'Unmute' : 'Mute'); mb.setAttribute('aria-pressed', String(!!ui.mu));
     paintCard(); if(run && rid) paintDuel();
@@ -6789,6 +6898,9 @@ const Together = (() => {
       $i('tg-bar-mute').addEventListener('click', () => setUi({mu: ui.mu ? 0 : 1}));
       $i('tg-cam').addEventListener('click', () => setUi({co: ui.co ? 0 : 1}));
       $i('tg-fd').addEventListener('click', () => setUi({fd: ui.fd ? 0 : 1}));
+      $i('tg-ml').addEventListener('click', e => { const b = e.target.closest('button'); if(b) setUi({ml: Number(b.dataset.v)}); });
+      $i('tg-gate').addEventListener('click', () => setUi({ng: ui.ng ? 0 : 1}));
+      $i('tg-ot').addEventListener('click', () => setUi({ot: ui.ot ? 0 : 1}));
       $i('tg-again').addEventListener('click', () => { if(S && S.url) share(S.url); });
       $i('tg-min').addEventListener('click', () => { min = true; buzz(); showView(); paint(); });
       $i('tg-bar-open').addEventListener('click', () => { min = false; buzz(); showView(); paint(); });
@@ -6797,14 +6909,14 @@ const Together = (() => {
       $i('tg-leave').addEventListener('click', () => { if(leaveAsk > Date.now()){ buzz(); leave(''); } else { leaveAsk = Date.now() + 3000; buzz(); paint(); } });
       addEventListener('hashchange', fromHash);
       try{ const o = JSON.parse(sessionStorage.getItem('pw.tg') || 'null');   // a reload in the middle of a session joins it again
-        if(o && SOK.test(o.s) && HOK.test(o.h) && Date.now() - o.j < 6 * 3600000){ S = o; camAt = o.camAt === 's' ? 's' : 'p'; delete S.camAt; joinedAt = Date.now(); ui = {mu: 0, co: 0, fd: o.fd ? 1 : 0, t: Date.now()}; connect(); }
+        if(o && SOK.test(o.s) && HOK.test(o.h) && Date.now() - o.j < 6 * 3600000){ S = o; camAt = o.camAt === 's' ? 's' : 'p'; delete S.camAt; joinedAt = Date.now(); ui = Object.assign({mu: 0, co: 0}, o.u && typeof o.u === 'object' ? o.u : {fd: o.fd ? 1 : 0}, {t: Date.now()}); connect(); }
       }catch(e){}
       setTimeout(fromHash, 0);
     } else {
       $i('tg-smute').addEventListener('click', e => { e.stopPropagation(); setUi({mu: ui.mu ? 0 : 1}); });
       $i('tg-sgo').addEventListener('click', e => { e.stopPropagation(); if(!S) return; const k = S.w; if(own(SESS, k) && !SESS[k].gone) startRun(k); else pub('go', {key: k}); });
       if(SOLO) try{ const o = JSON.parse(sessionStorage.getItem('pw.tg') || 'null');   // this phone is its own big screen: it carries the session on
-        if(o && SOK.test(o.s) && HOK.test(o.h) && Date.now() - o.j < 6 * 3600000){ S = o; delete S.camAt; joinedAt = Date.now(); ui = {mu: 0, co: 0, t: Date.now()}; sv = Number(S.sv) || 0; connect(); setKind('c'); }
+        if(o && SOK.test(o.s) && HOK.test(o.h) && Date.now() - o.j < 6 * 3600000){ S = o; delete S.camAt; joinedAt = Date.now(); ui = Object.assign({mu: 0, co: 0}, o.u && typeof o.u === 'object' ? o.u : {fd: o.fd ? 1 : 0}, {t: Date.now()}); sv = Number(S.sv) || 0; connect(); setKind('c'); }
       }catch(e){}
       $i('tg-sleave').addEventListener('click', e => { e.stopPropagation(); if(!S) return; pub('end'); leave(''); });
     }
@@ -6812,12 +6924,14 @@ const Together = (() => {
     const wake = () => { if(vad && vad.ctx.state !== 'running') vad.ctx.resume().catch(() => {}); const a = $i('tg-a'); if(a.srcObject && a.paused) a.play().catch(() => {}); ['tg-them', 'tg-sv', 'tg-sme', 'tg-me'].forEach(id => { const v = $i(id); if(v && v.srcObject && v.paused) v.play().catch(() => {}); }); };
     addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
     addEventListener('pagehide', () => { if(S) pub('bye'); });
+    addEventListener('resize', () => { if(S) paint(); });
     document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.tg-ch'); if(b){ e.stopPropagation(); cheer(Number(b.dataset.c)); } }, true);
     setInterval(() => {
       if(!S && !byeLeft) return;
       const t = Date.now();
       tick(); shared(t);
       if(ROLE === 'screen' && t - heardAt < 1500) Music.duck(2);   // the music stays down while the friend talks
+      if(ROLE === 'screen') Music.together(S ? mlOf() / 100 : 1);
       if(S && t - hiAt >= 2000) hi();
       if(ROLE === 'remote' && t - beatAt >= 3000) beatScreen();
       duelPhone(t);
@@ -6827,7 +6941,8 @@ const Together = (() => {
   return {fromPhone, paint, note, quiet, auto, withName, form, duelLine, camTrack, on: () => !!S, view: () => ROLE === 'remote' && !!S && !min,
     state: () => ({s: S && S.s, h: S && S.h, kind, camAt, ui, err, media: !!media, homes: S ? homes().length : 0, rid, sv, off: Math.round(off), offN: offS.length, lead: !!S && leaderId() === ME,
       run: run && {key: run.key, i: run.idx, n: run.steps.length, p: run.paused, d: run.dur, end: run.paused ? null : run.endAt, rem: Math.round(run.paused ? run.remain : run.endAt - Date.now()), eq: run.cfg.equip, wl: run.cfg.wLen},
-      talk: talkOn, heard: Date.now() - heardAt < 1500, with: withName(),
+      talk: talkOn, heard: Date.now() - heardAt < 1500, with: withName(), ml: mlOf(), mf: Music.tgf(), shut: shutNow(),
+      gate: vad && {wk: !!vad.wk, out: !!vad.out, run: vad.ctx.state, db: vad.db, fl: vad.fl, o: vad.o, sent: !!(media && micOut() === vad.out)},
       seen: seenSt && {rid: seenSt.rid, v: seenSt.v, vh: seenSt.vh, fin: seenSt.fin, i: seenSt.i, a: seenSt.a, age: Date.now() - seenAt, from: seenSt.from}, me: ME,
       fd: !!ui.fd, duel: S ? duelOn() : false, ds: S ? duelStat() : null, tal: tal && {rid: tal.rid, h: tal.h, n: tal.ds.length}, line: S ? duelLine() : null,
       peers: Array.from(peers.values(), p => ({h: S && p.h === S.h ? 'here' : 'friend', k: p.k, pc: cst(p.pc), vs: !!p.vs, as: !!p.as}))})};
