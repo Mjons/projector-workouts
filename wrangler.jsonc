@@ -1,0 +1,22 @@
+// The Worker that serves burntout.app. Deploy with: npx wrangler deploy
+// The site's files are the repo itself (minus what .assetsignore leaves out).
+// Files over 25 MiB live in the R2 bucket burntout-files and are served by worker/site.js.
+// www.burntout.app is a separate tiny Worker in worker/www/ that redirects here.
+{
+  "name": "burntout",
+  "main": "worker/site.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "html_handling": "none"
+  },
+  "r2_buckets": [
+    { "binding": "FILES", "bucket_name": "burntout-files" }
+  ],
+  "routes": [
+    { "pattern": "burntout.app", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "observability": { "enabled": true }
+}

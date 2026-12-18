@@ -1,3 +1,5 @@
 nul
 .codex/
 .claude/
+.wrangler/
+.dev.vars*

@@ -1,0 +1,21 @@
+# Files in the repo folder that must NOT be served as part of burntout.app
+.git
+.gitignore
+.nojekyll
+.assetsignore
+.wrangler
+.dev.vars*
+.codex
+.claude
+node_modules
+worker
+wrangler.jsonc
+README.md
+nul
+# over the 25 MiB asset limit: served from R2 by worker/site.js
+media/proworkouts-trailer.mp4
+voice/model.tar.gz
+# local-only material that is never committed
+Claude outputs
+FEEDBACK_ALTHETRAINER.md
+*.zip
