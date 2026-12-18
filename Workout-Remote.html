@@ -335,7 +335,7 @@ body.fc-on #cw-bar{display:none}
 /* it grows out of its corner while the music is held up (an advert, most often), so the Skip button is easy to tap */
 body:not([data-view="home"]) #mu-yt.big{height:min(48vh,calc(60vw*9/16));box-shadow:0 0 0 2px var(--amber),0 10px 60px #000d}
 #mu-yt iframe{display:block;width:100%;height:100%;border:0}
-body[data-view="home"] #mu-yt{position:absolute;right:auto;bottom:auto;height:auto;border-radius:12px}
+body[data-view="home"]:not([data-pg]) #mu-yt,body[data-view="home"][data-pg="music"] #mu-yt{position:absolute;right:auto;bottom:auto;height:auto;border-radius:12px}
 body[data-yt="1"] #st-link{display:none}
 body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)}
 
@@ -648,7 +648,21 @@ body[data-pg]:not([data-pg="home"]) #v-home>.hd{display:none}
 .pv-quick .seg button{padding:0 12px}
 .prev[data-phase="hold"] .pv-quick [data-k="wLen"],.prev[data-phase="hold"] .pv-quick [data-k="equip"],.prev:not([data-phase="hold"]) .pv-quick [data-k="sLen"]{display:none}
 .set-sub{margin-top:6px!important}
-body[data-role="screen"] .hm-links,body[data-role="screen"] .pv-quick,body[data-role="screen"] .pg-bar,body[data-role="screen"] .set-sub{display:none!important}
+body[data-role="screen"] .pv-quick,body[data-role="screen"] .set-sub{display:none!important}
+/* the big screen has the menu and pages too. Build and Form check stay on the phone. */
+body[data-role="screen"] .lk[data-only="phone"]{display:none}
+body[data-role="screen"] .hm-links{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+@media (orientation:landscape) and (min-width:700px){
+  body[data-role="screen"][data-pg] .hd{padding-right:0} body[data-role="screen"] .hd-r{display:contents}
+  body[data-role="screen"] #hm-link{order:1} body[data-role="screen"] .week{order:2}
+  body[data-role="screen"][data-pg] #nav-open{position:static;order:3;width:40px;height:40px;border-radius:12px}
+  body[data-role="screen"] .pg-bar{margin:-10px -18px 0;padding:8px 18px} body[data-role="screen"] .pg-bar .nav-btn{width:44px;height:44px}
+  body[data-role="screen"] #pg-back{min-height:44px}
+}
+/* tours on the big screen: read from across the room */
+body[data-role="screen"] .tour-box{gap:.6em;padding:clamp(14px,1.3vw,26px) clamp(16px,1.5vw,30px)}
+body[data-role="screen"] .tour-n{font-size:clamp(.74rem,.85vw,1.05rem)} body[data-role="screen"] .tour-t{font-size:clamp(1.02rem,1.35vw,1.6rem)}
+body[data-role="screen"] .tour-h{font-size:clamp(.86rem,1.05vw,1.25rem)} body[data-role="screen"] .tour-b button{min-height:clamp(42px,3.2vw,64px);font-size:clamp(.95rem,1.1vw,1.35rem)}
 body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[data-pg] #fc-home>h3,body[data-pg] #pg-set>.sets>h3:first-child,body[data-pg] #mu:not(.sheet) .mu-hd{display:none}
 .nav{place-items:start end}
 .nav-box{width:min(380px,100%);gap:6px;padding:14px;border-color:var(--line)}
@@ -709,8 +723,8 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <div class="lk"><button class="lk-a" type="button" data-pg="plan"><b>Plan</b><span id="lk-plan"></span></button><button class="lk-x" id="lk-pick" type="button" hidden>Pick</button><i aria-hidden="true">›</i></div>
     <div class="lk"><button class="lk-a" type="button" data-pg="music"><b>Music</b><span id="lk-music"></span></button><button class="lk-x mu-pp" type="button" data-mu="pp" aria-label="Play or pause music"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5v15L19.5 12z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg></button><button class="lk-x" type="button" data-mu="nx" aria-label="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5H18v14h-2.6zM4.5 5v14l9.9-7z"/></svg></button><i aria-hidden="true">›</i></div>
     <div class="lk"><button class="lk-a" type="button" data-pg="coach"><b>Coach</b><span id="lk-coach"></span></button><button class="lk-x" id="lk-snap" type="button" hidden>📷 Snap</button><i aria-hidden="true">›</i></div>
-    <div class="lk"><button class="lk-a" type="button" data-pg="build"><b>Build</b><span id="lk-build"></span></button><button class="lk-x" id="lk-moves" type="button">Moves</button><i aria-hidden="true">›</i></div>
-    <div class="lk"><button class="lk-a" type="button" data-pg="form"><b>Form check</b><span id="lk-form"></span></button><i aria-hidden="true">›</i></div>
+    <div class="lk" data-only="phone"><button class="lk-a" type="button" data-pg="build"><b>Build</b><span id="lk-build"></span></button><button class="lk-x" id="lk-moves" type="button">Moves</button><i aria-hidden="true">›</i></div>
+    <div class="lk" data-only="phone"><button class="lk-a" type="button" data-pg="form"><b>Form check</b><span id="lk-form"></span></button><i aria-hidden="true">›</i></div>
     <div class="lk"><button class="lk-a" type="button" data-pg="chars"><b>Characters</b><span id="lk-chars"></span></button><i aria-hidden="true">›</i></div>
     <div class="lk"><button class="lk-a" type="button" data-pg="set"><b>Settings</b><span id="lk-set"></span></button><i aria-hidden="true">›</i></div>
   </nav>
@@ -834,7 +848,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <h3 class="set-sub">Tours</h3>
     <div class="set"><span>Getting started</span><div class="pair"><button id="tut-b" type="button">Show me around</button></div></div>
     <div class="set"><span>Advanced tour</span><div class="pair"><button id="tut-a" type="button">Go deeper</button></div></div>
-    <p class="note">Short guided walks over the app: each lights up one thing at a time, and on some steps you tap it yourself. Getting started takes about a minute. The advanced tour goes through every page: your plan, building workouts, music, your coach, form check and more.</p>
+    <p class="note">Short guided walks over the app: each lights up one thing at a time, and on some steps you tap it yourself. Getting started takes about a minute. The advanced tour goes through every page.</p>
   </section>
   </div>
 </main>
@@ -4884,7 +4898,7 @@ const Music = (() => {
   /* YouTube: the player sits in a small tile on the big screen (in the Music panel at home, in the corner during a session) */
   function place(){
     const t = E['mu-yt']; if(!SCREEN || t.hidden) return;
-    if(curView === 'home'){ const r = E['mu-slot'].getBoundingClientRect(); t.style.left = Math.round(r.left + window.scrollX) + 'px'; t.style.top = Math.round(r.top + window.scrollY) + 'px'; t.style.width = Math.round(r.width) + 'px'; }
+    if(curView === 'home' && E['mu-slot'].getClientRects().length){ const r = E['mu-slot'].getBoundingClientRect(); t.style.left = Math.round(r.left + window.scrollX) + 'px'; t.style.top = Math.round(r.top + window.scrollY) + 'px'; t.style.width = Math.round(r.width) + 'px'; }
     else t.style.left = t.style.top = t.style.width = '';
   }
   function tile(on){ E['mu-yt'].hidden = !on; E['mu-slot'].hidden = !on; document.body.dataset.yt = on ? '1' : '0'; if(!on){ big = false; E['mu-yt'].classList.remove('big'); } place(); }
@@ -6888,10 +6902,11 @@ function pickSession(k){
 }
 /* ---------- the remote's home menu ----------
    Home keeps the sessions, the preview and Start, then a row for each page. The menu (top right) lists the same pages.
-   Each page fills the screen with ‹ Home on top, and the phone's Back button comes home too. The big screen, a visiting
-   coach and the coach board's builder keep the whole page as before. */
-const NAV_ON = ROLE === 'remote' && !COACH && !BUILDER;
-const PAGES = [['home', 'Home'], ['plan', 'Plan'], ['music', 'Music'], ['coach', 'Coach'], ['build', 'Build'], ['form', 'Form check'], ['chars', 'Characters'], ['set', 'Settings']];
+   Each page fills the screen with ‹ Home on top, and the phone's Back button comes home too. The big screen has them too,
+   without Build and Form check (those are on the phone). A visiting coach and the coach board's builder keep the whole page as before. */
+const NAV_ON = (ROLE === 'remote' || ROLE === 'screen') && !COACH && !BUILDER;
+const PHONE_PG = ['build', 'form'];
+const PAGES = [['home', 'Home'], ['plan', 'Plan'], ['music', 'Music'], ['coach', 'Coach'], ['build', 'Build'], ['form', 'Form check'], ['chars', 'Characters'], ['set', 'Settings']].filter(x => ROLE !== 'screen' || !PHONE_PG.includes(x[0]));
 let navPg = 'home', navY = 0, navAfter = null;
 const navEl = id => document.getElementById(id);
 function planLine(){
@@ -6929,7 +6944,7 @@ function paintLinks(){
   navEl('lk-snap').hidden = navEl('meals').hidden;
 }
 function navTo(p){
-  if(!NAV_ON) return;
+  if(!NAV_ON || (ROLE === 'screen' && PHONE_PG.includes(p))) return;
   if(p === 'build'){ navMenu(false); navEl('bd-open-b').click(); return; }
   navMenu(false, true);
   if(p === 'home'){ navHome(); return; }
@@ -6949,10 +6964,12 @@ function navShow(p, quiet){
   document.querySelectorAll('#v-home>.pg').forEach(el => { el.hidden = el.dataset.pg !== p; });
   navEl('pg-bar').hidden = p === 'home';
   setT(navEl('pg-title'), (PAGES.find(x => x[0] === p) || ['', ''])[1]);
+  try{ Music.place(); }catch(e){}
   if(p === 'plan' && calMin){ calMin = false; foldCal(); }
   if(p === 'chars' && kitMin){ kitMin = false; foldKit(); }
   if(quiet) return;
   if(p === 'home') renderHome(); else if(p === 'plan') renderCal(); else if(p === 'music') Music.paint();
+  try{ Music.place(); }catch(e){}
   const after = navAfter; navAfter = null;
   try{ window.scrollTo(0, p === 'home' && !after ? navY : 0); }catch(e){}
   if(after) after();
@@ -7031,7 +7048,7 @@ const Tour = (() => {
     const W = innerWidth, H = innerHeight, r = el ? el.getBoundingClientRect() : null, p = 6;
     const x = r ? Math.round(Math.max(2, r.left - p)) : 0, y = r ? Math.round(Math.max(2, r.top - p)) : 0;
     const w = r ? Math.round(Math.min(W - 2, r.right + p)) - x : 0, h = r ? Math.round(Math.min(H - 2, r.bottom + p)) - y : 0;
-    const bw = Math.min(360, W - 24); box.style.width = bw + 'px'; const bh = box.offsetHeight;
+    const bw = Math.min(ROLE === 'screen' ? Math.max(360, Math.min(640, W * .32)) : 360, W - 24); box.style.width = bw + 'px'; const bh = box.offsetHeight;
     const k = [W, H, x, y, w, h, bh].join(); if(k === last) return; last = k;
     root.dataset.c = r ? '0' : '1'; hole.hidden = !r;
     if(r){ put(hole, x, y, w, h); put(blk[0], 0, 0, W, y); put(blk[1], 0, y + h, W, H - y - h); put(blk[2], 0, y, x, h); put(blk[3], x + w, y, W - x - w, h); put(blk[4], x, y, w, h); }
@@ -7078,13 +7095,14 @@ const Tour = (() => {
   return {start, stop: () => end(false), on: () => !!run, step: () => run ? {i: run.i, t: q('.tour-t').textContent, n: q('.tour-n').textContent, ready: !!run.ready} : null};
 })();
 /* The remote's two tours. Getting started opens by itself the first time this phone opens the app (someone who has already worked out
-   with it isn't new, so they aren't shown it). Both are in Settings → Tours. Only on Home: a session starting ends a tour. Never on the big
-   screen, and never in the coach board's frames (NAV_ON is off there). */
+   with it isn't new, so they aren't shown it). Both are in Settings → Tours. Only on Home: a session starting ends a tour. The big screen has
+   its own two, about the screen (remembered apart, in pw.tutS). Never in the coach board's frames (NAV_ON is off there). */
 const Tours = (() => {
   if(!NAV_ON) return {start(){}};
   const el = navEl, pause = ms => new Promise(r => setTimeout(r, ms));
-  const seen = () => { const t = LS.get('pw.tut', {}); return t && typeof t === 'object' && !Array.isArray(t) ? t : {}; };
-  const mark = k => { const t = seen(); t[k] = Date.now(); LS.set('pw.tut', t); };
+  const SCR = ROLE === 'screen', TKEY = SCR ? 'pw.tutS' : 'pw.tut';
+  const seen = () => { const t = LS.get(TKEY, {}); return t && typeof t === 'object' && !Array.isArray(t) ? t : {}; };
+  const mark = k => { const t = seen(); t[k] = Date.now(); LS.set(TKEY, t); };
   const shut = async () => { if(!el('nav').hidden) navMenu(false, true); if(!el('bd').hidden){ el('bd-x').click(); await pause(200); } };
   const home = async () => { await shut(); if(navPg !== 'home'){ navHome(); await pause(400); } };
   const page = async p => { await shut(); if(navPg !== p){ navTo(p); await pause(350); } };
@@ -7127,10 +7145,42 @@ const Tours = (() => {
     {at: () => el('pair-code').closest('.set'), t: 'The pairing code links this phone to its big screen. Another phone with the same code is a second remote.'},
     {go: home, t: 'During a workout this phone is the remote: Pause, Back, Skip, +15 seconds and End. On a reps move, Skip turns into Done: tap it when your reps are in. With a coach, after a weighted move it asks how the weight felt, and your answer sets the next one.'}
   ];
+  // the big screen's own: about the screen, the phone remote, and keys or a clicker
+  const upq = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; };
+  const row = id => () => { const e = el(id); return e && e.closest('.set'); };
+  const SBASIC = [
+    {go: home, t: 'Welcome! This is the big screen. Workouts play here, big enough to follow from across the room. You run them from your phone, or from here with a mouse, keyboard or clicker. This takes about a minute.'},
+    {at: () => up('pr') ? el('pr') : el('hm-link'), t: () => remoteLinked() ? 'A phone is linked as your remote, and this says so. Whatever you start on it plays here.'
+      : 'Make your phone the remote: point its camera at this code. It opens the remote, already linked to this screen.'},
+    {at: tile, tap: true, t: 'These are your workouts. Pick this one to see what’s in it.'},
+    {at: '#pv-blocks', t: 'Here’s what’s in it, in order: each part of the workout with its moves.'},
+    {at: '#hm-prev .pv-view', skip: () => !upq('#hm-prev .pv-view'), t: 'Show the moves as a short list, or as cards with each move drawn.'},
+    {at: '#pv-go', t: 'Start plays it here. During a workout, Space or OK pauses and the arrow keys skip and go back. The phone remote does the same, and more. Start whenever you’re ready, after the tour.'},
+    {at: '#hm-links', t: 'Your pages: plan your week, music, your coach, the characters and settings.'},
+    {at: '#nav-open', tap: true, t: 'The same pages are in this menu, from anywhere. Open it.'},
+    {at: '.nav-it[data-pg="set"]', t: 'Settings has this tour again, and an advanced tour that goes through every page. Have a good workout!'}
+  ];
+  const SADV = [
+    {go: home, t: 'The advanced tour goes through every page on the big screen. Skip any time; it’s in Settings → Tours whenever you want it again.'},
+    {go: home, at: '#tile-cardio', t: 'Cardio: ride a bike or row through 3D courses, racing the AI or each other. It needs a Bluetooth bike sensor or a Concept2 rower.'},
+    {go: () => page('plan'), at: '#cal-lib', t: 'Plan: your routines. Drag one onto a day, or pick it and then pick the days. Two a day at most.'},
+    {at: '#cal-grid', t: 'Your days. Home marks what’s planned for today and what comes next.'},
+    {go: () => page('music'), at: '#mu-add', t: 'Music: paste a YouTube link to add a song or a playlist, and make playlists for your workouts. It plays from the big screen, and the phone remote has the controls too.'},
+    {go: () => page('coach'), at: '#cj-in', skip: () => coach(), t: 'Got an invite link from a coach? Paste it here to join them.'},
+    {go: () => page('coach'), at: row('set-look-1'), t: 'Coach may ask to look in: when it’s on, your coach can ask to join a workout with camera and voice, here on the big screen. Nothing happens until you say Yes, each time.'},
+    {at: row('relay-in'), t: 'Coach video relay: usually not needed. It helps your coach’s video get through any network.'},
+    {go: () => page('chars'), at: '#kit-pv', t: 'Characters: dress up the two figures who show each move. Click the picture to see their celebrations.'},
+    {go: () => page('set'), at: row('set-view-list'), t: 'Big screen preview: the moves before a workout as a short list, or as cards with each move drawn.'},
+    {at: row('set-voice-2'), t: 'Voice: Coach talks you through each move, Names only just says what’s next, or turn it off.'},
+    {at: row('hear-seg'), t: 'Voice commands: say pause, resume, skip, back or plus during a workout, hands free. The big screen listens with its own microphone, only while a workout is on.'},
+    {at: row('nm-1'), t: 'Your names, as they show on screen.'},
+    {at: row('pair-code'), t: 'The pairing code links a phone to this screen as its remote. A second phone with the same code is a second remote.'},
+    {go: home, t: 'During a workout: Space or OK pauses, the right arrow skips and the left goes back. A clicker or a TV remote works too. The phone remote also has +15 seconds and End.'}
+  ];
   const guard = () => curView === 'home';
   function start(k){
     const adv = k === 'a';
-    Tour.start(adv ? 'Advanced tour' : 'Getting started', adv ? ADV : BASIC, {guard, onEnd: () => mark(k), fin: () => { if(adv) home(); else if(!el('nav').hidden) navMenu(false); }});
+    Tour.start(adv ? 'Advanced tour' : 'Getting started', adv ? (SCR ? SADV : ADV) : (SCR ? SBASIC : BASIC), {guard, onEnd: () => mark(k), fin: () => { if(adv) home(); else if(!el('nav').hidden) navMenu(false); }});
   }
   el('tut-b').addEventListener('click', () => start('b'));
   el('tut-a').addEventListener('click', () => start('a'));
@@ -7138,7 +7188,7 @@ const Tours = (() => {
   if(!seen().b){
     if(logs.length) mark('b');
     else { const tick = () => { if(seen().b || Tour.on()) return;
-        if(curView === 'home' && navPg === 'home' && el('nav').hidden && el('cj').hidden && el('bd').hidden && !document.hidden && tile()){ start('b'); return; }
+        if(curView === 'home' && navPg === 'home' && el('nav').hidden && el('cj').hidden && el('bd').hidden && el('arm').hidden && !document.hidden && tile()){ start('b'); return; }
         setTimeout(tick, 1500); };
       setTimeout(tick, 1800); }
   }
@@ -7809,7 +7859,7 @@ function handleCmd(c){
     case 'form': takeForm(c.f); break;
     case 'fb': if(typeof c.q === 'string') liftAnswer(c.q, Number(c.who) || 0, String(c.a), Number(c.w)); break;
     case 'cardio': if(!run){ ack = c.id; goCardio(); return; } break;
-    case 'peek': if(typeof c.key === 'string' && own(SESS, c.key) && !run){ sel = c.key; if(done) goHome(); else if(curView === 'home') renderHome(); try{ window.scrollTo(0, 0); }catch(e){} } break;
+    case 'peek': if(typeof c.key === 'string' && own(SESS, c.key) && !run){ sel = c.key; if(NAV_ON && navPg !== 'home'){ navMenu(false, true); navShow('home', true); } if(done) goHome(); else if(curView === 'home') renderHome(); try{ window.scrollTo(0, 0); }catch(e){} } break;
   }
   pushState();
 }
