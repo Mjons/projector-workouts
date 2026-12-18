@@ -998,6 +998,10 @@ export default function prismRun(kit){
     if(R.domElement.width !== Math.round(w * R.getPixelRatio()) || R.domElement.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false);
     cam.aspect = w / h; cam.updateProjectionMatrix();
     const scale = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); pools.forEach(p => { p.mat.uniforms.uScale.value = scale; }); cloudMat.uniforms.uScale.value = scale;
+    kit.weather?.(scene,cam,laps.st,dt,bike.visible?bike.position:skiff.g.position,v,{
+      at:at3,solar:sunL,diving:route.active&&s>=route.start&&s<=route.end,destination:route.index,
+      partner:duo&&skiff.g.visible&&bike.visible?skiff.g.position:null,link:1-smooth(3,11,Math.abs(pairD)),
+      low:kit.quality===0,length:L,edge:S.circ?.sec?.left});
     R.toneMappingExposure = 1.05; R.setScissorTest(false); R.setViewport(0, 0, w, h); R.setClearColor(0x000000); R.clear(); R.render(scene, cam); R.setScissorTest(true);
     try{ kit.CHAT.tick(dt); kit.CHAT.mark({kind: fpNow ? 'fp' : 'chase', lane: 'bike'}, cam, 0, 0, w, h, h); kit.CHAT.place(); }catch(e){}
     map.draw(s, t);

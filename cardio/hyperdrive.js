@@ -651,6 +651,7 @@ export default function hyperdrive(kit){
     cam.aspect = w / h; cam.updateProjectionMatrix();
     const scale = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); pools.forEach(p => { p.mat.uniforms.uScale.value = scale; });
     R.setScissorTest(false); R.setViewport(0, 0, w, h); R.setClearColor(0x000000); R.clear();
+    kit.weather?.(scene,cam,laps.st,dt,ship.position,uS,{at:track.side,floor:groundAt,sun,boost:boosting,low:kit.quality===0,length:L,edge:S.circ?.sec?.left});
     let drawn = false; if(look && look.render) try{ drawn = !!look.render(ctx, info); }catch(e){ if(!ctx.renderErr){ ctx.renderErr = 1; lookErr('render', e); } drawn = false; }
     if(!drawn) R.render(scene, cam);
     R.setScissorTest(true);

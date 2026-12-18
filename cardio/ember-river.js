@@ -304,6 +304,21 @@ export default function emberRiver(kit){
           col = mix(vTint * (1.0 - uNight * 0.7), uSky * 0.85, clamp(0.04 + fr * 0.42, 0.0, 1.0));
           col += uSunCol * pow(max(dot(reflect(-v, nn), normalize(uSun)), 0.0), 120.0) * 1.4 * (1.0 - uNight);
           vec2 w = vW.xz - uBoat.xz; float bd = length(w);
+          // Shoals below the crater lake scatter from the bow and each oar stroke.
+          if(vW.y>36. && bd<36.){
+            vec2 water=q+vec2(dx,dz)*1.7-w*.62*exp(-bd*.32);
+            float pulse=exp(-abs(bd-(t-uPulseT)*4.)*1.8);
+            vec2 cell=water-vec2(t*.85,t*.27);
+            float phase=floor(cell.y/4.)*5.;
+            cell.y+=sin(cell.x*.46+phase)*.85+pulse*.44;
+            cell.x+=sin(phase)*2.7;
+            vec2 fish=mod(cell,vec2(7.,4.))-vec2(3.5,2.);
+            fish.y+=.08*sin(fish.x*6.+t*6.)+fish.x*.26;
+            float body=length(fish*vec2(1.34,5.2));
+            float tail=max(abs(fish.x+.81)*4.,abs(fish.y)*4.+(fish.x+.91)*2.);
+            float shade=(1.-smoothstep(.74,1.1,min(body,tail)))*(1.-smoothstep(12.,36.,bd));
+            col*=1.-shade*.55*(1.-fr);
+          }
           if(uParadise>0.0 && vW.y>0.5){
             vec2 pool = q*1.42+vec2(dx,dz)*3.1;
             float light = sin(pool.x+t*0.36)+sin(pool.y*1.3-t*0.42)+sin(dot(pool,vec2(0.8,1.1))+t*0.31);
@@ -1095,21 +1110,6 @@ export default function emberRiver(kit){
   const glowMat = new T.MeshBasicMaterial({color: 0xff6a1a, transparent: true, opacity: 0.85}), glowLine = new T.Group(); glowLine.material = glowMat;   // a hot rim round each float
   for(const x of [-0.6, 0.6]){ const g = new T.Mesh(new T.CapsuleGeometry(0.22, 3.5, 4, 14), glowMat); g.rotation.x = Math.PI / 2; g.scale.set(1.08, 1, 0.12); g.position.set(x, 0.03, 0.15); glowLine.add(g); }
 
-  /* ---------- creatures ---------- */
-  // pterosaurs: a long beak, a crest, and wings of skin from the arm to a single long finger
-  // Local coordinates keep the markings attached to the moving neck, tail and wing segments.
-  // Only Ember River's copies receive the shader, leaving the shared ride materials alone.
-  function luminousSkin(material){
-    material.onBeforeCompile = shader => {
-      shader.uniforms.uAfter = afterglow;
-      shader.uniforms.uClock = skyU.time;
-      shader.vertexShader = 'varying vec3 patternPos;\n'+shader.vertexShader.replace(
-        '#include <begin_vertex>', '#include <begin_vertex>\npatternPos = position;');
-      shader.fragmentShader = 'uniform float uAfter, uClock; varying vec3 patternPos;\n'+shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',`
-        #include <emissivemap_fragment>
-        if(uAfter>0.0){
-          vec3 p = patternPos;
   /* ---------- Ember Duo: the cyclist's paddle raft beside the rower's boat ---------- */
   // The same course for two (mode 'emberduo'): the rower in the stone boat, the cyclist on a raft of charred logs whose stern paddle wheel the bike drives.
   // Each moves at their own effort; past DMAX metres apart a chain of hot links tows the one behind, so nobody is held back. One person on either machine
@@ -1197,6 +1197,21 @@ export default function emberRiver(kit){
       tow.position.copy(TA).add(TB).multiplyScalar(0.5); const len = TA.distanceTo(TB) || 1; TB.sub(TA).divideScalar(len); tow.quaternion.setFromUnitVectors(Y0, TB); tow.scale.set(1, len, 1); towU.uA.value = Math.min(1, towK * 1.4); towU.uLen.value = len; towU.uT.value = t; }
   }
 
+  /* ---------- creatures ---------- */
+  // pterosaurs: a long beak, a crest, and wings of skin from the arm to a single long finger
+  // Local coordinates keep the markings attached to the moving neck, tail and wing segments.
+  // Only Ember River's copies receive the shader, leaving the shared ride materials alone.
+  function luminousSkin(material){
+    material.onBeforeCompile = shader => {
+      shader.uniforms.uAfter = afterglow;
+      shader.uniforms.uClock = skyU.time;
+      shader.vertexShader = 'varying vec3 patternPos;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\npatternPos = position;');
+      shader.fragmentShader = 'uniform float uAfter, uClock; varying vec3 patternPos;\n'+shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        if(uAfter>0.0){
+          vec3 p = patternPos;
           float wave = 0.78+0.22*sin(uClock*1.9-5.0*(p.y+p.z));
           float flank = smoothstep(0.13,0.23,abs(p.x));
           vec2 cell = vec2(p.z*6.0,(p.y-0.11-0.055*sin(p.z*8.0))*8.0);
@@ -1933,6 +1948,7 @@ export default function emberRiver(kit){
     pairD = 0; cc.reset(); planLap(laps.st.lap); prevS = laps.st.s; log('Course open' + (duoOn() ? ' (Ember Duo)' : ''));
   }
   function leave(){
+    unmountBike(); raft.g.visible = false; tow.visible = false; pairD = 0; boat.visible = true; if(bTagHid && kit.tags){ kit.tags[0].visible = true; bTagHid = false; }
     inside = false; kit.scene.add(boat); kit.floats.forEach((f, i) => { f.material = floatMats[i]; }); boat.remove(glowLine); boat.rotation.set(0, 0, 0);
     if(tagHid && kit.tags){ kit.tags[1].visible = true; tagHid = false; }
     (kit.rOwn || []).forEach(m => { m.visible = !m.userData.off; });
@@ -1948,7 +1964,6 @@ export default function emberRiver(kit){
     if(passed(a, b, 0.2) && a > L - 60) splashdown();
   }
   let last = 0, warm = 0, liftWas = false, rideWas = null, catches = 0;
-    unmountBike(); raft.g.visible = false; tow.visible = false; pairD = 0; boat.visible = true; if(bTagHid && kit.tags){ kit.tags[0].visible = true; bTagHid = false; }
   const TS = Number(new URLSearchParams(location.search).get('ts')) || 1;   // tests only: run time faster where frames are slow
   function frame(dt){
     dt *= TS; clock += dt; const t = clock, W = S.row, paused = !!(S.ride && S.ride.pAt);
@@ -1993,6 +2008,12 @@ export default function emberRiver(kit){
     boat.position.set(p.x - p.rx * duoLat, p.y + bob, p.z - p.rz * duoLat); boat.rotation.order = 'YXZ'; boat.rotation.set(-pitch, track.yawOf(p.tx, p.tz), roll); boat.visible = rowOn;
     if(s >= VENT - 0.5 && s < L && !sky.on) launch();   // a jump straight into the ride still gets the whole of it
     if(sky.on) skyStep(paused ? 0 : dt, s, t);
+    if(duo){ raftStep(dt, t, s, pdt, bs, air, two, bikeOn);
+      const shown = (bikeOn ? 1 : 0) | (rowOn ? 2 : 0), was = duoShown; duoShown = shown;   // one of you got off and the other got on, or a second person joined
+      if(was && (was | shown) === 3 && was !== shown && (shown !== 3 ? was !== 3 : !!(B.who && W.who))){ kit.flash(0.35); sfx.play('splash', {vol: 0.5});
+        kit.banner(shown === 3 ? 'Two riders!' : 'Swap!', shown === 3 ? 'Rower in the boat · the bike drives the raft' : shown === 2 ? 'You’re rowing the boat now' : 'You’re on the paddle raft now', 'gold'); } }
+    // the point the camera, the sun and the sounds follow: the middle of the two of you, or whichever is shown
+    if(two){ raft.g.updateMatrixWorld(); FOC.copy(boat.position).add(raft.g.position).multiplyScalar(0.5); } else FOC.copy(bikeOn ? raft.g.position : boat.position);
     const flight = inLift && sky.on ? carryW(clamp((sky.u-RIDE.grab)/(RIDE.rel-RIDE.grab),0,1)) : 0;
     visitors.update(ph,flight,sky.u*RIDE.dur);
     const sighting = smooth(0.14,0.27,flight)*(1-smooth(0.79,0.9,flight));
@@ -2008,12 +2029,6 @@ export default function emberRiver(kit){
       const fpC = fpNow || fpB, r0 = fpC ? 3.2 : 2;   // in your own eyes the crown starts clear of the hull, so it doesn't cover the lens
       for(let k = per((uR < RIDE.grab ? 160 : 90) * (fpC ? 0.45 : 1), dt); k > 0; k--){ const a = rr(0, TAU), sp = rr(3, 9); spray.add(top.x + Math.cos(a) * r0,top.y + rr(0, 1.5), top.z + Math.sin(a) * 2, Math.cos(a) * sp, uR < RIDE.grab ? rr(2, 9) : rr(-6, 0), Math.sin(a) * sp, rr(1.2, 2.6), rr(0.6, 1.2), 0.35, 0.8); } }
     // the volcano: smoke always, thicker as it wakes, and the pressure gauge in the basin
-    if(duo){ raftStep(dt, t, s, pdt, bs, air, two, bikeOn);
-      const shown = (bikeOn ? 1 : 0) | (rowOn ? 2 : 0), was = duoShown; duoShown = shown;   // one of you got off and the other got on, or a second person joined
-      if(was && (was | shown) === 3 && was !== shown && (shown !== 3 ? was !== 3 : !!(B.who && W.who))){ kit.flash(0.35); sfx.play('splash', {vol: 0.5});
-        kit.banner(shown === 3 ? 'Two riders!' : 'Swap!', shown === 3 ? 'Rower in the boat · the bike drives the raft' : shown === 2 ? 'You’re rowing the boat now' : 'You’re on the paddle raft now', 'gold'); } }
-    // the point the camera, the sun and the sounds follow: the middle of the two of you, or whichever is shown
-    if(two){ raft.g.updateMatrixWorld(); FOC.copy(boat.position).add(raft.g.position).multiplyScalar(0.5); } else FOC.copy(bikeOn ? raft.g.position : boat.position);
     const moodNow = ph === 0 ? (lapNo > 4 && s < 300 ? 'dawn' : 'quiet') : ph === 1 ? 'rumble' : ph === 2 ? (erupted || s > TUBE1 ? 'erupt' : 'storm') : 'after';
     paradiseStep(s,paused ? 0 : dt);
     afterglow.value = smooth(0.09,0.6,cur.stars);
@@ -2073,6 +2088,7 @@ export default function emberRiver(kit){
     // the cinematic camera: a director picks the shots; the course's own moments above still take over from it
     const cine = !fp && S.view && (S.view.row === 'cine' || (duo && S.view.bike === 'cine')); let base = null, cut = false;
     const tag = kit.tags && kit.tags[1]; if(tag && cine){ tag.visible = false; tagHid = true; } else if(tag && tagHid){ tag.visible = true; tagHid = false; }   // close-ups: your name stays in the corner box
+    const bTag = duo && kit.tags && kit.tags[0]; if(bTag && cine){ bTag.visible = false; bTagHid = true; } else if(kit.tags && bTagHid){ kit.tags[0].visible = true; bTagHid = false; }
     if(cine){ for(let i = spots.length - 1; i >= 0; i--) if(clock > spots[i].until) spots.splice(i, 1);
       base = cineDir.step({clock: t, dt, s, v, at: track.side, ahead: track.ahead, scale: two ? 1.5 + gap * 0.02 : 1.3, sprint: SECTORS[laps.secOf(s)].effort === 'Sprint', narrow: inTube || under || track.at(s, halfQ).half < 7,
         spots, orbit: t - lapAt < 5 && s < 300, chaser: t - chaserT < 0.4 ? chaserAt : null}); cut = base.cut; }
@@ -2090,7 +2106,6 @@ export default function emberRiver(kit){
     skyU.time.value = t;
     skyU.vdir.value.subVectors(craterTop, cam.position);
     waterU.uTime.value = t; fallU.uTime.value = t; waterU.uBoat.value.copy(rowOn ? boat.position : raft.g.position); waterU.uWake.value = clamp(v / 5, 0, 1); waterU.uHeat.value = 1 + cur.glow.r * 0.4;
-    const bTag = duo && kit.tags && kit.tags[0]; if(bTag && cine){ bTag.visible = false; bTagHid = true; } else if(kit.tags && bTagHid){ kit.tags[0].visible = true; bTagHid = false; }
     waterU.uHeading.value.set(F.tx,F.tz);
     // the stroke's glow on the gauge of how fast the river moves past
     sfx.wind(inLift ? 14 : v); sfx.heartbeat(heartLevel, performance.now());
@@ -2101,6 +2116,7 @@ export default function emberRiver(kit){
     cam.aspect = w / h; cam.updateProjectionMatrix();
     const scale = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); [...pools, worms].forEach(q => { q.mat.uniforms.uScale.value = scale; });
     flyScale.value = scale;
+    kit.weather?.(scene,cam,laps.st,dt,FOC,v,{at:track.side,sun,stroke:rs.caught,enclosed:inTube,low:kit.quality===0,length:L,edge:S.circ?.sec?.left});
     R.setScissorTest(false); R.setViewport(0, 0, w, h); R.setClearColor(0x000000); R.clear(); R.render(scene, cam); R.setScissorTest(true);
     // speech bubbles, the mini map
     try{ kit.CHAT.tick(dt); kit.CHAT.mark({kind: fp ? 'fp' : 'chase', lane: fpB ? 'bike' : 'row'}, cam, 0, 0, w, h, h); kit.CHAT.place(); }catch(e){}

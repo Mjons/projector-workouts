@@ -25,6 +25,7 @@ export const PALETTES = {
 export function makeLook(T){
   const C = h => new T.Color(h);
   const U = {   // shared by every painted material: pass these objects on, never copies of them
+    uWindOrigin:{value:new T.Vector3()},uGust:{value:0},
     uShade: {value: C('#33357e')}, uLit: {value: C('#ffd77e')}, uRim: {value: C('#ffe48e')}, uFog: {value: C('#e9673e')},
     uSky0: {value: C('#3b1d3e')}, uSky1: {value: C('#ff5d32')}, uSun: {value: C('#ff4b2b')}, uRing: {value: C('#ff8a4a')}, uCloud: {value: C('#5a1e3c')},
     uLitDir: {value: new T.Vector3(0.3, 0.8, 0.5).normalize()}, uSunDir: {value: new T.Vector3(0, 0.2, -1).normalize()}, uSunSize: {value: 0.3}, uStars: {value: 0},
@@ -44,6 +45,7 @@ export function makeLook(T){
     const m = new T.ShaderMaterial({
       uniforms: u, vertexColors: !!o.vc, side: o.side ?? T.FrontSide, transparent: (o.alpha ?? 1) < 1 || !!o.transparent, depthWrite: o.depthWrite ?? ((o.alpha ?? 1) >= 1), toneMapped: false,
       vertexShader: `uniform vec3 uColor; uniform float uWind, uT; varying vec3 vN; varying vec3 vW; varying vec3 vC;
+        uniform vec3 uWindOrigin; uniform float uGust;
         ${o.bank ? 'varying vec2 vBank;' : ''}
         void main(){
           ${o.bank ? 'vBank=uv;' : ''}
@@ -54,6 +56,12 @@ export function makeLook(T){
           #endif
           vec3 p = position;
           vec4 w = m * vec4(p, 1.0);
+          if(uWind>0.){
+            vec2 away=w.xz-uWindOrigin.xz;
+            float gust=uGust*(1.-smoothstep(2.,10.,length(away)))*clamp(p.y,0.,1.);
+            w.xz+=away*(.29*gust);
+            w.y-=gust*.16;
+          }
           if(uWind > 0.0){ float h = max(0.0, p.y); w.x += sin(uT * 1.3 + w.z * 0.05) * uWind * h * h * 0.01; w.z += cos(uT * 1.1 + w.x * 0.05) * uWind * h * h * 0.008; }
           vW = w.xyz; vN = normalize(mat3(m) * normal); vC = uColor;
           #ifdef USE_COLOR
@@ -132,7 +140,7 @@ export function makeLook(T){
         vec3 col = mix(uSky1, uSky0, smoothstep(-0.02, 0.62, el));
         col = mix(col, uFog, smoothstep(0.12, -0.08, el) * 0.7);   // the haze at the horizon meets the far land
         // flat cloud bands, darker than the sky, with a lit lower edge
-        float az = atan(d.x, d.z);
+        float az = atan(d.x, d.z)+uT*.008;
         float bn = n2(vec2(az * 5.0, el * 16.0)) * 0.7 + n2(vec2(az * 13.0, el * 40.0)) * 0.3;
         float band = smoothstep(0.58, 0.62, bn) * smoothstep(0.02, 0.1, el) * smoothstep(0.45, 0.2, el);
         float lip = smoothstep(0.58, 0.62, n2(vec2(az * 5.0, (el + 0.012) * 16.0)) * 0.7 + n2(vec2(az * 13.0, (el + 0.012) * 40.0)) * 0.3);

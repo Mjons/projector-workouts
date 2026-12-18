@@ -3573,21 +3573,28 @@ function world(T){
   const bikeStep = (dt, k = BIG) => { const B = S.bike, prev = ang; SWEAT.step("bike", dt); ang += B.rpm / 60 * Math.PI * 2 * dt; poseBike(ang, Math.min(1, B.rpm / 90), k); return {ang, rev: Math.floor(ang / (Math.PI * 2)) !== Math.floor(prev / (Math.PI * 2))}; };
   const kit = {T, R, S, CARDIO, scene, boat, floats: rFloats, sternWheel, boatEye, tags: [RB.tag, RW.tag], poseBoat, rowStep, bike, poseBike, bikeStep, bOwn, RW, rOwn, dressTick, CHAT, sfx, banner, A, quad, sculpt, ball, tube, barrel, spike, dot, coat, shade, tint, eyePair, hide, fur, membrane, glowM, knee, dotTex, mesh, M, part, SPH, CYL, BOX, GS,
     flash(v){ flashT = Math.max(flashT, v); }, get quality(){ return quality; }, get clock(){ return clock; }};
+  let album;
   const CIRC = (() => {
+    let extras;
     // Prism Duo is Prism Run's own file: the two tabs share one built course (built and failed are kept by file), and the course reads S.mode on enter
     const FILES = {row: 'cardio/ember-river.js', emberduo: 'cardio/ember-river.js', bike: 'cardio/prism-run.js', prismduo: 'cardio/prism-run.js', painted: 'cardio/painted-worlds.js', hyper: 'cardio/hyperdrive.js', duohd: 'cardio/hyperdrive-duo.js', fathom: 'cardio/fathom.js'}, built = {}, failed = {}; let cur = null, loading = null;
     const busy = $('loading');
     function frame(dt, now){
       const m = FILES[S.mode] ? S.mode : '';
       if(cur && cur.mode !== m){ try{ cur.leave(); }catch(e){ CARDIO.log('Course leave error: ' + e.message); } cur = null; S.circ = null; }
-      if(!m){ busy.hidden = true; return false; }
+      if(!m){ busy.hidden = true; album?.(S,cv); return false; }
       if(!cur){
         const f = FILES[m];
         if(built[f]){ cur = built[f]; cur.mode = m; try{ cur.enter(); }catch(e){ CARDIO.log('Course enter error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } }
         else {
           if(failed[f]){ busy.hidden = true; return false; }
           busy.hidden = false;
-          if(!loading){ const t0 = performance.now(); loading = import(new URL(f, location.href).href).then(mod => { const c = mod.default(kit); c.mode = m; built[f] = c; CARDIO.log('Course built in ' + Math.round(performance.now() - t0) + ' ms'); })
+          if(!loading){ const t0 = performance.now();
+            extras ??= Promise.all([
+              import('./cardio/circuit-weather.js').then(m=>{kit.weather=m.makeWeather(T,S);}),
+              import('./cardio/ride-album.js').then(m=>{album=m.rideAlbum();})
+            ]).catch(e=>CARDIO.log('Circuit extras: '+e.message));
+            loading = Promise.all([import(new URL(f, location.href).href),extras]).then(([mod]) => { const c = mod.default(kit); c.mode = m; built[f] = c; CARDIO.log('Course built in ' + Math.round(performance.now() - t0) + ' ms'); })
             .catch(e => { failed[f] = 1; CARDIO.log('Course failed to load: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); note('The course could not load. Showing the Duo ride instead.'); }).finally(() => { loading = null; }); }
           R.setScissorTest(false); R.setViewport(0, 0, cv.clientWidth, cv.clientHeight); R.setClearColor(0x0b1220); R.clear(); R.setScissorTest(true); return true;
         }
@@ -3597,6 +3604,7 @@ function world(T){
       for(let i = timers.length - 1; i >= 0; i--) if(clock >= timers[i].at){ const f = timers[i].fn; timers.splice(i, 1); try{ f(); }catch(e){ CARDIO.log('Event error: ' + e.message); } }
       flashT = Math.max(0, flashT - dt * 0.8); flash.style.opacity = (flashT * 0.8).toFixed(3);
       try{ cur.frame(dt, now); }catch(e){ CARDIO.log('Course error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); }
+      try{ album?.(S,cv); }catch(e){ album=null; CARDIO.log('Ride highlights: '+e.message); }
       return true;
     }
     return {frame, get cur(){ return cur; }};

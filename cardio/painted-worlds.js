@@ -1101,6 +1101,7 @@ export default function paintedWorlds(kit){
     cam.aspect = w / h; cam.updateProjectionMatrix();
     const scale = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); pools.forEach(p => { p.mat.uniforms.uScale.value = scale; });
     U.uGrain.value = kit.quality >= 2 ? 1 : 0.5;
+    kit.weather?.(scene,cam,laps.st,dt,bike.visible?bike.position:ride.g.position,v,{at:at3,palette:U,frost:onBranch(s),partner:mantaOn&&bike.visible?ride.g.position:null,link:1-smooth(3,11,Math.abs(pairD)),low:kit.quality===0,length:L,edge:S.circ?.sec?.left});
     R.toneMappingExposure = 1.0; R.setScissorTest(false); R.setViewport(0, 0, w, h); R.setClearColor(skyCol.copy(U.uFog.value)); R.clear(); R.render(scene, cam); R.setScissorTest(true);
     try{ kit.CHAT.tick(dt); kit.CHAT.mark({kind: fpNow ? 'fp' : 'chase', lane: fpNow ? (S.view.bike === 'fp' ? 'bike' : 'row') : 'bike'}, cam, 0, 0, w, h, h); kit.CHAT.place(); }catch(e){}
     map.draw(s, t, {under: drawBranch, at: x => onBranch(x) ? brFlat(x, 0, QM) : null, over: (c, X, sz) => { if(!(S.bike.who && S.row.who)) return; const m = fr(s - pairD / 2, Q1), p = X(m.x + m.rx * DUO_OFF, m.z + m.rz * DUO_OFF); c.fillStyle = '#56d2e2'; c.strokeStyle = '#0b1220'; c.lineWidth = sz * 0.01; c.beginPath(); c.arc(p[0], p[1], sz * 0.022, 0, TAU); c.fill(); c.stroke(); }});

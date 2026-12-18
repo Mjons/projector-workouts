@@ -731,6 +731,16 @@ export default function hyperdrive(kit){
     const heat = clamp(uS / 120, 0, 1.3); mats.flame.uniforms.uT.value = t; if(!P.i) mats.flame.uniforms.uHot.value = lerp(mats.flame.uniforms.uHot.value, boosting || warpK > 0.2 ? 1 : 0.15, Math.min(1, dt * 4));
     plumes.forEach((p, i) => { const len = (0.6 + heat * 3.2 + (boosting ? 2.4 : 0) + warpK * 5) * (i ? 0.9 : 1) * (0.92 + 0.08 * Math.sin(t * 40 + i)); p.m.scale.set(1 + (boosting ? 0.15 : 0), 1 + (boosting ? 0.15 : 0), len); p.glow.material.opacity = 0.35 + heat * 0.3; p.glow.material.color.setHex(boosting ? 0xdff4ff : 0xffd2a0); });
     try{ const kinds = ['pod', 'shark', 'tub'], k0 = kinds.includes(S.ship) ? S.ship : 'pod'; ships.tick(dt, t, {kind: P.rig.i ? kinds[(kinds.indexOf(k0) + 1) % 3] : k0, speed: uS, boosting, fp}); }catch(e){ if(!ships.err){ ships.err = 1; log('ship error: ' + e.message); } }
+    // Give the AI's exhaust a different colour and rhythm on successive laps.
+    if(P.ctl==='ai'){
+      const style=(laps.st.lap-1)%3;
+      const pulse=Math.sin(t*(4+style*3));
+      for(const plume of plumes){
+        plume.glow.material.color.setHex([0xff7549,0xbb70ff,0x38ffe1][style]);
+        plume.glow.material.opacity*=.84+.16*pulse;
+        plume.m.scale.z*=1+.095*pulse;
+      }
+    }
     engLight.intensity = 10 + heat * 30 + (boosting ? 25 : 0); engLight.distance = sec.id === 'hollow' ? 45 : 18; engLight.color.setHex(boosting ? 0x9fd0ff : 0xffb070);
     // what the ship throws up: dust on sand, spray on water (not in the air)
     if(uS > 25 && pdt && hAbove < 4){ const n = Math.min(6, Math.floor(uS / 25) + (boosting ? 2 : 0)), wetNow = terW(s).jungle > 0.5;
@@ -771,6 +781,8 @@ export default function hyperdrive(kit){
     const vw = W / vn, vx = vi * vw;
     cam.aspect = vw / H; cam.updateProjectionMatrix();
     const scale = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); pools.forEach(p => { p.mat.uniforms.uScale.value = scale; });
+    const rival=PL[1-P.i];
+    kit.weather?.(scene,cam,laps.st,dt,ship.position,uS,{at:track.side,floor:groundAt,sun,boost:boosting,view:vi,split:vn>1,partner:rival.ctl!=='none'?rival.rig.ship.position:null,link:1-smooth(1,12,Math.abs(prog(P)-prog(rival))),low:kit.quality===0,length:L,edge:S.circ?.sec?.left});
     let drawn = false;
     if(vn === 1){ R.setScissorTest(false); R.setViewport(0, 0, W, H); if(look && look.render) try{ drawn = !!look.render(ctx, info); }catch(e){ if(!ctx.renderErr){ ctx.renderErr = 1; lookErr('render', e); } drawn = false; } }
     else { R.setViewport(vx, 0, vw, H); R.setScissor(vx, 0, vw, H); R.setScissorTest(true); }

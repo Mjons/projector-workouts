@@ -1191,6 +1191,7 @@ export default function fathom(kit){
     const scale = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); pools.forEach(p => { p.mat.uniforms.uScale.value = scale; }); [snow, lanterns, deepStars].forEach(d => { d.u.uScale.value = scale; });
     map.draw(s, t);
     R.setScissorTest(false); R.setViewport(0, 0, w, h); R.setClearColor(0x000000); R.clear();
+    kit.weather?.(scene,cam,laps.st,dt,craft.position,uS,{at:at3,sun,floor:floorAt,boost:boosting,low:kit.quality===0,length:L,edge:S.circ?.sec?.left});
     R.render(scene, cam);
     R.setScissorTest(true);
     try{ kit.CHAT.tick(dt); kit.CHAT.mark({kind: fp ? 'fp' : 'chase', lane: l}, cam, 0, 0, w, h, h); kit.CHAT.place(); }catch(e){}
