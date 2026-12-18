@@ -60,22 +60,26 @@ export function rideAlbum(){
     }
     if(!ctx || !c?.stats || S.ride.pAt || c.count>0 || !cv.width || !cv.height) return;
     const time=c.stats.time, place=c.sec.name, key=c.lap+'-'+place;
+    const special=c.sighting&&!shots.some(shot=>shot.sighting===c.sighting && shot.lap===c.lap);
     if(key!==sector){ sector=key; entered=previous ? time : 0; }
     // Let the camera clear the entrance fog and finish framing the new scene.
-    if(time<4 || time<retry || time-entered<3 || time-last<12 || (key===previous && time-last<55) || c.sec.left<8) return;
+    if(!special && (time<4 || time<retry || time-entered<3 || time-last<12 || (key===previous && time-last<55) || c.sec.left<8)) return;
     preview.width=Math.min(1280,cv.width);
     preview.height=Math.round(preview.width*cv.height/cv.width);
     ctx.drawImage(cv,0,0,preview.width,preview.height);
-    if(thumb&&detail()<42){retry=time+3;return;}
+    if(!special&&thumb&&detail()<42){retry=time+3;return;}
     last=time; previous=key;
-    const shot={name:place+' · Lap '+c.lap,url:preview.toDataURL('image/jpeg',.88)};
+    const shot={name:(special?c.sighting:place)+' · Lap '+c.lap,url:preview.toDataURL('image/jpeg',.88),
+      sighting:special?c.sighting:null,lap:c.lap};
     // Keep the start and spread the other frames over the length of a ride.
     shot.time=time;
     shots.push(shot);
     if(shots.length>5){
-      let index=1;
-      for(let i=2;i<shots.length-1;i++)
-        if(shots[i+1].time-shots[i-1].time<shots[index+1].time-shots[index-1].time) index=i;
+      let index=shots.findIndex((shot,i)=>i>0&&i<shots.length-1&&!shot.sighting);
+      if(index<0)index=shots.findIndex(shot=>!shot.sighting);
+      if(index<0)index=0;
+      for(let i=1;index>0&&index<shots.length-1&&i<shots.length-1;i++)
+        if(!shots[i].sighting&&shots[i+1].time-shots[i-1].time<shots[index+1].time-shots[index-1].time) index=i;
       shots.splice(index,1);
     }
   };

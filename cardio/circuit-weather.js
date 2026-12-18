@@ -1,4 +1,5 @@
 import {landmarks} from './circuit-landmarks.js';
+import {rareEncounters} from './rare-encounters.js';
 
 // Each view has its own wind, light and moving foreground. World coordinates keep
 // the field steady through camera cuts, banked bends and first-person views.
@@ -104,6 +105,7 @@ function build(T,scene){
   }));
   group.add(veil);
   const flock=migration(T,group);
+  const encounter=rareEncounters(T,group);
   const trails=twins(T,group);
   const times=[0,0], phases=[0,0],pulses=[0,0],fronts=[0,0];
   const offsets=[new T.Vector3(),new T.Vector3()];
@@ -114,6 +116,9 @@ function build(T,scene){
     const t=times[view]+=dt, s=st.s, lap=st.lap;
     animate??=landmarks(T,group,key,opt);
     animate(s,t,lap,opt);
+    // Offset the special visitor by half a cycle from the mass migration.
+    const sighting=encounter(S.mode,st,t,seed,opt);
+    if(S.circ && !view)S.circ.sighting=sighting;
     const season=lap<=3?lap-1:(seed+lap*7+Math.floor(s/(opt.length||1)*4))%4;
     const rare=(seed+lap)%12===0;
     const sea=key==='fathom', space=key==='bike', fast=key==='hyper', paint=key==='painted';
