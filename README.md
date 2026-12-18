@@ -6,9 +6,9 @@ Open the app at **https://mjons.github.io/projector-workouts/**. Pick **Screen**
 
 ## Trailer
 
-[![Watch the ProWorkouts trailer (2 min 47 s)](media/trailer-poster.jpg)](https://mjons.github.io/projector-workouts/media/proworkouts-trailer.mp4)
+[![Watch the ProWorkouts trailer (2 min 47 s)](media/trailer-poster.jpg)](https://files.burntout.app/media/proworkouts-trailer.mp4)
 
-**[▶ Watch the trailer](https://mjons.github.io/projector-workouts/media/proworkouts-trailer.mp4)** (1080p, 2 min 47 s). Everything in it is real footage of the app; nothing is mocked up.
+**[▶ Watch the trailer](https://files.burntout.app/media/proworkouts-trailer.mp4)** (1080p, 2 min 47 s). Everything in it is real footage of the app; nothing is mocked up.
 
 ## Screenshots
 

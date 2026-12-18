@@ -9507,7 +9507,7 @@ document.getElementById('fm').addEventListener('click', () => { clearTimeout(fmT
    song lyric is thrown away. The mic is open only
    while a session is on. On the Screen a command acts at once; on a remote it is sent like a tap. */
 const Hear = (() => {
-  const LIB = window.__HEAR_LIB || 'voice/vosk.js', MODEL = window.__HEAR_MODEL || 'voice/model.tar.gz';
+  const LIB = window.__HEAR_LIB || 'voice/vosk.js', MODEL = window.__HEAR_MODEL || 'https://files.burntout.app/voice/model.tar.gz';
   const WORDS = ['pause', 'resume', 'skip', 'back', 'plus'], $i = id => document.getElementById(id);
   let want = !COACH && LS.get('pw.hear', false) === true;
   let model = null, loading = null, rec = null, stream = null, ctx = null, node = null, busy = false;
