@@ -95,6 +95,16 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .nts textarea{width:100%;min-height:60px;padding:8px 10px;border-radius:12px;background:var(--card);border:1px solid var(--line);font:500 .95rem var(--body);color:inherit;resize:vertical}
 .nts .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px} #cp-nt-pin[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
 #pl .pl-nt{color:var(--amber);font-weight:700}
+/* the join form's answers */
+.ab dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font:500 .9rem/1.35 var(--body)} .ab dt{color:var(--muted)} .ab dd{margin:0;overflow-wrap:anywhere}
+.ab .ab-p{display:grid;gap:4px} .ab .ab-p+.ab-p,.ab .ab-p+dl{border-top:1px solid var(--line);padding-top:8px} .ab .ab-p>b{font-weight:800}
+.ab .empty{margin:0;color:var(--muted);font-size:.9rem} .ab .warn,.cl .hfl,.jn .jh.warn{color:var(--amber);font-weight:700} .ab .row{display:flex;gap:8px}
+.cl .hfl{font-size:.85rem} .jn .jh{margin:2px 0 0;font-size:.85rem;color:var(--muted)} .jn details{font-size:.85rem;margin:2px 0} .jn details ul{margin:4px 0;padding-left:18px}
+#sf{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:10px} #sf p{margin:0;color:var(--muted);font-size:.9rem}
+#sf .row{display:flex;gap:8px;flex-wrap:wrap} #sf .sf-hq{align-items:center;justify-content:space-between}
+#sf .seg{display:inline-flex;gap:4px} #sf .seg button{min-height:36px;padding:0 14px} #sf .seg button[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
+#sf textarea{width:100%;box-sizing:border-box;min-height:180px;padding:10px 12px;border-radius:12px;background:var(--ink);border:1px solid var(--line);color:inherit;font:500 .92rem/1.45 var(--body);resize:vertical}
+#sf details{font-size:.9rem} #sf summary{cursor:pointer;font-weight:700;min-height:32px} #sf ol,#sf ul{margin:6px 0;padding-left:20px;display:grid;gap:4px;color:var(--muted)}
 .opn .ntw{flex:0 0 auto;font-style:normal;color:var(--amber)} .opn .ntd{flex:0 0 auto;align-self:center;width:9px;height:9px;border-radius:50%;background:var(--ember)}
 /* adding */
 #add{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
@@ -263,6 +273,8 @@ body[data-v="menu"] #bd-col{display:none}
       <div class="tabs" id="cp-tabs" role="tablist" aria-label="About this client"><button role="tab" id="cp-t-ov" data-t="ov">Overview</button><button role="tab" id="cp-t-plan" data-t="plan">Plan</button><button role="tab" id="cp-t-lift" data-t="lift">Weights</button><button role="tab" id="cp-t-meals" data-t="meals">Meals<i id="cp-t-mn" hidden></i></button></div>
       <div class="why" id="cp-why" hidden><p id="cp-why-t"></p><button class="pri" id="cp-why-go" hidden>Add your name</button></div>
       <div id="cp-ov" class="cp-pane" role="tabpanel" aria-labelledby="cp-t-ov">
+        <section class="nts ab" id="cp-ab" aria-labelledby="cp-ab-h"><div class="nts-h"><b id="cp-ab-h">About</b><button id="cp-ab-ask" class="sm" hidden>Ask again</button></div>
+          <div id="cp-ab-b"></div><div class="row" id="cp-ab-hc" hidden><button class="pri" id="cp-ab-ok">Cleared to train</button></div></section>
         <section class="nts" id="cp-nt" aria-labelledby="cp-nt-h"><div class="nts-h"><b id="cp-nt-h">Notes</b><button id="cp-nt-new" class="sm">+ Add a note</button></div>
           <p class="empty" id="cp-nt-e"></p><ul id="cp-nt-l"></ul>
           <div id="cp-nt-f" hidden><textarea id="cp-nt-tx" maxlength="300" rows="2" placeholder="They see it too: an injury, a change, a reminder" aria-label="A new note"></textarea>
@@ -311,6 +323,7 @@ body[data-v="menu"] #bd-col{display:none}
       <nav id="mn-list" aria-label="Menu">
         <button data-pg="wk"><b>Workouts</b><span id="mn-s-wk"></span></button>
         <button data-pg="cl"><b>Clients</b><span id="mn-s-cl">Every client, your invite link, or add someone by their code</span></button>
+        <button data-pg="sf"><b>Sign-up form</b><span id="mn-s-sf"></span></button>
         <button data-pg="vr"><b>Video calls</b><span id="mn-s-vr"></span></button>
         <button data-pg="keep"><b>Keep this board safe</b><span>Move it to another phone, or save a backup</span></button>
         <button data-pg="name"><b>Your name</b><span id="mn-s-name"></span></button>
@@ -345,6 +358,18 @@ body[data-v="menu"] #bd-col{display:none}
         <iframe id="wk-f" title="Workout builder"></iframe>
         <div id="wk-send" hidden><b id="wk-send-h"></b><div id="wk-send-l"></div><div class="row"><button class="pri" id="wk-send-go">Send</button><button id="wk-send-x">Cancel</button></div>
           <p>Each client gets it locked so only their phones can open it. It shows up in their app next time they open it, under From your coach.</p></div>
+      </section>
+      <section id="sf" class="mn-pg" hidden aria-label="Sign-up form">
+        <b>Sign-up form</b>
+        <p>New clients fill this in when they join from your invite link: health questions, a short About you, and three safety points. Clients already on your board are asked on their phone. Their answers show on their Overview.</p>
+        <div class="row sf-hq"><span>Health questions</span><div class="seg" id="sf-hq" role="group" aria-label="Health questions"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
+        <details><summary>The questions and safety points</summary><ol id="sf-ql"></ol><ul id="sf-gl"></ul></details>
+        <b>Your terms</b>
+        <p>After you accept someone, their phone shows these once, and they tap I agree. Paste the wording your insurer or lawyer gave you. Left empty, clients see the starting wording shown in the box, which is only a starting point and not legal advice.</p>
+        <textarea id="sf-tx" rows="9" maxlength="6000" aria-label="Your terms"></textarea>
+        <div class="row"><button class="pri" id="sf-save">Save and send</button><button id="sf-def">Fill in the starting wording</button></div>
+        <p id="sf-st" role="status"></p>
+        <details><summary>What clients are told about privacy</summary><ul id="sf-pv"></ul></details>
       </section>
       <section id="vr" class="mn-pg" hidden aria-label="Video calls">
         <b>Video calls</b>
@@ -702,6 +727,75 @@ body[data-v="menu"] #bd-col{display:none}
     const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     return {clean, merge, live, rm, same, newId, MAX};
   })();
+  /* The join form: health questions, a short "about you", and the safety points. The same code is in the workout app and on the coach board: keep them alike.
+     A form is {v: 1, at, ps: one entry per person (two at most), kt: the household's kit, ticked, tm: {h, at} the coach's terms agreed to, known by their hash}.
+     A person is {nm, hq: the 8 answers, 1 Yes 0 No (null when the coach turned the questions off), ha: when answered, ag: when they agreed to the safety
+     points (av: which wording), ab: about them {g: goals, gt: in their words, ex: experience, dw: days a week, mn: minutes, inj: injuries now, age, any}, aa: when}.
+     It goes to the coach locked, like notes, and never to the big screen or the household's open status. */
+  const Intake = (() => {
+    const HQ = [
+      'Has a doctor ever said you have a heart condition or high blood pressure?',
+      'Do you get chest pain at rest, in daily life, or when you exercise?',
+      'In the last 12 months, have you lost your balance from dizziness, or passed out?',
+      'Do you have another long-term medical condition?',
+      'Do you take prescribed medicine for a long-term condition?',
+      'Do you have a bone, joint, muscle or tendon problem that more activity could make worse?',
+      'Has a doctor ever said you should only exercise under medical supervision?',
+      'Are you pregnant, or have you given birth in the last 12 months?'];
+    // the same questions, short, for the coach's board
+    const HQS = ['Heart or blood pressure', 'Chest pain', 'Dizziness or passing out', 'Another long-term condition', 'Prescribed medicine', 'Bone, joint or muscle problem', 'Supervised exercise only', 'Pregnant or a recent birth'];
+    const GOALS = [['st', 'Get stronger'], ['mu', 'Build muscle'], ['ft', 'Lose fat'], ['mv', 'Move better, less pain'], ['sp', 'Fitter for a sport or event'], ['en', 'More energy']];
+    const EXP = ['New to it', 'Some', 'I train regularly'], MINS = [20, 30, 45, 60];
+    const KIT = [['db', 'Dumbbells'], ['ad', 'Adjustable dumbbells'], ['kb', 'Kettlebells'], ['bd', 'Bands'], ['trx', 'TRX'], ['bar', 'Barbell'], ['bn', 'Bench'], ['bk', 'Bike'], ['rw', 'Rower']];
+    const AV = 1;   // the wording of the safety points: a new wording gets a new number, and they're asked again
+    const AGREE = c => ['I answered honestly, and I’ll tell ' + c + ' if anything changes.', 'I’ll stop and tell ' + c + ' if I feel pain, dizziness or chest tightness.', 'I understand exercise carries some risk, and I take part by choice.'];
+    // what a coach with no terms of their own sends: a plain starting point, not legal advice
+    const TERMS0 = c => 'Taking part in training with ' + c + '\n\n'
+      + '1. Exercise carries some risk of injury and, rarely, of heart problems. I take part by choice.\n\n'
+      + '2. I have told ' + c + ' about any health problems, injuries or medicines, and I will tell them if anything changes.\n\n'
+      + '3. I will warm up, use kit I can handle safely, keep the space around me clear, and stop if I feel pain, dizziness or chest tightness.\n\n'
+      + '4. ' + c + '’s guidance is not medical advice. If I’m unsure whether an exercise is safe for me, I will ask my doctor first.\n\n'
+      + '5. My training space and my own equipment are my responsibility.';
+    const PRIVACY = c => [
+      'Where it’s kept: on your phones, your big screen and ' + c + '’s board. No company server holds it.',
+      'What ' + c + ' sees: your workouts, streak and weights; the meals, weigh-ins and notes you send; your health and About-you answers; and you, live on camera, only when you say Yes.',
+      'Locked on the way, so only you and ' + c + ' can open them: meals, weigh-ins, notes, your health and About-you answers, and everything ' + c + ' sends you.',
+      'Not locked: your live workout status, recent workouts, streak and weights pass between your phone and big screen through public relays, guarded by your pairing code. Anyone with your pairing code can see them.',
+      'Your health answers never show on the big screen.',
+      'Stop sharing, on the Coach page, ends it. When ' + c + ' takes you off their board, what it holds about you is deleted there.',
+      'This app isn’t medical advice, and it isn’t a medical record.'];
+    const YEAR = 365 * 864e5;
+    const txt = (x, n) => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : '';
+    const when = x => { x = Number(x); return Number.isFinite(x) && x > 0 ? Math.round(x) : 0; };
+    const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
+    function about(a){
+      if(!a || typeof a !== 'object') return null;
+      const g = (Array.isArray(a.g) ? a.g : []).filter((k, i, s) => GOALS.some(x => x[0] === k) && s.indexOf(k) === i).slice(0, 2);
+      return {g, gt: txt(a.gt, 100), ex: int(a.ex, 0, 2) ? a.ex : -1, dw: int(a.dw, 1, 7) ? a.dw : 0, mn: MINS.includes(a.mn) ? a.mn : 0, inj: txt(a.inj, 300), age: int(a.age, 10, 100) ? a.age : 0, any: txt(a.any, 300)};
+    }
+    function person(p){
+      if(!p || typeof p !== 'object') return null;
+      const hq = Array.isArray(p.hq) && p.hq.length === HQ.length && p.hq.every(x => x === 0 || x === 1) ? p.hq.slice() : null;
+      return {nm: txt(p.nm, 30), hq, ha: hq ? when(p.ha) : 0, ag: when(p.ag), av: p.av === AV ? AV : 0, ab: about(p.ab), aa: when(p.aa)};
+    }
+    function clean(f){
+      if(!f || typeof f !== 'object') return null;
+      const ps = (Array.isArray(f.ps) ? f.ps : []).map(person).filter(Boolean).slice(0, 2); if(!ps.length) return null;
+      const kt = (Array.isArray(f.kt) ? f.kt : []).filter((k, i, s) => KIT.some(x => x[0] === k) && s.indexOf(k) === i);
+      const tm = f.tm && typeof f.tm === 'object' && /^[0-9a-f]{8}$/.test(f.tm.h) && when(f.tm.at) ? {h: f.tm.h, at: when(f.tm.at)} : null;
+      return {v: 1, at: when(f.at), ps, kt, tm};
+    }
+    const yes = p => p && p.hq ? p.hq.reduce((a, x) => a + x, 0) : 0;
+    const yesAll = f => f ? f.ps.reduce((a, p) => a + yes(p), 0) : 0;
+    const healthAt = f => f ? Math.max(0, ...f.ps.map(p => p.ha)) : 0;
+    const empty = a => !a || (!a.g.length && !a.gt && a.ex < 0 && !a.dw && !a.mn && !a.inj && !a.age && !a.any);
+    // the coach's terms are known by the start of their SHA-256: what they agreed to, and whether it has changed since
+    async function hash(tx){ const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(tx || ''))); return Array.from(new Uint8Array(h).slice(0, 4), b => b.toString(16).padStart(2, '0')).join(''); }
+    const goal = k => (GOALS.find(x => x[0] === k) || [k, k])[1], kit = k => (KIT.find(x => x[0] === k) || [k, k])[1];
+    // the names a form is for: what they typed for their coach, split at "&", "and", "+" or a comma, two at most
+    const names = s => String(s || '').split(/\s*(?:&|,|\+|\band\b)\s*/i).map(x => x.trim().slice(0, 30)).filter(Boolean).slice(0, 2);
+    return {HQ, HQS, GOALS, EXP, MINS, KIT, AV, AGREE, TERMS0, PRIVACY, YEAR, clean, about, yes, yesAll, healthAt, empty, hash, goal, kit, names, txt};
+  })();
   /* ---- the clients: a pairing code (their room) and a name, kept on this phone only ---- */
   const KEY = /^[A-Za-z0-9_-]{43}$/;
   const DK = /^\d{4}-\d{2}-\d{2}$/;
@@ -710,7 +804,8 @@ body[data-v="menu"] #bd-col{display:none}
     const v = o[k]; p[k] = [typeof v[0] === 'string' ? v[0].slice(0, 12) : '', typeof v[1] === 'string' ? v[1].slice(0, 12) : '', Number(v[2]) || 0]; }); return p; };
   const clean = a => (Array.isArray(a) ? a : []).filter(c => c && typeof c.room === 'string' && roomOf(c.room).length >= 4).map(c => ({room: roomOf(c.room), nm: typeof c.nm === 'string' ? c.nm.slice(0, 30) : '', keys: (Array.isArray(c.keys) ? c.keys : []).filter(k => KEY.test(k)).slice(-6),
     ph: (Array.isArray(c.ph) ? c.ph : []).filter(p => p && typeof p.r === 'string' && /^[a-z0-9]{6,24}$/.test(p.r) && KEY.test(p.k)).slice(-6),
-    wk: (Array.isArray(c.wk) ? c.wk : []).filter(x => x && /^u[a-z0-9]{6}$/.test(x.id) && typeof x.ti === 'string').slice(-20).map(x => ({id: x.id, ti: x.ti.slice(0, 40), at: Number(x.at) || 0})), pd: cleanPd(c.pd), lf: Lift.clean(c.lf), nt: NoteList.clean(c.nt), ns: Math.max(0, Number(c.ns) || 0)})).slice(0, 40);
+    wk: (Array.isArray(c.wk) ? c.wk : []).filter(x => x && /^u[a-z0-9]{6}$/.test(x.id) && typeof x.ti === 'string').slice(-20).map(x => ({id: x.id, ti: x.ti.slice(0, 40), at: Number(x.at) || 0})), pd: cleanPd(c.pd), lf: Lift.clean(c.lf), nt: NoteList.clean(c.nt), ns: Math.max(0, Number(c.ns) || 0),
+    fm: Intake.clean(c.fm), hc: Math.max(0, Number(c.hc) || 0), fa: Math.max(0, Number(c.fa) || 0), th: typeof c.th === 'string' && /^[0-9a-f]{8}$/.test(c.th) ? c.th : ''})).slice(0, 40);
   let clients = clean(LS.get('pw.clients', []));
   const save = () => LS.set('pw.clients', clients);
   function add(raw, nm){
@@ -739,7 +834,7 @@ body[data-v="menu"] #bd-col{display:none}
     if(part === 'ok') return;
     if(!raw){ if(x && part === 'm'){ box.delete(id); paint(); } return; }   // cleared: seen and deleted
     if(!x){ x = {meta: null, parts: [], food: null, err: '', busy: false}; box.set(id, x); }
-    if(part === 'm'){ try{ const m = JSON.parse(raw); if(m && m.v === 1 && Number.isInteger(m.n) && m.n > 0 && m.n < 40 && typeof m.iv === 'string' && typeof m.kid === 'string'){ x.meta = m; x.wt = m.k === 'w'; x.nt = m.k === 'n'; } }catch(e){} }
+    if(part === 'm'){ try{ const m = JSON.parse(raw); if(m && m.v === 1 && Number.isInteger(m.n) && m.n > 0 && m.n < 40 && typeof m.iv === 'string' && typeof m.kid === 'string'){ x.meta = m; x.wt = m.k === 'w'; x.nt = m.k === 'n' || m.k === 'f'; } }catch(e){} }
     else x.parts[n] = raw;
     open1(room, id, x);
   }
@@ -753,6 +848,7 @@ body[data-v="menu"] #bd-col{display:none}
       const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: B64(x.meta.iv)}, ck, B64(x.parts.join('')));
       const f = JSON.parse(new TextDecoder().decode(pt));
       if(f && f.kind === 'n'){ takeNotes(room, id, f); return; }   // their notes: merged, then cleared from the relays
+      if(f && f.kind === 'f'){ takeForm(room, id, f); return; }   // their join form, filled in or changed
       if(f && f.kind === 'w'){ const w = Number(f.w); if(!(w > 0 && w < 1000)) throw new Error('bad'); x.wt = true;   // a weigh-in
         x.food = {img: '', wt: Math.round(w * 10) / 10 + ' ' + (f.u === 'lb' ? 'lb' : 'kg'), at: Number(f.at) || x.meta.at, meal: 'Weigh-in', who: String(f.who || '').slice(0, 40), note: ''}; x.parts = []; return; }
       if(!f || typeof f.img !== 'string' || !/^data:image\/jpeg;base64,/.test(f.img)) throw new Error('bad');
@@ -908,7 +1004,7 @@ body[data-v="menu"] #bd-col{display:none}
     if(typeof mqtt === 'undefined' || !mqtt.connect){ setTimeout(connect, 400); return; }
     conns = urls.map(u => { try{
       const c = mqtt.connect(u, {clientId: 'pwb' + Math.random().toString(36).slice(2, 10), keepalive: 25, reconnectPeriod: 3000, connectTimeout: 9000, clean: true});
-      c.on('connect', () => { const t = clients.flatMap(cl => topics(cl.room)); if(t.length) c.subscribe(t, {qos: 0}); if(prof) c.subscribe(inTopic(), {qos: 1}); if(subs.size) c.subscribe(Array.from(subs), {qos: 1}); });
+      c.on('connect', () => { const t = clients.flatMap(cl => topics(cl.room)); if(t.length) c.subscribe(t, {qos: 0}); if(prof) c.subscribe(inTopic(), {qos: 1}); if(subs.size) c.subscribe(Array.from(subs), {qos: 1}); setTimeout(formSweep, 2500); });
       c.on('message', onMsg); c.on('error', () => {}); return c; }catch(e){ return null; } }).filter(Boolean);
   }
 
@@ -928,7 +1024,7 @@ body[data-v="menu"] #bd-col{display:none}
     LS.set('pw.coachProf', prof); conns.forEach(c => { if(c.connected) c.subscribe(inTopic(), {qos: 1}); }); return prof;
   }
   const myName = () => { try{ return (localStorage.getItem('pw.coachName') || '').replace(/\s+/g, ' ').trim(); }catch(e){ return ''; } };
-  const inviteUrl = () => { const u = new URL('Workout-Remote.html', location.href); u.search = ''; u.hash = 'join=' + prof.id + '&ck=' + prof.pub + '&cn=' + encodeURIComponent(myName().slice(0, 30)); return u.href; };
+  const inviteUrl = () => { const u = new URL('Workout-Remote.html', location.href); u.search = ''; u.hash = 'join=' + prof.id + '&ck=' + prof.pub + '&cn=' + encodeURIComponent(myName().slice(0, 30)) + (sfGet().hq ? '' : '&hq=0'); return u.href; };
   // join notes: opened here, then Accept or Decline. Someone already on the board (a second phone, or joining again) goes straight on.
   const joins = new Map();   // note id -> {nid, room, nm, mk, rid, at}
   const JT = /^pwc1\/([a-z0-9]{8,16})\/in\/([a-z0-9]{6,24})$/;
@@ -951,7 +1047,7 @@ body[data-v="menu"] #bd-col{display:none}
     if(!n || n.t !== 'join' || joins.has(nid)) return;
     const room = roomOf(n.room), mk = typeof n.mk === 'string' && KEY.test(n.mk) ? n.mk : '', rid = typeof n.rid === 'string' && /^[a-z0-9]{6,24}$/.test(n.rid) ? n.rid : '';
     if(room.length < 4 || !rid || !mk) return;
-    const j = {nid, room, mk, rid, nm: typeof n.nm === 'string' ? n.nm.replace(/\s+/g, ' ').trim().slice(0, 30) : '', at: Number(n.at) || Date.now()};
+    const j = {nid, room, mk, rid, nm: typeof n.nm === 'string' ? n.nm.replace(/\s+/g, ' ').trim().slice(0, 30) : '', at: Number(n.at) || Date.now(), fm: Intake.clean(n.fm)};
     if(clients.some(c => c.room === room)){ answer(j, true, true); return; }
     joins.set(nid, j); paint();
   }
@@ -966,6 +1062,7 @@ body[data-v="menu"] #bd-col{display:none}
       const have = clients.find(c => c.room === j.room);
       if(have){ if(!have.keys.includes(j.mk)){ have.keys.push(j.mk); have.keys = have.keys.slice(-6); } have.ph = have.ph.filter(p => p.r !== j.rid).concat([{r: j.rid, k: j.mk}]).slice(-6); }
       else { clients.push({room: j.room, nm: j.nm, keys: [j.mk], ph: [{r: j.rid, k: j.mk}]}); watch(j.room); }
+      { const c = clients.find(k => k.room === j.room); if(c && j.fm) useForm(c, j.fm); if(c && !quiet) setTimeout(() => sendTerms(c).catch(() => {}), 1200); }   // their form, and your terms to agree to
       save(); retry(j.room); if(!quiet) toast((j.nm || 'Your new client') + ' is on your board.');
     }
     try{ pubAll('pwc1/' + prof.id + '/out/' + j.rid, await lockFor(j.mk, {v: 1, t: yes ? 'ok' : 'no', at: Date.now()}), true); }catch(e){}
@@ -979,9 +1076,12 @@ body[data-v="menu"] #bd-col{display:none}
     const jb = $('joins'), list = Array.from(joins.values()).sort((a, b) => a.at - b.at), sig = list.map(j => j.nid).join(',');
     jb.hidden = !list.length; if(jb.dataset.sig === sig) return; jb.dataset.sig = sig;
     jb.replaceChildren(...list.map(j => { const d = document.createElement('div'); d.className = 'jn';
-      d.innerHTML = '<p><b></b> <span></span></p><div class="row"><button class="pri">Accept</button><button>Decline</button></div>';
+      d.innerHTML = '<p><b></b> <span></span></p><p class="jh" hidden></p><details class="jq" hidden><summary>Show answers</summary><ul></ul></details><div class="row"><button class="pri">Accept</button><button>Decline</button></div>';
       d.querySelector('b').textContent = j.nm || 'Someone new'; d.querySelector('span').textContent = /&/.test(j.nm) ? 'want to join your board.' : 'wants to join your board.';
-      const [ok, no] = d.querySelectorAll('button'); ok.addEventListener('click', () => answer(j, true)); no.addEventListener('click', () => answer(j, false)); return d; }));
+      { const f = j.fm, [t, warn] = healthLine(f), jh = d.querySelector('.jh');   // their health answers and what they want, before you accept
+        jh.hidden = !f; jh.textContent = t + (f ? aboutBits(f.ps[0].ab, true).map(r => ' · ' + r[1]).join('') : ''); jh.classList.toggle('warn', warn);
+        if(warn){ const q = d.querySelector('.jq'); q.hidden = false; q.querySelector('ul').replaceChildren(...f.ps.filter(p => Intake.yes(p)).map(p => { const li = document.createElement('li'); li.textContent = (f.ps.length > 1 ? p.nm + ': ' : '') + yesList(p); return li; })); } }
+      const [ok, no] = d.querySelectorAll('.row button'); ok.addEventListener('click', () => answer(j, true)); no.addEventListener('click', () => answer(j, false)); return d; }));
   }
   async function showInvite(){
     if(!myName()){ needName('Type your name first: clients see who invited them.', 'mn'); return; }
@@ -990,6 +1090,124 @@ body[data-v="menu"] #bd-col{display:none}
   }
   async function copyInvite(){ try{ await navigator.clipboard.writeText(inviteUrl()); toast('Invite link copied.'); }catch(e){ toast('Select the link above and copy it.'); } }
 
+  /* ---- the sign-up form (see Intake): health questions on or off, and the coach's terms, their own or the starting wording. Kept with the board
+     (pw.coachForm, in a move or a backup). The terms go to each client's phones locked, after Accept and whenever they change; each client's
+     answers come back like their notes and live with the client (c.fm). c.hc: when the coach tapped Cleared to train; c.fa: when the board asked
+     for the form; c.th: the terms last sent to them, by hash. ---- */
+  function sfGet(){ const o = LS.get('pw.coachForm', null) || {}; return {hq: o.hq === 0 ? 0 : 1, tx: typeof o.tx === 'string' ? o.tx.slice(0, 6000) : '', at: Number(o.at) || 0}; }
+  function termsTx(){ return sfGet().tx.trim() || Intake.TERMS0(myName() || 'your coach'); }
+  var termsH = '', sweeping = false;   // var: the board paints before this part has run
+  async function termsHash(){ termsH = await Intake.hash(termsTx()); return termsH; }
+  function online(){ return conns.some(k => k.connected); }
+  async function sendTerms(c, force){
+    if(!prof || !(c.ph || []).length || !online()) return 0;
+    const tx = termsTx(), h = await termsHash(); if(!force && c.th === h) return 0;
+    const at = Date.now(); let n = 0;
+    for(const p of c.ph){ try{ pubAll('pwc1/' + prof.id + '/out/' + p.r + '/t/' + at.toString(36), await lockFor(p.k, {v: 1, t: 'terms', tx, h, at}), true); n++; }catch(e){} }
+    if(n){ c.th = h; save(); } return n;
+  }
+  async function askForm(c){
+    if(!prof || !(c.ph || []).length || !online()) return 0;
+    const at = Date.now(); let n = 0;
+    for(const p of c.ph){ try{ pubAll('pwc1/' + prof.id + '/out/' + p.r + '/f/' + at.toString(36), await lockFor(p.k, {v: 1, t: 'form', hq: sfGet().hq, at}), true); n++; }catch(e){} }
+    if(n){ c.fa = at; save(); } return n;
+  }
+  // after connecting, and after a change: each client with a linked phone gets the terms they haven't had, and anyone who joined before the form is asked once
+  async function formSweep(){
+    if(sweeping || !prof) return; sweeping = true;
+    try{ await termsHash(); for(const c of clients.slice()){ if(!(c.ph || []).length) continue; await sendTerms(c).catch(() => 0); if(!c.fm && !c.fa) await askForm(c).catch(() => 0); } }
+    finally{ sweeping = false; paint(); }
+  }
+  // what they typed under injuries becomes a pinned note, so it shows wherever notes show; a changed one adds a new note
+  function injNotes(c, was, f){
+    if(!f) return false; let n = 0;
+    f.ps.forEach((p, i) => { const tx = p.ab && p.ab.inj; if(!tx) return;
+      const o = was && (was.ps.find(q => q.nm === p.nm) || was.ps[i]); if(o && o.ab && o.ab.inj === tx) return;
+      if(NoteList.live(c.nt).some(x => x.k === 'i' && x.tx === tx)) return;
+      c.nt = NoteList.merge(c.nt, [{id: NoteList.newId(), at: Date.now() + i, by: 'm', nm: p.nm, tx, k: 'i'}]); n++; });
+    return n > 0;
+  }
+  function useForm(c, f){
+    if(!f || (c.fm && c.fm.at > f.at)) return false;
+    const was = c.fm; c.fm = f; if(injNotes(c, was, f)) sendNotes(c).catch(() => {});
+    save(); return true;
+  }
+  function takeForm(room, id, x){
+    const c = clients.find(k => k.room === room), f = Intake.clean(x.fm); if(!c || !f) throw new Error('bad');
+    gotIt(room, id); if(useForm(c, f)) paint();
+  }
+  function needsHealth(c){ return !!c.fm && Intake.yesAll(c.fm) > 0 && (c.hc || 0) < Intake.healthAt(c.fm); }
+  function hDay(t){ return new Date(t).toLocaleDateString([], {day: 'numeric', month: 'short'}); }
+  // the Yes answers, short: "Chest pain, Prescribed medicine"
+  function yesList(p){ return p.hq ? p.hq.map((v, j) => v ? Intake.HQS[j] : '').filter(Boolean).join(', ') : ''; }
+  function healthLine(f){
+    if(!f) return ['', false];
+    const asked = f.ps.filter(p => p.hq); if(!asked.length) return ['Health questions off', false];
+    const y = Intake.yesAll(f); if(!y) return ['Health: all No', false];
+    return ['⚠ Yes to ' + y + (y === 1 ? ' health question' : ' health questions'), true];
+  }
+  function aboutBits(a, cut){ if(!a) return []; const o = [];
+    if(a.g.length || a.gt) o.push(['Wants', a.g.map(Intake.goal).concat(a.gt ? ['“' + a.gt + '”'] : []).join(' · ')]);
+    if(a.dw || a.mn) o.push(['Trains', (a.dw ? a.dw + (a.dw === 1 ? ' day' : ' days') + ' a week' : '') + (a.dw && a.mn ? ' × ' : '') + (a.mn ? (a.mn === 60 ? '60+' : a.mn) + ' min' : '')]);
+    if(!cut){ if(a.ex >= 0) o.push(['Experience', Intake.EXP[a.ex]]); if(a.age) o.push(['Age', String(a.age)]); if(a.inj) o.push(['Injuries', a.inj]); if(a.any) o.push(['Also', a.any]); }
+    return o; }
+  // the About card on a client's Overview: health, about them, kit, what they agreed to
+  function paintAbout(c){
+    const box = $('cp-ab-b'), f = c.fm, linked = (c.ph || []).length > 0;
+    const sig = JSON.stringify([c.room, f, c.hc, c.fa, termsH, linked, nameOf(c)]); if(box.dataset.sig === sig) return; box.dataset.sig = sig;
+    const mk = (t, cls, tx) => { const e = document.createElement(t); if(cls) e.className = cls; if(tx != null) e.textContent = tx; return e; };
+    const out = [];
+    $('cp-ab-ask').hidden = !linked; $('cp-ab-hc').hidden = !needsHealth(c);
+    if(!f){
+      out.push(mk('p', 'empty', !linked ? nameOf(c) + ' was added by their code. The form reaches them once they join from your invite link.'
+        : c.fa ? 'Not filled in yet. Their phone asked them on ' + hDay(c.fa) + '.' : 'Not filled in yet.'));
+    } else {
+      f.ps.forEach(p => { const d = mk('div', 'ab-p'), dl = mk('dl');
+        if(f.ps.length > 1) d.appendChild(mk('b', '', p.nm || 'Them'));
+        const rows = [];
+        if(p.hq){ const y = Intake.yes(p); rows.push(['Health', (y ? '⚠ Yes: ' + yesList(p) : 'All No') + ' · ' + hDay(p.ha), y > 0]); }
+        else rows.push(['Health', 'Not asked', false]);
+        aboutBits(p.ab).forEach(r => rows.push(r));
+        rows.push(['Safety', p.ag ? 'Agreed ' + hDay(p.ag) : 'Not yet']);
+        rows.forEach(([k, v, w]) => { const dt = mk('dt', '', k), dd = mk('dd', w ? 'warn' : '', v); dl.append(dt, dd); });
+        d.appendChild(dl); out.push(d); });
+      const dl = mk('dl');
+      if(f.kt.length) dl.append(mk('dt', '', 'Kit'), mk('dd', '', f.kt.map(Intake.kit).join(', ')));
+      const ok = f.tm && f.tm.h === termsH;
+      dl.append(mk('dt', '', 'Your terms'), mk('dd', ok ? '' : 'warn', ok ? 'Agreed ' + hDay(f.tm.at) : 'Not agreed yet'));
+      if(c.hc && Intake.yesAll(f) && !needsHealth(c)) dl.append(mk('dt', '', 'Cleared'), mk('dd', '', 'You cleared them to train on ' + hDay(c.hc)));
+      out.push(dl);
+    }
+    box.replaceChildren(...out);
+  }
+  $('cp-ab-ok').addEventListener('click', () => { const c = clients.find(k => k.room === cpRoom); if(!c) return; c.hc = Date.now(); save(); paint(); toast('Noted: ' + nameOf(c) + ' is cleared to train.'); });
+  $('cp-ab-ask').addEventListener('click', async () => { const c = clients.find(k => k.room === cpRoom); if(!c) return;
+    const n = await askForm(c).catch(() => 0); paint();
+    toast(n ? 'Their phone asks them to fill in the form next time the app is open.' : 'No connection. Try again in a moment.'); });
+  // Menu → Sign-up form
+  function sfPaint(){
+    const s = sfGet(); $('sf-hq').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === s.hq)));
+    const linked = clients.filter(c => (c.ph || []).length), ok = linked.filter(c => c.fm && c.fm.tm && c.fm.tm.h === termsH).length;
+    setT($('sf-st'), !linked.length ? 'No clients have joined from your invite link yet.' : ok + ' of ' + linked.length + (linked.length === 1 ? ' client has' : ' clients have') + ' agreed to the terms as they are now.');
+  }
+  function openSf(){
+    $('sf-tx').value = sfGet().tx; $('sf-tx').placeholder = Intake.TERMS0(myName() || 'your coach');
+    const mk = (t, tx) => { const e = document.createElement(t); e.textContent = tx; return e; };
+    $('sf-ql').replaceChildren(...Intake.HQ.map(q => mk('li', q))); $('sf-gl').replaceChildren(...Intake.AGREE(myName() || 'you').map(q => mk('li', q)));
+    $('sf-pv').replaceChildren(...Intake.PRIVACY(myName() || 'you').map(q => mk('li', q)));
+    termsHash().then(sfPaint);
+  }
+  $('sf-hq').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if(!b) return; const s = sfGet(), v = Number(b.dataset.v); if(v === s.hq) return;
+    LS.set('pw.coachForm', Object.assign(s, {hq: v})); sfPaint(); paintMenu();
+    toast(v ? 'New clients answer the health questions when they join.' : 'New clients won’t see the health questions. Share your invite link again: it changed.'); });
+  $('sf-def').addEventListener('click', () => { $('sf-tx').value = Intake.TERMS0(myName() || 'your coach'); $('sf-tx').focus(); });
+  $('sf-save').addEventListener('click', async () => {
+    const s = sfGet(), tx = $('sf-tx').value.replace(/\r/g, '').trim().slice(0, 6000), was = await termsHash();
+    LS.set('pw.coachForm', Object.assign(s, {tx, at: Date.now()})); const now = await termsHash(); paintMenu();
+    if(now === was){ sfPaint(); toast('Saved.'); return; }
+    let n = 0; for(const c of clients) n += (await sendTerms(c).catch(() => 0)) ? 1 : 0;
+    sfPaint(); toast(n ? 'Saved. ' + n + (n === 1 ? ' client is' : ' clients are') + ' asked to agree next time their app is open.' : 'Saved. Clients who join from now on see them.'); });
+  termsHash().then(() => paint()).catch(() => {});
   /* ---- what each client is doing ---- */
   const DAY = 86400000;
   function ago(t){ const d = new Date(t), now = new Date(), days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / DAY);
@@ -1009,7 +1227,7 @@ body[data-v="menu"] #bd-col{display:none}
   function card(c){
     let el = cards[c.room]; if(el) return el;
     el = document.createElement('article'); el.className = 'cl';
-    el.innerHTML = '<button class="opn"><span class="nm"></span><i class="ntw" hidden title="An injury or limit in their notes">⚠</i><i class="ntd" hidden title="A note from them you haven’t opened"></i><span class="chip"></span></button><div class="now"></div><div class="bar" hidden><i></i></div><div class="bdg" hidden></div>'
+    el.innerHTML = '<button class="opn"><span class="nm"></span><i class="ntw" hidden title="An injury or limit in their notes">⚠</i><i class="ntd" hidden title="A note from them you haven’t opened"></i><span class="chip"></span></button><div class="now"></div><div class="bar" hidden><i></i></div><div class="hfl" hidden>⚠ Health answers to review</div><div class="bdg" hidden></div>'
       + '<div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button></div>';
     el.addEventListener('click', e => { if(e.target.closest('button') && !e.target.closest('.opn')) return; openClient(c.room); });
     el.querySelector('.go').addEventListener('click', () => call(c.room));
@@ -1084,6 +1302,7 @@ body[data-v="menu"] #bd-col{display:none}
       fill(el, c, v);
       { const pin = !!ntPinned(c), dot = ntUnseen(c); el.querySelector('.ntw').hidden = !pin; el.querySelector('.ntd').hidden = !dot;
         if(pin || dot) el.querySelector('.opn').setAttribute('aria-label', 'Open ' + nameOf(c) + ', ' + LABEL[v.s] + (pin ? ', has an injury note' : '') + (dot ? ', a new note' : '')); }
+      el.querySelector('.hfl').hidden = !needsHealth(c);
       const bg = el.querySelector('.bdg'), bt = v.lifts ? '🏋 ' + v.lifts + (v.lifts === 1 ? ' weight change' : ' weight changes') + ' this week' : ''; bg.hidden = !bt; setT(bg, bt);
       if(view === 'client' && cpRoom === c.room) paintCp(c, v, now);
     }
@@ -1111,7 +1330,7 @@ body[data-v="menu"] #bd-col{display:none}
     const mn = $('cp-t-mn'); mn.hidden = !v.nWait; setT(mn, v.nWait);
     { const t = ntPinned(c), p = $('pl-nt'); p.hidden = !t; setT(p, t); }
     if(cpTab === 'ov'){
-      const ov = $('cp-ov'); fill(ov, c, v); paintNotes(c);
+      const ov = $('cp-ov'); fill(ov, c, v); paintAbout(c); paintNotes(c);
       const big = ov.querySelector('.big'); big.hidden = !v.bigT; setT(big, v.bigT);
       const meta = ov.querySelector('.meta'); if(meta.dataset.h !== v.meta){ meta.dataset.h = v.meta; meta.innerHTML = v.meta; }
       { const pl = ov.querySelector('.pll'), t = nextPlanned(c, now); pl.hidden = !t; setT(pl, t); }
@@ -1417,7 +1636,7 @@ body[data-v="menu"] #bd-col{display:none}
 
   /* ---- keeping the board: move it to another phone, or save it to a file. Both are locked: a move with a key that is only in the QR code plus a
      6-digit code typed on the new phone, a backup with a password. The relay only ever sees the locked copy. ---- */
-  const KEEP = ['pw.coachProf', 'pw.clients', 'pw.coachWk', 'pw.coachHist', 'pw.coachName', 'pw.coachRelay'];
+  const KEEP = ['pw.coachProf', 'pw.clients', 'pw.coachWk', 'pw.coachHist', 'pw.coachName', 'pw.coachRelay', 'pw.coachForm'];
   function bundle(){
     const k = {}; KEEP.forEach(n => { try{ const v = localStorage.getItem(n); if(v != null) k[n] = v; }catch(e){} });
     return {v: 1, t: 'board', at: Date.now(), keys: k};
@@ -1716,7 +1935,7 @@ body[data-v="menu"] #bd-col{display:none}
      and never move in the page: hiding a page leaves them loaded. ---- */
   let nameFrom = false, leaveAct = null, navD = 0, navMb = 0, mnFrom = 'board';
   const TABS = ['ov', 'plan', 'lift', 'meals'];
-  const PG = {name: 'mn-name', cl: 'mn-cl', wk: 'wk', vr: 'vr', keep: 'keep', help: 'help'}, PGT = {name: 'Your name', cl: 'Clients', wk: 'Workouts', vr: 'Video calls', keep: 'Keep this board safe', help: 'Help and tours'};
+  const PG = {name: 'mn-name', cl: 'mn-cl', wk: 'wk', sf: 'sf', vr: 'vr', keep: 'keep', help: 'help'}, PGT = {name: 'Your name', cl: 'Clients', wk: 'Workouts', sf: 'Sign-up form', vr: 'Video calls', keep: 'Keep this board safe', help: 'Help and tours'};
   function why(where, t, nameBtn){ $(where + '-why').hidden = !t; setT($(where + '-why-t'), t || ''); $(where + '-why-go').hidden = !nameBtn; }
   // no name yet: off to Your name, and back once it's typed. Coming back to the page without one, it says so in place.
   function needName(msg, where){ if(popping){ why(where, msg, true); return; } toast(msg); nameFrom = true; openMenu('name'); }
@@ -1768,6 +1987,7 @@ body[data-v="menu"] #bd-col{display:none}
     if(view === 'client' && cpTab === 'plan' && plRoom !== cpRoom) openPlan(cpRoom);
     else if(view === 'client' && cpTab === 'lift' && lwRoom !== cpRoom) openLift(cpRoom);
     else if(view === 'menu' && mnPg === 'wk') openWk();
+    else if(view === 'menu' && mnPg === 'sf') openSf();
     else if(view === 'menu' && mnPg === 'cl') showInvite().catch(e => toast('Couldn’t make your invite link: ' + e.message));
     else if(view === 'menu' && mnPg === 'name' && !myName()) setTimeout(() => $('me').focus(), 60);
   }
@@ -1788,8 +2008,10 @@ body[data-v="menu"] #bd-col{display:none}
     setT($('mn-s-wk'), wks.length ? wks.length + (wks.length === 1 ? ' workout' : ' workouts') + ' of your own. Build more, or send them' : 'Build workouts from single moves and send them to clients');
     setT($('mn-s-cl'), clients.length ? clients.length + (clients.length === 1 ? ' client' : ' clients') + ' · your invite link, or add someone by their code' : 'Your invite link, or add someone by their code');
     if(mnPg === 'cl') clRows($('mn-cls-l'), '');
+    if(mnPg === 'sf') sfPaint();
     setT($('mn-s-vr'), vrNow() ? 'Relay on: look-in video gets through any network' : 'No relay yet: look-in video may not get through');
     setT($('mn-s-name'), myName() || 'Not set yet');
+    { const s = sfGet(); setT($('mn-s-sf'), 'Health questions ' + (s.hq ? 'on' : 'off') + ' · ' + (s.tx.trim() ? 'your own terms' : 'the starting terms')); }
   }
   $('mn-open').addEventListener('click', () => { if(view !== 'menu'){ openMenu(''); return; } const n = navD - navMb; if(n > 0) history.go(-n); else apply({v: 'board', d: 0}); });
   $('mn-list').addEventListener('click', e => { const b = e.target.closest('button[data-pg]'); if(b) openMenu(b.dataset.pg); });
@@ -1905,6 +2127,8 @@ body[data-v="menu"] #bd-col{display:none}
       {go: () => menu('wk'), at: '#wk-f', t: 'Workouts: build your own from every move in the app, as circuits, supersets and single moves, each move timed or by reps. Then send them to clients.'},
       {go: () => menu('cl'), at: '#mn-cls', t: 'Clients: everyone on your board, with your invite link.'},
       {at: '#add', t: 'Someone who can’t use your link can send you their coach link or pairing code from their app (Coach → Invite a coach). Paste it here to add them.'},
+      {go: () => menu('sf'), at: '#sf', t: 'Sign-up form: when someone joins, they answer health questions, tell you their goal, days and kit, and agree to the safety points and your terms. Paste your own terms here.'},
+      {go: () => client('ov'), at: '#cp-ab', skip: none, t: 'About: their goal, days, kit and health answers. A Yes to a health question shows ⚠ on their card until you tap Cleared to train.'},
       {go: () => client('ov'), at: () => $('cp-ov').querySelector('.acts'), skip: none, t: 'Ask to look in: while they work out, you can ask to join with camera and voice. Their phone asks them, and nothing happens without their Yes.'},
       {go: () => client('plan'), at: '#pl', skip: () => !linked(), t: 'Plan: pick what they do each day, two things a day at most. Send plan puts it in their calendar, and they can still move a day.'},
       {go: () => client('lift'), at: '#lw-an', skip: () => !linked(), t: 'Weights: for each kind of move, type a starting weight they can lift 12 to 15 times. The app works out every other move from it, rounded to the weights they own, and moves it up or down as they say how it felt.'},
@@ -1925,7 +2149,7 @@ body[data-v="menu"] #bd-col{display:none}
     }
     return {start};
   })();
-  window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end, get view(){ return cur(); }, openClient, setTab, openMenu, back, dirty, tour: Tours, Tour};
+  window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end, get view(){ return cur(); }, openClient, setTab, openMenu, back, dirty, tour: Tours, Tour, save, formSweep};
   // opened from a coach link's "Add to my coach board": the room arrives in the address
   { const m = /[#&]add=([a-z0-9-]{4,24})/i.exec(location.hash || ''); if(m){ add(location.hash, ''); try{ history.replaceState(null, '', location.pathname); }catch(e){} } }
   try{ history.replaceState({v: 'board', d: 0}, ''); }catch(e){} apply({v: 'board', d: 0});

@@ -619,6 +619,26 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
 .cj-box .cj-go{background:var(--amber,#ffc44d);color:var(--ink,#0b1220);border:0}
 .cj-box input{min-height:50px;padding:0 14px;border-radius:12px;background:var(--ink,#0b1220);border:1px solid var(--line);color:var(--text);font:600 1.1rem var(--body,system-ui)}
 .cj-box label{margin:0 0 -6px}
+/* the join form */
+.jf .cj-box{max-height:100%;overflow-y:auto;align-content:start}
+.jf-st{margin:0;color:var(--muted);font:700 .78rem var(--body,system-ui);letter-spacing:.12em;text-transform:uppercase} .jf-st:empty{display:none}
+.jf-b{display:grid;gap:10px}
+.jf-q{list-style:none;margin:0;padding:0;display:grid;gap:12px} .jf-q li{display:grid;gap:6px} .jf-q li>p{margin:0;font:500 1rem/1.35 var(--body,system-ui)}
+.jf .yn{display:flex;gap:8px} .jf .chips{display:flex;flex-wrap:wrap;gap:6px}
+.jf .yn button,.jf .chips button{min-height:44px;padding:0 14px;border-radius:12px;background:var(--raise);border:1px solid var(--line);color:var(--text);font:600 .95rem var(--body,system-ui)}
+.jf .yn button{flex:1} .jf .chips.num button{min-width:46px;padding:0 10px}
+.jf .yn button[aria-pressed="true"],.jf .chips button[aria-pressed="true"]{background:var(--amber,#ffc44d);color:var(--ink,#0b1220);border-color:transparent}
+/* Back and Next stay at the foot of the sheet while the step scrolls */
+.jf .cj-box>.pair{position:sticky;bottom:-22px;z-index:1;display:flex;gap:10px;margin:0 -20px -22px;padding:12px 20px 22px;background:var(--panel);border-top:1px solid var(--line);border-radius:0 0 22px 22px}
+.jf .lab{margin:4px 0 -4px;font:700 .8rem var(--body,system-ui);color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.jf textarea{width:100%;box-sizing:border-box;min-height:64px;padding:10px 12px;border-radius:12px;background:var(--ink,#0b1220);border:1px solid var(--line);color:var(--text);font:500 1rem var(--body,system-ui);resize:vertical}
+.jf input.age{width:6em}
+.jf .warn{margin:0;color:var(--amber,#ffc44d);font-weight:700}
+.jf .tk{display:flex;gap:12px;align-items:flex-start;margin:0;font:500 1rem/1.35 var(--body,system-ui)} .jf .tk input{width:26px;height:26px;min-height:0;padding:0;flex:0 0 auto;margin:0;accent-color:var(--amber,#ffc44d)}
+.jf .terms{white-space:pre-wrap;max-height:46vh;overflow:auto;padding:10px 12px;border-radius:12px;background:var(--ink,#0b1220);border:1px solid var(--line);font:500 .95rem/1.45 var(--body,system-ui)}
+.jf .lnk{justify-self:start;min-height:0;padding:4px 0;background:none;border:0;color:var(--amber,#ffc44d);text-decoration:underline;font-weight:600}
+.jf ul.pv{margin:0;padding-left:20px;display:grid;gap:8px;font:500 .95rem/1.4 var(--body,system-ui)}
+#ab #ab-terms{width:100%}
 .cc-board{display:block;margin:10px auto 0;text-align:center;color:var(--amber, #ffc44d);font-weight:600;text-decoration:none}
 /* the remote's home menu: Home stays short and the rest are pages, reached from the menu or the rows under Start. The big screen shows every section, as before. */
 .pg{display:contents}
@@ -746,6 +766,12 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <ul class="meal-list" id="meal-list"></ul>
     <p class="note" id="meal-note"></p>
   </section>
+  <section class="sets ab" id="ab" hidden aria-labelledby="ab-h">
+    <h3 id="ab-h">About me</h3>
+    <p class="note" id="ab-sum" role="status"></p>
+    <div class="pair"><button id="ab-edit" type="button">About me and health</button><button id="ab-priv" type="button">Privacy</button></div>
+    <button id="ab-terms" type="button" hidden>Your coach’s terms</button>
+  </section>
   <section class="sets nt" id="nt" hidden aria-labelledby="nt-h">
     <h3 id="nt-h">Notes with your coach</h3>
     <p class="note">Anything your coach should know: an injury or a sore spot, an allergy, a week away. You and your coach both see this list, and either of you can add or remove a note. Only the two of you can read it.</p>
@@ -858,7 +884,11 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
 <div class="cj" id="cj" hidden role="dialog" aria-modal="true" aria-labelledby="cj-h">
   <div class="cj-box"><h3 id="cj-h"></h3><p id="cj-p"></p><p class="note" id="cj-was" hidden></p>
     <label class="note" for="cj-nm" id="cj-nml">What should your coach call you?</label><input id="cj-nm" maxlength="30" autocomplete="name" placeholder="Your name">
-    <div class="pair"><button id="cj-go" class="cj-go" type="button">Join</button><button id="cj-no" type="button">Not now</button></div></div>
+    <div class="pair"><button id="cj-go" class="cj-go" type="button">Next</button><button id="cj-no" type="button">Not now</button></div></div>
+</div>
+<div class="cj jf" id="jf" hidden role="dialog" aria-modal="true" aria-labelledby="jf-h">
+  <div class="cj-box"><p class="jf-st" id="jf-st"></p><h3 id="jf-h"></h3><div class="jf-b" id="jf-b"></div>
+    <div class="pair"><button id="jf-back" type="button">Back</button><button id="jf-go" class="cj-go" type="button">Next</button></div></div>
 </div>
 
 <section id="v-stage" hidden data-phase="ready" aria-label="Big screen">
@@ -1992,6 +2022,75 @@ const NoteList = (() => {
   const same = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b));
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   return {clean, merge, live, rm, same, newId, MAX};
+})();
+/* The join form: health questions, a short "about you", and the safety points. The same code is in the workout app and on the coach board: keep them alike.
+   A form is {v: 1, at, ps: one entry per person (two at most), kt: the household's kit, ticked, tm: {h, at} the coach's terms agreed to, known by their hash}.
+   A person is {nm, hq: the 8 answers, 1 Yes 0 No (null when the coach turned the questions off), ha: when answered, ag: when they agreed to the safety
+   points (av: which wording), ab: about them {g: goals, gt: in their words, ex: experience, dw: days a week, mn: minutes, inj: injuries now, age, any}, aa: when}.
+   It goes to the coach locked, like notes, and never to the big screen or the household's open status. */
+const Intake = (() => {
+  const HQ = [
+    'Has a doctor ever said you have a heart condition or high blood pressure?',
+    'Do you get chest pain at rest, in daily life, or when you exercise?',
+    'In the last 12 months, have you lost your balance from dizziness, or passed out?',
+    'Do you have another long-term medical condition?',
+    'Do you take prescribed medicine for a long-term condition?',
+    'Do you have a bone, joint, muscle or tendon problem that more activity could make worse?',
+    'Has a doctor ever said you should only exercise under medical supervision?',
+    'Are you pregnant, or have you given birth in the last 12 months?'];
+  // the same questions, short, for the coach's board
+  const HQS = ['Heart or blood pressure', 'Chest pain', 'Dizziness or passing out', 'Another long-term condition', 'Prescribed medicine', 'Bone, joint or muscle problem', 'Supervised exercise only', 'Pregnant or a recent birth'];
+  const GOALS = [['st', 'Get stronger'], ['mu', 'Build muscle'], ['ft', 'Lose fat'], ['mv', 'Move better, less pain'], ['sp', 'Fitter for a sport or event'], ['en', 'More energy']];
+  const EXP = ['New to it', 'Some', 'I train regularly'], MINS = [20, 30, 45, 60];
+  const KIT = [['db', 'Dumbbells'], ['ad', 'Adjustable dumbbells'], ['kb', 'Kettlebells'], ['bd', 'Bands'], ['trx', 'TRX'], ['bar', 'Barbell'], ['bn', 'Bench'], ['bk', 'Bike'], ['rw', 'Rower']];
+  const AV = 1;   // the wording of the safety points: a new wording gets a new number, and they're asked again
+  const AGREE = c => ['I answered honestly, and I’ll tell ' + c + ' if anything changes.', 'I’ll stop and tell ' + c + ' if I feel pain, dizziness or chest tightness.', 'I understand exercise carries some risk, and I take part by choice.'];
+  // what a coach with no terms of their own sends: a plain starting point, not legal advice
+  const TERMS0 = c => 'Taking part in training with ' + c + '\n\n'
+    + '1. Exercise carries some risk of injury and, rarely, of heart problems. I take part by choice.\n\n'
+    + '2. I have told ' + c + ' about any health problems, injuries or medicines, and I will tell them if anything changes.\n\n'
+    + '3. I will warm up, use kit I can handle safely, keep the space around me clear, and stop if I feel pain, dizziness or chest tightness.\n\n'
+    + '4. ' + c + '’s guidance is not medical advice. If I’m unsure whether an exercise is safe for me, I will ask my doctor first.\n\n'
+    + '5. My training space and my own equipment are my responsibility.';
+  const PRIVACY = c => [
+    'Where it’s kept: on your phones, your big screen and ' + c + '’s board. No company server holds it.',
+    'What ' + c + ' sees: your workouts, streak and weights; the meals, weigh-ins and notes you send; your health and About-you answers; and you, live on camera, only when you say Yes.',
+    'Locked on the way, so only you and ' + c + ' can open them: meals, weigh-ins, notes, your health and About-you answers, and everything ' + c + ' sends you.',
+    'Not locked: your live workout status, recent workouts, streak and weights pass between your phone and big screen through public relays, guarded by your pairing code. Anyone with your pairing code can see them.',
+    'Your health answers never show on the big screen.',
+    'Stop sharing, on the Coach page, ends it. When ' + c + ' takes you off their board, what it holds about you is deleted there.',
+    'This app isn’t medical advice, and it isn’t a medical record.'];
+  const YEAR = 365 * 864e5;
+  const txt = (x, n) => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : '';
+  const when = x => { x = Number(x); return Number.isFinite(x) && x > 0 ? Math.round(x) : 0; };
+  const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
+  function about(a){
+    if(!a || typeof a !== 'object') return null;
+    const g = (Array.isArray(a.g) ? a.g : []).filter((k, i, s) => GOALS.some(x => x[0] === k) && s.indexOf(k) === i).slice(0, 2);
+    return {g, gt: txt(a.gt, 100), ex: int(a.ex, 0, 2) ? a.ex : -1, dw: int(a.dw, 1, 7) ? a.dw : 0, mn: MINS.includes(a.mn) ? a.mn : 0, inj: txt(a.inj, 300), age: int(a.age, 10, 100) ? a.age : 0, any: txt(a.any, 300)};
+  }
+  function person(p){
+    if(!p || typeof p !== 'object') return null;
+    const hq = Array.isArray(p.hq) && p.hq.length === HQ.length && p.hq.every(x => x === 0 || x === 1) ? p.hq.slice() : null;
+    return {nm: txt(p.nm, 30), hq, ha: hq ? when(p.ha) : 0, ag: when(p.ag), av: p.av === AV ? AV : 0, ab: about(p.ab), aa: when(p.aa)};
+  }
+  function clean(f){
+    if(!f || typeof f !== 'object') return null;
+    const ps = (Array.isArray(f.ps) ? f.ps : []).map(person).filter(Boolean).slice(0, 2); if(!ps.length) return null;
+    const kt = (Array.isArray(f.kt) ? f.kt : []).filter((k, i, s) => KIT.some(x => x[0] === k) && s.indexOf(k) === i);
+    const tm = f.tm && typeof f.tm === 'object' && /^[0-9a-f]{8}$/.test(f.tm.h) && when(f.tm.at) ? {h: f.tm.h, at: when(f.tm.at)} : null;
+    return {v: 1, at: when(f.at), ps, kt, tm};
+  }
+  const yes = p => p && p.hq ? p.hq.reduce((a, x) => a + x, 0) : 0;
+  const yesAll = f => f ? f.ps.reduce((a, p) => a + yes(p), 0) : 0;
+  const healthAt = f => f ? Math.max(0, ...f.ps.map(p => p.ha)) : 0;
+  const empty = a => !a || (!a.g.length && !a.gt && a.ex < 0 && !a.dw && !a.mn && !a.inj && !a.age && !a.any);
+  // the coach's terms are known by the start of their SHA-256: what they agreed to, and whether it has changed since
+  async function hash(tx){ const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(tx || ''))); return Array.from(new Uint8Array(h).slice(0, 4), b => b.toString(16).padStart(2, '0')).join(''); }
+  const goal = k => (GOALS.find(x => x[0] === k) || [k, k])[1], kit = k => (KIT.find(x => x[0] === k) || [k, k])[1];
+  // the names a form is for: what they typed for their coach, split at "&", "and", "+" or a comma, two at most
+  const names = s => String(s || '').split(/\s*(?:&|,|\+|\band\b)\s*/i).map(x => x.trim().slice(0, 30)).filter(Boolean).slice(0, 2);
+  return {HQ, HQS, GOALS, EXP, MINS, KIT, AV, AGREE, TERMS0, PRIVACY, YEAR, clean, about, yes, yesAll, healthAt, empty, hash, goal, kit, names, txt};
 })();
 const CW_KEY = /^u[a-z0-9]{6}$/, CW_MAX = {cs: 20, n: 12, r: 4, s: 10};   // blocks, moves in a circuit, rounds of a circuit, sets of a single move
 function cleanCW(a){
@@ -5978,7 +6077,7 @@ const Meals = (() => {
     const m = /\/meal\/([a-z0-9]{6,24})\/ok$/.exec(t); if(!m || !p) return;
     let a = {}; try{ a = JSON.parse(p) || {}; }catch(e){}
     const recs = await all(), rec = recs.find(r => r.id === m[1]);
-    if(rec){ await del(rec.id); clear(rec); pub(t, '', true); if(rec.k !== 'n' && !seen.some(x => x.id === rec.id)){ seen.unshift({id: rec.id, at: rec.at, meal: rec.meal, who: rec.who, seen: Date.now(), by: typeof a.by === 'string' ? a.by.slice(0, 30) : ''}); LS.set('pw.mealsSeen', seen.slice(0, 20)); } paint(); }
+    if(rec){ await del(rec.id); clear(rec); pub(t, '', true); if(rec.k !== 'n' && rec.k !== 'f' && !seen.some(x => x.id === rec.id)){ seen.unshift({id: rec.id, at: rec.at, meal: rec.meal, who: rec.who, seen: Date.now(), by: typeof a.by === 'string' ? a.by.slice(0, 30) : ''}); LS.set('pw.mealsSeen', seen.slice(0, 20)); } paint(); }
     else if(typeof a.at === 'number' && Date.now() - a.at > 2 * WEEK) pub(t, '', true);   // a stale note left behind by a phone that's gone
   }
   // a photo: shrunk to 1280 px, then locked
@@ -6005,6 +6104,8 @@ const Meals = (() => {
   }
   // the notes shared with the coach (see Notes): the whole list each time, and only its newest copy waits for the coach
   async function sendNotes(ns){ for(const r of await all()) if(r.k === 'n'){ clear(r); await del(r.id); } return lockSend({kind: 'n', ns}, {meal: 'Notes', who: '', thumb: '', k: 'n'}); }
+  // the join form (see Form): only its newest copy waits for the coach, like notes
+  async function sendForm(fm){ for(const r of await all()) if(r.k === 'f'){ clear(r); await del(r.id); } return lockSend({kind: 'f', fm}, {meal: 'Form', who: '', thumb: '', k: 'f'}); }
   // ---- the panel on the remote's home screen
   const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
   const guess = () => { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h >= 17 && h < 22 ? 'Dinner' : 'Snack'; };
@@ -6018,7 +6119,7 @@ const Meals = (() => {
     if(draft){ el('meal-prev').src = draft.thumbUrl; const nm = [cfg.p1, cfg.p2].filter(Boolean);
       seg('meal-who', (nm.length ? nm : ['Me']).map((n, i) => [i, n]).concat(nm.length > 1 ? [[2, 'Both']] : []), draft.who, v => { draft.who = v; });
       seg('meal-kind', MEALS.map(m => [m, m]), draft.meal, v => { draft.meal = v; }); el('meal-send').disabled = busy; setT(el('meal-send'), busy ? 'Sending…' : 'Send to coach'); }
-    const recs = (await all().catch(() => [])).filter(r => r.k !== 'n').sort((a, b) => b.at - a.at), list = el('meal-list'), now = Date.now();
+    const recs = (await all().catch(() => [])).filter(r => r.k !== 'n' && r.k !== 'f').sort((a, b) => b.at - a.at), list = el('meal-list'), now = Date.now();
     let hc = false; try{ hc = CoachJoin.has(); }catch(e){}
     box.hidden = !(hc || shared() || recs.length || draft);   // only for someone with a coach
     const rows = recs.map(r => ['wait', r]).concat(seen.map(s => ['seen', s])).slice(0, 8), sig = JSON.stringify(rows.map(([k, r]) => k + r.id));
@@ -6062,7 +6163,7 @@ const Meals = (() => {
     kidP = crypto.subtle.digest('SHA-256', keyBytes()).then(h => Array.from(new Uint8Array(h).slice(0, 4), b => b.toString(16).padStart(2, '0')).join(''));
     seen = []; LS.set('pw.mealsSeen', []); if(draft){ URL.revokeObjectURL(draft.thumbUrl); draft = null; } paint();
   }
-  return {key: () => key, paint, reset, sendWeight, sendNotes, markShared: () => LS.set('pw.mkeyShared', key.slice(0, 8)), _all: all, _seen: () => seen};
+  return {key: () => key, paint, reset, sendWeight, sendNotes, sendForm, markShared: () => LS.set('pw.mkeyShared', key.slice(0, 8)), _all: all, _seen: () => seen};
 })();
 // The coach link: the Remote page in coach mode for this room. It carries this phone's meal key after the #, so the coach can open its photos.
 $('#coach-share').addEventListener('click', async () => {
@@ -6089,11 +6190,11 @@ const CoachJoin = (() => {
   const rnd = n => { const r = new Uint8Array(n); crypto.getRandomValues(r); return Array.from(r, b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); };
   function parse(s){
     s = String(s || ''); const g = k => { const m = new RegExp('[#&?]' + k + '=([^&#]*)').exec(s); return m ? m[1] : ''; };
-    const id = g('join'), ck = g('ck'); let cn = ''; try{ cn = decodeURIComponent(g('cn')); }catch(e){}
-    return ID.test(id) && CK.test(ck) ? {id, ck, cn: cn.replace(/[\s|]+/g, ' ').trim().slice(0, 30) || 'Your coach'} : null;
+    const id = g('join'), ck = g('ck'), hq = g('hq') === '0' ? 0 : 1; let cn = ''; try{ cn = decodeURIComponent(g('cn')); }catch(e){}
+    return ID.test(id) && CK.test(ck) ? {id, ck, cn: cn.replace(/[\s|]+/g, ' ').trim().slice(0, 30) || 'Your coach', hq} : null;
   }
   const cleanSt = s => s && typeof s === 'object' && ID.test(s.id) && CK.test(s.ck) && ['wait', 'on', 'no'].includes(s.st) ? s : null;
-  let st = cleanSt(LS.get('pw.coach', null)), ask = null, checked = false, leaveAsk = 0, left = '';
+  let st = cleanSt(LS.get('pw.coach', null)), ask = null, checked = false, leaveAsk = 0, left = '', early = [];
   let outbox = (Array.isArray(LS.get('pw.coachOut', null)) ? LS.get('pw.coachOut', null) : []).filter(o => o && typeof o.t === 'string' && /^pwc1\//.test(o.t) && typeof o.p === 'string').slice(-6);
   const save = () => LS.set('pw.coach', st), saveOut = () => LS.set('pw.coachOut', outbox);
   const queue = (t, p) => { outbox.push({t, p}); outbox = outbox.slice(-6); saveOut(); };
@@ -6137,6 +6238,7 @@ const CoachJoin = (() => {
   async function onAnswer(t, p){
     const mine = () => !!st && (t === T() + '/out/' + st.rid || t.indexOf(T() + '/out/' + st.rid + '/') === 0);
     if(!p || !mine()) return;
+    if(st.st === 'wait' && t !== T() + '/out/' + st.rid){ early.push([t, p]); early = early.slice(-12); return; }   // sent just after the Accept and here before it: read once the Accept lands
     let a = null; try{ const o = JSON.parse(p), k = await crypto.subtle.importKey('raw', unb64u(st.mk), 'AES-GCM', false, ['decrypt']);
       a = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64u(o.iv)}, k, unb64u(o.ct)))); }catch(e){ return; }
     if(!a || !mine()) return;
@@ -6144,6 +6246,8 @@ const CoachJoin = (() => {
       if(st.st === 'on' && a.t === 'plan' && a.d && typeof a.d === 'object' && !Array.isArray(a.d)) takePlan1(a);
       if(st.st === 'on' && a.t === 'lift' && a.lf && typeof a.lf === 'object' && takeLift(a.lf)) toast(st.cn + ' set your weights. Each move shows yours.');
       if(st.st === 'on' && a.t === 'notes' && Array.isArray(a.ns)) Notes.take(a.ns);
+      if(st.st === 'on' && a.t === 'terms') Form.terms(a);
+      if(st.st === 'on' && a.t === 'form') Form.askIn(a);
       if(st.st === 'on' && a.t === 'cw' && a.w && typeof a.w === 'object'){ const w = Object.assign({}, a.w, {by: st.cn}), had = own(SESS, w.id) && !SESS[w.id].gone;
         if(setCW([w])){ toast(st.cn + (had ? ' updated ' : ' sent you ') + (SESS[w.id] ? SESS[w.id].title : 'a workout') + '.'); if(screenLinked() && !pending) send('cw', {cw: [w]}); } }
       unretain(t); return;
@@ -6154,6 +6258,7 @@ const CoachJoin = (() => {
       if(a.t === 'ok' && !auto) stamp(Date.now());   // this phone chose: the rest of the household follows
       later(); paint(); share(); Meals.paint();
       if(!auto) toast(a.t === 'ok' ? 'You’re with ' + st.cn + ' now.' : st.cn + ' didn’t add you this time.');
+      const e0 = early; early = []; if(a.t === 'ok') e0.forEach(([t1, p1]) => onAnswer(t1, p1));
     } else if(st.st === 'on' && a.t === 'off'){
       unretain(t); const cn = st.cn; await forget(); stamp(Date.now()); left = cn + ' took you off their board.';
       later(); paint(); share(); toast(left);
@@ -6178,16 +6283,16 @@ const CoachJoin = (() => {
     if(n){ commitPlan(p); toast(cn + ' planned ' + n + (n === 1 ? ' day' : ' days') + ' for you. Tap Plan on the home screen to see them.'); }
   }
   // no coach: the meal key changes, so photos from now on can't be opened by the old one, and anything still waiting for them is taken back
-  async function forget(){ st = null; save(); checked = false; await Meals.reset(); try{ Notes.forget(); }catch(e){ LS.set('pw.notes', []); } paint(); }
+  async function forget(){ st = null; save(); checked = false; early = []; await Meals.reset(); try{ Notes.forget(); }catch(e){ LS.set('pw.notes', []); } try{ Form.forget(); }catch(e){} paint(); }
   async function leaveNote(old){
     if(old.st === 'on' || old.st === 'wait'){ try{ queue('pwc1/' + old.id + '/in/' + rnd(12), await lock(old.ck, {v: 1, t: 'leave', room: ROOM, mk: old.mk, at: Date.now()})); }catch(e){} }
     if(old.st === 'wait' && NID.test(old.nid || '')) queue('pwc1/' + old.id + '/in/' + old.nid, '');
   }
-  async function join(inv, auto, who){
+  async function join(inv, auto, who, fm){
     if(st && st.st !== 'no' && st.id !== inv.id){ const old = st; if(!auto) await leaveNote(old); await forget(); }
     const mk = Meals.key(); if(!mk){ toast('This phone can’t join a coach.'); return; }
     const nm = String(who || LS.get('pw.myName', '') || defName()).slice(0, 30);
-    const nid = rnd(12), rid = rnd(12), note = await lock(inv.ck, {v: 1, t: 'join', room: ROOM, nm, mk, rid, at: Date.now()});
+    const nid = rnd(12), rid = rnd(12), note = await lock(inv.ck, {v: 1, t: 'join', room: ROOM, nm, mk, rid, at: Date.now(), fm: fm || undefined});
     drop(); checked = false; left = '';
     st = {id: inv.id, ck: inv.ck, cn: inv.cn, st: 'wait', nid, rid, mk, note, clr: [], auto: auto ? 1 : 0, at: Date.now()}; save();
     Meals.markShared(); Meals.paint(); setTimeout(connect, 1600); paint();
@@ -6246,7 +6351,10 @@ const CoachJoin = (() => {
       const who = el('cj-nm').value.replace(/[\s|]+/g, ' ').trim().slice(0, 30);
       if(!who){ toast('Type your name, so your coach knows who’s asking.'); el('cj-nm').focus(); return; }
       LS.set('pw.myName', who); nameHome(who);
-      const inv = ask; ask = null; el('cj').hidden = true; if(inv){ try{ await join(inv, false, who); }catch(e){ toast('Couldn’t join: ' + e.message); } } });
+      const inv = ask; ask = null; el('cj').hidden = true; if(!inv) return;
+      const fm = await Form.run({mode: 'join', cn: inv.cn, hq: inv.hq !== 0, names: Intake.names(who)});   // the join form: health questions, about them, the safety points
+      if(!fm){ offer(inv); return; }   // Cancel: back to their name
+      try{ await join(inv, false, who, fm); }catch(e){ toast('Couldn’t join: ' + e.message); } });
     el('cj-nm').addEventListener('keydown', e => { if(e.key === 'Enter') el('cj-go').click(); });
     el('cj-no').addEventListener('click', () => { ask = null; el('cj').hidden = true; });
     el('cj-paste').addEventListener('click', () => { const inv = parse(el('cj-in').value); if(!inv){ toast('That isn’t an invite link. Ask your coach to send it again.'); return; } el('cj-in').value = ''; offer(inv); });
@@ -6364,6 +6472,167 @@ const Notes = (() => {
     list = NoteList.rm(list, b.dataset.id); save(); paint(); push(); toast('Removed, for ' + coachName() + ' too.'); });
   setTimeout(paint, 0); setInterval(paint, 4000);
   return {take, paint, forget};
+})();
+/* ---------- The join form on the phone (see Intake): when joining a coach, when the coach asks for it, once a year for the health questions,
+   and from About me on the Coach page. Also the coach's terms, shown once each time they change. Kept here as pw.form, and sent to the coach
+   locked like notes. Never on the big screen. ---------- */
+const Form = (() => {
+  const off = {run: () => Promise.resolve(null), terms(){}, askIn(){}, forget(){}, paint(){}};
+  const el = id => document.getElementById(id);
+  if(ROLE !== 'remote' || COACH || BUILDER || !el('jf')) return off;
+  const mk = (t, cls, txt) => { const e = document.createElement(t); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; };
+  const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+  let fm = Intake.clean(LS.get('pw.form', null)), askQ = obj(LS.get('pw.formAsk', null)), tms = obj(LS.get('pw.terms', null)), later = false, cur = null;
+  if(tms && !(typeof tms.tx === 'string' && /^[0-9a-f]{8}$/.test(tms.h))) tms = null;
+  const st = () => { try{ return CoachJoin.state(); }catch(e){ return null; } };
+  const coachName = () => { const s = st(); return (s && s.st !== 'no' && s.cn) || 'your coach'; };
+  const isOn = () => { const s = st(); return !!s && s.st === 'on'; };
+  const day = t => new Date(t).toLocaleDateString([], {day: 'numeric', month: 'short'});
+  const save = () => LS.set('pw.form', fm);
+  function send(){ if(!isOn() || !fm || !Meals.sendForm) return; Meals.sendForm(fm).catch(() => toast('Couldn’t send it yet. It’s saved here and goes when you’re back online.')); }
+  const agreed = () => !!(tms && fm && fm.tm && fm.tm.h === tms.h);
+
+  /* The sheet, one step at a time. o.mode: 'join' (everything; the caller sends it in the join note), 'ask' (the coach asked), 'year' (the health
+     questions again), 'edit' (About me), 'terms' (the coach's terms) or 'privacy'. Resolves with the form, true for terms agreed, or null. */
+  function run(o){
+    if(cur) cur.close(null);
+    return new Promise(res => {
+      const cn = o.cn || coachName(), mode = o.mode;
+      const nm = (o.names && o.names.length ? o.names : fm ? fm.ps.map(p => p.nm) : Intake.names(LS.get('pw.myName', '') || cfg.p1)).slice(0, 2);
+      const base = fm || {ps: [], kt: [], tm: null}, fresh = mode !== 'edit';
+      const d = {kt: (base.kt || []).slice(), tm: base.tm || null, ps: (nm.length ? nm : ['']).map((n, i) => {
+        const old = base.ps.find(p => p.nm && p.nm === n) || base.ps[i] || {};
+        return {nm: n, hq0: old.hq || null, ha: old.ha || 0, hq: old.hq && !fresh ? old.hq.slice() : Array(Intake.HQ.length).fill(-1),
+          ab: Object.assign({g: [], gt: '', ex: -1, dw: 0, mn: 0, inj: '', age: 0, any: ''}, old.ab || {}), aa: old.aa || 0, ag: old.ag || 0, av: old.av || 0, tk: [0, 0, 0]}; })};
+      const steps = [];
+      if(mode === 'terms') steps.push({k: 't'});
+      else if(mode === 'privacy') steps.push({k: 'p'});
+      else d.ps.forEach((p, i) => {
+        if(mode === 'year' || mode === 'edit' || o.hq) steps.push({k: 'h', i});
+        if(mode !== 'year') steps.push({k: 'a', i});
+        if(mode === 'join' || mode === 'ask' || (mode === 'edit' && !(p.ag && p.av === Intake.AV))) steps.push({k: 'g', i});
+      });
+      const done = mode === 'join' ? 'Join' : mode === 'edit' ? 'Save and send' : mode === 'privacy' ? 'Close' : mode === 'terms' ? (agreed() && o.view ? 'Close' : 'I agree') : 'Send to ' + cn;
+      let k = 0, check = () => '';
+      const head = (t, i) => (d.ps.length > 1 && i != null ? d.ps[i].nm + ': ' : '') + t;
+      // a group of buttons, one or several pressed; pick changes the draft, and the group repaints itself
+      function seg(items, on, pick, cls, label){
+        const g = mk('div', cls || 'chips'); g.setAttribute('role', 'group'); if(label) g.setAttribute('aria-label', label);
+        const bs = items.map(([v, t]) => { const b = mk('button', '', t); b.type = 'button'; b.addEventListener('click', () => { pick(v); bs.forEach((x, j) => x.setAttribute('aria-pressed', String(on(items[j][0])))); }); return b; });
+        bs.forEach((x, j) => x.setAttribute('aria-pressed', String(on(items[j][0])))); g.append(...bs); return g;
+      }
+      function field(tag, label, val, max, ph, set){
+        const id = 'jf-f' + Math.random().toString(36).slice(2, 7), l = mk('label', 'lab', label), x = mk(tag); l.htmlFor = id; x.id = id;
+        if(tag === 'textarea') x.rows = 2; else x.autocomplete = 'off';
+        if(max) x.maxLength = max; x.placeholder = ph || ''; x.value = val || '';
+        x.addEventListener('input', () => set(x.value)); return [l, x];
+      }
+      function draw(){
+        const s = steps[k], b = el('jf-b'), cs = [];
+        let h = ''; check = () => '';
+        if(s.k === 'h'){ const p = d.ps[s.i];
+          h = head('A few health questions', s.i);
+          cs.push(mk('p', 'note', 'Yes or No to each. Only ' + cn + ' sees your answers, never the big screen.'));
+          const ol = mk('ol', 'jf-q'), w = mk('p', 'warn', 'Check with your doctor before you start or step up exercise. ' + cn + ' will see your answers and may ask about them.');
+          const adv = () => { w.hidden = !p.hq.includes(1); };
+          Intake.HQ.forEach((q, j) => { const li = mk('li'); li.append(mk('p', '', q), seg([[1, 'Yes'], [0, 'No']], v => p.hq[j] === v, v => { p.hq[j] = v; adv(); }, 'yn', q)); ol.appendChild(li); });
+          adv(); cs.push(ol, w);
+          check = () => p.hq.includes(-1) ? 'Answer each one, Yes or No.' : '';
+        } else if(s.k === 'a'){ const a = d.ps[s.i].ab;
+          h = head('About you', s.i);
+          cs.push(mk('p', 'note', 'All of it is optional. You can change it later on the Coach page.'));
+          cs.push(mk('p', 'lab', 'Your goal, two at most'), seg(Intake.GOALS, v => a.g.includes(v), v => { a.g = a.g.includes(v) ? a.g.filter(x => x !== v) : a.g.concat([v]).slice(-2); }, '', 'Your goal'));
+          cs.push(...field('input', 'Your goal in your words', a.gt, 100, 'Run 5 km by May, keep up with my kids…', v => { a.gt = v; }));
+          cs.push(mk('p', 'lab', 'Experience'), seg(Intake.EXP.map((t, i) => [i, t]), v => a.ex === v, v => { a.ex = a.ex === v ? -1 : v; }, '', 'Experience'));
+          cs.push(mk('p', 'lab', 'Days a week you can train'), seg([1, 2, 3, 4, 5, 6, 7].map(n => [n, String(n)]), v => a.dw === v, v => { a.dw = a.dw === v ? 0 : v; }, 'chips num', 'Days a week'));
+          cs.push(mk('p', 'lab', 'Minutes a session'), seg(Intake.MINS.map(n => [n, n === 60 ? '60+' : String(n)]), v => a.mn === v, v => { a.mn = a.mn === v ? 0 : v; }, 'chips num', 'Minutes a session'));
+          cs.push(...field('textarea', 'Injuries or limits right now', a.inj, 300, 'A sore knee, a stiff back… It’s pinned to your notes with ' + cn + '.', v => { a.inj = v; }));
+          if(s.i === 0) cs.push(mk('p', 'lab', d.ps.length > 1 ? 'Kit at home, for both of you' : 'Kit at home'), seg(Intake.KIT, v => d.kt.includes(v), v => { d.kt = d.kt.includes(v) ? d.kt.filter(x => x !== v) : d.kt.concat([v]); }, '', 'Kit at home'));
+          { const [l, x] = field('input', 'Age', a.age ? String(a.age) : '', 3, '', v => { const n = parseInt(v, 10); a.age = n >= 10 && n <= 100 ? n : 0; }); x.inputMode = 'numeric'; x.className = 'age'; cs.push(l, x); }
+          cs.push(...field('textarea', 'Anything else ' + cn + ' should know', a.any, 300, '', v => { a.any = v; }));
+        } else if(s.k === 'g'){ const p = d.ps[s.i];
+          h = head('Before you start', s.i);
+          Intake.AGREE(cn).forEach((t, j) => { const l = mk('label', 'tk'), c = mk('input'); c.type = 'checkbox'; c.checked = !!p.tk[j]; c.addEventListener('change', () => { p.tk[j] = c.checked ? 1 : 0; }); l.append(c, mk('span', '', t)); cs.push(l); });
+          const pv = mk('button', 'lnk', 'How your information is kept'), ul = mk('ul', 'pv'); pv.type = 'button'; ul.hidden = true;
+          Intake.PRIVACY(cn).forEach(t => ul.appendChild(mk('li', '', t)));
+          pv.addEventListener('click', () => { ul.hidden = !ul.hidden; pv.setAttribute('aria-expanded', String(!ul.hidden)); }); pv.setAttribute('aria-expanded', 'false');
+          cs.push(pv, ul);
+          check = () => p.tk.every(Boolean) ? '' : 'Tick all three to go on.';
+        } else if(s.k === 't'){
+          h = cn + '’s terms';
+          const seen = agreed() && o.view;
+          cs.push(mk('p', 'note', seen ? 'You agreed to these on ' + day(fm.tm.at) + '.' : 'Please read them. ' + cn + ' sees when you agreed.'), mk('div', 'terms', o.tx));
+          if(!seen){ const tk = d.ps.map(() => 0);
+            d.ps.forEach((p, j) => { const l = mk('label', 'tk'), c = mk('input'); c.type = 'checkbox'; c.addEventListener('change', () => { tk[j] = c.checked ? 1 : 0; });
+              l.append(c, mk('span', '', d.ps.length > 1 && p.nm ? p.nm + ' agrees to these terms' : 'I agree to these terms')); cs.push(l); });
+            check = () => tk.every(Boolean) ? '' : d.ps.length > 1 ? 'Each of you ticks to agree.' : 'Tick to agree first.'; }
+        } else if(s.k === 'p'){
+          h = 'How your information is kept';
+          const ul = mk('ul', 'pv'); Intake.PRIVACY(cn).forEach(t => ul.appendChild(mk('li', '', t))); cs.push(ul);
+        }
+        setT(el('jf-h'), h); setT(el('jf-st'), steps.length > 1 ? 'Step ' + (k + 1) + ' of ' + steps.length : '');
+        b.replaceChildren(...cs);
+        el('jf-back').hidden = mode === 'privacy' || (mode === 'terms' && o.view && agreed());
+        setT(el('jf-back'), k ? 'Back' : mode === 'join' ? 'Cancel' : 'Later'); setT(el('jf-go'), k === steps.length - 1 ? done : 'Next');
+        el('jf').hidden = false; el('jf').querySelector('.cj-box').scrollTop = 0;
+      }
+      function finish(){
+        const now = Date.now();
+        if(mode === 'privacy'){ close(null); return; }
+        if(mode === 'terms'){
+          if(o.view && agreed()){ close(null); return; }
+          const f = fm || {at: now, kt: [], ps: d.ps.map(p => ({nm: p.nm}))};
+          fm = Intake.clean(Object.assign({}, f, {at: now, tm: {h: o.h, at: now}})); save(); send(); close(true); return;
+        }
+        const had = new Set(steps.map(s => s.k + s.i));
+        fm = Intake.clean({at: now, kt: d.kt, tm: d.tm, ps: d.ps.map((p, i) => ({nm: p.nm,
+          hq: had.has('h' + i) ? p.hq : p.hq0, ha: had.has('h' + i) && !(mode === 'edit' && p.hq0 && p.hq0.join() === p.hq.join()) ? now : p.ha,   // the same answers, edited: still the date the coach saw
+          ab: p.ab, aa: had.has('a' + i) ? now : p.aa,
+          ag: had.has('g' + i) ? now : p.ag, av: had.has('g' + i) ? Intake.AV : p.av}))});
+        save();
+        if(mode === 'ask' || mode === 'year'){ askQ = null; LS.set('pw.formAsk', null); }
+        if(mode !== 'join'){ send(); toast(mode === 'edit' ? 'Saved, and sent to ' + cn + '.' : 'Sent to ' + cn + '. Thank you.'); }
+        close(fm);
+      }
+      function close(v){ if(cur !== me) return; cur = null; el('jf').hidden = true; if(v === null && (mode === 'ask' || mode === 'year' || mode === 'terms') && !o.view) later = true; paint(); res(v); }
+      const me = {close,
+        go(){ const m = check(); if(m){ toast(m); return; } if(k < steps.length - 1){ k++; draw(); } else finish(); },
+        back(){ if(k){ k--; draw(); } else close(null); }};
+      cur = me; draw();
+    });
+  }
+  // the coach's terms, or their request for the form: shown when the phone is on its home screen, nothing else is open, and no tour is running
+  function nudge(){
+    if(cur || later || !isOn() || curView !== 'home' || document.querySelector('.cj:not([hidden])')) return;
+    try{ if(Tour.on()) return; }catch(e){}
+    if(tms && !agreed()){ run({mode: 'terms', tx: tms.tx, h: tms.h}); return; }
+    if(askQ){ run({mode: askQ.y ? 'year' : 'ask', hq: askQ.hq !== 0}); return; }
+    if(fm && fm.ps.some(p => p.hq && Date.now() - p.ha > Intake.YEAR)){ askQ = {hq: 1, y: 1, at: Date.now()}; LS.set('pw.formAsk', askQ); run({mode: 'year', hq: true}); }
+  }
+  function terms(a){
+    if(typeof a.tx !== 'string' || !a.tx.trim() || !/^[0-9a-f]{8}$/.test(a.h)) return;
+    tms = {tx: a.tx.slice(0, 8000), h: a.h, at: Number(a.at) || Date.now()}; LS.set('pw.terms', tms); paint();
+    if(!agreed()){ later = false; setTimeout(nudge, 600); }
+  }
+  function askIn(a){ askQ = {hq: a.hq === 0 ? 0 : 1, at: Number(a.at) || Date.now()}; LS.set('pw.formAsk', askQ); later = false; setTimeout(nudge, 600); }
+  // no coach any more: their terms and requests go; the answers stay on this phone for next time, without the old coach's terms
+  function forget(){ tms = null; askQ = null; LS.set('pw.terms', null); LS.set('pw.formAsk', null); if(fm && fm.tm){ fm = Intake.clean(Object.assign({}, fm, {tm: null})); save(); } paint(); }
+  function paint(){
+    const box = el('ab'); if(!box) return; const on = withCoach(); box.hidden = !on; if(!on) return;
+    const cn = coachName(), bits = [];
+    if(!fm) bits.push('Not filled in yet. Tap About me and health.');
+    else { const ha = Intake.healthAt(fm), aa = Math.max(0, ...fm.ps.map(p => p.aa));
+      if(ha) bits.push('Health answers sent ' + day(ha)); if(aa) bits.push('About you sent ' + day(aa)); if(agreed()) bits.push('Agreed to ' + cn + '’s terms ' + day(fm.tm.at)); }
+    if(tms && !agreed()) bits.push(cn + ' sent terms to read');
+    setT(el('ab-sum'), bits.join(' · ')); el('ab-terms').hidden = !tms;
+  }
+  el('jf-go').addEventListener('click', () => { if(cur) cur.go(); });
+  el('jf-back').addEventListener('click', () => { if(cur) cur.back(); });
+  el('ab-edit').addEventListener('click', () => { run({mode: 'edit'}); });
+  el('ab-priv').addEventListener('click', () => { run({mode: 'privacy'}); });
+  el('ab-terms').addEventListener('click', () => { if(tms) run({mode: 'terms', tx: tms.tx, h: tms.h, view: 1}); });
+  setTimeout(paint, 0); setInterval(() => { paint(); nudge(); }, 4000);
+  return {run, terms, askIn, forget, paint, _state: () => ({fm, askQ, tms})};
 })();
 /* ---------- Moves and workouts: the library of every move, and workouts made from them ----------
    On the remote it opens from Build your own. On the coach board it opens alone (#builder=1) in a panel: the board keeps the coach's
@@ -8550,7 +8819,7 @@ if(ROLE === 'remote'){
 }
 requestAnimationFrame(thumbFrame);
 setupPair(); dressKit(); showView(); renderHome(); autoArm();
-window.__pw = {build, SESS, meals: Meals, tour: Tour, tours: Tours, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
+window.__pw = {build, SESS, meals: Meals, form: Form, tour: Tour, tours: Tours, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
 })();
 </script>
 </body>
