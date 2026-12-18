@@ -249,7 +249,8 @@
   /* ---------- keeping a board the same everywhere ----------
      The board is some localStorage keys (hooks.keys). After each sync this device remembers a short hash of every value it last agreed
      with the server, so when both sides changed it can tell who changed what: a whole value, or an item in a list (clients by room,
-     workouts by id). Sessions in a history list are joined. When the same thing changed on both sides, this device's copy wins. */
+     workouts by id). Sessions in a history list are joined. When the same thing changed on both sides, this device's copy wins.
+     A device signing in for the first time has no such memory: then the account's copy wins, and what is only on the device is added. */
   const hash = s => { if(s == null) return '-'; let a = 0x811c9dc5, b = 0x9747b28c; for(let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822507) ^ (b >>> 13); } return (a >>> 0).toString(16) + (b >>> 0).toString(16); };
   const parse = (s, d) => { try{ const v = JSON.parse(s); return v == null ? d : v; }catch(e){ return d; } };
   function baseOf(vals, spec){
@@ -270,7 +271,7 @@
         const res = [];
         rm.forEach((y, i) => {
           const bh = base && base[i];
-          if(lm.has(i)){ const x = lm.get(i); res.push(hash(JSON.stringify(x)) === bh ? y : x); }   // changed here (or both): this device's copy
+          if(lm.has(i)){ const x = lm.get(i); res.push(!base || hash(JSON.stringify(x)) === bh ? y : x); }   // changed here (or both): this device's copy. A device that never synced (no base): the account's copy
           else if(!(bh && hash(JSON.stringify(y)) === bh)) res.push(y);   // removed here and not changed there since: drop
         });
         lm.forEach((x, i) => { if(rm.has(i)) return; const bh = base && base[i]; if(!(bh && hash(JSON.stringify(x)) === bh)) res.push(x); });   // new here, or changed here after the other side removed it: keep
@@ -287,7 +288,8 @@
         return;
       }
       const bh = B && B.w ? B.w[k] : undefined;
-      out[k] = hash(l) === bh ? r : hash(r) === bh ? l : (l != null ? l : r);
+      // unchanged here: theirs. Unchanged there: ours. Both changed: ours. A device that never synced with this account: the account's copy, if it has one
+      out[k] = !(B && B.w) ? (r != null ? r : l) : hash(l) === bh ? r : hash(r) === bh ? l : (l != null ? l : r);
     });
     return out;
   }
@@ -426,7 +428,9 @@
           if(isNew && !name){ throw new Error('Type your name.'); }
           if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('That email address doesn’t look right.');
           const ts = await tsWait();
-          await api('email/send', {email, ts}); tsReset();
+          if(!ts) throw new Error(document.querySelector('#ac-ts iframe') ? 'Tick the “Verify you are human” box above, then tap Send code again.' : 'The robot check didn’t load. Check the connection, or turn off any ad blocker for this page, and try again.');
+          try{ await api('email/send', {email, ts}); }catch(e){ tsReset(); throw e; }
+          tsReset();
           go(isNew ? 'new-code' : 'in-code', {email, name});
         }), true, 'ac-send'), btn('Back', () => go(isNew ? 'home' : 'in'))));
       setTimeout(() => { const b = document.getElementById('ac-ts'); if(b) turnstile(b); }, 0);

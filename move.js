@@ -1,15 +1,29 @@
 /* The app moved from mjons.github.io/projector-workouts to burntout.app.
 
-   Every page loads this first. On burntout.app it does nothing. On the old address it stops the page before the app starts, and:
+   Every page loads this first. On the old address it stops the page before the app starts, and:
      - the first time: locks this browser's saved data (settings, logs, the coach board, waiting meal photos, music files) with a fresh key,
        posts the locked copy to burntout.app, and opens burntout.app/move.html with the key after the # (which no server ever sees).
        move.html puts the data back and opens the same page there, with the same link (#join=..., #coach=... and so on);
      - after that: opens the same page on burntout.app straight away.
-   ?stay=1 keeps the old address for one visit (in case burntout.app can't be reached). ?handover=1 sends the data again. */
+   ?stay=1 keeps the old address for one visit (in case burntout.app can't be reached). ?handover=1 sends the data again.
+   On burntout.app it only checks one thing: see the note at the top of the code. */
 (() => {
   'use strict';
   const M = window.__MOVE || {from: 'mjons.github.io', to: 'https://burntout.app', base: '/projector-workouts'};
-  if(location.hostname !== M.from) return;
+  const OLD = M.old || 'https://' + M.from;
+  if(location.hostname !== M.from){
+    // On the new address. If the old address just sent this browser on (it believes the move is done) but nothing here says a move
+    // arrived (storage was cleared, or this is a separate copy of the browser's storage), ask the old address to send it again.
+    // The answer always comes back through move.html, so this can't go round in circles.
+    try{
+      if(location.hostname === new URL(M.to).hostname && !/\/move\.html$/.test(location.pathname) && document.referrer
+        && new URL(document.referrer).hostname === M.from && !localStorage.getItem('pw.movedIn')){
+        try{ window.stop(); }catch(e){}
+        location.replace(OLD + (M.base || '') + location.pathname + (location.search ? location.search + '&' : '?') + 'handover=1' + location.hash);
+      }
+    }catch(e){}
+    return;
+  }
   const q = new URLSearchParams(location.search);
   if(q.has('stay')) return;
   try{ window.stop(); }catch(e){}
@@ -66,9 +80,9 @@
       if(size + v.size > MUSIC_MAX){ skipped++; continue; }
       music.push({k: String(k), type: v.type || '', name: v.name || '', size: v.size}); parts.push(v); size += v.size;
     }
-    if(!Object.keys(ls).length && !meals.length && !music.length){   // nothing saved here: just go
+    if(!Object.keys(ls).length && !meals.length && !music.length){   // nothing saved here: just go (through move.html, which notes that the move is done)
       try{ localStorage.setItem('pw.moved', String(Date.now())); }catch(e){}
-      go(M.to + rest); return;
+      go(M.to + '/move.html#none.-.' + b64u(new TextEncoder().encode(rest))); return;
     }
     const head = new TextEncoder().encode(JSON.stringify({v: 1, at: Date.now(), ls, meals, music, skipped}));
     const len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, head.length);

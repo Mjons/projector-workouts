@@ -46,6 +46,7 @@ a{color:#f4f0e6;padding:12px 18px;border-radius:12px;border:1px solid #2b3854;ba
     };
   });
   try{
+    if(id === 'none'){ try{ if(!localStorage.getItem('pw.movedIn')) localStorage.setItem('pw.movedIn', 'none'); }catch(e){} go(); return; }   // the old address had nothing saved
     if(!/^[a-z0-9]{20}$/.test(id || '') || !k){ go(); return; }
     let done = null; try{ done = localStorage.getItem('pw.movedIn'); }catch(e){}
     const r = await fetch('/api/move/' + id, {cache: 'no-store'});
