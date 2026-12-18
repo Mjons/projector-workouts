@@ -147,6 +147,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
         <button data-mode="prismduo">Prism Duo</button>
         <button data-mode="painted">Painted Worlds</button>
         <button data-mode="row">Rower circuit</button>
+        <button data-mode="emberduo">Ember Duo</button>
         <button data-mode="hyper">Hyperdrive</button>
         <button data-mode="duohd">Duo HD</button>
         <button data-mode="fathom">Fathom</button>
@@ -322,14 +323,14 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
     if(!on){ if(!wait) wait = setTimeout(() => { if(!live()){ $('pair').hidden = false; setT($('pair-p'), 'No big screen answering on code ' + room + '. Open Cardio-Test.html on the projector phone, tap Remote, and check the code matches.'); $('pair-in').value = room; } }, 9000); return; }
     clearTimeout(wait); wait = null; $('pair').hidden = true;
     const s = st, circ = s.mode && s.mode !== 'duo';
-    document.body.classList.toggle('circ', !!circ); const hl = s.mode === 'prismduo' || s.mode === 'painted' ? '' /* Prism Duo and Painted Worlds: both machines */ : s.mode === 'hyper' || s.mode === 'duohd' || s.mode === 'fathom' ? s.race ? '' : s.mach && ((s.b && s.b.who) || (s.r && s.r.who)) ? s.mach : (s.b && s.b.on && !(s.r && s.r.on) ? 'bike' : s.r && s.r.on && !(s.b && s.b.on) ? 'row' : s.b && s.r && s.b.on && s.r.on ? (s.b.who === 'you' ? 'bike' : 'row') : '') : s.mode;   /* Hyperdrive shows both machines until one is connected */ document.body.classList.toggle('c-bike', hl === 'bike'); document.body.classList.toggle('c-row', hl === 'row');
+    document.body.classList.toggle('circ', !!circ); const hl = s.mode === 'prismduo' || s.mode === 'painted' || s.mode === 'emberduo' ? '' /* Prism Duo, Painted Worlds and Ember Duo: both machines */ : s.mode === 'hyper' || s.mode === 'duohd' || s.mode === 'fathom' ? s.race ? '' : s.mach && ((s.b && s.b.who) || (s.r && s.r.who)) ? s.mach : (s.b && s.b.on && !(s.r && s.r.on) ? 'bike' : s.r && s.r.on && !(s.b && s.b.on) ? 'row' : s.b && s.r && s.b.on && s.r.on ? (s.b.who === 'you' ? 'bike' : 'row') : '') : s.mode;   /* Hyperdrive shows both machines until one is connected */ document.body.classList.toggle('c-bike', hl === 'bike'); document.body.classList.toggle('c-row', hl === 'row');
     document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === (s.mode || 'duo'))));
     { const hy = s.mode === 'hyper' || s.mode === 'duohd' || s.mode === 'fathom'; $('machsel').hidden = !hy;   /* Hyperdrive: bike or rower, switch at any time */
       if(hy){ const Lm = k => (k === 'bike' ? s.b : s.r) || {}, off = ['bike', 'row'].filter(k => !Lm(k).on), nm = k => k === 'bike' ? 'bike' : 'rower';
         document.querySelectorAll('[data-mach]').forEach(b => { const k = b.dataset.mach, L = Lm(k), cur = (s.race || k === hl) && !!L.who; b.setAttribute('aria-pressed', String(cur)); setT(b.lastElementChild, s.race ? 'racing' : cur ? 'riding now' : L.on || s.demo ? 'tap to switch' : 'not connected'); });
         setT($('mach-note'), s.race ? 'Both machines are in use: a split-screen race. It ends when one of you stops for 20 seconds.' : s.demo ? '' : off.length === 2 ? 'Connect the bike or the rower on the big screen.' : off.length ? 'To add the ' + nm(off[0]) + ', tap “Connect ' + (off[0] === 'bike' ? 'bike sensor' : 'rower') + '” on the big screen.' : 'Stop on one and start on the other, or tap here. The ship coasts while you change over.'); } }
     $('shipsel').hidden = s.mode !== 'hyper' && s.mode !== 'duohd'; document.querySelectorAll('[data-ship]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ship === (s.ship || 'pod'))));   /* Hyperdrive: pick the ship */
-    $('lanes').classList.toggle('one', !!circ && s.mode !== 'prismduo' && s.mode !== 'painted');
+    $('lanes').classList.toggle('one', !!circ && s.mode !== 'prismduo' && s.mode !== 'painted' && s.mode !== 'emberduo');
     if(circ) paintCirc(s);
     const fork = (s.mode==='bike' || s.mode==='prismduo' || s.mode==='painted') && s.circ?.fork;
     $('fork').hidden=!fork;
@@ -345,7 +346,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
       if(c.count > 0){ setT($('seg'), String(c.count)); setT($('nx'), 'Get ready'); }
       else if(s.res){ setT($('seg'), 'Finish'); setT($('nx'), s.res); }
       else if(s.ride){ setT($('seg'), c.sec + (c.eff ? ' · ' + c.eff : '')); setT($('nx'), c.left + ' m to go · next: ' + c.next); }
-      else { setT($('seg'), c.sec); setT($('nx'), c.start ? 'The ride starts at ' + c.start + ' · press Start' : (s.mode === 'bike' || s.mode === 'prismduo' || s.mode === 'painted' ? 'Free riding' : 'Free rowing') + ' · press Start for a timed ride'); } }
+      else { setT($('seg'), c.sec); setT($('nx'), c.start ? 'The ride starts at ' + c.start + ' · press Start' : (s.mode === 'bike' || s.mode === 'prismduo' || s.mode === 'painted' || s.mode === 'emberduo' ? 'Free riding' : 'Free rowing') + ' · press Start for a timed ride'); } }
     else if(circ){ setT($('seg'), 'Loading…'); setT($('nx'), ''); }
     else if(s.seg){ setT($('seg'), s.seg.n + ' · ' + clock(s.seg.l)); setT($('nx'), s.seg.nx); }
     else if(s.res){ setT($('seg'), 'Finish'); setT($('nx'), s.res); }
