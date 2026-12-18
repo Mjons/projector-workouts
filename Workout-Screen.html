@@ -279,6 +279,60 @@ body.fc-on #cw-bar{display:none}
 #arm-go{display:grid;gap:12px;justify-items:center;text-align:center;max-width:560px;padding:44px 30px;border-radius:28px;background:var(--panel);border:2px solid var(--amber)}
 #arm-go b{font:800 clamp(3rem,12vw,5.5rem)/.9 var(--display);text-transform:uppercase;color:var(--amber)}
 #arm-go span:last-child{color:var(--muted);max-width:40ch}
+/* working out together: the phone's page, its bar over the other pages, the big screen's room and corner picture */
+#tg-inv{width:100%;margin-top:8px;height:52px;border-radius:14px;background:var(--raise);border:1px solid var(--line);color:var(--text);font:700 1.15rem/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
+body[data-role="screen"] #tg-inv{display:none}
+#v-tg{display:flex;flex-direction:column;gap:12px;max-width:620px;margin:0 auto;min-height:100svh;padding:max(14px,env(safe-area-inset-top)) 14px max(18px,env(safe-area-inset-bottom))}
+#v-tg[hidden]{display:none}
+#v-tg .pd-top{display:flex;align-items:center;gap:10px} #v-tg .pd-top b{flex:1;font:700 1.15rem var(--display);letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tg-min{height:40px;padding:0 14px;border-radius:12px;background:var(--raise);border:1px solid var(--line);color:var(--text);font:600 .9rem var(--body)}
+.tg-vids{position:relative;width:100%;aspect-ratio:3/4;max-height:58svh;border-radius:20px;overflow:hidden;background:#05080f;border:1px solid var(--line)}
+#tg-them{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#tg-them[data-on="0"]{display:none}
+#tg-ph{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:var(--muted);font:600 1.05rem/1.4 var(--body)}
+.tg-vids[data-them="1"] #tg-ph{display:none}
+#tg-me{position:absolute;right:10px;bottom:10px;width:30%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:2px solid var(--text);background:#111;transform:scaleX(-1)}
+#tg-me[data-on="0"]{display:none}
+#tg-say{position:absolute;left:0;right:0;top:0;margin:0;padding:12px 14px 22px;font:600 1rem/1.3 var(--body);background:linear-gradient(#000c,#0000)}
+.tg-share{display:grid;gap:8px} .tg-share[hidden]{display:none}
+#tg-url{margin:0;font:500 .8rem/1.3 ui-monospace,Menlo,Consolas,monospace;color:var(--muted);word-break:break-all;user-select:all}
+.tg-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tg-btns button,#tg-again,#tg-leave{min-height:60px;border-radius:16px;background:var(--raise);border:1px solid var(--line);color:var(--text);font:700 1.2rem var(--body)}
+#tg-mute[aria-pressed="true"],#tg-cam[aria-pressed="true"],#tg-bar-mute[aria-pressed="true"],#tg-smute[aria-pressed="true"]{background:var(--ember);color:var(--ink);border-color:transparent}
+#tg-again{background:var(--amber);color:var(--ink);border:0}
+.tg-where{display:flex;gap:6px} .tg-where[hidden]{display:none}
+.tg-where button{flex:1;min-height:46px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--muted);font:600 .92rem var(--body)}
+.tg-where button[aria-pressed="true"]{background:var(--text);color:var(--ink);border-color:transparent}
+#tg-leave{min-height:50px;background:transparent;color:var(--muted)}
+#tg-dbg{margin:0;font:500 .7rem/1.3 ui-monospace,Menlo,Consolas,monospace;color:var(--muted);opacity:.7;word-break:break-word}
+#tg-bar{position:fixed;z-index:12;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:620px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:18px;background:var(--panel);border:1px solid var(--ok);box-shadow:0 8px 24px #0009}
+#tg-bar[hidden]{display:none}
+#tg-bar p{flex:1;margin:0;font:600 .95rem/1.25 var(--body)}
+#tg-bar button{min-height:46px;padding:0 14px;border-radius:12px;background:var(--raise);border:1px solid var(--line);color:var(--text);font:600 .95rem var(--body)}
+body.tg-on #v-home,body.tg-on #v-pad{padding-bottom:calc(max(18px,env(safe-area-inset-bottom)) + 96px)}
+body.tg-on.cw-on #tg-bar{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 120px)}
+#tg-scr{position:fixed;z-index:13;overflow:hidden;color:var(--text)}
+#tg-scr[hidden]{display:none}
+#tg-scr[data-mode="room"]{inset:0;background:var(--ink)}
+#tg-sv{position:absolute;background:#000;object-fit:contain}
+#tg-scr[data-mode="room"] #tg-sv{inset:3vh 3vw 15vh;width:94vw;height:82vh;border-radius:2vh}
+#tg-sv[data-on="0"]{visibility:hidden}
+#tg-sme{position:absolute;object-fit:cover;background:#111;border:.3vh solid var(--text);transform:scaleX(-1)}
+#tg-scr[data-mode="room"] #tg-sme{right:4.5vw;bottom:17vh;height:24vh;aspect-ratio:3/4;border-radius:1.6vh}
+#tg-sme[data-on="0"]{display:none}
+.tg-sb{position:absolute;left:3vw;right:3vw;bottom:2.5vh;height:10vh;display:flex;align-items:center;gap:2vw}
+.tg-sb p{flex:1;margin:0;display:flex;flex-direction:column;gap:.6vh;min-width:0}
+#tg-sn{font:800 clamp(1.1rem,5vh,2.8rem)/1 var(--display);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tg-ss{font:600 clamp(.8rem,2.6vh,1.4rem)/1.2 var(--body);color:var(--muted)}
+#tg-scr[data-them="1"] #tg-ss{color:var(--ok)}
+.tg-sb button{height:7.5vh;min-height:36px;padding:0 2.4vw;border-radius:1.4vh;background:var(--raise);border:1px solid var(--line);color:var(--text);font:700 clamp(.8rem,2.6vh,1.3rem) var(--body)}
+#tg-scr[data-mode="pip"]{left:max(2vw,env(safe-area-inset-left));bottom:max(11vh,env(safe-area-inset-bottom));height:min(28vh,20vw);aspect-ratio:4/3;border-radius:2vh;background:#000;box-shadow:0 0 0 .4vh var(--ok),0 1.5vh 4vh #000a;pointer-events:none}
+#tg-scr[data-mode="pip"] #tg-sv{inset:0;width:100%;height:100%;object-fit:cover}
+#tg-scr[data-mode="pip"] #tg-sme{display:none}
+#tg-scr[data-mode="pip"] .tg-sb{left:0;right:0;bottom:0;height:auto;padding:3vh 1.2vw 1vh;background:linear-gradient(#0000,#000c)}
+#tg-scr[data-mode="pip"] .tg-sb button,#tg-scr[data-mode="pip"] #tg-ss{display:none}
+#tg-scr[data-mode="pip"] #tg-sn{font-size:clamp(.8rem,3vh,1.6rem)}
+#tg-inv[hidden]{display:none}
 #toast{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:30;max-width:min(92vw,520px);padding:12px 18px;border-radius:14px;background:var(--text);color:var(--ink);font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 
@@ -731,6 +785,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
         <div class="seg" role="group" aria-label="Players" data-k="pl"><button data-v="2">Two</button><button data-v="1">One</button></div>
       </div>
       <button class="go" id="pv-go">Start</button>
+      <button id="tg-inv" type="button" hidden>With a friend</button>
     </section>
   </div>
   <section class="sets bd-home" id="bd-home" aria-labelledby="bd-home-h">
@@ -981,6 +1036,24 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <div class="pair" id="bd-mv-acts"></div><button id="bd-mv-x" type="button">Close</button></div></div>
 </div>
 <div id="arm" hidden><button id="arm-go" autofocus><span class="eyebrow">Big screen</span><b>Tap to arm</b><span>Turns on sound and full screen and keeps the display awake. Then put this down and drive from the remote, or just tap the screen to pause.</span></button></div>
+<section id="v-tg" hidden aria-label="Working out together">
+  <header class="pd-top"><span class="chip" id="tg-chip" data-s="off">Waiting</span><b id="tg-ttl">Working out together</b><button id="tg-min" type="button">‹ App</button></header>
+  <div class="tg-vids" id="tg-vids" data-them="0"><video id="tg-them" playsinline autoplay muted data-on="0"></video><p id="tg-ph"></p><video id="tg-me" playsinline autoplay muted data-on="0"></video><p id="tg-say" role="status"></p></div>
+  <div class="tg-share" id="tg-share" hidden><button id="tg-again" type="button">Send the link again</button><p id="tg-url"></p></div>
+  <div class="tg-btns"><button id="tg-mute" type="button" aria-pressed="false">Mute</button><button id="tg-cam" type="button" aria-pressed="false">Camera off</button></div>
+  <div class="tg-where" id="tg-where" role="group" aria-label="Which camera your friend sees" hidden><button type="button" data-v="p">This phone’s camera</button><button type="button" data-v="s">The big screen’s camera</button></div>
+  <button id="tg-leave" type="button">Leave</button>
+  <p id="tg-dbg"></p>
+</section>
+<div id="tg-bar" hidden role="region" aria-label="Working out together"><p id="tg-bar-t"></p><button id="tg-bar-mute" type="button" aria-pressed="false">Mute</button><button id="tg-bar-open" type="button">Open</button></div>
+<div id="tg-scr" hidden data-mode="room" data-them="0" aria-label="Working out together"><video id="tg-sv" playsinline autoplay muted data-on="0"></video><video id="tg-sme" playsinline autoplay muted data-on="0"></video>
+  <div class="tg-sb"><p><b id="tg-sn"></b><span id="tg-ss" role="status"></span></p><button id="tg-smute" type="button" aria-pressed="false" hidden>Mute</button><button id="tg-sleave" type="button">Leave</button></div></div>
+<audio id="tg-a" autoplay></audio>
+<div class="cj" id="tg-d" hidden role="dialog" aria-modal="true" aria-labelledby="tg-d-h">
+  <div class="cj-box"><h3 id="tg-d-h"></h3><p id="tg-d-p"></p>
+    <label class="note" for="tg-d-nm">Your name, as your friend sees it</label><input id="tg-d-nm" maxlength="30" autocomplete="name" placeholder="Your name">
+    <div class="pair"><button id="tg-d-go" class="cj-go" type="button">Join</button><button id="tg-d-no" type="button">Not now</button></div></div>
+</div>
 <div id="mu-yt" hidden><div id="mu-yt-el"></div></div>
 <section id="fc" hidden data-st="off" aria-label="Form check camera">
   <div class="fc-stage"><video id="fc-v" playsinline muted></video><canvas id="fc-cv"></canvas><p class="fc-msg" id="fc-msg" role="status"></p></div>
@@ -6024,7 +6097,389 @@ const Coach = (() => {
     if(fcNow && fcNow.st !== 'off' && t - fcAt >= 4000){ fcAt = t; pub('fc', {st: fcNow.st, who: fcNow.who, nm: fcNow.nm}); }
     paint();
   }, 1000);
-  return {relayReset, relayCheck, msg, paint, cam, fc, state: () => ({on, talking, sending, cc: cc && {nm: cc.nm, talk: cc.talk, pc: cst(cc.pc)}, peers: Array.from(peers.values(), p => ({r: p.r, pc: cst(p.pc), hear: p.hear > Date.now()})), mic: !!mic, hearYou: hearYou > Date.now()})};
+  return {rtc: {relayList, okIce}, relayReset, relayCheck, msg, paint, cam, fc, state: () => ({on, talking, sending, cc: cc && {nm: cc.nm, talk: cc.talk, pc: cst(cc.pc)}, peers: Array.from(peers.values(), p => ({r: p.r, pc: cst(p.pc), hear: p.hear > Date.now()})), mic: !!mic, hearYou: hearYou > Date.now()})};
+})();
+
+/* ---------- working out together: a friend in another home, one session, picture and voice both ways ----------
+   One link starts it: Workout-Remote.html#with=<session>&n=<name>&w=<workout>&ti=<title>&mn=<minutes>&t=<made at>. It names a session,
+   never a room, so a friend can't land in your room and learns nothing of it. Each home's devices meet on the session's own topic,
+   pwt1/<session>/m, and call each other over WebRTC the way the coach call does: one offer and one answer, no trickle.
+   Each home has one call device ('c'): its camera, its mic and the friend's voice. Hands-free talk needs the friend's voice to come out of
+   the device whose mic is open, because only that device can cancel its own echo. The big screen ('v') shows the pictures with the sound
+   off, unless it is the call device itself (a laptop, say). Connections: c<->c picture and voice, c->v picture (the other home's screen,
+   and your own screen too, so it shows you). The phone tells its own big screen about the session over the room's cmd topic every 3 s.
+   Built for a list of homes; MAX homes may be in a session for now. Messages: hi (every 2 s), sdp, bye, end (a home leaves). */
+const Together = (() => {
+  const can = !COACH && !BUILDER && typeof RTCPeerConnection === 'function';
+  const V = 1, MAX = 2;
+  const urls = window.__BROKERS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+  const ICE = Array.isArray(window.__ICE) ? window.__ICE : [{urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']}];
+  const A32 = 'abcdefghijkmnpqrstuvwxyz23456789';
+  const rnd = n => { const r = new Uint8Array(n); try{ crypto.getRandomValues(r); }catch(e){ for(let i = 0; i < n; i++) r[i] = Math.random() * 256 | 0; } return Array.from(r, b => A32[b % 32]).join(''); };
+  const SOK = /^[a-z0-9]{16}$/, HOK = /^[a-z0-9]{8}$/, ME = rnd(10);
+  const $i = id => document.getElementById(id);
+  const nm = x => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+  const cst = pc => pc ? (pc.connectionState || pc.iceConnectionState) : 'closed';
+  const live = pc => cst(pc) === 'connected' || cst(pc) === 'completed';
+  const gone = pc => cst(pc) === 'failed' || cst(pc) === 'closed';
+  const shut = pc => { if(pc){ try{ pc.close(); }catch(e){} } };
+  const desc = pc => ({type: pc.localDescription.type, sdp: pc.localDescription.sdp});
+  const okSdp = d => d && typeof d === 'object' && (d.type === 'offer' || d.type === 'answer') && typeof d.sdp === 'string' && d.sdp.length < 60000;
+  const errTxt = e => ((e && e.name) || 'Error') + ': ' + String((e && e.message) || '').slice(0, 90);
+  const iceDone = pc => new Promise(res => {
+    if(pc.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, 2500), f = () => { if(pc.iceGatheringState === 'complete'){ clearTimeout(t); pc.removeEventListener('icegatheringstatechange', f); res(); } };
+    pc.addEventListener('icegatheringstatechange', f);
+  });
+  const MIC = {echoCancellation: true, noiseSuppression: true, autoGainControl: true};
+  const VID = {facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 24, max: 30}};
+  const relayIce = () => Coach.rtc.relayList().catch(() => []);   // your video relay (Settings), passed to the other side with each call
+
+  let S = null;   // the session: {s, h: this home in it, j: joined at, n: who invited, w, ti, mn, at: link made, inv: we invited, me: our name, url}
+  let kind = '', media = null, mediaJob = null, camErr = false, err = '';
+  let ui = {mu: 0, co: 0, t: 0};   // mic muted, camera off, and when: the newest setting in the home wins, so phone and screen agree
+  let camAt = 'p';   // phone: this home's camera is on this phone ('p') or on the big screen ('s')
+  let lastFr = '', phoneAt = 0, joinedAt = 0, hiAt = 0, beatAt = 0, byeLeft = 0, min = false, dlg = null, leaveAsk = 0, liveAt = 0;
+  const peers = new Map();   // device id -> {f, h, k, nm, j, ui, ce, seen, pc, tag, mk, sig, vs, as}
+  const got = new Set(), gotQ = [];
+  let seq = 0, clients = [];
+  const base = () => 'pwt1/' + S.s + '/';
+
+  /* ---- the relays: only while in a session ---- */
+  function connect(){
+    if(clients.length || !S || typeof mqtt === 'undefined' || !mqtt.connect) return;
+    const t = base() + 'm';
+    clients = urls.map(u => { try{
+      const c = mqtt.connect(u, {clientId: 'pwt' + rnd(9), keepalive: 25, reconnectPeriod: 3000, connectTimeout: 9000, clean: true});
+      c.on('connect', () => { c.subscribe(t, {qos: 0}, () => hi()); });
+      c.on('message', (tp, p) => { if(tp !== t) return; let m; try{ m = JSON.parse(String(p)); }catch(e){ return; } if(m && typeof m === 'object') msg(m); });
+      c.on('error', () => {}); return c; }catch(e){ return null; } }).filter(Boolean);
+  }
+  function pub(y, x){
+    if(!S) return;
+    const s = JSON.stringify(Object.assign({id: ME + (++seq).toString(36), f: ME, h: S.h, k: kind, v: V, y}, x || {}));
+    clients.forEach(c => { if(c.connected){ try{ c.publish(base() + 'm', s, {qos: 0}); }catch(e){} } });
+  }
+  const myName = () => { const a = (cfg.pl === '1' ? [cfg.p1] : [cfg.p1, cfg.p2]).map(nm).filter(Boolean); return a.join(' & ') || nm(String(LS.get('pw.myName', '') || '')); };
+  const hiName = () => (S && S.me) || myName();
+  function hi(){ if(!S) return; hiAt = Date.now(); pub('hi', {nm: hiName(), j: S.j, ui, ce: camErr ? 1 : 0}); }
+
+  /* ---- who is here ---- */
+  function homes(){   // the homes in the session, earliest first
+    const m = new Map([[S.h, {h: S.h, j: S.j, nm: hiName()}]]);
+    peers.forEach(p => { if(!p.j) return; const o = m.get(p.h); if(!o) m.set(p.h, {h: p.h, j: p.j, nm: p.nm}); else { if(p.j < o.j) o.j = p.j; if(!o.nm) o.nm = p.nm; } });
+    return Array.from(m.values()).sort((a, b) => a.j - b.j || (a.h < b.h ? -1 : 1));
+  }
+  // a home is in if it is one of the first MAX; a home we haven't heard say hi yet gets the benefit of the doubt
+  const inSess = h => { const l = homes(); return !l.some(o => o.h === h) || l.slice(0, MAX).some(o => o.h === h); };
+  function friend(){
+    const o = homes().slice(0, MAX).find(x => x.h !== S.h) || null;
+    let p = null; if(o) peers.forEach(x => { if(x.h === o.h && x.k === 'c' && (!p || x.seen > p.seen)) p = x; });
+    return {o, p, nm: (o && o.nm) || (!S.inv && S.n) || 'your friend'};
+  }
+
+  /* ---- messages ---- */
+  function msg(m){
+    if(!S || typeof m.id !== 'string' || m.id.length > 40 || typeof m.f !== 'string' || m.f.length > 20 || m.f === ME || got.has(m.id)) return;
+    got.add(m.id); gotQ.push(m.id); if(gotQ.length > 400) got.delete(gotQ.shift());
+    if(m.v !== V){ if(typeof m.v === 'number'){ err = m.v > V ? 'Your friend has a newer copy of the app. Reload this page.' : 'Your friend needs to reload the app.'; paint(); } return; }
+    if((m.to && m.to !== ME) || !HOK.test(m.h || '')) return;
+    let p = peers.get(m.f);
+    if(m.y === 'bye'){ if(p){ drop(p); peers.delete(m.f); paint(); } return; }
+    if(m.y === 'end' && m.h === S.h){ leave(ROLE === 'screen' ? '' : 'Ended from the big screen.'); return; }
+    if(!p){ p = {f: m.f, h: m.h, k: '', nm: '', j: 0, ui: null, ce: false, seen: 0, pc: null, tag: '', mk: 0, sig: '', vs: null, as: null}; peers.set(m.f, p); }
+    p.h = m.h; p.k = m.k === 'c' || m.k === 'v' ? m.k : ''; p.seen = Date.now();
+    if(m.y === 'hi'){
+      p.nm = nm(m.nm); p.j = Number(m.j) || 0; p.ce = !!m.ce;
+      const u = m.ui && typeof m.ui === 'object' ? {mu: m.ui.mu ? 1 : 0, co: m.ui.co ? 1 : 0, t: Number(m.ui.t) || 0} : null;
+      p.ui = u; if(u && p.h === S.h && u.t > ui.t){ ui = u; applyUi(); }
+      if(ROLE === 'remote' && p.h === S.h && p.ce && camAt === 's'){ camAt = 'p'; save(); toast('The big screen’s camera didn’t start, so this phone’s camera stays on.'); }
+      tick();
+    }
+    else if(m.y === 'sdp' && typeof m.tag === 'string' && m.tag.length < 20 && okSdp(m.d)){ if(m.d.type === 'offer') onOffer(p, m); else onAnswer(p, m); }
+    paint();
+  }
+
+  /* ---- this device in the call ---- */
+  function setKind(k){
+    if(k === kind) return;
+    kind = k;
+    if(k === 'c') getMedia(); else stopMedia();
+    hi(); paint();
+  }
+  function want(){   // the phone: the call device, unless the big screen took the camera
+    if(ROLE !== 'remote') return;
+    let scrC = false; peers.forEach(p => { if(p.h === S.h && p.k === 'c') scrC = true; });
+    setKind(camAt === 's' && scrC ? '' : 'c');
+  }
+  function getMedia(){
+    if(media || mediaJob) return;
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ camErr = true; err = 'The camera needs the app’s https address.'; hi(); paint(); return; }
+    const gum = c => navigator.mediaDevices.getUserMedia(c);
+    mediaJob = gum({video: VID, audio: MIC}).catch(e => { if(e && e.name === 'NotAllowedError') throw e; return gum({audio: MIC}).then(s => { err = 'The camera didn’t start, so your friend hears you but can’t see you.'; return s; }); })
+      .then(s => { mediaJob = null;
+        if(kind !== 'c' || !S){ s.getTracks().forEach(t => t.stop()); return; }
+        media = s; camErr = false; applyUi(); peers.forEach(p => { if(p.pc) setTracks(p.pc); }); hi(); paint(); },
+      e => { mediaJob = null; camErr = true;
+        err = e && e.name === 'NotAllowedError' ? 'Allow the camera and microphone to work out together.' : 'Couldn’t start the camera and microphone.'; hi(); paint(); });
+  }
+  function stopMedia(){ if(media){ media.getTracks().forEach(t => { try{ t.stop(); }catch(e){} }); media = null; } peers.forEach(p => { if(p.pc) setTracks(p.pc); }); }
+  // Muted and camera off switch the tracks off (silence, black frames): nothing to renegotiate, and back on at once.
+  function applyUi(){ if(!media) return; media.getAudioTracks().forEach(t => { t.enabled = !ui.mu; }); media.getVideoTracks().forEach(t => { t.enabled = !ui.co; }); }
+  function setUi(o){ ui = Object.assign({}, ui, o, {t: Date.now()}); applyUi(); buzz(); hi(); paint(); }
+  function setTracks(pc){
+    pc.getTransceivers().forEach(tr => {
+      const k = tr.receiver && tr.receiver.track && tr.receiver.track.kind; if(!k || !/send/.test(tr.direction)) return;
+      const t = (kind === 'c' && media && (k === 'audio' ? media.getAudioTracks()[0] : media.getVideoTracks()[0])) || null;
+      if(tr.sender.track !== t) tr.sender.replaceTrack(t).catch(() => {});
+    });
+  }
+
+  /* ---- the calls ---- */
+  function drop(p){ shut(p.pc); p.pc = null; p.vs = null; p.as = null; p.tag = ''; }
+  function wire(p, pc){
+    pc.ontrack = e => { if(p.pc !== pc) return; if(e.track.kind === 'video') p.vs = new MediaStream([e.track]); else p.as = new MediaStream([e.track]); paint(); };
+    pc.onconnectionstatechange = () => { if(p.pc === pc && live(pc)) liveAt = Date.now(); paint(); };
+  }
+  const dirOf = theirs => { const send = kind === 'c', recv = theirs === 'c'; return send && recv ? 'sendrecv' : send ? 'sendonly' : recv ? 'recvonly' : 'inactive'; };
+  async function offer(p){
+    drop(p); const tag = rnd(8); p.tag = tag; p.mk = Date.now(); p.sig = kind + p.k;
+    const mine = await relayIce(); if(p.tag !== tag || !S) return;
+    const pc = new RTCPeerConnection({iceServers: ICE.concat(mine)}); p.pc = pc; wire(p, pc);
+    if(kind === 'c' && p.k === 'c') pc.addTransceiver('audio', {direction: 'sendrecv'});
+    pc.addTransceiver('video', {direction: dirOf(p.k)});
+    setTracks(pc);
+    try{
+      await pc.setLocalDescription(await pc.createOffer()); await iceDone(pc);
+      if(p.pc === pc) pub('sdp', Object.assign({to: p.f, tag, d: desc(pc)}, mine.length ? {ice: mine} : {}));
+    }catch(e){ err = errTxt(e); if(p.pc === pc) drop(p); }
+  }
+  async function onOffer(p, m){
+    if(!kind || !inSess(p.h) || m.d.type !== 'offer') return;
+    drop(p); p.tag = m.tag; p.mk = Date.now(); p.sig = kind + p.k;
+    const mine = await relayIce(); if(p.tag !== m.tag || !S) return;
+    const pc = new RTCPeerConnection({iceServers: ICE.concat(mine, Coach.rtc.okIce(m.ice))}); p.pc = pc; wire(p, pc);
+    try{
+      await pc.setRemoteDescription({type: 'offer', sdp: m.d.sdp});
+      pc.getTransceivers().forEach(tr => { tr.direction = dirOf(p.k); });
+      setTracks(pc);
+      await pc.setLocalDescription(await pc.createAnswer()); await iceDone(pc);
+      if(p.pc === pc) pub('sdp', Object.assign({to: p.f, tag: m.tag, d: desc(pc)}, mine.length ? {ice: mine} : {}));
+    }catch(e){ err = errTxt(e); if(p.pc === pc) drop(p); }
+  }
+  function onAnswer(p, m){
+    if(p.pc && m.tag === p.tag && p.pc.signalingState === 'have-local-offer')
+      p.pc.setRemoteDescription({type: 'answer', sdp: m.d.sdp}).catch(e => { err = errTxt(e); paint(); });
+  }
+  function tick(){
+    if(!S) return;
+    const t = Date.now();
+    if(ROLE === 'screen' && kind !== 'c' && t - phoneAt > 90000){ leave(''); return; }   // the phone went quiet: a screen that is only showing pictures stops
+    peers.forEach((p, f) => { if(t - p.seen > 8000){ drop(p); peers.delete(f); } });
+    if(t - joinedAt > 4000 && !inSess(S.h)){ leave('This session is full: two homes are in it already.'); return; }
+    want();
+    peers.forEach(p => {
+      const need = kind && p.k && !(kind === 'v' && p.k === 'v') && !(p.h === S.h && kind === p.k) && inSess(p.h);
+      if(!need){ if(p.pc) drop(p); return; }
+      if(ME < p.f){   // the lower id makes the offer
+        const going = p.tag && !p.pc && t - p.mk < 8000;
+        if(!going && (!p.pc || p.sig !== kind + p.k || gone(p.pc) || (!live(p.pc) && t - p.mk > 15000))) offer(p);
+      } else if(p.pc && p.sig !== kind + p.k) drop(p);   // they make a new offer
+    });
+  }
+
+  /* ---- the phone and its big screen ---- */
+  function beatScreen(){
+    if(ROLE !== 'remote' || !Link.online()) return;
+    beatAt = Date.now();
+    if(S) Link.pub('cmd', {id: 'tg' + rnd(8), t: 'tg', s: S.s, h: S.h, j: S.j, n: S.n || '', ti: S.ti || '', c: camAt, nm: hiName()}, false);
+    else if(byeLeft > 0){ byeLeft--; Link.pub('cmd', {id: 'tg' + rnd(8), t: 'tg', s: ''}, false); }
+  }
+  function fromPhone(c){
+    if(ROLE !== 'screen' || !can) return;
+    if(!c.s){ if(S) leave(''); return; }
+    if(!SOK.test(String(c.s)) || !HOK.test(String(c.h || ''))) return;
+    phoneAt = Date.now();
+    if(!S || S.s !== c.s || S.h !== c.h){ if(S) leave(''); S = {s: c.s, h: c.h, j: Number(c.j) || Date.now(), n: nm(c.n), ti: nm(c.ti)}; joinedAt = Date.now(); err = ''; lastFr = ''; ui = {mu: 0, co: 0, t: 0}; noTour(); connect(); }
+    S.me = nm(c.nm);
+    if(c.c !== 's') camErr = false;
+    setKind(c.c === 's' && !camErr ? 'c' : 'v');
+    paint();
+  }
+
+  /* ---- joining and leaving ---- */
+  function save(){ if(ROLE !== 'remote') return; try{ if(S) sessionStorage.setItem('pw.tg', JSON.stringify(Object.assign({}, S, {camAt}))); else sessionStorage.removeItem('pw.tg'); }catch(e){} }
+  function begin(s){
+    if(S) leave('');
+    S = Object.assign({h: rnd(8), j: Date.now()}, s); joinedAt = Date.now(); err = ''; lastFr = ''; min = false; camAt = 'p'; camErr = false;
+    ui = {mu: 0, co: 0, t: Date.now()};
+    save(); connect(); want(); keepAwake(true); beatScreen(); hi(); noTour(); showView(); paint();
+  }
+  function leave(note){
+    if(!S) return;
+    pub('bye');
+    peers.forEach(drop); peers.clear(); kind = ''; stopMedia();
+    const old = clients; clients = []; setTimeout(() => old.forEach(c => { try{ c.end(true); }catch(e){} }), 1200);
+    S = null; err = ''; leaveAsk = 0;
+    if(ROLE === 'remote'){ byeLeft = 3; beatScreen(); save(); }
+    if(note) toast(note);
+    showView(); paint();
+  }
+  function link(st){
+    if(!/^https?:$/.test(location.protocol)) return '';
+    try{ const u = new URL('Workout-Remote.html', location.href); u.search = '';
+      u.hash = 'with=' + st.s + '&n=' + encodeURIComponent(st.n) + '&w=' + encodeURIComponent(st.w) + '&ti=' + encodeURIComponent(st.ti) + '&mn=' + st.mn + '&t=' + st.at.toString(36);
+      return u.href; }catch(e){ return ''; }
+  }
+  function share(url, then){
+    const done = () => { if(then) then(); };
+    const text = (S && S.ti ? S.ti + ' together? ' : 'Work out with me? ') + 'Open this and tap Join:';
+    try{ if(navigator.share){ navigator.share({title: 'Work out together', text, url}).then(done, done); return; } }catch(e){}
+    const cb = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject();
+    cb.then(() => toast('Link copied. Send it to your friend.'), () => toast('Copy the link on this page and send it to your friend.')).then(done);
+  }
+  function setName(n){
+    LS.set('pw.myName', n);
+    if(!cfg.p1 && applyCfg({p1: n})){ saveData(true); if(screenLinked() && !pending) send('cfg', {cfg: Object.assign({}, cfg)}); }
+  }
+  function openInvite(){
+    if(S){ min = false; showView(); paint(); return; }
+    const key = curKey(), x = own(SESS, key) ? SESS[key] : null; if(!x) return;
+    dlg = {mode: 'inv', key};
+    setT($i('tg-d-h'), 'Work out with a friend');
+    setT($i('tg-d-p'), x.title + ', about ' + mins(key) + ' min. You get a link to send. Your friend opens it at their home, in their own app, and you see and hear each other while you work out.');
+    $i('tg-d-nm').value = myName(); setT($i('tg-d-go'), 'Get the link'); $i('tg-d').hidden = false;
+    ($i('tg-d-nm').value ? $i('tg-d-go') : $i('tg-d-nm')).focus();
+  }
+  const noTour = () => { try{ if(Tour.on()) Tour.stop(); }catch(e){} };   // the first-run tour waits: it would cover the card or the call
+  function offerJoin(inv){
+    dlg = {mode: 'join', inv}; noTour();
+    setT($i('tg-d-h'), inv.n + (/ & | and /.test(inv.n) ? ' invite' : ' invites') + ' you to work out together');
+    setT($i('tg-d-p'), (inv.ti ? inv.ti + (inv.mn ? ', about ' + inv.mn + ' min' : '') + '. ' : '') + 'You each work out at home and see and hear each other. Your camera and microphone are on only while you’re together. The app records nothing.');
+    $i('tg-d-nm').value = myName(); setT($i('tg-d-go'), 'Join'); $i('tg-d').hidden = false;
+    ($i('tg-d-nm').value ? $i('tg-d-go') : $i('tg-d-nm')).focus();
+  }
+  function dGo(){
+    const d = dlg; if(!d) return;
+    const n = nm($i('tg-d-nm').value);
+    if(!n){ $i('tg-d-nm').focus(); toast('Type your name first.'); return; }
+    dlg = null; $i('tg-d').hidden = true; buzz(); setName(n);
+    if(d.mode === 'inv'){
+      const x = SESS[d.key], at = Date.now(), st = {s: rnd(16), j: at, at, inv: 1, n, me: n, w: d.key, ti: x.title, mn: mins(d.key)};
+      st.url = link(st);
+      if(!st.url){ toast('Open the app from its web address to invite a friend.'); return; }
+      share(st.url, () => begin(st));   // the share sheet first, while the tap still counts; then the camera
+    } else begin(Object.assign({}, d.inv, {me: n, inv: 0}));
+  }
+  function fromHash(){
+    const h = location.hash || '', m = /[#&]with=([a-z0-9]{16})(?=&|$)/.exec(h); if(!m) return;
+    const g = k => { const x = new RegExp('[#&]' + k + '=([^&]*)').exec(h); try{ return x ? decodeURIComponent(x[1]) : ''; }catch(e){ return ''; } };
+    try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}   // the invite leaves the address bar
+    const inv = {s: m[1], n: nm(g('n')) || 'A friend', w: g('w').slice(0, 40), ti: nm(g('ti')), mn: Math.max(0, Math.min(300, parseInt(g('mn'), 10) || 0)), at: parseInt(g('t'), 36) || Date.now()};
+    if(S && S.s === inv.s){ min = false; showView(); paint(); return; }
+    if(Date.now() - inv.at > 864e5){ toast('This invite has run out. Ask ' + inv.n + ' for a new link.'); return; }
+    offerJoin(inv);
+  }
+
+  /* ---- painting ---- */
+  function setV(el, s){ if(el.srcObject !== s){ el.srcObject = s; if(s) el.play().catch(() => {}); } el.dataset.on = s ? '1' : '0'; }
+  function setA(s){ const a = $i('tg-a'); if(a.srcObject !== s){ a.srcObject = s; if(s) a.play().catch(() => {}); } }
+  function say(fr, scr){
+    if(fr.o && fr.o.nm) lastFr = fr.o.nm;
+    if(err) return err;
+    if(!fr.o) return lastFr ? lastFr + ' left. ' + (S.inv ? 'The link still works if they want to come back.' : 'Waiting in case they come back…') : S.inv ? 'Waiting for your friend to open the link…' : 'Looking for ' + fr.nm + '…';
+    if(!fr.p) return fr.nm + ' is here. Their camera is starting…';
+    const pc = fr.p.pc;
+    if(kind && (!pc || !live(pc))) return pc && Date.now() - fr.p.mk > 15000 ? 'Still connecting…' + (cfg.relay ? ' Trying the video relay.' : ' If this lasts, add the video relay on the Coach page.') : 'Connecting to ' + fr.nm + '…';
+    const u = fr.p.ui || {};
+    return (scr ? 'Together' : 'With ' + fr.nm) + (u.mu ? ' · they’re muted' : '') + (u.co ? ' · their camera is off' : '');
+  }
+  function paint(){
+    if(!can) return;
+    if(ROLE === 'screen'){ paintScreen(); return; }
+    const on = !!S, bar = $i('tg-bar');
+    const showBar = on && curView !== 'tg';
+    bar.hidden = !showBar; document.body.classList.toggle('tg-on', showBar);
+    if(!on){ setV($i('tg-them'), null); setV($i('tg-me'), null); setA(null); return; }
+    const fr = friend(), ok = !!(fr.p && fr.p.pc && live(fr.p.pc)), s = say(fr);
+    setT($i('tg-bar-t'), ok ? 'With ' + fr.nm + (ui.mu ? ' · you’re muted' : '') : s);
+    setT($i('tg-bar-mute'), ui.mu ? 'Unmute' : 'Mute'); $i('tg-bar-mute').setAttribute('aria-pressed', String(!!ui.mu));
+    if(curView !== 'tg') { setA(kind === 'c' && ok ? fr.p.as : null); return; }
+    const chip = $i('tg-chip'); chip.dataset.s = ok ? 'on' : err ? 'warn' : 'off'; setT(chip, ok ? 'Together' : fr.o ? 'Connecting' : 'Waiting');
+    setT($i('tg-ttl'), S.ti || 'Working out together');
+    setT($i('tg-say'), s);
+    setV($i('tg-them'), kind === 'c' && ok ? fr.p.vs : null);
+    setV($i('tg-me'), kind === 'c' ? media : null);
+    setA(kind === 'c' && ok ? fr.p.as : null);
+    $i('tg-vids').dataset.them = kind === 'c' && ok ? '1' : '0';
+    setT($i('tg-ph'), kind === '' ? 'Your big screen has the camera and the sound.' : fr.o ? fr.nm + ' shows here once you’re connected.' : 'Your friend shows here once they join.');
+    $i('tg-share').hidden = !(S.inv && !fr.o && S.url); setT($i('tg-url'), S.url || '');
+    const mb = $i('tg-mute'); setT(mb, ui.mu ? 'Unmute' : 'Mute'); mb.setAttribute('aria-pressed', String(!!ui.mu));
+    const cb = $i('tg-cam'); setT(cb, ui.co ? 'Camera on' : 'Camera off'); cb.setAttribute('aria-pressed', String(!!ui.co));
+    const wh = $i('tg-where'); wh.hidden = !screenLinked() && camAt === 'p';
+    wh.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === camAt)));
+    setT($i('tg-leave'), leaveAsk > Date.now() ? 'Tap again to leave' : 'Leave');
+    const pl = Array.from(peers.values());
+    setT($i('tg-dbg'), 'v' + V + ' · me ' + (kind || '-') + (media ? ' (cam ' + media.getVideoTracks().length + ', mic ' + media.getAudioTracks().length + ')' : '') + ' · ' + homes().length + ' home(s)'
+      + pl.map(p => ' | ' + (p.h === S.h ? 'here ' : 'friend ') + (p.k || '-') + ': ' + cst(p.pc)).join(''));
+  }
+  function paintScreen(){
+    const box = $i('tg-scr');
+    if(!S){ if(!box.hidden){ box.hidden = true; setV($i('tg-sv'), null); setV($i('tg-sme'), null); setA(null); } return; }
+    box.hidden = false; box.dataset.mode = run || done ? 'pip' : 'room';
+    const fr = friend(), ok = !!(fr.p && fr.p.pc && live(fr.p.pc));
+    setV($i('tg-sv'), ok ? fr.p.vs : null);
+    let mine = kind === 'c' ? media : null;
+    if(!mine) peers.forEach(x => { if(x.h === S.h && x.k === 'c' && x.vs && live(x.pc)) mine = x.vs; });
+    setV($i('tg-sme'), mine);
+    setA(kind === 'c' && ok ? fr.p.as : null);
+    setT($i('tg-sn'), fr.o ? fr.nm : S.ti || 'Working out together');
+    setT($i('tg-ss'), say(fr, true));
+    box.dataset.them = ok ? '1' : '0';
+    const mb = $i('tg-smute'); mb.hidden = kind !== 'c'; setT(mb, ui.mu ? 'Unmute' : 'Mute'); mb.setAttribute('aria-pressed', String(!!ui.mu));
+  }
+
+  /* ---- wiring ---- */
+  if(can){
+    if(ROLE === 'remote'){
+      $i('tg-inv').hidden = false;
+      $i('tg-inv').addEventListener('click', () => { buzz(); openInvite(); });
+      $i('tg-d-go').addEventListener('click', dGo);
+      $i('tg-d-nm').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); dGo(); } });
+      $i('tg-d-no').addEventListener('click', () => { dlg = null; $i('tg-d').hidden = true; });
+      $i('tg-mute').addEventListener('click', () => setUi({mu: ui.mu ? 0 : 1}));
+      $i('tg-bar-mute').addEventListener('click', () => setUi({mu: ui.mu ? 0 : 1}));
+      $i('tg-cam').addEventListener('click', () => setUi({co: ui.co ? 0 : 1}));
+      $i('tg-again').addEventListener('click', () => { if(S && S.url) share(S.url); });
+      $i('tg-min').addEventListener('click', () => { min = true; buzz(); showView(); paint(); });
+      $i('tg-bar-open').addEventListener('click', () => { min = false; buzz(); showView(); paint(); });
+      $i('tg-where').addEventListener('click', e => { const b = e.target.closest('button'); if(!b || !S || b.dataset.v === camAt) return; camAt = b.dataset.v === 's' ? 's' : 'p'; buzz(); save(); beatScreen(); paint(); });
+      $i('tg-leave').addEventListener('click', () => { if(leaveAsk > Date.now()){ buzz(); leave(''); } else { leaveAsk = Date.now() + 3000; buzz(); paint(); } });
+      addEventListener('hashchange', fromHash);
+      try{ const o = JSON.parse(sessionStorage.getItem('pw.tg') || 'null');   // a reload in the middle of a session joins it again
+        if(o && SOK.test(o.s) && HOK.test(o.h) && Date.now() - o.j < 6 * 3600000){ S = o; camAt = o.camAt === 's' ? 's' : 'p'; delete S.camAt; joinedAt = Date.now(); ui = {mu: 0, co: 0, t: Date.now()}; connect(); }
+      }catch(e){}
+      setTimeout(fromHash, 0);
+    } else {
+      $i('tg-smute').addEventListener('click', e => { e.stopPropagation(); setUi({mu: ui.mu ? 0 : 1}); });
+      $i('tg-sleave').addEventListener('click', e => { e.stopPropagation(); if(!S) return; pub('end'); leave(''); });
+    }
+    // a voice the browser held back starts with the next touch or key
+    const wake = () => { const a = $i('tg-a'); if(a.srcObject && a.paused) a.play().catch(() => {}); ['tg-them', 'tg-sv', 'tg-sme', 'tg-me'].forEach(id => { const v = $i(id); if(v && v.srcObject && v.paused) v.play().catch(() => {}); }); };
+    addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
+    addEventListener('pagehide', () => { if(S) pub('bye'); });
+    setInterval(() => {
+      if(!S && !byeLeft) return;
+      const t = Date.now();
+      tick();
+      if(S && t - hiAt >= 2000) hi();
+      if(ROLE === 'remote' && t - beatAt >= 3000) beatScreen();
+      paint();
+    }, 1000);
+  }
+  return {fromPhone, paint, view: () => ROLE === 'remote' && !!S && !min,
+    state: () => ({s: S && S.s, h: S && S.h, kind, camAt, ui, err, media: !!media, homes: S ? homes().length : 0,
+      peers: Array.from(peers.values(), p => ({h: S && p.h === S.h ? 'here' : 'friend', k: p.k, pc: cst(p.pc), vs: !!p.vs, as: !!p.as}))})};
 })();
 
 /* ---------- Meal photos for the coach ----------
@@ -7457,7 +7912,7 @@ const Tours = (() => {
   if(!seen().b){
     if(logs.length) mark('b');
     else { const tick = () => { if(seen().b || Tour.on()) return;
-        if(curView === 'home' && navPg === 'home' && el('nav').hidden && el('cj').hidden && el('bd').hidden && el('arm').hidden && !document.hidden && tile()){ start('b'); return; }
+        if(curView === 'home' && navPg === 'home' && el('nav').hidden && el('cj').hidden && el('bd').hidden && el('arm').hidden && el('tg-d').hidden && el('tg-scr').hidden && !document.body.classList.contains('tg-on') && !tgView() && !document.hidden && tile()){ start('b'); return; }
         setTimeout(tick, 1500); };
       setTimeout(tick, 1800); }
   }
@@ -8113,6 +8568,7 @@ function handleCmd(c){
   if(typeof c.id !== 'string' || c.id.length > 40 || seen.includes(c.id)) return;
   seen.push(c.id); if(seen.length > 60) seen.shift();
   if(c.t === 'plan'){ remoteAt = Date.now(); takePlan(c); return; }
+  if(c.t === 'tg'){ remoteAt = Date.now(); Together.fromPhone(c); return; }   // working out together: the phone's session, every 3 s
   if(c.t === 'lift'){ remoteAt = Date.now(); if(!takeLift(c.lf)) pubData(); return; }   // also background: sent again until the screen's data has it   // sent in the background: it leaves the ack of the remote's last tap alone
   ack = c.id; remoteAt = Date.now();
   switch(c.t){
@@ -8151,13 +8607,14 @@ function figFrame(){
 }
 
 /* ---------- views ---------- */
+function tgView(){ try{ return Together.view(); }catch(e){ return false; } }   // working out together: the phone's own page
 function showView(){
   let v;
   if(ROLE === 'screen') v = (run || done) ? 'stage' : 'home';
-  else v = COACH ? 'coach' : padOn() ? 'pad' : 'home';
+  else v = COACH ? 'coach' : padOn() ? 'pad' : tgView() ? 'tg' : 'home';
   if(v !== curView){
     curView = v; document.body.dataset.view = v; Music.sheet(false); navOnView(v);
-    ['home','stage','pad','coach'].forEach(id => { document.getElementById('v-' + id).hidden = id !== v; });
+    ['home','stage','pad','coach','tg'].forEach(id => { document.getElementById('v-' + id).hidden = id !== v; });
     if(v === 'home') renderHome();
     if(v === 'stage') fit();
     try{ window.scrollTo(0, 0); }catch(e){}
@@ -8819,7 +9276,7 @@ if(ROLE === 'remote'){
 }
 requestAnimationFrame(thumbFrame);
 setupPair(); dressKit(); showView(); renderHome(); autoArm();
-window.__pw = {build, SESS, meals: Meals, form: Form, tour: Tour, tours: Tours, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
+window.__pw = {tg: Together.state, build, SESS, meals: Meals, form: Form, tour: Tour, tours: Tours, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
 })();
 </script>
 </body>
