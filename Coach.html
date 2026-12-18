@@ -95,6 +95,13 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .nts textarea{width:100%;min-height:60px;padding:8px 10px;border-radius:12px;background:var(--card);border:1px solid var(--line);font:500 .95rem var(--body);color:inherit;resize:vertical}
 .nts .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px} #cp-nt-pin[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
 #pl .pl-nt{color:var(--amber);font-weight:700}
+/* Needs you and Good news */
+#nd,#gn{background:var(--card);border:1px solid var(--amber);border-radius:16px;padding:10px 12px;display:grid;gap:8px} #gn{border-color:var(--ok)}
+#nd>b,#gn>b{font:800 1rem var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--amber)} #gn>b{color:var(--ok)}
+#nd ul,#gn ul{list-style:none;margin:0;padding:0;display:grid;gap:6px} #nd li,#gn li{display:flex;gap:6px;align-items:stretch}
+#nd .go1,#gn .go1,#nd .more{flex:1;min-height:42px;padding:6px 10px;border-radius:10px;text-align:left;background:var(--raise);border:1px solid var(--line);color:var(--text);font:600 .92rem/1.3 var(--body);text-transform:none;letter-spacing:0}
+#nd .dn,#gn .dn{flex:0 0 auto;min-height:42px;padding:0 10px;font-size:.8rem} #nd .more{text-align:center;color:var(--muted)}
+.szf{display:flex;gap:8px;flex-wrap:wrap;align-items:center} .szf input{min-height:40px} .meta.szl{color:var(--ice)}
 /* the join form's answers */
 .ab dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font:500 .9rem/1.35 var(--body)} .ab dt{color:var(--muted)} .ab dd{margin:0;overflow-wrap:anywhere}
 .ab .ab-p{display:grid;gap:4px} .ab .ab-p+.ab-p,.ab .ab-p+dl{border-top:1px solid var(--line);padding-top:8px} .ab .ab-p>b{font-weight:800}
@@ -264,6 +271,8 @@ body[data-v="menu"] #bd-col{display:none}
         <div class="row"><input id="me0-in" maxlength="20" autocomplete="name" placeholder="Your name" aria-label="Your name"><button class="pri" id="me0-go">Save</button></div>
       </section>
       <section id="joins" hidden aria-label="Asking to join"></section>
+      <section id="nd" hidden aria-labelledby="nd-h"><b id="nd-h">Needs you</b><ul id="nd-l"></ul></section>
+      <section id="gn" hidden aria-labelledby="gn-h"><b id="gn-h">Good news</b><ul id="gn-l"></ul></section>
       <div id="list"></div>
       <p class="empty" id="empty">No clients yet. Tap Invite clients and send them the link.</p>
     </div>
@@ -281,9 +290,10 @@ body[data-v="menu"] #bd-col{display:none}
             <div class="row"><button id="cp-nt-pin" aria-pressed="false">⚠ Injury or limit</button><button class="pri" id="cp-nt-add">Add note</button><button id="cp-nt-x">Cancel</button></div></div></section>
         <div class="now"></div><div class="big" hidden></div><div class="bar" hidden><i></i></div><div class="meta"></div>
         <div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button></div>
-        <div class="meta pll" hidden></div><div class="meta wkl" hidden></div><div class="meta lfl" hidden></div>
+        <div class="meta szl" hidden></div><div class="meta pll" hidden></div><div class="meta wkl" hidden></div><div class="meta lfl" hidden></div>
         <div class="hist" hidden></div>
-        <div class="cp-end"><button id="cp-rn">Rename</button><button id="cp-rm">Remove</button></div>
+        <div class="row szf" id="cp-szf" hidden><label for="cp-sz-d">Away until</label><input type="date" id="cp-sz-d"><button class="pri" id="cp-sz-go">Set</button><button id="cp-sz-x">Cancel</button></div>
+        <div class="cp-end"><button id="cp-sz">Away…</button><button id="cp-rn">Rename</button><button id="cp-rm">Remove</button></div>
       </div>
       <section id="pl" hidden aria-label="Plan their days">
         <header><b id="pl-h">Plan</b><button id="pl-x">Close</button></header>
@@ -805,7 +815,9 @@ body[data-v="menu"] #bd-col{display:none}
   const clean = a => (Array.isArray(a) ? a : []).filter(c => c && typeof c.room === 'string' && roomOf(c.room).length >= 4).map(c => ({room: roomOf(c.room), nm: typeof c.nm === 'string' ? c.nm.slice(0, 30) : '', keys: (Array.isArray(c.keys) ? c.keys : []).filter(k => KEY.test(k)).slice(-6),
     ph: (Array.isArray(c.ph) ? c.ph : []).filter(p => p && typeof p.r === 'string' && /^[a-z0-9]{6,24}$/.test(p.r) && KEY.test(p.k)).slice(-6),
     wk: (Array.isArray(c.wk) ? c.wk : []).filter(x => x && /^u[a-z0-9]{6}$/.test(x.id) && typeof x.ti === 'string').slice(-20).map(x => ({id: x.id, ti: x.ti.slice(0, 40), at: Number(x.at) || 0})), pd: cleanPd(c.pd), lf: Lift.clean(c.lf), nt: NoteList.clean(c.nt), ns: Math.max(0, Number(c.ns) || 0),
-    fm: Intake.clean(c.fm), hc: Math.max(0, Number(c.hc) || 0), fa: Math.max(0, Number(c.fa) || 0), th: typeof c.th === 'string' && /^[0-9a-f]{8}$/.test(c.th) ? c.th : ''})).slice(0, 40);
+    fm: Intake.clean(c.fm), hc: Math.max(0, Number(c.hc) || 0), fa: Math.max(0, Number(c.fa) || 0), th: typeof c.th === 'string' && /^[0-9a-f]{8}$/.test(c.th) ? c.th : '',
+    dn: (o => { const r = {}, t = Date.now() - 60 * 864e5; if(o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).slice(0, 300).forEach(k => { const v = Number(o[k]); if(k.length <= 120 && v > t) r[k] = v; }); return r; })(c.dn),
+    sz: typeof c.sz === 'string' && DK.test(c.sz) ? c.sz : ''})).slice(0, 40);
   let clients = clean(LS.get('pw.clients', []));
   const save = () => LS.set('pw.clients', clients);
   function add(raw, nm){
@@ -1227,7 +1239,7 @@ body[data-v="menu"] #bd-col{display:none}
   function card(c){
     let el = cards[c.room]; if(el) return el;
     el = document.createElement('article'); el.className = 'cl';
-    el.innerHTML = '<button class="opn"><span class="nm"></span><i class="ntw" hidden title="An injury or limit in their notes">⚠</i><i class="ntd" hidden title="A note from them you haven’t opened"></i><span class="chip"></span></button><div class="now"></div><div class="bar" hidden><i></i></div><div class="hfl" hidden>⚠ Health answers to review</div><div class="bdg" hidden></div>'
+    el.innerHTML = '<button class="opn"><span class="nm"></span><i class="ntw" hidden title="An injury or limit in their notes">⚠</i><i class="ntd" hidden title="A note from them you haven’t opened"></i><span class="chip"></span></button><div class="now"></div><div class="bar" hidden><i></i></div><div class="hfl" hidden></div><div class="bdg" hidden></div>'
       + '<div class="acts"><button class="pri go">Ask to look in</button><button class="food" hidden></button></div>';
     el.addEventListener('click', e => { if(e.target.closest('button') && !e.target.closest('.opn')) return; openClient(c.room); });
     el.querySelector('.go').addEventListener('click', () => call(c.room));
@@ -1293,7 +1305,8 @@ body[data-v="menu"] #bd-col{display:none}
     $('empty').hidden = clients.length > 0;
     $('me0').hidden = !!myName();
     $('inv').hidden = clients.length >= 3;
-    const sorted = clients.slice().sort((a, b) => ORDER[statusOf(a.room)] - ORDER[statusOf(b.room)] || nameOf(a).localeCompare(nameOf(b)));
+    const per = new Map(clients.map(c => [c.room, needsOf(c, now)]));   // what each needs from you: their card's reason, their place, the Needs you list
+    const sorted = clients.slice().sort((a, b) => rank(a, per) - rank(b, per) || nameOf(a).localeCompare(nameOf(b)));
     sorted.forEach((c, i) => { const el = card(c); if(list.children[i] !== el) list.insertBefore(el, list.children[i] || null); });
     for(const c of clients){
       const el = cards[c.room], v = info(c, now);
@@ -1302,10 +1315,11 @@ body[data-v="menu"] #bd-col{display:none}
       fill(el, c, v);
       { const pin = !!ntPinned(c), dot = ntUnseen(c); el.querySelector('.ntw').hidden = !pin; el.querySelector('.ntd').hidden = !dot;
         if(pin || dot) el.querySelector('.opn').setAttribute('aria-label', 'Open ' + nameOf(c) + ', ' + LABEL[v.s] + (pin ? ', has an injury note' : '') + (dot ? ', a new note' : '')); }
-      el.querySelector('.hfl').hidden = !needsHealth(c);
+      { const n = per.get(c.room), hf = el.querySelector('.hfl'); hf.hidden = !n.length; setT(hf, n.length ? n[0].s + (n.length > 1 ? ' · +' + (n.length - 1) + ' more' : '') : ''); }
       const bg = el.querySelector('.bdg'), bt = v.lifts ? '🏋 ' + v.lifts + (v.lifts === 1 ? ' weight change' : ' weight changes') + ' this week' : ''; bg.hidden = !bt; setT(bg, bt);
       if(view === 'client' && cpRoom === c.room) paintCp(c, v, now);
     }
+    paintNeeds(now, per);
     const up = conns.some(c => c.connected), n = clients.filter(c => ['work', 'pause', 'cardio'].includes(statusOf(c.room))).length;
     $('net').dataset.s = up ? 'on' : conns.length ? 'off' : 'wait';
     const allMeals = clients.reduce((a, c) => a + waitingMeals(c.room).length, 0);
@@ -1330,7 +1344,7 @@ body[data-v="menu"] #bd-col{display:none}
     const mn = $('cp-t-mn'); mn.hidden = !v.nWait; setT(mn, v.nWait);
     { const t = ntPinned(c), p = $('pl-nt'); p.hidden = !t; setT(p, t); }
     if(cpTab === 'ov'){
-      const ov = $('cp-ov'); fill(ov, c, v); paintAbout(c); paintNotes(c);
+      const ov = $('cp-ov'); fill(ov, c, v); paintAbout(c); paintNotes(c); szPaint(c, now);
       const big = ov.querySelector('.big'); big.hidden = !v.bigT; setT(big, v.bigT);
       const meta = ov.querySelector('.meta'); if(meta.dataset.h !== v.meta){ meta.dataset.h = v.meta; meta.innerHTML = v.meta; }
       { const pl = ov.querySelector('.pll'), t = nextPlanned(c, now); pl.hidden = !t; setT(pl, t); }
@@ -1466,6 +1480,97 @@ body[data-v="menu"] #bd-col{display:none}
       return '📅 ' + (i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : WDS[x.getDay()]) + ': ' + v.filter(Boolean).map(k => titleOf(c, k)).join(' + '); }
     return '';
   }
+  /* ---- Needs you: what each client needs from the coach now, worked out from what the board already holds (their calendar, sessions,
+     weights record, notes, meals and sign-up form). Most rows clear themselves once dealt with; the rest have Done (c.dn: {row key: when}),
+     and a newer event makes a new key, so it shows again. Away (c.sz: a day) mutes Missed and Quiet until that day. Good news: wins from
+     the last 2 days, to send praise. The board paints before this part has run, so only functions and var here. ---- */
+  var QUIET_D = 5, GOOD_MS = 2 * 864e5, MILE_D = [5, 10, 15, 20, 30, 40, 50, 75, 100], MILE_W = [4, 8, 12, 26, 52], ndAll = false;
+  var NEEDS_FIRST = false;   // true: clients who need you sort above those working out right now
+  function sessOf(c){ const d = L(c.room).data; return HS[c.room] && HS[c.room].length ? HS[c.room] : (d && d.hist) || []; }
+  function awayTill(c, now){ return c.sz && c.sz >= dkey(new Date(now)) ? c.sz : ''; }
+  // {k: the key Done keeps ('' when it clears by itself), s: the short reason for their card, t: the row, tab: where it opens, meals}
+  function needsOf(c, now){
+    const out = [], nm = nameOf(c), dn = c.dn || {}, d = L(c.room).data, linked = (c.ph || []).length > 0, ss = sessOf(c);
+    const add = (k, s, tab, x) => { if(k && dn[k]) return; out.push(Object.assign({k, s, t: nm + ': ' + s, tab: tab || 'ov', room: c.room}, x || null)); };
+    const last = ss.reduce((a, x) => Math.max(a, x.at), 0), t0 = new Date(now); t0.setHours(0, 0, 0, 0);
+    if(needsHealth(c)) add('', '⚠ Health answers to review');
+    { const un = NoteList.live(c.nt).filter(n => n.by === 'm' && n.at > (c.ns || 0)), inj = un.find(n => n.k === 'i');
+      if(un.length) add('', inj ? '⚠ New injury note: ' + inj.tx : un.length === 1 ? 'A new note from them' : un.length + ' new notes from them'); }
+    if(!awayTill(c, now)){
+      // planned days in the last week with nothing done that day, and nothing done since
+      const p = planBase(c), did = new Set(ss.map(x => dkey(new Date(x.at)))), miss = [];
+      for(let i = 1; i <= 7; i++){ const x = new Date(t0); x.setDate(t0.getDate() - i); const k = dkey(x), v = p[k];
+        if(v && (v[0] || v[1]) && !did.has(k) && last < x.getTime() + DAY && !(c.sz && k <= c.sz)) miss.push([k, x, v]); }   // days they were away don't count
+      if(miss.length){ const [k, x, v] = miss[0], ago = Math.round((t0 - x) / DAY);
+        add('m:' + k, 'Missed ' + (ago === 1 ? 'yesterday' : x.toLocaleDateString([], {weekday: 'long'})) + '’s ' + v.filter(Boolean).map(id => titleOf(c, id)).join(' + ')
+          + (miss.length > 1 ? ', and ' + (miss.length - 1) + ' more planned ' + (miss.length === 2 ? 'day' : 'days') : ''), 'plan'); }
+      let plans = false; for(let i = -14; i <= 7 && !plans; i++){ const x = new Date(t0); x.setDate(t0.getDate() + i); const v = p[dkey(x)]; plans = !!(v && (v[0] || v[1])); }
+      const back = c.sz ? new Date(c.sz + 'T23:59').getTime() : 0;   // the quiet days count from their return
+      if(!plans && last && now - Math.max(last, back) > QUIET_D * DAY) add('q:' + last, 'No workout in ' + Math.floor((now - last) / DAY) + ' days');
+    }
+    { const w = ss.filter(x => x.ty === 'w' && x.ok != null).sort((a, b) => b.at - a.at);
+      if(w.length >= 2 && w[0].ok === 0 && w[1].ok === 0) add('s:' + w[0].at, 'Ended early or skipped a lot, twice in a row'); }
+    { const lf = Lift.merge((d && d.lf) || {}, c.lf || {}), two = !!(d && d.pl === '2'), t14 = now - 14 * DAY;
+      [1, 2].forEach(who => { if(who === 2 && !two) return; const by = {};
+        Lift.rOf(lf, who).forEach(e => { if(e[0] > t14 && e[3] === 'h') (by[e[1]] = by[e[1]] || []).push(e[0]); });
+        Object.keys(by).forEach(mv => { if(by[mv].length < 2) return;
+          add('hv:' + who + ':' + mv + ':' + Math.max(...by[mv]), (two ? ((d && d['p' + who]) || 'Player ' + who) + ' found ' : 'Found ') + mv + ' too heavy twice', 'lift'); }); }); }
+    if(linked && c.th && termsH && !(c.fm && c.fm.tm && c.fm.tm.h === termsH)) add('t:' + termsH, 'Hasn’t agreed to your terms yet');
+    if(linked && c.fa && !c.fm) add('f:' + c.fa, 'Hasn’t filled in the sign-up form');
+    { const wl = waitingMeals(c.room), wt = wl.filter(([, y]) => y.wt).length, ml = wl.length - wt;
+      if(wl.length) add('', [ml ? ml + (ml === 1 ? ' meal' : ' meals') : '', wt ? wt + (wt === 1 ? ' weigh-in' : ' weigh-ins') : ''].filter(Boolean).join(' and ') + ' to look at', 'ov', {meals: 1}); }
+    return out;
+  }
+  // wins from the last 2 days: a workout finished properly, a streak milestone, a weight going up
+  function goodOf(c, now){
+    const out = [], nm = nameOf(c), dn = c.dn || {}, d = L(c.room).data, ss = sessOf(c);
+    const add = (k, t, tab) => { if(!dn[k]) out.push({k, t, tab: tab || 'ov', room: c.room}); };
+    const f = ss.filter(x => x.ok === 1 && now - x.at < GOOD_MS).sort((a, b) => b.at - a.at)[0];
+    if(f) add('gf:' + f.at, nm + ' finished ' + (f.ti || 'a workout') + ' ✓');
+    if(d && d.stk){ const st = Streak.now(d.stk, d.logs, d.plan, now), last = ss.reduce((a, x) => Math.max(a, x.at), 0);
+      if((st.unit === 'days' ? MILE_D : MILE_W).includes(st.n) && now - last < GOOD_MS) add('gs:' + st.unit + st.n, nm + '’s streak: ' + st.n + ' ' + st.unit + ' in a row 🔥'); }
+    liftList(c, d, now).filter(x => / ↑ /.test(x.t) && now - x.at < GOOD_MS).slice(0, 2).forEach(x => add('gw:' + x.at + ':' + x.t, nm + ': ' + x.t.replace(' ↑ ', ' up to '), 'lift'));
+    return out;
+  }
+  function rank(c, per){
+    const s = statusOf(c.room), act = ORDER[s] <= ORDER.cardio, need = per.get(c.room).length > 0;
+    if(need) return NEEDS_FIRST ? -1 : act ? ORDER[s] : ORDER.cardio + 1;
+    return act ? ORDER[s] : ORDER[s] + 1;
+  }
+  function fillRows(box, ul, rows, all){
+    box.hidden = !rows.length; const show = all ? rows : rows.slice(0, 6);
+    const sig = JSON.stringify(rows.map(r => [r.room, r.t, r.k, r.tab])) + all; if(ul.dataset.sig === sig) return; ul.dataset.sig = sig;
+    const lis = show.map(r => { const li = document.createElement('li'), a = document.createElement('button');
+      a.type = 'button'; a.className = 'go1'; a.dataset.room = r.room; a.dataset.tab = r.tab; if(r.meals) a.dataset.meals = '1'; a.textContent = r.t; li.appendChild(a);
+      if(r.k){ const b = document.createElement('button'); b.type = 'button'; b.className = 'dn'; b.dataset.room = r.room; b.dataset.k = r.k; b.textContent = 'Done'; b.setAttribute('aria-label', 'Done: ' + r.t); li.appendChild(b); }
+      return li; });
+    if(rows.length > 6){ const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'more'; b.dataset.more = '1';
+      b.textContent = all ? 'Show fewer' : 'Show all ' + rows.length; li.appendChild(b); lis.push(li); }
+    ul.replaceChildren(...lis);
+  }
+  function paintNeeds(now, per){
+    const nd = [], gn = []; clients.slice().sort((a, b) => rank(a, per) - rank(b, per) || nameOf(a).localeCompare(nameOf(b))).forEach(c => { nd.push(...per.get(c.room)); gn.push(...goodOf(c, now)); });
+    fillRows($('nd'), $('nd-l'), nd, ndAll); fillRows($('gn'), $('gn-l'), gn.slice(0, 6), true);
+  }
+  function rowTap(e){
+    const b = e.target.closest('button'); if(!b) return;
+    if(b.dataset.more){ ndAll = !ndAll; paint(); return; }
+    const c = clients.find(k => k.room === b.dataset.room); if(!c) return;
+    if(b.dataset.k){ c.dn = Object.assign({}, c.dn, {[b.dataset.k]: Date.now()}); save(); paint(); return; }
+    if(b.dataset.meals){ viewing = c.room; viewId = ''; show(); return; }
+    go({v: 'client', room: c.room, tab: TABS.includes(b.dataset.tab) ? b.dataset.tab : 'ov'}, true);
+  }
+  $('nd-l').addEventListener('click', rowTap); $('gn-l').addEventListener('click', rowTap);
+  // Away until a day: no Missed or Quiet rows for them till then
+  function szPaint(c, now){ const t = awayTill(c, now), l = $('cp-ov').querySelector('.szl');
+    l.hidden = !t; setT(l, t ? '🌴 Away until ' + new Date(t + 'T12:00').toLocaleDateString([], {weekday: 'short', day: 'numeric', month: 'short'}) + ': no Missed or Quiet alerts' : ''); setT($('cp-sz'), t ? 'Back early' : 'Away…'); }
+  $('cp-sz').addEventListener('click', () => { const c = clients.find(k => k.room === cpRoom); if(!c) return;
+    if(awayTill(c, Date.now())){ const y = new Date(); y.setDate(y.getDate() - 1); c.sz = dkey(y); save(); $('cp-szf').hidden = true; paint(); toast(nameOf(c) + ' is back: Missed and Quiet alerts are on again.'); return; }   // away until yesterday: the days they were away still don't count
+    const f = $('cp-szf'), dd = $('cp-sz-d'), t = new Date(); dd.min = dkey(t); t.setDate(t.getDate() + 7); dd.value = dkey(t); f.hidden = !f.hidden; if(!f.hidden) dd.focus(); });
+  $('cp-sz-go').addEventListener('click', () => { const c = clients.find(k => k.room === cpRoom), v = $('cp-sz-d').value; if(!c) return;
+    if(!DK.test(v) || v < dkey(new Date())){ toast('Pick the day they’re back.'); return; }
+    c.sz = v; save(); $('cp-szf').hidden = true; paint(); toast('No Missed or Quiet alerts for ' + nameOf(c) + ' until then.'); });
+  $('cp-sz-x').addEventListener('click', () => { $('cp-szf').hidden = true; });
   function openPlan(room){
     const c = clients.find(k => k.room === room); if(!c) return false;
     if(!(c.ph || []).length){ why('cp', nameOf(c) + ' joined with an old coach link: invite them again to plan their days.'); return false; }
@@ -2135,6 +2240,7 @@ body[data-v="menu"] #bd-col{display:none}
       {go: () => client('meals'), at: '#cp-ml', skip: none, t: 'Meals: their meal photos and weigh-ins wait here until you tap Got it, which deletes them from their phone too.'},
       {go: board, skip: linked, t: () => none() ? 'Once a client joins, their page has an Overview with Ask to look in, a Plan for their days, their Weights, and the Meals they send you. Run this tour again then to see each part.'
         : nameOf(first()) + ' was added by their code, so their Plan and Weights open once they join from your invite link. Then you plan their days and set their starting weights there.'},
+      {go: board, at: '#nd', t: 'Needs you: who missed a planned day, went quiet, struggled, sent an injury note or is waiting on you. Tap a row to open them; Done hides it. Away on their page mutes Missed and Quiet while they’re away.'},
       {go: board, at: '#busy', t: 'Busy hides every Ask to look in button, for when you can’t take a call.'},
       {go: () => menu('vr'), at: '#vr', t: 'Video calls: set up a relay once, so look-in video gets through any network. Your clients set nothing.'},
       {go: () => menu('keep'), at: '#keep', t: 'Your board lives on this phone only. Move it to a new phone, or save a backup file locked with a password.'}
@@ -2149,7 +2255,7 @@ body[data-v="menu"] #bd-col{display:none}
     }
     return {start};
   })();
-  window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end, get view(){ return cur(); }, openClient, setTab, openMenu, back, dirty, tour: Tours, Tour, save, formSweep};
+  window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end, get view(){ return cur(); }, openClient, setTab, openMenu, back, dirty, tour: Tours, Tour, save, formSweep, needsOf, goodOf};
   // opened from a coach link's "Add to my coach board": the room arrives in the address
   { const m = /[#&]add=([a-z0-9-]{4,24})/i.exec(location.hash || ''); if(m){ add(location.hash, ''); try{ history.replaceState(null, '', location.pathname); }catch(e){} } }
   try{ history.replaceState({v: 'board', d: 0}, ''); }catch(e){} apply({v: 'board', d: 0});
