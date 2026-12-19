@@ -201,7 +201,7 @@ window.createWorkoutDuo = function createWorkoutDuo(app){
     l.celebrate=natural?performance.now():0;
     const pc=Math.round(app.workDone(l)*100);
     if(natural||l.elapsed>=.6*l.total)app.history({key:l.key,at:Date.now(),type:library[l.key].type,
-      who:l.person,duo:session.id,full:natural,pc,ok:natural&&pc>=75?1:0,min:Math.max(1,Math.round(l.elapsed/60000))});
+      who:l.person,duo:session.id,full:natural,pc,ok:natural&&pc>=64?1:0,min:Math.max(1,Math.round(l.elapsed/60000))});
     if(session.lanes.every(x=>x.done)){
       session.finished=true;session.finale=performance.now();storage.set('pw.duo',null);
     }

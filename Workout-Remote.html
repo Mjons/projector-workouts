@@ -1106,6 +1106,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
       <button id="so-resume" class="pri">Resume</button>
       <button id="so-skip">Skip</button>
       <button id="so-end">End</button>
+      <button id="so-fs" hidden>Full screen</button>
     </div>
   </div>
 </section>
@@ -5876,7 +5877,7 @@ function buzz(){ try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){} }
 
 /* ---------- keep the display awake ---------- */
 let wl = null, nsv = null;
-function padSleep(){return ROLE==='remote'&&!Power.awake&&!document.body.classList.contains('fc-on')}
+function padSleep(){return ROLE==='remote'&&!Power.awake&&!document.body.classList.contains('fc-on')&&!(Power.hear&&LS.get('pw.hear',false)===true)}   // a sleeping phone can't hear voice commands, so it stays awake while they are on
 function releasePad(){
   if(wl){const lock=wl;wl=null;lock.release().catch(()=>{});}
 }
@@ -8694,6 +8695,8 @@ function navMenu(on, keep){
       list.appendChild(b);
     });
     if(ROLE==='screen')list.prepend(Power.main());
+    if(FS_OK){ const b = document.createElement('button'), h = document.createElement('b'), sp = document.createElement('span'), on = fsOn();
+      b.type = 'button'; b.className = 'nav-it'; b.id = 'nav-fs'; h.textContent = on ? 'Exit full screen' : 'Full screen'; sp.textContent = on ? 'Show the browser bar again' : 'Hide the browser bar. Swipe in from an edge to see it again.'; b.append(h, sp); list.prepend(b); }
     if(window.BTFeedback){ const b = document.createElement('button'), h = document.createElement('b'), sp = document.createElement('span');
       b.type = 'button'; b.className = 'nav-it'; b.id = 'nav-fb'; h.textContent = 'Send feedback'; sp.textContent = 'A problem, or an idea for the app'; b.append(h, sp); list.appendChild(b); }
     m.hidden = false;
@@ -8712,6 +8715,7 @@ if(NAV_ON){
   ['nav-open', 'nav-open2'].forEach(id => navEl(id).addEventListener('click', () => { navMenu(true); buzz(); }));
   navEl('nav-x').addEventListener('click', () => navMenu(false));
   // Send feedback (feedback.js): the menu closes and the form opens, with a few lines about this device and session if they agree.
+  navEl('nav-list').addEventListener('click', e => { if(e.target.closest && e.target.closest('#nav-fs')){ goFull(!fsOn()); buzz(); navMenu(false); } });
   navEl('nav-list').addEventListener('click', e => {
     if(!(e.target.closest && e.target.closest('#nav-fb')) || !window.BTFeedback) return;
     buzz(); navMenu(false);
@@ -9281,8 +9285,8 @@ function cue(s){
 }
 function saveRun(){ LS.set('pw.run', run ? {key:run.key, cfg:run.cfg, idx:run.idx, at:Date.now(), at0:run.at0, got:run.got, laps:run.laps, ms:run.ms} : null); }
 /* How much of each move was really done (seconds, per step): skipping or ending early leaves it short. Finished properly = reaching the end
-   with at least three quarters of the work and holds done. That earns the real celebration, and the coach sees it. */
-const DONE_OK = 0.75;
+   with at least 64% of the work and holds done. That earns the real celebration, and the coach sees it. */
+const DONE_OK = 0.64;
 function noteStep(){
   const s = run && run.steps[run.idx]; if(!s || !run.dur || (s.k !== 'work' && s.k !== 'hold')) return;
   const sp = Math.min(s.d * 1000, run.dur - (run.paused ? run.remain : Math.max(0, run.endAt - Date.now())));
@@ -9690,16 +9694,27 @@ function showView(){
   if(SOLO) soloBtn().hidden = v !== 'home' || !armed;
   Music.place();
 }
+// Full screen needs a tap on this screen itself (a phone refuses it otherwise), so the big screen offers it on the paused card and in its menu,
+// whatever was picked on the start card. Choosing it there doesn't change the start card's remembered choice.
+const FS_OK = ROLE === 'screen' && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function goFull(on){
+  const el = document.documentElement;
+  try{
+    if(!on){ const p = document.exitFullscreen ? document.exitFullscreen() : (document.webkitExitFullscreen ? document.webkitExitFullscreen() : null); if(p && p.catch) p.catch(() => {}); return; }
+    const p = el.requestFullscreen ? el.requestFullscreen({navigationUI:'hide'}) : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
+    if(p && p.then) p.then(() => { if(SOLO) return; try{ const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(o && o.catch) o.catch(() => {}); }catch(e){} }).catch(() => {});
+  }catch(e){}
+}
+function paintFs(){ const b = document.getElementById('so-fs'); b.hidden = !FS_OK; setT(b, fsOn() ? 'Exit full screen' : 'Full screen'); }
+['fullscreenchange', 'webkitfullscreenchange'].forEach(k => document.addEventListener(k, paintFs));
 // fs: full screen too. Left out (a start from elsewhere), it follows the last choice on the start card; normal until one is made
 function arm(fs){
   if(typeof fs !== 'boolean') fs = !!LS.get('pw.armFs', false);
   unlockAudio(); armed = true; E.arm.hidden = true; Music.onArm();
   beep(880, 0.15, 0.2); Voice.say([PH.armed]);
   const el = document.documentElement;
-  if(fs) try{
-    const p = el.requestFullscreen ? el.requestFullscreen({navigationUI:'hide'}) : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
-    if(p && p.then) p.then(() => { if(SOLO) return; try{ const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(o && o.catch) o.catch(() => {}); }catch(e){} }).catch(() => {});
-  }catch(e){}
+  if(fs) goFull(true);
   keepAwake(true).then(paintNote);
   if(playNext && !run && own(SESS, playNext)){ const k = playNext; playNext = ''; startRun(k); pushState(); showView(); paintNote(); return; }
   if(!run&&!Duo?.on()&&!Together.on()){
@@ -10221,6 +10236,7 @@ const Hear = (() => {
   function set(v){
     if(COACH) return;
     want = !!v; LS.set('pw.hear', want); buzz(); holdAt = 0;
+    if(ROLE === 'remote' && (curView === 'pad' || curView === 'duo')){ if(padSleep()) releasePad(); else keepAwake(false); }
     if(want) open(); else { shut(); drop(); }
     paint();
   }
@@ -10337,6 +10353,8 @@ $('#so-back').addEventListener('click', backTap);
 $('#so-skip').addEventListener('click', nextTap);
 $('#st-skip').addEventListener('click', () => { if(run && !done) nextTap(); });
 $('#so-end').addEventListener('click', () => finish(false));
+$('#so-fs').addEventListener('click', () => goFull(!fsOn()));   // stays paused: Resume when ready
+paintFs();
 document.addEventListener('keydown', e => {
   const t = e.target, k = e.key;
   if(ROLE !== 'screen' || (t && t.closest && t.closest('input'))) return;
