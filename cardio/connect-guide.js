@@ -117,38 +117,50 @@ function screen(api){
   css(ANIM + `
 #cg{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:2vh 2vw;background:#05080fcc;backdrop-filter:blur(3px)}
 #cg[hidden],#cg-hint[hidden]{display:none}
-#cg .cg-box{width:min(96vw,1180px);max-height:96vh;overflow:auto;display:grid;grid-template-rows:auto 1fr auto;gap:2vh;padding:clamp(12px,2.6vh,30px) clamp(14px,2.4vw,40px);border-radius:clamp(14px,3vh,28px);background:var(--ink);border:1px solid var(--line);box-shadow:0 20px 80px #000c}
-#cg header{display:flex;align-items:center;justify-content:space-between;gap:12px;font:700 clamp(.8rem,2.8vh,1.3rem) var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+#cg .cg-box{width:min(96vw,1180px);max-height:96vh;max-height:96dvh;overflow:hidden;display:flex;flex-direction:column;gap:2vh;padding:clamp(12px,2.6vh,30px) clamp(14px,2.4vw,40px);border-radius:clamp(14px,3vh,28px);background:var(--ink);border:1px solid var(--line);box-shadow:0 20px 80px #000c}
+#cg header,#cg footer{flex:none}
+#cg .cg-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#cg header{display:flex;align-items:center;justify-content:space-between;gap:12px;font:700 clamp(.75rem,min(2.8vh,3.4vw),1.3rem) var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 #cg header b{color:var(--amber);font-weight:800}
-#cg .cg-main{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(12px,3vw,48px);align-items:center;min-height:0}
+#cg .cg-main{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(12px,3vw,48px);align-items:center}
 #cg .cg-main.one{grid-template-columns:1fr}
 #cg .cg-art svg{display:block;width:100%;max-height:52vh;font-family:var(--display)}
-#cg h2{margin:0 0 1.4vh;font:800 clamp(1.3rem,6.2vh,3.2rem)/1.02 var(--display);letter-spacing:.03em;text-transform:uppercase;color:var(--text)}
-#cg p{margin:0 0 1.4vh;font:500 clamp(.95rem,3.9vh,1.75rem)/1.32 var(--body);color:var(--text)}
-#cg p.cg-sm{font-size:clamp(.8rem,3vh,1.3rem);color:var(--muted)}
-#cg p.cg-msg{padding:.5em .8em;border-radius:.6em;background:#3a2c10;border:1px solid var(--amber);color:#ffe2a0;font-size:clamp(.8rem,3.1vh,1.35rem)}
-#cg button{min-height:clamp(40px,9vh,76px);padding:0 1.1em;border-radius:clamp(10px,2vh,18px);background:var(--raise);border:1px solid var(--line);color:var(--text);font:800 clamp(.85rem,3.4vh,1.6rem) var(--display);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+#cg h2{margin:0 0 1.4vh;font:800 clamp(1.25rem,min(6.2vh,7vw),3.2rem)/1.02 var(--display);letter-spacing:.03em;text-transform:uppercase;color:var(--text)}
+#cg p{margin:0 0 1.4vh;font:500 clamp(.95rem,min(3.9vh,4.4vw),1.75rem)/1.32 var(--body);color:var(--text)}
+#cg p.cg-sm{font-size:clamp(.8rem,min(3vh,3.6vw),1.3rem);color:var(--muted)}
+#cg p.cg-msg{padding:.5em .8em;border-radius:.6em;background:#3a2c10;border:1px solid var(--amber);color:#ffe2a0;font-size:clamp(.8rem,min(3.1vh,3.8vw),1.35rem)}
+#cg button{min-height:clamp(44px,min(9vh,13vw),76px);padding:0 1.1em;border-radius:clamp(10px,2vh,18px);background:var(--raise);border:1px solid var(--line);color:var(--text);font:800 clamp(.85rem,min(3.4vh,4.2vw),1.6rem) var(--display);letter-spacing:.08em;text-transform:uppercase;line-height:1.1;cursor:pointer}
 #cg button.pri{background:var(--amber);color:var(--ink);border-color:transparent}
 #cg button:disabled{opacity:.45}
-#cg #cg-go{width:100%;min-height:clamp(48px,12vh,96px);font-size:clamp(1rem,4.6vh,2.1rem);margin:.6vh 0 1.2vh}
+#cg #cg-go{width:100%;min-height:clamp(52px,min(12vh,16vw),96px);font-size:clamp(1rem,min(4.6vh,5.6vw),2.1rem);margin:.6vh 0 1.2vh}
 #cg footer{display:flex;gap:clamp(8px,1.2vw,16px);align-items:center;flex-wrap:wrap}
 #cg footer .sp{flex:1 1 auto}
 #cg .cg-dots{display:flex;gap:.6vw}
 #cg .cg-dots i{width:clamp(9px,2vh,16px);height:clamp(9px,2vh,16px);border-radius:50%;background:var(--line)}
 #cg .cg-dots i.on{background:var(--amber)} #cg .cg-dots i.done{background:#6b5418}
 #cg .cg-devs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:clamp(10px,2vw,28px)}
-#cg .cg-dev{display:grid;justify-items:center;gap:.6vh;min-height:clamp(120px,36vh,320px);padding:2vh 1vw;text-transform:none;letter-spacing:.02em}
-#cg .cg-dev .ic{font-size:clamp(2rem,12vh,6rem);line-height:1}
-#cg .cg-dev .nm{font:800 clamp(1rem,4.6vh,2.1rem) var(--display);text-transform:uppercase;letter-spacing:.06em}
-#cg .cg-dev .sm{font:600 clamp(.75rem,2.8vh,1.25rem) var(--body);color:var(--muted);text-transform:none;letter-spacing:0}
+#cg .cg-dev{display:grid;justify-items:center;gap:.6vh;min-height:clamp(110px,min(36vh,40vw),320px);padding:2vh 1vw;text-transform:none;letter-spacing:.02em}
+#cg .cg-dev .ic{font-size:clamp(2rem,min(12vh,14vw),6rem);line-height:1}
+#cg .cg-dev .nm{font:800 clamp(1rem,min(4.6vh,5.6vw),2.1rem) var(--display);text-transform:uppercase;letter-spacing:.06em}
+#cg .cg-dev .sm{font:600 clamp(.75rem,min(2.8vh,3.6vw),1.25rem) var(--body);color:var(--muted);text-transform:none;letter-spacing:0}
 #cg .cg-dev[data-on="1"]{border-color:var(--ok)} #cg .cg-dev[data-on="1"] .sm{color:var(--ok)}
-#cg .cg-live{display:flex;align-items:baseline;gap:.4em;margin:1vh 0 2vh;font:800 clamp(3rem,20vh,10rem)/1 var(--display);color:var(--muted);font-variant-numeric:tabular-nums}
-#cg .cg-live small{font:700 clamp(.9rem,3.6vh,1.6rem) var(--display);letter-spacing:.1em;text-transform:uppercase}
+#cg .cg-live{display:flex;align-items:baseline;gap:.4em;margin:1vh 0 2vh;font:800 clamp(3rem,min(20vh,24vw),10rem)/1 var(--display);color:var(--muted);flex-wrap:wrap;font-variant-numeric:tabular-nums}
+#cg .cg-live small{font:700 clamp(.85rem,min(3.6vh,4.2vw),1.6rem) var(--display);letter-spacing:.1em;text-transform:uppercase}
 #cg .cg-live.ok{color:var(--ok)}
 #cg .cg-tr{display:grid;gap:1.4vh}
 #cg .cg-tr details{border:1px solid var(--line);border-radius:14px;padding:1.2vh 1.2vw;background:var(--raise)}
-#cg .cg-tr summary{cursor:pointer;font:800 clamp(.95rem,3.8vh,1.7rem) var(--display);letter-spacing:.04em;text-transform:uppercase}
+#cg .cg-tr summary{cursor:pointer;font:800 clamp(.95rem,min(3.8vh,4.6vw),1.7rem) var(--display);letter-spacing:.04em;text-transform:uppercase}
 #cg .cg-tr details p{margin:1vh 0 0}
+@media (max-aspect-ratio:1/1),(max-width:620px){
+  #cg .cg-main{grid-template-columns:1fr;gap:1.6vh}
+  #cg .cg-art svg{max-height:24vh;margin:0 auto}
+  #cg .cg-devs{grid-template-columns:1fr 1fr}
+  #cg footer{gap:8px}
+  #cg footer .sp{display:none}
+  #cg footer button{flex:1 1 40%;padding:0 .6em}
+  #cg .cg-dots{flex-basis:100%;justify-content:center;order:0}
+  #cg footer [data-a="back"],#cg footer [data-a="steps"]{order:1} #cg footer [data-a="next"],#cg footer [data-a="pick"]{order:2} #cg footer [data-a="trouble"]{order:3} #cg footer [data-a="close"]{order:4}
+}
 #cg-hint{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,640px);display:grid;gap:1.6vh;padding:clamp(14px,3vh,28px);border-radius:clamp(14px,3vh,26px);background:color-mix(in srgb,var(--ink) 94%,transparent);border:1px solid var(--amber);box-shadow:0 14px 60px #000b;text-align:center}
 #cg-hint b{font:800 clamp(1.1rem,5vh,2.4rem)/1.05 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--amber)}
 #cg-hint span{font:500 clamp(.85rem,3.3vh,1.4rem)/1.3 var(--body)}
@@ -186,7 +198,7 @@ function screen(api){
       foot = `<span class="sp"></span><button data-a="close">Close</button>`;
     } else if(st.view === 'trouble'){
       head = `Connect help · <b>${esc(d.name)}</b> · having trouble`;
-      main = `<div><h2 id="cg-h">What’s happening?</h2><div class="cg-tr">` + d.trouble.map(([q, a], k) => `<details${k === 0 ? ' open' : ''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('') +
+      main = `<div><h2 id="cg-h">What’s happening?</h2><div class="cg-tr">` + d.trouble.map(([q, a], k) => `<details name="cg-tr"${k === 0 ? ' open' : ''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('') +
         `</div><p class="cg-sm" style="margin-top:1.6vh">Still stuck? Tap Log on the bar, then Copy, and send it to whoever set this up.</p></div>`;
       foot = `<button data-a="steps">‹ Back to the steps</button><span class="sp"></span><button data-a="close">Close</button>`;
     } else if(st.done){
@@ -207,7 +219,7 @@ function screen(api){
       foot = `<button data-a="back"${st.i === 0 ? ' disabled' : ''}>‹ Back</button><nav class="cg-dots" aria-hidden="true">${d.steps.map((_, k) => `<i class="${k === st.i ? 'on' : k < st.i ? 'done' : ''}"></i>`).join('')}</nav>
         <span class="sp"></span><button data-a="trouble">Having trouble?</button>` + (st.i < n - 1 ? `<button${s.go ? '' : ' class="pri"'} data-a="next">Next ›</button>` : '') + `<button data-a="close">Close</button>`;
     }
-    root.innerHTML = `<div class="cg-box"><header><span>${head}</span></header>${main}<footer>${foot}</footer></div>`;
+    root.innerHTML = `<div class="cg-box"><header><span>${head}</span></header><div class="cg-scroll">${main}</div><footer>${foot}</footer></div>`;
     const go = root.querySelector('#cg-go');
     if(go) go.addEventListener('click', () => { st.msg = ''; const m = root.querySelector('#cg-msg'); if(m) m.remove(); api.connect[st.dev](); });   /* the chooser opens straight from this tap */
     root.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => G.cmd({a: b.dataset.a, d: b.dataset.d})));
@@ -335,7 +347,7 @@ function remote(api){
     let h = '';
     if(g.nobt) h = `<h2>Connect help</h2><h3>The big screen can’t connect machines</h3><p>Its browser has no Bluetooth. The big screen needs Chrome on an Android phone; iPhones and iPads can’t connect machines.</p><div class="row">${btn('close', 'OK')}</div>`;
     else if(!g.nm) h = `<h2>Connect help</h2><h3>Which machine?</h3><div class="devs">` + g.devs.map(([id, nm, ic, on]) => `<button data-a="pick" data-d="${id}" data-on="${on}"><b>${ic}</b>${esc(nm)}<small>${on ? 'connected ✓' : 'not connected'}</small></button>`).join('') + `</div><div class="row">${btn('close', 'Close')}</div>`;
-    else if(g.tr) h = `<h2>Connect help · ${esc(g.nm)} · trouble</h2>` + g.tr.map(([q, a], k) => `<details${k === 0 ? ' open' : ''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('') + `<div class="row">${btn('steps', '‹ Steps')}${btn('close', 'Close')}</div>`;
+    else if(g.tr) h = `<h2>Connect help · ${esc(g.nm)} · trouble</h2>` + g.tr.map(([q, a], k) => `<details name="cgr-tr"${k === 0 ? ' open' : ''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('') + `<div class="row">${btn('steps', '‹ Steps')}${btn('close', 'Close')}</div>`;
     else if(g.done) h = `<h2>Connect help · ${esc(g.nm)}</h2><h3>${esc(g.nm)} connected ✓</h3><div class="cg-live ok">${g.rate}<small>${esc(g.unit)}</small></div><p>${esc(g.done)}</p><div class="row">${g.other ? btn('pick', 'Connect the other machine', false, ` data-d="${g.other}"`) : ''}${btn('close', 'Done', true)}</div>`;
     else {
       h = `<h2>Connect help · ${esc(g.nm)} · step ${g.i + 1} of ${g.n}</h2><h3>${esc(g.go ? 'Pick it on the big screen phone' : g.t)}</h3>` + (g.go ? '' : `<p>${esc(g.b)}</p>`);   /* the connect step's own words say "the yellow button", which is on the big screen */
