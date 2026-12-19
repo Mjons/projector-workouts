@@ -871,7 +871,7 @@ const CARDIO = (() => {
       log(label + ' connect failed: ' + e.message); if(GUIDE) GUIDE.failed(lane, e);   /* the connect guide offers itself, or says so on its connect step */
       if(e.name !== 'NotFoundError'){ { const W = CARDIO.world; if(W && W.banner) W.banner(label + ' did not connect', /gesture/i.test(e.message) ? 'Tap its Connect button once more' : 'Wake it up, then tap its Connect button', 'scary'); }
         note(label + ': ' + e.message + (lane === 'row' && /15 s|attempt failed|GATT/i.test(e.message) ? '. Turn the PM5 off and on, close other tabs and rowing apps, then try again.' : '')); if(k.dev && !k.busy) k.again(); }   /* it didn't connect: keep trying by itself */
-      else { if(lane === 'hr' && !state.hr.on) note('Not seeing your watch in the list? Turn on heart rate sharing on the watch (Pixel Watch: Connected Fitness; Garmin: Broadcast Heart Rate), keep it on your wrist, then tap Connect watch again. Connect help shows how.'); else if(lane === 'row' && !(k.dev && k.dev.gatt.connected)) note(heldNote()); else if(lane === 'bike' && !state.bike.on) note('Not seeing the bike sensor in the list? Turn the pedals to wake it, and close any other app or tab linked to it. Then tap Connect bike sensor again.'); if(k.dev && !k.dev.gatt.connected && !k.busy) k.again(); }   /* chooser closed: carry on with the retries */
+      else { if(lane === 'hr' && !state.hr.on){ hrK.wide = Date.now(); note('Not seeing your watch in the list? Turn on heart rate sharing on the watch (Pixel Watch: Connected Fitness, then tap Connect on the watch; Garmin: Broadcast Heart Rate), keep it on your wrist, then tap Connect watch again: this time the list shows every nearby device.'); } else if(lane === 'row' && !(k.dev && k.dev.gatt.connected)) note(heldNote()); else if(lane === 'bike' && !state.bike.on) note('Not seeing the bike sensor in the list? Turn the pedals to wake it, and close any other app or tab linked to it. Then tap Connect bike sensor again.'); if(k.dev && !k.dev.gatt.connected && !k.busy) k.again(); }   /* chooser closed: carry on with the retries */
     }
   }
 
@@ -920,14 +920,16 @@ const CARDIO = (() => {
 
   /* ---- watch: any watch or chest strap that shares its heart rate (the standard heart rate service). Shown on the rider's card; cardio/heart-rate.js does the zones ---- */
   async function hrLink(dev){
-    const server = await dev.gatt.connect(), ch = await (await server.getPrimaryService(0x180D)).getCharacteristic(0x2A37), H = state.hr;
+    const server = await dev.gatt.connect(), H = state.hr;
+    const svc = await server.getPrimaryService(0x180D).catch(() => { throw new Error((dev.name || 'That device') + ' is not sharing a heart rate. Turn on sharing on the watch, then try again'); }), ch = await svc.getCharacteristic(0x2A37);
     ch.addEventListener('characteristicvaluechanged', e => { const p = BLE.hrm(e.target.value); raw('heart rate', e.target.value, p); H.contact = p.contact;
       if(p.bpm > 25 && p.bpm < 240 && p.contact !== false){ H.bpm = p.bpm; H.at = performance.now(); } });   /* off the wrist: no beat, so the number goes after a few seconds */
     await ch.startNotifications();
     H.on = true; H.at = performance.now(); log('Watch connected: ' + H.name);
   }
   const hrK = keeper('Watch', hrLink, () => { state.hr.on = false; state.hr.bpm = 0; }, () => state.hr.on);
-  const connectWatch = () => connect(hrK, 'Watch', {filters: [{services: [0x180D]}], optionalServices: [0x180D]}, () => state.hr.on && performance.now() - state.hr.at < 8000, dev => { state.hr.name = dev.name || 'watch'; });
+  /* some watches (Pixel Watch among them) don't always put the heart rate service in their broadcast, so they are let in by name too; after a list without the watch, the next tap shows every nearby device */
+  const connectWatch = () => connect(hrK, 'Watch', Date.now() - (hrK.wide || 0) < 180000 ? {acceptAllDevices: true, optionalServices: [0x180D]} : {filters: [{services: [0x180D]}, {namePrefix: 'Pixel Watch'}, {namePrefix: 'Google Pixel Watch'}, {namePrefix: 'Fitbit'}], optionalServices: [0x180D]}, () => state.hr.on && performance.now() - state.hr.at < 8000, dev => { state.hr.name = dev.name || 'watch'; });
   /* leaving the page (back to workouts, a reload, closing the tab): hang up first, so nothing is left half-connected */
   /* ---- connecting by themselves ----
      Chrome can hand back the machines this page was allowed to use before, and say when one wakes up and starts broadcasting

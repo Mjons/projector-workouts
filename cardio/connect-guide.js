@@ -117,14 +117,14 @@ const DEVICES = {
   hr: {name: 'Watch', long: 'Watch or heart rate strap', icon: '⌚', btn: 'Connect watch', unit: 'beats a minute',
     steps: [
       {t: 'Turn on heart rate sharing', b: 'Pixel Watch 2 or newer: swipe down from the clock face and tap Connected Fitness (or Settings, Connectivity, Share heart rate). Garmin: hold the top button, then Broadcast Heart Rate. A chest strap: wet the pads and put it on: it starts by itself.', art: () => watch('share')},
-      {t: 'Keep it on and awake', b: 'Wear it snug on your wrist: it only shares while it can feel your pulse. Pixel Watch: if you see Allow more devices, tap it. Garmin: leave the broadcast screen open.', art: () => watch('beat')},
+      {t: 'Keep it on and awake', b: 'Wear it snug on your wrist: it only shares while it can feel your pulse. Pixel Watch: in Connected Fitness, tap Allow more devices if you see it, then tap Connect on the watch: it waits for this phone. Garmin: leave the broadcast screen open.', art: () => watch('beat')},
       {t: 'Free it up', b: 'A watch may share with one thing at a time. Disconnect it from Zwift, Peloton, a gym machine or a bike computer it is linked to.', art: () => one('hr')},
-      {go: true, t: 'Pick it on this phone', b: 'Tap the yellow button. A list opens: pick your watch (Pixel Watch, Forerunner, or the strap’s name), then Pair. If the watch asks to allow it, say yes.', art: () => chooser('hr')},
+      {go: true, t: 'Pick it on this phone', b: 'Tap the yellow button. A list opens: pick your watch (Pixel Watch, Forerunner, or the strap’s name; if a watch is there twice, pick the newest), then Pair. If the watch asks to allow it, say yes.', art: () => chooser('hr')},
       {live: true, t: 'Check the beat', b: 'Your heart rate shows here, and on your card during the ride. Give it a few seconds.'}
     ],
     next: auto => auto ? 'Next time, turn on sharing on the watch: it connects by itself.' : 'Next time: turn on sharing on the watch, then tap Connect watch here.',
     trouble: [
-      ['The watch isn’t in the list', 'Sharing has to be on and the watch on your wrist. Pixel Watch 2 needs its 2025 update: look for Connected Fitness when you swipe down. An Apple Watch needs a sharing app (such as HeartCast). Samsung Galaxy Watches can’t share their heart rate: a chest strap works instead.'],
+      ['The watch isn’t in the list', 'Sharing has to be on and the watch on your wrist; a Pixel Watch also needs Connect tapped in Connected Fitness. Close the list and tap Connect watch again: the second time it shows every nearby device. Pixel Watch 2 needs its 2025 update: look for Connected Fitness when you swipe down. An Apple Watch needs a sharing app (such as HeartCast). Samsung Galaxy Watches can’t share their heart rate: a chest strap works instead.'],
       ['Connected, but no number', 'Move the watch a finger’s width above the wrist bone and tighten it, or wet a chest strap’s pads. It only sends while it reads a pulse.'],
       ['It connected, then dropped', 'Some watches stop sharing when their screen times out. Turn sharing on again: this page reconnects by itself.'],
       ['The number jumps around', 'Wrist readings wobble with hard arm work, like rowing. A chest strap is steadier. The rides never ask you to reach a heart rate.']
