@@ -550,6 +550,27 @@ body.cal-drag,body.cal-drag *{cursor:grabbing!important;-webkit-user-select:none
 .pr-tx p{margin:0;max-width:60ch}
 .pr-tx b{font:600 1.05em ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--text);white-space:nowrap}
 .pr-tx button{min-height:40px;padding:0 16px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:600 .95rem var(--body)}
+.pr-tx #pr-go{background:var(--amber);color:var(--ink);border-color:transparent}
+/* Connect: the one way to link a phone and a big screen. To show: a QR code and 6 digits. To type: the 6 digits. */
+button.chip{cursor:pointer;min-height:34px}
+.cn .cj-box{width:min(480px,100%);max-height:100%;overflow-y:auto}
+.cn-show{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;justify-items:center;text-align:center}
+.cn-show .pr-qr{width:min(52vw,200px)}
+.cn-tx{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;justify-items:center}
+.cn-code{font:800 clamp(2.4rem,11vw,3.6rem)/1 var(--display);letter-spacing:.08em;color:var(--amber);white-space:nowrap}
+.cn-code[data-long="1"]{font:600 1.3rem/1.2 ui-monospace,Menlo,Consolas,monospace;color:var(--text)}
+.cn-join{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.cn #cn-in{width:100%;min-width:0;box-sizing:border-box;text-align:center;font:800 2rem/1 var(--display);letter-spacing:.14em;min-height:64px}
+.pr-tx b.cn-d{font:800 1.5em/1 var(--display);letter-spacing:.08em;color:var(--amber)}
+.cn-err{color:#ff8a7a;font-weight:600}
+body[data-role="screen"] .cn .cj-box{width:min(max(780px,58vw),100%)}
+@media(min-width:700px){
+  body[data-role="screen"] .cn-show{grid-template-columns:auto minmax(0,1fr);text-align:left;align-items:center;gap:24px}
+  body[data-role="screen"] .cn-tx{justify-items:start}
+  body[data-role="screen"] #cn .pr-qr{width:clamp(130px,36vh,340px)}
+  body[data-role="screen"] .cn-code{font-size:clamp(3rem,8vw,8rem)}
+  body[data-role="screen"] .cn-tx p:not(.cn-code){font-size:clamp(1rem,1.5vw,1.5rem)}
+}
 @media (orientation:landscape) and (min-width:700px){
   body[data-role="screen"] .pr{padding:8px 14px;border-radius:16px}
   body[data-role="screen"] .pr-qr:not(.sm){width:clamp(96px,26vh,200px)}
@@ -831,7 +852,7 @@ body[data-role="screen"] .tour-n{font-size:clamp(.74rem,.85vw,1.05rem)} body[dat
 body[data-role="screen"] .tour-h{font-size:clamp(.86rem,1.05vw,1.25rem)} body[data-role="screen"] .tour-b button{min-height:clamp(42px,3.2vw,64px);font-size:clamp(.95rem,1.1vw,1.35rem)}
 body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[data-pg] #fc-home>h3,body[data-pg] #pg-set>.sets>h3:first-child,body[data-pg] #mu:not(.sheet) .mu-hd{display:none}
 .nav{place-items:start end}
-.nav-box{width:min(380px,100%);gap:6px;padding:14px;border-color:var(--line)}
+.nav-box{width:min(380px,100%);gap:6px;padding:14px;border-color:var(--line);max-height:calc(100dvh - 40px);overflow-y:auto;align-content:start;overscroll-behavior:contain}
 .nav-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 4px 6px}
 .nav-hd button{min-height:44px;padding:0 16px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:600 .95rem var(--body)}
 .nav-list{display:grid;gap:4px}
@@ -855,14 +876,14 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
       <p class="eyebrow" id="hm-role"></p>
       <h1>Pro Workouts</h1>
     </div>
-    <div class="hd-r"><span class="chip" id="hm-link" data-s="off">Connecting</span><button class="nav-btn" id="nav-open" type="button" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+    <div class="hd-r"><button class="chip" id="hm-link" type="button" data-s="off">Connecting</button><button class="nav-btn" id="nav-open" type="button" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
     <p class="week" id="hm-week"></p>
   </header>
   <div class="pg-bar" id="pg-bar" hidden><button id="pg-back" type="button">‹ Home</button><h2 id="pg-title"></h2><button class="nav-btn" id="nav-open2" type="button" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
   <div class="pg" id="pg-home" data-pg="home">
   <section class="sets pr" id="pr" hidden aria-labelledby="pr-h">
     <div class="pr-qr" id="pr-qr" hidden></div>
-    <div class="pr-tx"><h3 id="pr-h"></h3><p id="pr-a"></p><p class="note" id="pr-b"></p><button id="pr-x">Hide</button></div>
+    <div class="pr-tx"><h3 id="pr-h"></h3><p id="pr-a"></p><p class="note" id="pr-b"></p><button id="pr-go" type="button" hidden>Connect a big screen</button><button id="pr-x">Hide</button></div>
   </section>
   <div class="hm-cols">
     <div class="tiles" id="hm-tiles" role="group" aria-label="Sessions"></div>
@@ -1022,8 +1043,8 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <p class="note" id="hear-note" role="status"></p>
     <div class="set"><label for="nm-1">Your names</label><div class="pair names"><input id="nm-1" autocomplete="off" maxlength="14" aria-label="First name" placeholder="Player 1"><input id="nm-2" autocomplete="off" maxlength="14" aria-label="Second name" placeholder="Player 2"><button id="nm-save">Save</button></div></div>
     <h3 class="set-sub">Linking phones</h3>
+    <div class="set" id="set-cn"><span id="set-cn-l">Add a remote</span><div class="pair"><button id="set-cn-j" type="button" hidden>Connect a big screen</button><button id="set-cn-s" type="button">Show the code</button></div></div>
     <div class="set"><label for="pair-code">Pairing code</label><div class="pair"><input id="pair-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24"><button id="pair-save">Save</button></div></div>
-    <div class="set" id="set-qr" hidden><span>Scan to add a remote</span><div class="pr-qr sm" id="set-qr-el"></div></div>
     <h3 class="set-sub">Tours</h3>
     <div class="set"><span>Getting started</span><div class="pair"><button id="tut-b" type="button">Show me around</button></div></div>
     <div class="set"><span>Advanced tour</span><div class="pair"><button id="tut-a" type="button">Go deeper</button></div></div>
@@ -1041,6 +1062,15 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
   <div class="cj-box"><h3 id="cj-h"></h3><p id="cj-p"></p><p class="note" id="cj-was" hidden></p>
     <label class="note" for="cj-nm" id="cj-nml">What should your coach call you?</label><input id="cj-nm" maxlength="30" autocomplete="name" placeholder="Your name">
     <div class="pair"><button id="cj-go" class="cj-go" type="button">Next</button><button id="cj-no" type="button">Not now</button></div></div>
+</div>
+<div class="cj cn" id="cn" hidden role="dialog" aria-modal="true" aria-labelledby="cn-h">
+  <div class="cj-box"><h3 id="cn-h"></h3>
+    <div class="cn-show" id="cn-show"><div class="pr-qr" id="cn-qr" hidden></div>
+      <div class="cn-tx"><p id="cn-a"></p><p class="cn-code" id="cn-code" hidden></p><p class="note" id="cn-b"></p><p class="note" id="cn-st" role="status"></p></div></div>
+    <div class="cn-join" id="cn-join" hidden><p id="cn-ja"></p>
+      <input id="cn-in" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000 000" aria-label="The 6 digits on the big screen">
+      <p class="note cn-err" id="cn-err" role="alert" hidden></p><p class="note" id="cn-jb"></p></div>
+    <div class="pair"><button id="cn-go" class="cj-go" type="button" hidden>Connect</button><button id="cn-x" type="button">Close</button></div></div>
 </div>
 <div class="cj jf" id="jf" hidden role="dialog" aria-modal="true" aria-labelledby="jf-h">
   <div class="cj-box"><p class="jf-st" id="jf-st"></p><h3 id="jf-h"></h3><div class="jf-b" id="jf-b"></div>
@@ -4706,6 +4736,33 @@ const LS = {
   set(k, v){ if(COACH || BUILDER) return; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 const setT = (el, t) => { if(el.textContent !== t) el.textContent = t; };
+/* A phone that moves to another home (another big screen's pairing code) keeps the home it leaves aside, one deep, and gets it back if it
+   returns to that pairing code. Without this, a phone that had played workouts on its own would lose them by linking a big screen.
+   True when the home it goes to was the one kept aside: its workouts are back in storage. */
+const HOME_KEYS = ['pw.logs', 'pw.dataT', 'pw.plan', 'pw.planAt', 'pw.cfg', 'pw.cfgv', 'pw.lift', 'pw.formlog', 'pw.fst', 'pw.stk', 'pw.cw', 'pw.music', 'pw.pls'];
+function leaveHome(from, to){
+  if(COACH || BUILDER) return false;
+  let back = false;
+  try{
+    const was = LS.get('pw.homeWas', null), keep = {room: from, at: Date.now(), v: {}};
+    HOME_KEYS.forEach(k => { const x = localStorage.getItem(k); if(x != null) keep.v[k] = x; });
+    const worth = k => { try{ const a = JSON.parse(keep.v[k] || 'null'); return Array.isArray(a) ? a.length > 0 : !!a && typeof a === 'object' && Object.keys(a).length > 0; }catch(e){ return false; } };
+    if(was && was.room === to && was.v && typeof was.v === 'object'){
+      HOME_KEYS.forEach(k => { if(typeof was.v[k] === 'string') localStorage.setItem(k, was.v[k]); else localStorage.removeItem(k); });
+      localStorage.removeItem('pw.homeWas'); back = true;
+    }
+    if(String(from || '').length >= 4 && (worth('pw.logs') || worth('pw.cw') || worth('pw.plan'))) localStorage.setItem('pw.homeWas', JSON.stringify(keep));
+  }catch(e){}
+  if(!back) LS.set('pw.dataT', 0);   // the new room's settings and history replace the ones held here
+  return back;
+}
+// A scanned code that names another home, before anything saved is read: the home held here is kept aside. If the code names the home
+// kept aside, its workouts are put back and this phone is in that home again.
+if(ROLE === 'remote' && !COACH && !BUILDER){ try{
+  const rm = s => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24), m = /[#&]room=([^&]+)/.exec(location.hash || '');
+  const got = m ? rm(m[1]) : '', had = rm(LS.get('pw.room', ''));
+  if(got.length >= 4 && had.length >= 4 && got !== had && leaveHome(had, got)) LS.set('pw.room', got);
+}catch(e){} }
 // "each hand" and "the one weight" in bold, so a weight held in each hand isn't read as the total
 const handB = (el, t) => { String(t).split(/(each hand|the one weight|on the bar)/).forEach((x, i) => { if(!x) return; if(i % 2){ const b = document.createElement('b'); b.className = 'hand'; b.textContent = x; el.appendChild(b); } else el.append(x); }); return el; };
 const handT = (el, t) => { t = String(t); if(el.dataset.ht === t && (el.firstChild || !t)) return; el.dataset.ht = t; el.replaceChildren(); handB(el, t); };
@@ -5040,7 +5097,7 @@ const E = {};
 ['arm','toast','hm-role','hm-link','hm-week','hm-note','hm-tiles','hm-prev','cal','cal-min','cal-min-t','cal-body','cal-lib','cal-prev','cal-next','cal-range','cal-grid','cal-note','pv-tag','pv-title','pv-sub','pv-gear','pv-notes','pv-blocks','pv-go','pair-code','nm-1','nm-2','st-fig','st-cv2','st-tag1','st-tag2','pd-share',
  'v-stage','st-where','st-total','st-bar','st-fill','st-main','st-left','st-phase','st-name','st-load','st-cue','st-easy','st-hard','st-pair','st-arc','st-time','st-next','st-link','st-over','st-cv','st-view','st-clock','su-name','su-note','su-grid',
  'v-pad','pd-link','pd-ttl','pd-phase','pd-name','pd-time','pd-ctx','pd-fill','pd-next','pd-pause','pd-end',
- 'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','mu-pls','mu-new','mu-name','mu-mk','mu-plgo','mu-pldel','kit','kit-min','kit-min-t','kit-pv','kit-cv','kit-cols','pd-mu','pd-mu-open','pd-mu-ttl','pr','pr-qr','pr-h','pr-a','pr-b','pr-x','set-qr','set-qr-el'].forEach(id => { E[id] = document.getElementById(id); });
+ 'mu','mu-x','mu-now','mu-sub','mu-slot','mu-add','mu-url','mu-go','mu-paste','mu-files','mu-file','mu-sh','mu-list','mu-note','mu-yt','mu-pls','mu-new','mu-name','mu-mk','mu-plgo','mu-pldel','kit','kit-min','kit-min-t','kit-pv','kit-cv','kit-cols','pd-mu','pd-mu-open','pd-mu-ttl','pr','pr-qr','pr-h','pr-a','pr-b','pr-x','pr-go'].forEach(id => { E[id] = document.getElementById(id); });
 const RING = 289.03;
 
 let curView = '', armed = false, awake = 'off', hearOn = false;   // hearOn: this device is listening for voice commands right now
@@ -8100,10 +8157,10 @@ const remoteLinked = () => Date.now() - remoteAt < 9500;
 function paintLink(){
   let s = 'off', t;
   if(ROLE === 'screen'){
-    if(remoteLinked()){ s = 'on'; t = 'Remote linked'; } else if(!Link.online()){ s = 'warn'; t = 'Offline. Works by tap or keys'; } else t = 'Waiting for the remote';
+    if(remoteLinked()){ s = 'on'; t = 'Remote linked · Add another'; } else if(!Link.online()){ s = 'warn'; t = 'Offline. Works by tap or keys'; } else t = '＋ Add a remote';
     setT(E['st-link'], Music.line() || (hearOn ? 'Voice commands on' : remoteLinked() ? 'Remote linked' : 'Tap screen to pause'));
   } else {
-    if(screenLinked()){ s = 'on'; t = 'Big screen linked'; } else if(!Link.online()){ s = 'warn'; t = 'No connection'; } else t = 'No big screen: plays here';
+    if(screenLinked()){ s = 'on'; t = 'Big screen linked'; } else if(!Link.online()){ s = 'warn'; t = 'No connection'; } else t = COACH || BUILDER ? 'No big screen: plays here' : 'Connect a big screen';
     E['pd-link'].dataset.s = s; setT(E['pd-link'], s === 'off' ? 'Reconnecting to the big screen' : t);
   }
   E['hm-link'].dataset.s = s; setT(E['hm-link'], t);
@@ -8115,24 +8172,142 @@ function paintPair(){
   if(E.pr.hidden !== paired){ E.pr.hidden = paired; fitHome(); }
 }
 function setupPair(){
-  const big = ROLE === 'screen'; let url = '';
-  if(/^https?:$/.test(location.protocol)){ try{ const u = new URL('Workout-Remote.html', location.href); u.search = ''; u.hash = 'room=' + ROOM; url = u.href; }catch(e){} }
-  const q = url ? qrPath(url) : null;
-  const draw = host => {
-    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
-    s.setAttribute('viewBox', '-4 -4 ' + (q.n + 8) + ' ' + (q.n + 8)); s.setAttribute('shape-rendering', 'crispEdges'); s.setAttribute('role', 'img');
-    s.setAttribute('aria-label', 'QR code that opens the remote with this pairing code');
-    p.setAttribute('d', q.d); s.appendChild(p); host.replaceChildren(s);
-  };
-  if(q){ draw(E['set-qr-el']); E['set-qr'].hidden = false; if(big){ draw(E['pr-qr']); E['pr-qr'].hidden = false; } }
+  const big = ROLE === 'screen', q = big && Connect.qr(E['pr-qr']);
+  E['pr-qr'].hidden = !q;
   setT(E['pr-h'], big ? 'Pair the remote' : 'Pair with the big screen');
-  setT(E['pr-a'], !big ? 'Open the Screen page on the projector phone or TV, then point this phone’s camera at the code it shows.'
+  setT(E['pr-a'], !big ? 'On your TV, laptop or projector phone, open ' + Connect.site + ' and choose Screen. Then tap Connect a big screen here and type the 6 digits it shows, or point this phone’s camera at its code.'
     : q ? 'Point the camera of the phone you’ll hold at this code. It opens the remote, already paired.' : 'Open the Remote page on the phone you’ll hold and type this pairing code in Settings (menu, top right).');
-  if(big){ const b = document.createElement('b'); b.textContent = ROOM; E['pr-b'].replaceChildren(q ? 'Or open the Remote page on that phone and type this pairing code in Settings (menu, top right): ' : 'Pairing code: ', b); }
-  else setT(E['pr-b'], 'Or copy the big screen’s pairing code into Settings on this phone.');
+  if(big) Connect.card(); else { setT(E['pr-b'], 'No big screen? Workouts play right here on this phone.'); E['pr-go'].hidden = COACH || BUILDER; }
   E['pr-x'].addEventListener('click', () => { paired = true; LS.set('pw.paired', ROOM); paintPair(); });
   paintPair();
 }
+/* ---------- Connect: the one way to link a phone and a big screen. The big screen (or a phone already in) shows a QR code and 6 digits;
+   a phone types the digits, or points its camera at the code. The digits stand for the pairing code for 10 minutes (worker/api.js:
+   pair/new and pair/find). Where there is no server (a copy on a computer) the QR code and the pairing code itself are shown.
+   The chip at the top opens it; so do the pairing card and Settings. ---------- */
+const Connect = (() => {
+  const $c = id => document.getElementById(id), big = ROLE === 'screen', OFF = COACH || BUILDER;
+  const web = /^https?:$/.test(location.protocol), SITE = location.protocol === 'https:' ? location.host : 'burntout.app';
+  let mode = '', code = '', exp = 0, noApi = !web, asking = null, want = '', linked0 = false, shutT = 0, busy = false;
+  const linked = () => big ? remoteLinked() : screenLinked();
+  const fmt = c => c.slice(0, 3) + ' ' + c.slice(3);
+  const Q = (() => { if(!web) return null; try{ const u = new URL('Workout-Remote.html', location.href); u.search = ''; u.hash = 'room=' + ROOM; return qrPath(u.href); }catch(e){ return null; } })();
+  function qr(host){
+    if(!Q) return false;
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('viewBox', '-4 -4 ' + (Q.n + 8) + ' ' + (Q.n + 8)); s.setAttribute('shape-rendering', 'crispEdges'); s.setAttribute('role', 'img');
+    s.setAttribute('aria-label', 'QR code that opens the remote with this pairing code');
+    p.setAttribute('d', Q.d); s.appendChild(p); host.replaceChildren(s);
+    return true;
+  }
+  // an error with words came from our server; one without (and not offline) means there is no server at this address
+  async function api(path, body){
+    let r;
+    try{ r = await fetch((window.__API || '/api/') + path, {method: 'POST', headers: {'x-bt': '1', 'content-type': 'application/json'}, body: JSON.stringify(body), cache: 'no-store'}); }
+    catch(e){ const x = new Error('No connection. Check the internet and try again.'); x.status = 0; throw x; }
+    let j = null; try{ j = await r.json(); }catch(e){}
+    if(!r.ok || !j || typeof j !== 'object'){ const x = new Error(j && typeof j.error === 'string' ? j.error : ''); x.status = r.status || 404; throw x; }
+    return j;
+  }
+  // the 6 digits for this home: asked for when something shows them, and kept alive while it does
+  function fresh(){
+    if(OFF || noApi || asking || (code && exp - Date.now() > 240000)) return;
+    asking = api('pair/new', {room: ROOM, code}).then(j => { code = /^\d{6}$/.test(String(j.code)) ? String(j.code) : ''; exp = Date.now() + 570000; },
+      e => { if(e.status && !e.message) noApi = true; if(exp < Date.now()) code = ''; })
+      .then(() => { asking = null; paint(); card(); });
+  }
+  // the big screen's first card: the digits beside its QR code, or the pairing code itself where there are none
+  function card(){
+    if(!big) return;
+    const b = document.createElement('b');
+    if(code){ b.className = 'cn-d'; b.textContent = fmt(code); E['pr-b'].replaceChildren('Or on that phone, open ' + SITE + ', choose Remote, tap Connect a big screen and type ', b); }
+    else { b.textContent = ROOM; E['pr-b'].replaceChildren(Q ? 'Or open the Remote page on that phone and type this pairing code in Settings (menu, top right): ' : 'Pairing code: ', b); }
+  }
+  const err = t => { const e = $c('cn-err'); e.hidden = !t; setT(e, t || ''); };
+  function paint(){
+    if(!mode) return;
+    const show = mode === 'show', on = linked();
+    $c('cn-show').hidden = !show; $c('cn-join').hidden = show; $c('cn-go').hidden = show;
+    if(show){
+      const hasQr = !$c('cn-qr').hidden, c = $c('cn-code'), ph = big ? 'the phone' : 'the other phone';
+      setT($c('cn-h'), big ? 'Add a remote' : 'Add another phone');
+      setT($c('cn-a'), code ? 'On ' + ph + ', open ' + SITE + ' and choose Remote. Tap Connect a big screen and type:'
+        : hasQr ? 'Point the camera of ' + ph + ' at this code. It opens the remote, already linked.' : 'Open the Remote page on ' + ph + ' and type this pairing code in Settings (menu, top right):');
+      c.hidden = !code && hasQr; c.dataset.long = code ? '0' : '1'; setT(c, code ? fmt(code) : ROOM);
+      setT($c('cn-b'), code ? (hasQr ? 'Or point its camera at the code. ' : '') + 'The digits work for 10 minutes.'
+        : hasQr && (noApi || !asking) ? 'Or open the Remote page there and type this pairing code in Settings: ' + ROOM : '');
+      setT($c('cn-st'), on ? (big ? 'A remote is linked.' : 'The big screen is linked.') : big ? 'Waiting for a remote…' : 'No big screen linked yet.');
+      setT($c('cn-x'), 'Close');
+    } else if(want){
+      const n = logs.length, w = n === 1 ? '1 workout' : n + ' workouts';
+      setT($c('cn-h'), 'Switch homes?');
+      setT($c('cn-ja'), (paired ? 'This phone is linked to another home' + (n ? ', with ' + w + ' in its history' : '') + '.' : 'This phone has ' + (n ? w : 'workouts') + ' of its own.')
+        + ' Connect to this big screen instead? This phone will then show the big screen’s workouts and settings.');
+      $c('cn-in').hidden = true;
+      setT($c('cn-jb'), 'What’s here now is kept on this phone. To come back to it, type your old pairing code in Settings: ' + ROOM);
+      setT($c('cn-go'), 'Switch'); setT($c('cn-x'), 'Cancel');
+    } else {
+      setT($c('cn-h'), 'Connect a big screen');
+      setT($c('cn-ja'), 'On your TV, laptop or projector phone, open ' + SITE + ' and choose Screen. It shows 6 digits on its first screen, or when you tap ＋ Add a remote at the top. Type them here:');
+      $c('cn-in').hidden = false;
+      setT($c('cn-jb'), 'No big screen? Workouts play right here on this phone.');
+      setT($c('cn-go'), 'Connect'); setT($c('cn-x'), 'Close');
+    }
+  }
+  function open(m){
+    if(OFF) return;
+    mode = m; want = ''; linked0 = linked(); clearTimeout(shutT);
+    $c('cn-in').value = ''; err('');
+    if(m === 'show'){ const h = $c('cn-qr'); h.hidden = !qr(h); fresh(); }
+    paint(); $c('cn').hidden = false;
+    try{ (m === 'join' ? $c('cn-in') : $c('cn-x')).focus({preventScroll: true}); }catch(e){}
+  }
+  function close(){ mode = ''; want = ''; clearTimeout(shutT); $c('cn').hidden = true; }
+  // the phone moves to the big screen's home, and starts again there
+  function go(room){
+    leaveHome(ROOM, room); LS.set('pw.room', room);
+    try{ sessionStorage.setItem('pw.cnJoined', '1'); }catch(e){}
+    if(roomOf(LS.get('pw.room', '')) !== room){ try{ location.hash = 'room=' + room; }catch(e){} }   // this browser can't save it: the address carries it instead
+    location.reload();
+  }
+  async function join(){
+    if(busy) return;
+    if(want){ go(want); return; }
+    const raw = $c('cn-in').value.replace(/\D/g, '');
+    if(raw.length !== 6){ err('Type the 6 digits the big screen shows.'); return; }
+    busy = true; $c('cn-go').disabled = true; err('');
+    try{
+      const j = await api('pair/find', {code: raw}), room = roomOf(j.room);
+      if(room.length < 4) throw Object.assign(new Error('That code didn’t work. Try again.'), {status: 400});
+      if(mode !== 'join') return;
+      if(room === ROOM){ close(); toast(screenLinked() ? 'This phone is already linked to that big screen.' : 'This phone already has that big screen’s code. Waiting for the big screen…'); return; }
+      if(logs.length || cws.length || paired){ want = room; paint(); try{ $c('cn-go').focus({preventScroll: true}); }catch(e){} return; }
+      go(room);
+    }catch(e){ err(e.message || 'Typing a code works on ' + SITE + '. Here, point this phone’s camera at the big screen’s code instead.'); }
+    finally{ busy = false; $c('cn-go').disabled = false; }
+  }
+  E['hm-link'].addEventListener('click', () => open(big || screenLinked() ? 'show' : 'join'));
+  E['pr-go'].addEventListener('click', () => open('join'));
+  $c('set-cn').hidden = OFF; setT($c('set-cn-l'), big ? 'Add a remote' : 'Link devices'); $c('set-cn-j').hidden = big; setT($c('set-cn-s'), big ? 'Show the code' : 'Add another phone');
+  $c('set-cn-s').addEventListener('click', () => open('show'));
+  $c('set-cn-j').addEventListener('click', () => open('join'));
+  $c('cn-x').addEventListener('click', () => { if(want){ want = ''; paint(); try{ $c('cn-in').focus({preventScroll: true}); }catch(e){} } else close(); });
+  $c('cn-go').addEventListener('click', join);
+  $c('cn').addEventListener('click', e => { if(e.target === $c('cn')) close(); });
+  $c('cn-in').addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 6); e.target.value = d.length > 3 ? fmt(d) : d; err(''); if(d.length === 6) join(); });
+  $c('cn-in').addEventListener('keydown', e => { if(e.key === 'Enter') join(); });
+  document.addEventListener('keydown', e => { if(mode && e.key === 'Escape') close(); });
+  addEventListener('popstate', () => { if(mode) close(); });
+  setInterval(() => {
+    if(OFF || document.hidden) return;
+    if(mode === 'show' || (big && !E.pr.hidden && curView === 'home')) fresh();
+    if(!mode) return;
+    if(mode === 'show' && !linked0 && linked()){ linked0 = true; shutT = setTimeout(() => { if(mode === 'show'){ close(); toast(big ? 'Remote linked.' : 'Big screen linked.'); } }, 1800); }
+    paint();
+  }, 2000);
+  try{ if(sessionStorage.getItem('pw.cnJoined')){ sessionStorage.removeItem('pw.cnJoined'); setTimeout(() => toast(screenLinked() ? 'Big screen linked.' : 'Looking for the big screen…'), 1500); } }catch(e){}
+  return {open, close, qr, card, site: SITE, state: () => ({mode, code, noApi, want})};
+})();
 /* ---------- pairing: a QR code the other phone can scan (byte mode, level M, versions 1 to 9) ---------- */
 function qrPath(text){
   const data = Array.from(new TextEncoder().encode(text));
@@ -8544,7 +8719,7 @@ const Tours = (() => {
   const BASIC = [
     {go: home, t: 'Welcome! This phone is your remote. Workouts play on a big screen, like a TV, a laptop or a projector, and you run them from here. This takes about a minute.'},
     {at: () => up('pr') ? el('pr') : el('hm-link'), t: () => screenLinked() ? 'Your big screen is linked, and this says so. Whatever you start here plays there.'
-      : 'To link a big screen, open the Screen page on the TV or laptop and point this phone’s camera at the code it shows. No big screen? Workouts play right here on the phone.'},
+      : 'To link a big screen, open ' + Connect.site + ' on the TV or laptop and choose Screen. Then tap Connect a big screen here and type the 6 digits it shows, or point this phone’s camera at its code. No big screen? Workouts play right here on the phone.'},
     {at: tile, tap: true, t: 'These are your workouts. Tap this one to see what’s in it.'},
     {at: '#pv-blocks', t: 'Here’s what’s in it, in order: each part of the workout with its moves.'},
     {at: '#pv-quick', t: 'Change it here: bodyweight or dumbbells, how long it runs, and one player or two. Your choice stays for next time.'},
@@ -8575,7 +8750,8 @@ const Tours = (() => {
     {at: '#pg-set .power-main', t: 'Battery saver: one switch to make this phone last longer during a workout. The screen may sleep, and figures and video get a little plainer.'},
     {at: '#power-link', t: 'Advanced battery settings: pick each saving yourself, for this phone or for the big screen, and see how much each one saves.'},
     {at: () => el('nm-1').closest('.set'), t: 'Your names, as the big screen shows them.'},
-    {at: () => el('pair-code').closest('.set'), t: 'The pairing code links this phone to its big screen. Another phone with the same code is a second remote.'},
+    {at: '#set-cn', t: 'Link devices: Connect a big screen takes the 6 digits a big screen shows. Add another phone shows a code and 6 digits for a second remote.'},
+    {at: () => el('pair-code').closest('.set'), t: 'The pairing code is what links them underneath. You only need it where the 6 digits can’t be used.'},
     {go: home, t: 'During a workout this phone is the remote: Pause, Back, Skip, +15 seconds and End. On a reps move, Skip turns into Done: tap it when your reps are in. With a coach, after a weighted move it asks how the weight felt, and your answer sets the next one.'}
   ];
   // the big screen's own: about the screen, the phone remote, and keys or a clicker
@@ -8584,7 +8760,7 @@ const Tours = (() => {
   const SBASIC = [
     {go: home, t: 'Welcome! This is the big screen. Workouts play here, big enough to follow from across the room. You run them from your phone, or from here with a mouse, keyboard or clicker. This takes about a minute.'},
     {at: () => up('pr') ? el('pr') : el('hm-link'), t: () => remoteLinked() ? 'A phone is linked as your remote, and this says so. Whatever you start on it plays here.'
-      : 'Make your phone the remote: point its camera at this code. It opens the remote, already linked to this screen.'},
+      : 'Make your phone the remote: point its camera at this code, or tap ＋ Add a remote at the top for 6 digits to type on the phone. Either way it’s linked to this screen.'},
     {at: tile, tap: true, t: 'These are your workouts. Pick this one to see what’s in it.'},
     {at: '#pv-blocks', t: 'Here’s what’s in it, in order: each part of the workout with its moves.'},
     {at: '#hm-prev .pv-view', skip: () => !upq('#hm-prev .pv-view'), t: 'Show the moves as a short list, or as cards with each move drawn.'},
@@ -8609,7 +8785,8 @@ const Tours = (() => {
     {at: row('hear-seg'), t: 'Voice commands: say pause, resume, skip, back or plus during a workout, hands free. The big screen listens with its own microphone, only while a workout is on.'},
     {at: '#pg-set .power-main', t: 'Battery saver: plainer 3D, fewer frames and pixels, so a projector phone runs cooler and lasts longer. The same switch is at the top of the menu, and the phone remote can pick each saving for this screen.'},
     {at: row('nm-1'), t: 'Your names, as they show on screen.'},
-    {at: row('pair-code'), t: 'The pairing code links a phone to this screen as its remote. A second phone with the same code is a second remote.'},
+    {at: '#set-cn', t: 'Add a remote: shows a code to scan and 6 digits to type on a phone. The chip at the top of Home does the same, for a first phone or a second one.'},
+    {at: row('pair-code'), t: 'The pairing code is what links them underneath. You only need it where the 6 digits can’t be used.'},
     {go: home, t: 'During a workout: Space or OK pauses, the right arrow skips and the left goes back. A clicker or a TV remote works too. The phone remote also has +15 seconds and End.'}
   ];
   const guard = () => curView === 'home';
@@ -9996,8 +10173,8 @@ $('#relay-save').addEventListener('click', () => {
 $('#pair-save').addEventListener('click', () => {
   const v = roomOf(E['pair-code'].value);
   if(v.length < 4){ toast('Use at least 4 letters or numbers.'); return; }
+  if(ROLE === 'remote' && v !== ROOM) leaveHome(ROOM, v);   // the new room's settings and history replace the ones held here (kept aside, in case this phone comes back)
   LS.set('pw.room', v);
-  if(ROLE === 'remote' && v !== ROOM) LS.set('pw.dataT', 0);   // the new room's settings and history replace the ones held here
   if(roomOf(LS.get('pw.room', '')) !== v){ try{ location.hash = 'room=' + v; }catch(e){} }   // this browser can't save it: the address carries it instead
   location.reload();
 });
@@ -10098,7 +10275,7 @@ if(ROLE === 'remote' && !COACH && !BUILDER && window.BTAccount) window.BTAccount
   refresh: () => { toast('Your workouts are back on this phone.'); setTimeout(() => location.reload(), 700); },
   later: () => navHome()
 });
-window.__pw = {duo:Duo, tg: Together.state, build, SESS, meals: Meals, form: Form, tour: Tour, tours: Tours, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
+window.__pw = {connect: Connect, duo:Duo, tg: Together.state, build, SESS, meals: Meals, form: Form, tour: Tour, tours: Tours, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
 })();
 </script>
 </body>

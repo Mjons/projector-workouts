@@ -41,6 +41,7 @@ const blob = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= ma
 const wrapOk = v => { try { const o = JSON.parse(v); return v.length < 600 && blob(o.iv, 32) && blob(o.ct, 200) ? v : null; } catch (e) { return null; } };
 const cleanEmail = v => { const e = typeof v === 'string' ? v.trim().toLowerCase() : ''; return e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : null; };
 const cleanLabel = v => (typeof v === 'string' ? v : '').replace(/[\u0000-\u001f]/g, '').slice(0, 60) || 'A device';
+const roomOk = v => typeof v === 'string' && /^[a-z0-9-]{4,24}$/.test(v) ? v : null;   // a pairing code, as the workout pages make and clean them
 const ipOf = req => req.headers.get('cf-connecting-ip') || 'local';
 
 function cookie(req, name) {
@@ -557,6 +558,37 @@ const ROUTES = {
     if (!await limit(env, 'dr:all', DRAFT_ALL, 86400)) return fail(429, 'Drafting is resting for today. Try again tomorrow.');
     try { return json(await draft(env, {brief, moves, client: cleanClient(body.client)})); }
     catch (e) { if (e instanceof DraftError) return fail(e.status, e.message); throw e; }
+  },
+
+  /* linking a phone to a big screen: the screen shows 6 digits that stand for its pairing code for 10 minutes, and a phone that types
+     them gets the code. No account needed. The digits only hand the pairing code over; the pairing code still guards the household.
+     A code lives in pending (id "pair-" + digits), which the nightly copy leaves out. */
+  'POST pair/new': async ({env, body, ip}) => {
+    const room = roomOk(body.room); if (!room) return fail(400, 'Bad request.');
+    if (!await limit(env, 'pairn:' + ip, 120, 3600)) return slow();
+    const exp = now() + 10 * MIN, had = String(body.code || '').replace(/\D/g, '');
+    if (had.length === 6) {   // the same screen asking again: its code lives on
+      const r = await env.DB.prepare('SELECT data, exp FROM pending WHERE id = ?').bind('pair-' + had).first();
+      if (r && r.exp > now() && JSON.parse(r.data).room === room) {
+        await env.DB.prepare('UPDATE pending SET exp = ? WHERE id = ?').bind(exp, 'pair-' + had).run();
+        return json({code: had, exp});
+      }
+    }
+    for (let i = 0; i < 6; i++) {
+      const code = digits6(), id = 'pair-' + code;
+      await env.DB.prepare('DELETE FROM pending WHERE id = ? AND exp < ?').bind(id, now()).run();
+      const r = await env.DB.prepare('INSERT OR IGNORE INTO pending (id, data, exp) VALUES (?, ?, ?)').bind(id, JSON.stringify({t: 'pair', room}), exp).run();
+      if (r.meta && r.meta.changes) return json({code, exp});
+    }
+    return fail(503, 'Couldn’t make a code. Try again.');
+  },
+  'POST pair/find': async ({env, body, ip}) => {
+    const code = String(body.code || '').replace(/\D/g, '');
+    if (code.length !== 6) return fail(400, 'Type the 6 digits the big screen shows.');
+    if (!await limit(env, 'pairf:' + ip, 10, 600)) return slow();
+    const r = await env.DB.prepare('SELECT data, exp FROM pending WHERE id = ?').bind('pair-' + code).first();
+    if (!r || r.exp < now()) return fail(404, 'That code isn’t right, or it has run out. Check the big screen and try again.');
+    return json({room: JSON.parse(r.data).room});
   },
 
   /* testing only */
