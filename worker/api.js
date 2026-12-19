@@ -191,6 +191,9 @@ const emailsOf = v => String(v || '').toLowerCase().split(/[\s,;]+/).filter(Bool
 const draftFixed = env => emailsOf(env.DRAFT_EMAILS || (env.DEV ? '*' : ''));
 const draftOwners = env => { const o = emailsOf(env.OWNER_EMAILS); return (o.length ? o : draftFixed(env)).filter(e => e !== '*'); };
 const isOwner = (env, s) => s.kind === 'coach' && !!s.email && draftOwners(env).includes(String(s.email).toLowerCase());
+// the feedback inbox on the coach board: only the account whose (proven) email is the one feedback is sent to
+const fbOwner = (env, s) => !!s && !!s.email && emailsOf(env.FEEDBACK_TO).includes(String(s.email).toLowerCase());
+const fbId = v => Number.isInteger(v) && v > 0 ? v : null;
 async function draftList(env) {   // the owner's list; empty if the settings table isn't there yet
   try {
     const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'draft_emails'").first();
@@ -631,6 +634,29 @@ const ROUTES = {
     const f = {id, at, kind, msg, contact, page, info, who: s ? (s.name || s.email || s.kind + ' account') : ''};
     ctx.waitUntil(mailFeedback(env, f).then(ok => ok && env.DB.prepare('UPDATE feedback SET mailed = 1 WHERE id = ?').bind(id).run()).catch(() => {}));
     return json({ok: true, id});
+  },
+
+  'GET feedback/inbox': async ({req, env, url}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!fbOwner(env, s)) return fail(403, 'Only the app’s owner can read feedback.');
+    const done = url.searchParams.get('show') === 'done' ? 1 : 0;
+    const items = (await env.DB.prepare('SELECT f.id, f.at, f.kind, f.msg, f.contact, f.page, f.info, f.mailed, f.done, a.name AS who FROM feedback f LEFT JOIN accounts a ON a.id = f.account WHERE f.done = ? ORDER BY f.at DESC LIMIT 200').bind(done).all()).results;
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM feedback WHERE done = 0').first();
+    return json({items, open: n ? n.n : 0});
+  },
+  'POST feedback/mark': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!fbOwner(env, s)) return fail(403, 'Only the app’s owner can read feedback.');
+    const id = fbId(body.id); if (!id) return fail(400, 'Bad request.');
+    await env.DB.prepare('UPDATE feedback SET done = ? WHERE id = ?').bind(body.done ? 1 : 0, id).run();
+    return json({ok: true});
+  },
+  'POST feedback/delete': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!fbOwner(env, s)) return fail(403, 'Only the app’s owner can read feedback.');
+    const id = fbId(body.id); if (!id) return fail(400, 'Bad request.');
+    await env.DB.prepare('DELETE FROM feedback WHERE id = ?').bind(id).run();
+    return json({ok: true});
   },
 
   /* testing only */

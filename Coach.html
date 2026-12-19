@@ -84,6 +84,13 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .tour-b button{min-height:42px;padding:0 16px;border-radius:12px;font:700 .95rem var(--body);letter-spacing:0;text-transform:none;background:var(--raise);border:1px solid var(--line);color:var(--text)}
 .tour-b .tour-go{margin-left:auto;background:var(--amber);color:var(--ink);border-color:transparent}
 .tour-b .tour-go[data-tap="1"]{background:var(--raise);color:var(--text);border-color:var(--line)}
+#fbi{display:grid;gap:10px} .fbi-tabs{display:flex;gap:6px} .fbi-tabs button[aria-pressed="true"]{background:var(--text);color:var(--ink);border-color:transparent}
+#fbi-st{margin:0;color:var(--muted);font-size:.9rem} #fbi-st:empty{display:none} #fbi-l{display:grid;gap:10px}
+.fbi-it{display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.fbi-hd{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap;font-size:.85rem;color:var(--muted)} .fbi-k{font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--amber)}
+.fbi-hd a{color:inherit} .fbi-msg{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.fbi-it details{font-size:.82rem;color:var(--muted)} .fbi-it summary{cursor:pointer;min-height:28px} .fbi-it pre{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.fbi-it .row{display:flex;gap:8px;flex-wrap:wrap} .fbi-it .row button{min-height:40px}
 #help{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px} #help p{margin:0;color:var(--muted);font-size:.9rem} #help .row{display:flex;gap:8px;flex-wrap:wrap}
 /* notes */
 .nts{display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:var(--ink);border:1px solid var(--line)}
@@ -350,6 +357,7 @@ body[data-v="menu"] #bd-col{display:none}
         <button data-pg="keep"><b>Keep this board safe</b><span>Move it to another phone, or save a backup</span></button>
         <button data-pg="name"><b>Your name</b><span id="mn-s-name"></span></button>
         <button data-pg="help"><b>Help and tours</b><span>Getting started, and an advanced tour of the whole board</span></button>
+        <button data-pg="fbi" id="mn-fbi" hidden><b>Feedback inbox</b><span id="mn-s-fbi">What people send from the app</span></button>
         <button id="mn-fb" type="button"><b>Send feedback</b><span>A problem, or an idea for the app</span></button>
       </nav>
       <div class="why" id="mn-why" hidden><p id="mn-why-t"></p><button class="pri" id="mn-why-go" hidden>Add your name</button></div>
@@ -357,6 +365,11 @@ body[data-v="menu"] #bd-col{display:none}
         <p>Short guided walks over the board. Each lights up one thing at a time, and on some steps you tap it yourself.</p>
         <div class="row"><button class="pri" id="tut-b">Getting started</button><button id="tut-a">Advanced tour</button></div>
         <p>Getting started takes about a minute: your name, inviting clients, their cards and pages. The advanced tour goes through workouts, plans, weights, meals, looking in, video calls and backups.</p>
+      </section>
+      <section id="fbi" class="mn-pg" hidden aria-label="Feedback inbox">
+        <div class="fbi-tabs" role="group" aria-label="Show"><button type="button" data-s="open" aria-pressed="true">New</button><button type="button" data-s="done" aria-pressed="false">Done</button></div>
+        <p id="fbi-st" role="status"></p>
+        <div id="fbi-l"></div>
       </section>
       <section id="mn-name" class="mn-pg" hidden aria-label="Your name">
         <b>Your name</b>
@@ -2206,7 +2219,7 @@ body[data-v="menu"] #bd-col{display:none}
      and never move in the page: hiding a page leaves them loaded. ---- */
   let nameFrom = false, leaveAct = null, navD = 0, navMb = 0, mnFrom = 'board';
   const TABS = ['ov', 'plan', 'lift', 'meals'];
-  const PG = {acct: 'acct', name: 'mn-name', cl: 'mn-cl', wk: 'wk', sf: 'sf', vr: 'vr', keep: 'keep', help: 'help'}, PGT = {acct: 'Your account', name: 'Your name', cl: 'Clients', wk: 'Workouts', sf: 'Sign-up form', vr: 'Video calls', keep: 'Keep this board safe', help: 'Help and tours'};
+  const PG = {acct: 'acct', name: 'mn-name', cl: 'mn-cl', wk: 'wk', sf: 'sf', vr: 'vr', keep: 'keep', help: 'help', fbi: 'fbi'}, PGT = {fbi: 'Feedback inbox', acct: 'Your account', name: 'Your name', cl: 'Clients', wk: 'Workouts', sf: 'Sign-up form', vr: 'Video calls', keep: 'Keep this board safe', help: 'Help and tours'};
   function why(where, t, nameBtn){ $(where + '-why').hidden = !t; setT($(where + '-why-t'), t || ''); $(where + '-why-go').hidden = !nameBtn; }
   // no name yet: off to Your name, and back once it's typed. Coming back to the page without one, it says so in place.
   function needName(msg, where){ if(popping){ why(where, msg, true); return; } toast(msg); nameFrom = true; openMenu('name'); }
@@ -2259,6 +2272,7 @@ body[data-v="menu"] #bd-col{display:none}
     else if(view === 'client' && cpTab === 'lift' && lwRoom !== cpRoom) openLift(cpRoom);
     else if(view === 'menu' && mnPg === 'wk') openWk();
     else if(view === 'menu' && mnPg === 'sf') openSf();
+    else if(view === 'menu' && mnPg === 'fbi') fbiLoad();
     else if(view === 'menu' && mnPg === 'cl') showInvite().catch(e => toast('Couldn’t make your invite link: ' + e.message));
     else if(view === 'menu' && mnPg === 'name' && !myName()) setTimeout(() => $('me').focus(), 60);
   }
@@ -2286,6 +2300,47 @@ body[data-v="menu"] #bd-col{display:none}
   }
   $('mn-open').addEventListener('click', () => { if(view !== 'menu'){ openMenu(''); return; } const n = navD - navMb; if(n > 0) history.go(-n); else apply({v: 'board', d: 0}); });
   $('mn-list').addEventListener('click', e => { const b = e.target.closest('button[data-pg]'); if(b) openMenu(b.dataset.pg); });
+  /* ---- Feedback inbox: what people send from Send feedback. Only the account the server emails feedback to (FEEDBACK_TO) gets it:
+     the menu row shows once the server says this sign-in is that account. ---- */
+  let fbiShow = 'open', fbiArm = 0, fbiSigned = null;
+  function fbiSt(t){ setT($('fbi-st'), t || ''); }
+  function fbiCheck(signed){ if(signed === fbiSigned) return; fbiSigned = signed; if(!signed){ $('mn-fbi').hidden = true; if(view === 'menu' && mnPg === 'fbi') back(); return; } fbiLoad(true); }
+  async function fbiLoad(quiet){
+    let j; try{ j = await drApi('feedback/inbox?show=' + fbiShow); }
+    catch(e){ if(/owner|signed in|401|403/i.test(e.message)) $('mn-fbi').hidden = true; if(!quiet && mnPg === 'fbi') fbiSt(e.message); return; }
+    $('mn-fbi').hidden = false; setT($('mn-s-fbi'), j.open ? j.open + ' new' : 'Nothing new');
+    if(view === 'menu' && mnPg === 'fbi') fbiPaint(j);
+  }
+  const FBK = {problem: 'Problem', idea: 'Idea', other: 'Other'};
+  function fbiPaint(j){
+    document.querySelectorAll('.fbi-tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === fbiShow)));
+    fbiSt(j.items.length ? '' : fbiShow === 'open' ? 'Nothing new. Feedback people send from the app shows up here, and in your email.' : 'Nothing marked done yet.');
+    const el = (t, c, x) => { const e = document.createElement(t); if(c) e.className = c; if(x != null) e.textContent = x; return e; };
+    $('fbi-l').replaceChildren(...j.items.map(f => {
+      const it = el('article', 'fbi-it'), hd = el('div', 'fbi-hd');
+      hd.append(el('span', 'fbi-k', FBK[f.kind] || 'Other'), el('span', '', new Date(f.at).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'})), el('span', '', f.page || ''));
+      const from = f.contact || f.who;
+      if(from){ if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.contact)){ const a = el('a', '', f.contact); a.href = 'mailto:' + f.contact + '?subject=' + encodeURIComponent('Re: your feedback'); hd.append(a); } else hd.append(el('span', '', from)); }
+      if(f.who && f.contact) hd.append(el('span', '', '(' + f.who + ')'));
+      it.append(hd, el('p', 'fbi-msg', f.msg));
+      let info = {}; try{ info = JSON.parse(f.info || '{}'); }catch(e){}
+      const keys = Object.keys(info);
+      if(keys.length){ const d = el('details'); d.append(el('summary', '', 'Device details'), el('pre', '', keys.map(k => k + ': ' + info[k]).join('\n'))); it.append(d); }
+      const row = el('div', 'row'), done = el('button', f.done ? '' : 'pri', f.done ? 'Back to new' : 'Done'), del = el('button', '', 'Delete');
+      done.type = del.type = 'button'; done.dataset.act = f.done ? 'undo' : 'done'; del.dataset.act = 'del'; done.dataset.id = del.dataset.id = f.id;
+      row.append(done, del); it.append(row); return it;
+    }));
+  }
+  document.querySelector('.fbi-tabs').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if(!b || b.dataset.s === fbiShow) return; fbiShow = b.dataset.s; $('fbi-l').replaceChildren(); fbiLoad(); });
+  $('fbi-l').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-act]'); if(!b) return;
+    const id = Number(b.dataset.id);
+    if(b.dataset.act === 'del' && fbiArm !== id){ fbiArm = id; setT(b, 'Tap again to delete'); setTimeout(() => { if(fbiArm === id){ fbiArm = 0; if(b.isConnected) setT(b, 'Delete'); } }, 4000); return; }
+    fbiArm = 0; b.disabled = true;
+    try{ if(b.dataset.act === 'del') await drApi('feedback/delete', {id}); else await drApi('feedback/mark', {id, done: b.dataset.act === 'done'}); }
+    catch(err){ b.disabled = false; toast(err.message); return; }
+    fbiLoad();
+  });
   $('mn-fb').addEventListener('click', () => { if(window.BTFeedback) BTFeedback.open({page: 'Coach board', details: () => ({clients: document.querySelectorAll('#mn-cls-l > *').length})}); });
   $('mn-back').addEventListener('click', back); $('cp-back').addEventListener('click', back);
   $('cp-h').addEventListener('click', () => { if(clients.length < 2) return; const sl = $('cp-sl'), o = sl.hidden; if(!o){ slShut(); return; } sl.hidden = false; $('cp-h').setAttribute('aria-expanded', 'true'); sl.dataset.sig = ''; clRows(sl, cpRoom); });
@@ -2453,7 +2508,7 @@ body[data-v="menu"] #bd-col{display:none}
   if(window.BTAccount) window.BTAccount.mount($('acct'), {
     keys: KEEP, spec: {'pw.clients': {list: 'room'}, 'pw.coachWk': {list: 'id'}, 'pw.coachHist': {hist: 'at', max: HMAX}},
     refresh: reloadStore, busy: () => !!dirty() || !$('lv').hidden || !!take, name: myName, toast,
-    onStatus: (signed, open) => { paintAcct0(signed, open); if(view === 'menu' && mnPg === 'wk') drPaint(); }
+    onStatus: (signed, open) => { paintAcct0(signed, open); if(view === 'menu' && mnPg === 'wk') drPaint(); fbiCheck(signed); }
   });
   window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end, get view(){ return cur(); }, openClient, setTab, openMenu, back, dirty, tour: Tours, Tour, save, formSweep, needsOf, goodOf};
   // opened from a coach link's "Add to my coach board": the room arrives in the address
