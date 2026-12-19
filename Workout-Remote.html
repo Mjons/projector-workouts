@@ -853,7 +853,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
   <header class="hd">
     <div>
       <p class="eyebrow" id="hm-role"></p>
-      <h1>Projector workout</h1>
+      <h1>Pro Workouts</h1>
     </div>
     <div class="hd-r"><span class="chip" id="hm-link" data-s="off">Connecting</span><button class="nav-btn" id="nav-open" type="button" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
     <p class="week" id="hm-week"></p>
@@ -6285,7 +6285,7 @@ const Coach = (() => {
   /* ---- wiring ---- */
   if(!COACH && $i('lk')){ $i('lk-yes').addEventListener('click', () => { buzz(); answerAsk(true); }); $i('lk-no').addEventListener('click', () => { buzz(); answerAsk(false); }); }
   if(COACH){
-    document.title = 'Coach · Projector workout';
+    document.title = 'Coach · Pro Workouts';
     $i('cc-nm').value = myName;
     $i('cc-nm').addEventListener('change', e => { myName = nm(e.target.value); try{ localStorage.setItem('pw.coachName', myName); }catch(x){} beat(); });
     $i('cc-go').addEventListener('click', () => { buzz(); if(on) goOff(); else if(askSt === 'ask'){ askSt = ''; paint(); } else goOn(); });

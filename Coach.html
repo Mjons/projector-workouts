@@ -2195,7 +2195,7 @@ body[data-v="menu"] #bd-col{display:none}
   $('inv-x').addEventListener('click', () => { $('inv-box').hidden = true; });
   $('inv-copy').addEventListener('click', copyInvite);
   $('inv-share').addEventListener('click', async () => { const url = inviteUrl();
-    try{ if(navigator.share){ await navigator.share({title: 'Train with me', text: myName() + ' invites you to train together in Projector Workouts:', url}); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
+    try{ if(navigator.share){ await navigator.share({title: 'Train with me', text: myName() + ' invites you to train together in Pro Workouts:', url}); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
     copyInvite(); });
   $('add-link').addEventListener('keydown', e => { if(e.key === 'Enter') $('add-go').click(); });
 
