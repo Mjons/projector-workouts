@@ -182,9 +182,9 @@ window.createWorkoutDuo = function createWorkoutDuo(app){
       const switching=s.sw&&l.spent>=l.duration/2&&l.spent<l.duration/2+4000;
       return {person:l.person,name:l.name,title:l.title,i:l.i,done:l.done,paused:l.paused,remaining:Math.ceil(l.remaining),
         elapsed:Math.floor(l.elapsed),total:l.total,progress:l.done&&l.complete?1:Math.min(1,(s.t0*1000+Math.min(s.d*1000,l.spent))/l.total),
-        phase:l.done?(l.complete?'Done':'Ended'):l.interrupted?'Interrupted':l.paused?'Paused':switching?'Switch sides':s.lab+(s.side?' · '+(side==='L'?'Left':'Right'):''),
+        phase:l.done?(l.complete?'Done':'Ended'):l.interrupted?'Interrupted':l.paused?'Paused':switching?'Switch sides':(s.am?'Rounds':s.lab)+(s.side?' · '+(side==='L'?'Left':'Right'):''),
         move:l.done?l.title:s.name,next:l.done?'':doing?s.nx:work?.name===s.name?work.nx:work?.name||'Finish',weight:l.done?'':weight,
-        rep:!!s.rp&&doing,ctx:l.done?'':s.ctx,cue:s.kit?s.kit.map(k=>k.n).join(' · '):s.cue,side,
+        rep:!!(s.rp||s.dn)&&doing,ctx:l.done?'':s.ctx,cue:s.kit?s.kit.map(k=>k.n).join(' · '):s.cue,side,
         glow:!!speaking?.node&&speaking.items.some(q=>q.l===l)};
     });
   }

@@ -1262,7 +1262,11 @@ const COOL = [
 const COOL_ST = COOL.map(x => Object.assign({}, x, {st: 1}));   // held, like any stretch
 const WU_STD = {n: WARMUP.map(x => x.n), on: 40, off: 8}, CD_STD = {n: COOL.map(x => x.n), on: 45, off: 6};
 // a block's names as moves: the warm-up's or cool-down's own version of a move first, then the library's
-const blkMoves = (b, own) => b.n.map(n => own.find(x => x.n === n) || (MOVES.has(n) ? MOVES.get(n).mv : null)).filter(Boolean);
+const blkMoves = (b, own) => b.n.map(n => typeof n === 'object' ? n : own.find(x => x.n === n) || (MOVES.has(n) ? MOVES.get(n).mv : null)).filter(Boolean);
+// a block's move: a library move by its name, or one written out in the block itself (a move only that routine uses)
+const mvOf = n => n && typeof n === 'object' ? n : MOVES.has(n) ? MOVES.get(n).mv : null;
+const repsT = rp => rp[0] === rp[1] ? rp[0] + (rp[0] === 1 ? ' rep' : ' reps') : rp[0] + '–' + rp[1] + ' reps';
+const MACHINE = {alt:{n:'Air bike', a:'Rower', b:'Air bike', ks:1}};   // one of you on each machine, and you keep it (ks)
 const SESS = {
   A: {type:'w', title:'Full Body A', sub:'Squat and push', tag:'Full body', gear:{bw:'A mat', db:'Dumbbells, a mat'},
     b1: [
@@ -1470,6 +1474,50 @@ const SESS = {
       M('Tuck jumps', 'Jump and pull your knees to your chest. Land soft, go again.', 'Squat jumps'),
       M('Mountain climbers', 'Hands under shoulders, hips level, quick knees.', 'Slow step-ins', 'Knee to opposite elbow')
     ]},
+  /* Five well-known routines. Each is written as blocks (cw, like a workout made in the builder), because none of them is a plain circuit. What the
+     blocks add here: q, a set count of reps that the weight does not follow (Done ends the set); as, a set changes sides every time; k:'a', rounds
+     against the clock, counted with Done (of: the parts of one round); x:{sc:1}, a ladder timed for a score; md, ml and go, each move's own seconds,
+     label and "Go!"; st, partners keep their station; ti and nt, the block's own name and note. A move written out with M() belongs to its routine only. */
+  SS: {type:'w', title:'Simple & Sinister', sub:'100 one-arm swings and 10 get-ups', tag:'Kettlebell', gear:'A kettlebell, a mat', notes:[
+    'Pavel Tsatsouline’s daily practice: grip, hips and core, every day, without wrecking you.',
+    '10 sets of 10 one-arm swings, changing hands every set. A minute of rest, then 10 get-ups, 5 each side.',
+    'Tap Done when a set is in, and the rest starts.',
+    'The goal, “Timeless Simple”: 100 swings in 5 minutes and 10 get-ups in 10 minutes with a 32 kg bell.'],
+    cw: {wu:1, cd:1, wb:{n:['Kettlebell halos', 'Slow air squats', 'Good mornings'], on:40, off:8}, cb:{n:['90/90 hips', 'Standing forward fold', "Child's pose"], on:40, off:6}, cs:[
+      {k:'s', n:['One-arm kettlebell swings'], r:10, q:10, as:1, on:30, rb:30, br:20},
+      {k:'s', n:['Turkish get-ups'], r:10, q:1, as:1, on:50, rb:10, br:60}]}},
+  AB: {type:'w', title:'Armor Building Complex', sub:'2 cleans, 1 press, 3 front squats, for 20 minutes', tag:'Kettlebell', gear:'Two kettlebells of the same weight, or two dumbbells', notes:[
+    'Dan John’s complex. One round is 2 cleans, 1 press and 3 front squats, without putting the bells down.',
+    'Rest about as long as the round took, then go again, for 20 minutes.',
+    'Tap Round done after every round. The screen keeps count and shows your total at the finish.',
+    'Pick a weight you can press 5 to 8 times.',
+    'Done 3 times a week, it is a well-known 6-week block for building muscle.'],
+    cw: {wu:1, cd:1, wb:{n:['Kettlebell halos', 'Slow air squats', 'Good mornings'], on:40, off:8}, cs:[
+      {k:'a', n:['Armor Building Complex'], on:1200, br:30}]}},
+  FR: {type:'w', title:'Dumbbell Fran', sub:'21-15-9 thrusters and TRX rows, for time', tag:'Benchmark', gear:'Dumbbells, a TRX, a mat', notes:[
+    'The CrossFit benchmark “Fran”, with dumbbell thrusters, and TRX rows in place of the pull-ups.',
+    '21 thrusters and 21 rows, then 15 and 15, then 9 and 9. No rests.',
+    'Tap Done the moment each set is in. Your time shows at the finish: most people take 5 to 10 minutes.'],
+    cw: {wu:1, cd:1, cs:[
+      {ti:'Round of 21', n:['Thrusters', 'TRX rows'], r:1, mr:[[21,21],[21,21]], rl:150, on:40, off:0, rb:0, br:20, su:30, x:{sc:1}, nt:'21 of each, no rest, against the clock'},
+      {ti:'Round of 15', n:['Thrusters', 'TRX rows'], r:1, mr:[[15,15],[15,15]], rl:120, on:40, off:0, rb:0, br:0, su:0, fl:1, x:{sc:1}, nt:'15 of each, straight on'},
+      {ti:'Round of 9', n:['Thrusters', 'TRX rows'], r:1, mr:[[9,9],[9,9]], rl:80, on:40, off:0, rb:0, br:0, su:0, x:{sc:1}, nt:'9 of each, and the clock stops'}]}},
+  CY: {type:'w', title:'Cindy', sub:'5 rows, 10 push-ups, 15 squats, for 20 minutes', tag:'Benchmark', gear:'A TRX or a pull-up bar, a mat', notes:[
+    'The CrossFit benchmark “Cindy”: as many rounds as you can in 20 minutes.',
+    'One round is 5 TRX rows (or pull-ups), 10 push-ups and 15 air squats.',
+    'Tap Round done after every round. The screen keeps count: 20 rounds or more is solid.',
+    'No set-up, and it scales for anyone: stand taller on the rows, drop your knees on the push-ups.'],
+    cw: {wu:1, cd:1, cs:[
+      {k:'a', n:[M('Cindy', '5 TRX rows, 10 push-ups, 15 air squats. That is one round. Keep a pace you can hold for 20 minutes.', 'Stand taller on the rows, knees down on the push-ups', 'Pull-ups in place of the rows')], on:1200, br:30, su:30,
+        of:[['TRX rows', 5], ['Push-ups', 10], [M('Air squats', 'Feet shoulder width, arms reach forward. Hips below your knees, then stand all the way up.', 'Sit to a chair and stand'), 15]]}]}},
+  N4: {type:'w', title:'Norwegian 4x4', sub:'4 minutes hard, 3 minutes easy, 4 times', tag:'Intervals', gear:'A rower or an air bike', notes:[
+    'From the VO2max research: one of the best-studied workouts for your heart and lungs.',
+    'Hard is about 90% of your top heart rate: heavy breathing, a few words at most. It hurts, but it stays under control. Never a sprint.',
+    'Easy is light enough to get your breath back. Keep moving.',
+    'Two of you: one takes the rower and one the air bike. Swap machines next time.'],
+    cw: {wu:1, cd:1, wb:{n:[M('Easy build-up', 'Rower or air bike. Start light and build: by the last minute you are breathing harder.', '', '', MACHINE)], on:300, off:0}, cb:{n:['Standing forward fold', 'Low lunge', "Child's pose"], on:40, off:6}, cs:[
+      {ti:'4 x 4', n:[M('Hard interval', 'Rower or air bike. Hard but steady: about 90% of your top heart rate. Heavy breathing, a few words at most.', 'Ease off a little and hold it for the full 4 minutes', 'The same pace on the last one as on the first', MACHINE),
+        M('Easy pace', 'Keep moving, very light. Get your breath back for the next one.', '', '', MACHINE)], r:4, md:[240,180], ml:['Hard', 'Easy'], go:[1,0], st:1, on:240, off:0, rb:0, br:0, su:0, nt:'4 rounds: 4 minutes hard, 3 minutes easy'}]}},
   S1: {type:'s', title:'Stretch 1', sub:'Hips, hamstrings and low back', tag:'Stretch', gear:'A mat, a wall, a towel', poses: [
     ['Seated breathing', 'Cross-legged, tall spine. Breathe in for 4, out for 6.'],
     ['Cat-cow', 'Hands and knees. Arch on the inhale, round on the exhale.'],
@@ -1708,7 +1756,7 @@ const SESS = {
   ]}
 };
 const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
-const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','S1','S2','S3','Y','MF','MF2','BK1','BK2','BK3','SC','HD'];
+const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','SS','AB','FR','CY','N4','S1','S2','S3','Y','MF','MF2','BK1','BK2','BK3','SC','HD'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
 const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', pl:'2', p1:'', p2:'', k1:'0.2.0.0.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0.0.0', rk:'0', l1:'', l2:'', look:'0'};
@@ -1747,7 +1795,7 @@ function build(key, c){
     // a custom workout: its own circuits, each with its own timings, and the warm-up and cool-down only if wanted
     // blocks: circuits (Circuit 1, 2…, Finisher) and single moves, named after their move
     let ci = 0, si = 0;
-    const cs = CW ? CW.cs.map(x => { const ms = x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv); return Object.assign({}, x, {ms, mr: x.mr ? x.n.map((n, j) => x.mr[j] || null).filter((r, j) => MOVES.has(x.n[j])) : null, name: x.k === 's' ? (ms[0] ? ms[0].n : '') : x.f ? 'Finisher' : x.ss ? 'Superset ' + (++si) : 'Circuit ' + (++ci)}); }).filter(x => x.ms.length) : null;
+    const cs = CW ? CW.cs.map(x => { const ok = x.n.map(mvOf), ms = ok.filter(Boolean); return Object.assign({}, x, {ms, mr: x.mr ? x.n.map((n, j) => x.mr[j] || null).filter((r, j) => ok[j]) : null, name: x.ti || (x.k === 's' || x.k === 'a' ? (ms[0] ? ms[0].n : '') : x.f ? 'Finisher' : x.ss ? 'Superset ' + (++si) : 'Circuit ' + (++ci))}); }).filter(x => x.ms.length) : null;
     if(!CW || CW.wu || !cs.length){
       add('ready', 10, 'Get ready', wu[0], 'First move', 'Warm-up', [PH.ready, PH.warm, nextUp(wu[0].n)], lft(wu[0]));
       wu.forEach((m, i) => {
@@ -1756,38 +1804,51 @@ function build(key, c){
       });
     } else { const f0 = pick(cs[0].ms[0]); add('ready', 10, 'Get ready', f0, 'First move', cs[0].name, [PH.ready, nextUp(f0.n)]); }
     // a single move: a rest before it, then its sets, each as long as set, with a rest between
-    const sets = (m0, n, W, rs, lead, name, rp) => {
+    // o: the block. q: a set count of reps the weight does not follow (Done ends the set, like a rep range); as: the set changes sides every time
+    const sets = (m0, n, W, rs, lead, name, rp, o) => {
       // lw: sets this long take a weight one step lighter. rp: a rep range instead, with the seconds as a time limit; the weight follows the reps
-      const m = pick(m0), lw = rp && !m.st ? {rp: rp.slice()} : W > 50 ? {lw: 1} : null, wl = lw && lw.rp ? (rp[0] === rp[1] ? rp[0] : rp[0] + '–' + rp[1]) + ' reps' : undefined;
-      add('break', lead, 'Rest', {n: m.n, cue: 'Catch your breath. ' + m.n + ' is next.', fig: m.n}, 'Get set', name, [PH.rest, nextUp(m.n)], lw);
+      const m = pick(m0), q = o && o.q && !m.st ? o.q : 0, lw = q ? {dn: 1} : rp && !m.st ? {rp: rp.slice()} : W > 50 ? {lw: 1} : null, wl = q ? repsT([q, q]) : lw && lw.rp ? repsT(rp) : undefined;
+      const as = !!(o && o.as), sd = k => as ? {side: k % 2 ? 'L' : 'R'} : null, sl = k => as ? (k % 2 ? ' · left side' : ' · right side') : '', ss = k => as ? (k % 2 ? PH.L : PH.R) : null;
+      add('break', lead, 'Rest', {n: m.n, cue: 'Catch your breath. ' + m.n + ' is next.', fig: m.n}, 'Get set', name, [PH.rest, nextUp(m.n)], Object.assign({}, lw, sd(1)));
       for(let k = 1; k <= n; k++){
-        act1(m, W, n > 1 ? 'Set ' + k + ' of ' + n : 'One set', name, k === 1 ? [nm(m.n), {c: m.cue}, m.st ? null : PH.go] : [k === n ? 'Last set.' : null, PH.go], Object.assign({rnd: k}, lw), wl);
-        if(k < n) add('rest', rs, 'Rest', Object.assign({}, m, {cue: 'Rest. Set ' + (k + 1) + ' is next.'}), 'Set ' + (k + 1) + ' of ' + n, name, [PH.rest], Object.assign({rnd: k + 1}, lw));
+        act1(m, W, (n > 1 ? 'Set ' + k + ' of ' + n : 'One set') + sl(k), name, k === 1 ? [nm(m.n), ss(k), {c: m.cue}, m.st ? null : PH.go] : [k === n ? 'Last set.' : null, ss(k), PH.go], Object.assign({rnd: k}, lw, sd(k)), wl);
+        if(k < n) add('rest', rs, 'Rest', Object.assign({}, m, {cue: 'Rest. Set ' + (k + 1) + ' is next.'}), 'Set ' + (k + 1) + ' of ' + n + sl(k + 1), name, [PH.rest], Object.assign({rnd: k + 1}, lw, sd(k + 1)));
       }
     };
     // fl: the partners start this circuit the other way round, so shared kit comes out even over the session
     // mr: each move's reps, [least, most], or null when it's timed; rl: how long a reps move may take (they tap Done when the reps are in)
     // ss: a superset, its rounds called sets (the voice reads its own lines: they have no recorded clips)
-    const circuit = (name, list, rounds, W, Rs, lead, rb, fl, su, mr, rl, ss) => {
-      const ms = list.map(pick), rx = r => fl ? {rnd:r, fl:1} : {rnd:r}, RW = ss ? 'Set' : 'Round';
-      const say0 = ss ? name + '. ' + (rounds === 1 ? 'One set.' : NUMW[rounds][0].toUpperCase() + NUMW[rounds].slice(1) + ' sets.') : intro(name, rounds), sayDone = r => ss ? 'Set ' + NUMW[r] + ' done.' : roundDone(r);
+    // o: the block's own extras. ti: its name; nt: its note; md, ml, go: each move's own seconds, label and whether it gets a "Go!";
+    // st: the partners keep their stations instead of trading every round; x: fields for every worked step (sc: timed for the score)
+    const circuit = (name, list, rounds, W, Rs, lead, rb, fl, su, mr, rl, ss, o) => {
+      o = o || {};
+      const ms = list.map(pick), rx = r => o.st ? {rnd:r, fl:r % 2 ? 0 : 1} : fl ? {rnd:r, fl:1} : {rnd:r}, RW = ss ? 'Set' : 'Round';
+      const say0 = o.ti ? name + '.' : ss ? name + '. ' + (rounds === 1 ? 'One set.' : NUMW[rounds][0].toUpperCase() + NUMW[rounds].slice(1) + ' sets.') : intro(name, rounds), sayDone = r => ss ? 'Set ' + NUMW[r] + ' done.' : roundDone(r);
       const rq = i => mr && mr[i] && !ms[i].st ? mr[i] : null, rpX = i => rq(i) ? {rp: rq(i).slice()} : null;
-      const wl = i => rq(i) ? (rq(i)[0] === rq(i)[1] ? rq(i)[0] : rq(i)[0] + '–' + rq(i)[1]) + ' reps' : undefined;
+      const wl = i => rq(i) ? repsT(rq(i)) : (o.ml && o.ml[i]) || undefined, dur = i => rq(i) ? rl : (o.md && o.md[i]) || W;
       const allR = ms.every((m, i) => rq(i)), someR = ms.some((m, i) => rq(i));
       // A rest, then 30 seconds to lay out every station, and the set-up goes straight into the first move. kit = the stations, in order.
       add('break', lead, 'Rest', {n:name, cue:'Catch your breath. Set-up is next.', fig:ms[0].n}, 'Get set', name, [PH.rest, PH.water]);
       add('setup', su == null ? 30 : su, 'Set up', {n:name, cue:'Get every station ready.', fig:ms[0].n}, ms.length + ' stations', name, [say0, PH.setup, nextUp(ms[0].n), {c:ms[0].cue}],
-        Object.assign({kit:ms.map((m, i) => Object.assign(m.alt ? {n:m.n, alt:m.alt} : {n:m.n}, rpX(i))), note:rounds + (ss ? (rounds === 1 ? ' set · ' : ' sets · ') : rounds === 1 ? ' round · ' : ' rounds · ') + (ss && !Rs ? 'back to back, ' + (allR ? 'reps, up to ' + rl + ' seconds each' : someR ? W + ' seconds on or reps' : W + ' seconds on') : allR ? 'reps, up to ' + rl + ' seconds each, ' + Rs + ' off' : W + ' seconds on' + (someR ? ' or reps' : '') + ', ' + Rs + ' off')}, fl ? {fl:1} : null));
+        Object.assign({kit:ms.map((m, i) => Object.assign(m.alt ? {n:m.n, alt:m.alt} : {n:m.n}, rpX(i))), note:o.nt || rounds + (ss ? (rounds === 1 ? ' set · ' : ' sets · ') : rounds === 1 ? ' round · ' : ' rounds · ') + (ss && !Rs ? 'back to back, ' + (allR ? 'reps, up to ' + rl + ' seconds each' : someR ? W + ' seconds on or reps' : W + ' seconds on') : allR ? 'reps, up to ' + rl + ' seconds each, ' + Rs + ' off' : W + ' seconds on' + (someR ? ' or reps' : '') + ', ' + Rs + ' off')}, fl ? {fl:1} : null));
       for(let r = 1; r <= rounds; r++){
         ms.forEach((m, i) => {
           const rc = RW + ' ' + r + ' of ' + rounds;
-          act1(m, rq(i) ? rl : W, rc + ' · Move ' + (i+1) + ' of ' + ms.length, name, [i === 0 && r === rounds && rounds > 1 ? (ss ? 'Last set.' : PH.last) : null, nm(m.n), PH.go], Object.assign(rx(r), rpX(i)), wl(i));
-          if(i < ms.length-1) add('rest', Rs, 'Rest · up next', ms[i+1], rc, name, [PH.rest, nextUp(ms[i+1].n), r === 1 ? {c:ms[i+1].cue} : (ms[i+1].alt ? PH.swap : null)], Object.assign(rx(r), rpX(i+1)));
-          else if(r < rounds) add('rest', rb, 'Rest · up next', ms[0], RW + ' ' + r + ' done · grab water', name, [sayDone(r), PH.water, nextUp(ms[0].n), ms[0].alt ? PH.swap : null], Object.assign(rx(r+1), rpX(0)));
+          act1(m, dur(i), (o.ti && rounds === 1 ? '' : rc + ' · ') + 'Move ' + (i+1) + ' of ' + ms.length, name, [i === 0 && r === rounds && rounds > 1 ? (ss ? 'Last set.' : PH.last) : null, nm(m.n), o.md && r === 1 ? {c:m.cue} : null, o.go && !o.go[i] ? null : PH.go], Object.assign(rx(r), rpX(i), o.x), wl(i));
+          if(i < ms.length-1) add('rest', Rs, 'Rest · up next', ms[i+1], rc, name, [PH.rest, nextUp(ms[i+1].n), r === 1 ? {c:ms[i+1].cue} : (ms[i+1].alt && !o.st ? PH.swap : null)], Object.assign(rx(r), rpX(i+1)));
+          else if(r < rounds) add('rest', rb, 'Rest · up next', ms[0], RW + ' ' + r + ' done · grab water', name, [sayDone(r), PH.water, nextUp(ms[0].n), ms[0].alt && !o.st ? PH.swap : null], Object.assign(rx(r+1), rpX(0)));
         });
       }
     };
-    if(cs) cs.forEach(x => x.k === 's' ? sets(x.ms[0], x.r, x.on, x.rb, x.br, x.name, x.rp) : circuit(x.name, x.ms, x.r, x.on, x.off, x.br, x.rb, false, x.su, x.mr, x.rl, x.ss));
+    // rounds against the clock: one long step whose move is a whole round. Done counts a round and the clock runs on (see nextTap in the app).
+    // of: the parts of a round, [move, how many], laid out as stations on the set-up screen
+    const amrap = (m0, W, lead, su, name, of) => {
+      const m = pick(m0), what = Math.round(W / 60) + ' minutes · as many rounds as you can', kit = (of || []).map(([n, q]) => { const p = pick(mvOf(n)); return {n: p.n, t: p.n + ' × ' + q}; });
+      add('break', lead, 'Rest', {n: name, cue: 'Catch your breath. ' + (kit.length ? 'Set-up is next.' : name + ' is next.'), fig: m.n}, 'Get set', name, kit.length ? [PH.rest, PH.water] : [PH.rest, nextUp(m.n)]);
+      if(kit.length) add('setup', su == null ? 30 : su, 'Set up', {n: name, cue: 'Get every station ready.', fig: m.n}, kit.length + ' stations', name, [nm(name), PH.setup], {kit, note: what});
+      add('work', W, 'Round 1', m, what, name, [nm(m.n), {c: m.cue}, PH.go], {am: 1});
+    };
+    if(cs) cs.forEach(x => x.k === 's' ? sets(x.ms[0], x.r, x.on, x.rb, x.br, x.name, x.rp, x) : x.k === 'a' ? amrap(x.ms[0], x.on, x.br, x.su, x.name, x.of) : circuit(x.name, x.ms, x.r, x.on, x.off, x.br, x.rb, !!x.fl, x.su, x.mr, x.rl, x.ss, x));
     else {
       const W = P.on || 40, Rs = P.off || 20, rb = P.rb || 45;
       circuit('Circuit 1', S.b1, R[0], W, Rs, 30, rb);
@@ -1855,18 +1916,19 @@ function build(key, c){
 /* What a session contains, for the preview. */
 function outline(key, c){
   const S = SESS[key];
-  const pick = m => { const o = (c.equip === 'db' && m.db) ? Object.assign({}, m, m.db) : m; return {n:o.n, share:c.pl !== '1' && !!o.alt}; };
+  const pick = m => { const o = (c.equip === 'db' && m.db) ? Object.assign({}, m, m.db) : m; return {n:o.n, share:c.pl !== '1' && !!o.alt && !o.alt.ks}; };
   // the warm-up or the cool-down, as the session has it
   const end = (t, b, own) => { const l = blkMoves(b, own), st = t === 'Cool-down' && l.every(m => m.st);
-    return {t, note:l.length + (st ? (l.length === 1 ? ' stretch, ' : ' stretches, ') : (l.length === 1 ? ' move, ' : ' moves, ')) + b.on + ' seconds each', m:l.map(pick)}; };
+    return {t, note:l.length === 1 && b.on >= 120 ? Math.round(b.on / 60) + ' minutes' : l.length + (st ? (l.length === 1 ? ' stretch, ' : ' stretches, ') : (l.length === 1 ? ' move, ' : ' moves, ')) + b.on + ' seconds each', m:l.map(pick)}; };
   if(S.type === 'w' && S.cw){
     const w = S.cw, s = x => x === 1 ? '' : 's';
     return [].concat(w.wu ? [end('Warm-up', w.wb || WU_STD, WARMUP)] : [],
-      ((ci, si) => w.cs.map(x => { const ms = x.n.filter(n => MOVES.has(n)).map(n => MOVES.get(n).mv);
-        if(x.k === 's') return ms[0] ? Object.assign({t: ms[0].n, note: x.r + ' set' + s(x.r) + (x.rp ? ' of ' + (x.rp[0] === x.rp[1] ? x.rp[0] : x.rp[0] + '–' + x.rp[1]) + ' reps, up to ' + x.on + ' seconds' : ', ' + x.on + ' seconds') + (ms[0].sd ? ' each side' : '') + (x.r > 1 ? ', ' + x.rb + ' rest between' : ''), m: [pick(ms[0])]}, x.rp ? {rp: x.rp} : null) : null;
-        const mr = x.mr ? x.n.map((n, j) => x.mr[j] || null).filter((r, j) => MOVES.has(x.n[j])) : [], allR = mr.length > 0 && mr.every(Boolean), someR = mr.some(Boolean);
-        if(x.ss) return {t: x.f ? 'Finisher' : 'Superset ' + (++si), note: x.r + ' set' + s(x.r) + ', ' + (x.off ? '' : 'back to back, ') + (allR ? 'reps, up to ' + x.rl + ' seconds each' : x.on + ' on' + (someR ? ' (reps moves up to ' + x.rl + ')' : '')) + (x.off ? ', ' + x.off + ' between moves' : '') + (x.r > 1 ? ', ' + x.rb + ' between sets' : ''), m: ms.map((m, j) => Object.assign(pick(m), mr[j] ? {rp: mr[j]} : null))};
-        return {t: x.f ? 'Finisher' : 'Circuit ' + (++ci), note: x.r + ' round' + s(x.r) + ', ' + (allR ? 'reps, up to ' + x.rl + ' seconds each,' : x.on + ' on' + (someR ? ' (reps moves up to ' + x.rl + ')' : '')) + ' and ' + x.off + ' off' + (x.r > 1 ? ', ' + x.rb + ' between rounds' : ''), m: ms.map((m, j) => Object.assign(pick(m), mr[j] ? {rp: mr[j]} : null))}; }).filter(Boolean))(0, 0),
+      ((ci, si) => w.cs.map(x => { const ok = x.n.map(mvOf), ms = ok.filter(Boolean);
+        if(x.k === 'a') return ms[0] ? {t: x.ti || ms[0].n, note: Math.round(x.on / 60) + ' minutes, as many rounds as you can', m: x.of ? x.of.map(([n, q]) => ({n: mvOf(n).n, share: false, x: '× ' + q})) : [pick(ms[0])]} : null;
+        if(x.k === 's') return ms[0] ? Object.assign({t: x.ti || ms[0].n, note: x.r + ' set' + s(x.r) + (x.q || x.rp ? ' of ' + repsT(x.q ? [x.q, x.q] : x.rp) + ', up to ' + x.on + ' seconds' : ', ' + x.on + ' seconds') + (ms[0].sd ? ' each side' : '') + (x.as ? ', changing sides every set' : '') + (x.r > 1 ? ', ' + x.rb + ' rest between' : ''), m: [pick(ms[0])]}, x.rp ? {rp: x.rp} : null) : null;
+        const mr = x.mr ? x.n.map((n, j) => x.mr[j] || null).filter((r, j) => ok[j]) : [], allR = mr.length > 0 && mr.every(Boolean), someR = mr.some(Boolean);
+        if(x.ss) return {t: x.ti || (x.f ? 'Finisher' : 'Superset ' + (++si)), note: x.nt || x.r + ' set' + s(x.r) + ', ' + (x.off ? '' : 'back to back, ') + (allR ? 'reps, up to ' + x.rl + ' seconds each' : x.on + ' on' + (someR ? ' (reps moves up to ' + x.rl + ')' : '')) + (x.off ? ', ' + x.off + ' between moves' : '') + (x.r > 1 ? ', ' + x.rb + ' between sets' : ''), m: ms.map((m, j) => Object.assign(pick(m), mr[j] ? {rp: mr[j]} : null))};
+        return {t: x.ti || (x.f ? 'Finisher' : 'Circuit ' + (++ci)), note: x.nt || x.r + ' round' + s(x.r) + ', ' + (allR ? 'reps, up to ' + x.rl + ' seconds each,' : x.on + ' on' + (someR ? ' (reps moves up to ' + x.rl + ')' : '')) + ' and ' + x.off + ' off' + (x.r > 1 ? ', ' + x.rb + ' between rounds' : ''), m: ms.map((m, j) => Object.assign(pick(m), mr[j] ? {rp: mr[j]} : null))}; }).filter(Boolean))(0, 0),
       w.cd ? [end('Cool-down', w.cb || CD_STD, COOL_ST)] : []);
   }
   if(S.type === 'w'){
@@ -1914,7 +1976,10 @@ const EXTRA = [
   [['Upper body', 'Push'], 'bar', M('Barbell bench press', 'On the bench, eyes under the bar, feet flat. Lower it to your chest, elbows at about 45 degrees, press it back up.', 'Lighter plates, and a spotter', 'Pause 1 second on your chest')],
   [['Upper body', 'Push'], 'bar', M('Barbell overhead press', 'Bar on the front of your shoulders, squeeze your glutes. Press it straight up past your face until your arms lock.', 'Just the bar', 'Slow 3-second lower')],
   [['Upper body', 'Pull'], 'bar', M('Barbell bent-over rows', 'Hinge forward, back flat, the bar hanging at your knees. Pull it to your belly button, squeeze your shoulder blades, lower.', 'More upright, lighter plates', 'Pause 1 second at the top')],
-  [['Upper body', 'Pull'], 'bar', M('Barbell curls', 'Stand tall, palms up, elbows pinned to your sides. Curl the bar to your chest, lower slowly.', 'Just the bar', 'Slow 3-second lower')]
+  [['Upper body', 'Pull'], 'bar', M('Barbell curls', 'Stand tall, palms up, elbows pinned to your sides. Curl the bar to your chest, lower slowly.', 'Just the bar', 'Slow 3-second lower')],
+  [['Full body', 'Lower body'], 'kb', M('One-arm kettlebell swings', 'One hand on the kettlebell. Hinge, hike it back, snap your hips. The bell floats to chest height and your shoulders stay square.', 'Two hands on the bell, or a lighter bell', 'Heavier bell')],
+  [['Full body'], 'kb', M('Turkish get-ups', 'On your back, the kettlebell locked out over your shoulder, eyes on it. Up to your elbow, then your hand. Lift your hips, sweep the leg back to a knee, and stand. Go back down the same way.', 'No bell: balance a shoe on your fist', 'Heavier bell, pause at every stage')],
+  [['Full body'], 'kb', M('Armor Building Complex', 'Two kettlebells. 2 cleans, 1 press, 3 front squats: that is one round. Bells down, rest about as long as the round took, then go again.', 'Lighter bells, or one bell and a round each side', 'Heavier bells, shorter rests')]
 ];
 /* ---------- Custom workouts ----------
    Made from the moves above, by you or your coach. Each circuit sets its own moves, rounds, work, rest between moves, rest between rounds,
@@ -1972,11 +2037,11 @@ const Lift = (() => {
   // every loaded move: its pattern, its grip, and its ratio to the pattern's anchor. A loaded move added to the library needs a row here.
   const T = {
     'Goblet squats': ['sq', 1, 1], 'Sumo goblet squats': ['sq', 1, 1], 'Dumbbell front squats': ['sq', 2, 0.6], 'Thrusters': ['sq', 2, 0.4], 'Weighted calf raises': ['sq', 2, 0.6],
-    'Romanian deadlifts': ['hi', 2, 1], 'Single-leg deadlifts': ['hi', 2, 0.5], 'Kettlebell deadlifts': ['hi', 1, 1.5], 'Kettlebell swings': ['hi', 1, 1], 'Kettlebell high pulls': ['hi', 1, 0.75],
+    'Romanian deadlifts': ['hi', 2, 1], 'Single-leg deadlifts': ['hi', 2, 0.5], 'Kettlebell deadlifts': ['hi', 1, 1.5], 'Kettlebell swings': ['hi', 1, 1], 'One-arm kettlebell swings': ['hi', 1, 0.75], 'Kettlebell high pulls': ['hi', 1, 0.75],
     'Weighted glute bridges': ['hi', 1, 1.25], 'Weighted hip thrusts': ['hi', 1, 1.5],
     'Dumbbell reverse lunges': ['lu', 2, 1], 'Dumbbell forward lunges': ['lu', 2, 0.9], 'Dumbbell split squats': ['lu', 2, 1], 'Dumbbell step-ups': ['lu', 2, 0.9],
     'Goblet lateral lunges': ['lu', 1, 1.5], 'Goblet curtsy lunges': ['lu', 1, 1.5], 'Goblet cossack squats': ['lu', 1, 1],
-    'Dumbbell bench press': ['pu', 2, 1], 'Floor press': ['pu', 2, 1], 'Overhead press': ['pu', 2, 0.6], 'Kettlebell overhead press': ['pu', 1, 0.6], 'Dumbbell chest flys': ['pu', 2, 0.4],
+    'Dumbbell bench press': ['pu', 2, 1], 'Floor press': ['pu', 2, 1], 'Overhead press': ['pu', 2, 0.6], 'Kettlebell overhead press': ['pu', 1, 0.6], 'Turkish get-ups': ['pu', 1, 0.5], 'Armor Building Complex': ['pu', 2, 0.55], 'Dumbbell chest flys': ['pu', 2, 0.4],
     'Overhead triceps extensions': ['pu', 1, 0.8], 'Skull crushers': ['pu', 2, 0.35], 'Triceps kickbacks': ['pu', 2, 0.25], 'Front raises': ['pu', 2, 0.25], 'Lateral raises': ['pu', 2, 0.2],
     'Single-arm rows': ['pl', 1, 1], 'Bent-over rows': ['pl', 2, 0.75], 'Dumbbell pullovers': ['pl', 1, 0.7], 'Hammer curls': ['pl', 2, 0.55], 'Biceps curls': ['pl', 2, 0.5],
     'Renegade rows': ['pl', 2, 0.5], 'Upright rows': ['pl', 2, 0.4], 'Reverse flys': ['pl', 2, 0.25],
@@ -3002,6 +3067,26 @@ const LIB = {
   // Kettlebells, the BOSU and the clubs. club = [hand x, hand y, tip x, tip y]; the BOSU prop = [centre x, radius].
   'Kettlebell halos': {hot:'delt core', period:3.2, fn:u => { const a = u*2*Math.PI, h = [3 + 20*Math.cos(a), 159 + 5*Math.sin(a)]; return {hip:[0,94], t:2, la:[0,8], aa:h, ab:h, ea:1, eb:1}; }, dyn:J => [['kb', J.AA.H[0], J.AA.H[1], 0]]},
   'Kettlebell overhead press': Object.assign({hot:'delt arm', dyn:J => [['kb', J.AA.H[0], J.AA.H[1], 200]]}, two(st({aa:[14,140], abw:[178,174]}), st({aaw:[4,2], abw:[178,174]}), [.9,.3,1.0,.3])),
+  // one bell in one hand: the free arm swings back for balance
+  'One-arm kettlebell swings': {hot:'glute thigh', g:'spine', dyn:J => [['kb', J.AA.H[0], J.AA.H[1], Math.atan2(J.AA.W[0]-J.AA.E[0], J.AA.W[1]-J.AA.E[1])/R]], keys:[{hip:[-18,84], t:62, la:[0,8], aaw:[196,196], abw:[238,250], hd:-12}, st({aaw:[92,90], abw:[170,150]})], seq:[[1,.42,.12],[0,.5,.06]]},
+  // the get-up, stage by stage and back down: on your back, the elbow, the hand, hips up with the leg swept back to a knee, tall on one knee, standing. The bell arm stays straight up all the way.
+  'Turkish get-ups': {hot:'core delt glute', dyn:J => [['kb', J.AA.H[0], J.AA.H[1], 205]], keys:[
+    {hip:[0,12], t:-90, la:[46,8], lb:[86,6], fb:20, aaw:[0,0], abw:[100,95]},
+    {hip:[0,12], t:-62, la:[46,8], lb:[86,6], fb:20, aaw:[0,0], abw:[183,95], hd:-8},
+    {hip:[0,12], t:-30, la:[46,8], lb:[86,6], fb:20, aaw:[0,0], abw:[205,205], hd:-10},
+    {hip:[-4,47], t:-68, la:[40,8], lb:[-50,4], fb:-110, aaw:[0,0], abw:[186,186], hd:-14},
+    {hip:[0,47], t:0, la:[40,8], lb:[-44,4], fb:-110, aaw:[0,0], abw:[178,172]},
+    {hip:[22,94], t:2, la:[34,8], lb:[10,8], aaw:[0,0], abw:[178,172]}
+  ], seq:[[1,.8,.3],[2,.7,.3],[3,.9,.3],[4,.8,.3],[5,1.0,.9],[4,1.0,.3],[3,.8,.3],[2,.9,.3],[1,.7,.3],[0,.8,.9]]},
+  // one round: clean, clean, press, three front squats, then the bells go down. The bell hangs from the hand, and lies on the forearm once the hand is above the elbow.
+  'Armor Building Complex': {hot:'thigh glute delt back', g:'spine', dyn:J => { const f = (Math.atan2(J.AA.W[0]-J.AA.E[0], J.AA.W[1]-J.AA.E[1])/R + 360) % 360, up = Math.max(0, Math.min(1, (J.AA.W[1]-J.AA.E[1])/18 + .5)); return [['kb', J.AA.H[0], J.AA.H[1], f + (205-f)*up]]; },
+    keys:[{hip:[-18,84], t:62, la:[0,8], aaw:[190,190], hd:-12}, st({aaw:[158,14]}), st({aaw:[4,2]}), sq({aaw:[150,18]})],
+    seq:[[1,.5,.35],[0,.55,.1],[1,.5,.45],[2,.8,.3],[1,.9,.3],[3,1.1,.2],[1,.9,.15],[3,1.1,.2],[1,.9,.15],[3,1.1,.2],[1,.9,.5],[0,.7,1.2]]},
+  // a whole round at a pace to follow: 5 rows, 10 push-ups, 15 squats, about a minute
+  'Cindy': (() => { const rep = (n, a, b, t) => Array.from({length:n}, () => [[b, t[0], t[1]], [a, t[2], t[3]]]).flat(), sum = l => l.reduce((a, s) => a+s[1]+s[2], 0);
+    const seq = [].concat(rep(5, 0, 1, [.9,.35,1.0,.2]), rep(10, 2, 3, [.9,.12,.75,.2]), rep(15, 4, 5, [1.0,.2,.8,.2])), rows = (sum(seq.slice(0, 10)) + .3) / sum(seq);
+    return {hot:'back chest thigh', dyn:(J, u) => u < rows ? [['strap', 70, 205, J.AA.H[0], J.AA.H[1]]] : [], seq,
+      keys:[{hip:[-49.6,78.9], t:-35, la:[0,8], fa:60, aa:[-32,145]}, {hip:[-32.4,88.2], t:-22, la:[0,8], fa:60, aa:[-38,124]}, plank(57,-66,{aa:[57,4]}), plank(23,-66,{aa:[57,4]}), st({aa:[8,92]}), sq({aa:[46,96]})]}; })(),
   'Kettlebell high pulls': {hot:'back glute delt', g:'spine', dyn:J => [['kb', J.AA.H[0], J.AA.H[1], 180]], keys:[{hip:[-18,84], t:62, la:[0,8], aaw:[184,184], hd:-12}, st({aa:[16,134], ab:[16,134], ea:1, eb:1})], seq:[[1,.55,.25],[0,.8,.15]]},
   'Club arm circles': {v:'f', hot:'delt', period:2.8, fn:u => { const a = 180 + 360*u; return Object.assign(fstand({aaf:[a, a], abf:[a+180, a+180]})); }, dyn:J => [J.AA, J.AB].map(A => { const d = dir(Math.atan2(A.H[0]-A.E[0], A.H[1]-A.E[1])/R); return ['club', A.H[0], A.H[1], A.H[0]+d[0]*40, A.H[1]+d[1]*40]; })},
   'Heavy club mill': {hot:'delt back core', period:3.4, fn:u => { const c = Math.cos(u*2*Math.PI); return {hip:[0,94], t:2, la:[0,8], aa:[4 + 15*c, 161 - 11*c], ab:[4 + 15*c, 161 - 11*c], ea:1, eb:1}; }, dyn:(J, u) => { const d = dir(360*u); return [['club', J.AA.H[0], J.AA.H[1], J.AA.H[0]+d[0]*56, J.AA.H[1]+d[1]*56]]; }},
@@ -3114,7 +3199,7 @@ function paintAnat(ctx, an, J, time){
     });
   }
 }
-const ALIAS = {'90/90 breathing, ribs down':['90/90 breathing','L'], 'Half-kneeling hip flexor stretch':['Low lunge','L'], 'Banded bridge':['Glute bridges','L'], 'Low lunge, left leg forward':['Low lunge','L'], 'Low lunge, right leg forward':['Low lunge','R'], 'Box breathing':['Seated breathing','L'], 'Arch grind':['Foot roll','L'], 'Psoas tool and shin bar':['Psoas tool','L'], 'Trap cane and forearm scrape':['Trap cane','L']};
+const ALIAS = {'Air squats':['Squats','L'], 'Hard interval':['Row or bike','L'], 'Easy pace':['Row or bike','L'], 'Easy build-up':['Row or bike','L'], '90/90 breathing, ribs down':['90/90 breathing','L'], 'Half-kneeling hip flexor stretch':['Low lunge','L'], 'Banded bridge':['Glute bridges','L'], 'Low lunge, left leg forward':['Low lunge','L'], 'Low lunge, right leg forward':['Low lunge','R'], 'Box breathing':['Seated breathing','L'], 'Arch grind':['Foot roll','L'], 'Psoas tool and shin bar':['Psoas tool','L'], 'Trap cane and forearm scrape':['Trap cane','L']};
 
 // prepare: normalise poses, sequence length, extents for the camera
 Object.keys(LIB).forEach(name => {
@@ -3124,12 +3209,13 @@ Object.keys(LIB).forEach(name => {
   const pal = an.pal; if(pal){ pal.F = an.F; pal.hotSet = new Set(); pal.K = pal.keys.map(k => norm(k, an.F)); if(pal.K.length > 1) pal.len = pal.seq.reduce((a, s) => a+s[1]+s[2], 0); }
   const cyc = an.fn ? an.period : (an.len || 1); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, over = 0;
   const see = (pt, r) => { x0 = Math.min(x0, pt[0]-r); x1 = Math.max(x1, pt[0]+r); y0 = Math.min(y0, pt[1]-r); y1 = Math.max(y1, pt[1]+r); };
-  for(let i = 0; i < 40; i++){
-    const J = solve(poseAt(an, cyc*i/40), an.F), B = pal ? solve(poseAt(pal, (pal.len || 1)*i/40), an.F) : null; over = Math.max(over, J.over);
+  const NS = Math.max(40, Math.ceil(cyc * 4));   // a long loop is looked at more often, so the camera finds its edges
+  for(let i = 0; i < NS; i++){
+    const J = solve(poseAt(an, cyc*i/NS), an.F), B = pal ? solve(poseAt(pal, (pal.len || 1)*i/NS), an.F) : null; over = Math.max(over, J.over);
     [J, B].forEach(Q => { if(!Q) return; see(Q.head, HR+2); see(Q.hip, 13); see(Q.shA, 11); see(Q.shB, 11);
       [Q.LA, Q.LB].forEach(L => { see(L.K, 7); see(L.A, 6); see(L.T, 5); });
       [Q.AA, Q.AB].forEach(Ar => { see(Ar.E, 5); see(Ar.H, 8); }); });
-    (an.dyn ? an.dyn(J, i/40, B) : []).forEach(d => { if(d[0] === 'ball' || d[0] === 'roller' || d[0] === 'stick') see([d[1], d[2]], d[3]+2); else if(d[0] === 'pso') see([d[1], d[2]/2], 11); else if(d[0] === 'cane'){ see([d[1], d[2]-12], 4); see([d[3], d[4]+22], 6); } else if(d[0] === 'kb') see([d[1], d[2]], 22); else if(d[0] === 'loop') see([d[3], d[4]], 4); else if(d[0] === 'seat') see([d[1], d[2]], 10); else { see([d[1], d[2]], 4); see([d[3], d[4]], 4); } });
+    (an.dyn ? an.dyn(J, i/NS, B) : []).forEach(d => { if(d[0] === 'ball' || d[0] === 'roller' || d[0] === 'stick') see([d[1], d[2]], d[3]+2); else if(d[0] === 'pso') see([d[1], d[2]/2], 11); else if(d[0] === 'cane'){ see([d[1], d[2]-12], 4); see([d[3], d[4]+22], 6); } else if(d[0] === 'kb') see([d[1], d[2]], 22); else if(d[0] === 'loop') see([d[3], d[4]], 4); else if(d[0] === 'seat') see([d[1], d[2]], 10); else { see([d[1], d[2]], 4); see([d[3], d[4]], 4); } });
   }
   (an.props || []).forEach(p => { if(p[0] === 'pl'){ see([p[1],p[2]],2); see([p[3],p[4]],2); } else if(p[0] === 'pd') see([p[1],p[2]], p[3]+2); });
   (an.props || []).forEach(p => { if(p[0] === 'bosu'){ see([p[1]-p[2],0],0); see([p[1]+p[2],p[2]*.74+4],0); } else if(p[0] === 'box'){ see([p[1],0],0); see([p[2],p[3]],0); } else if(p[0] === 'chair'){ see([p[1],p[3]+44],3); see([p[2],0],3); } else if(p[0] === 'wall'){ see([p[1]+(p[1] > 0 ? 7 : -7), 150], 0); } else if(p[0] === 'door'){ see([-p[1]-9, 0], 0); see([p[1]+9, p[2]+32], 0); } else if(p[0] === 'doorS'){ see([p[1]-9, 0], 0); see([p[1]+9, p[2]+42], 0); } });
@@ -7927,7 +8013,7 @@ const Build = (() => {
     group('From your coach', coachW); group(BUILDER ? 'Your workouts for clients' : 'Yours', mine);
     if(!all().length) box.appendChild(mk('p', 'note', BUILDER ? 'No workouts yet. Tap New workout, then add circuits or single moves.' : 'Nothing here yet. Tap New workout, or Copy one of the built-in sessions to start from it.'));
     if(!BUILDER){ box.appendChild(mk('h4', 'bd-list-h', 'Start from a built-in session'));
-      const r = mk('div', 'bd-chips'); MENU.filter(k => !CW_KEY.test(k) && SESS[k] && SESS[k].type === 'w').forEach(k => { const b = mk('button', '', 'Copy ' + SESS[k].title); b.type = 'button'; b.addEventListener('click', () => edit(null, k)); r.appendChild(b); }); box.appendChild(r); }
+      const r = mk('div', 'bd-chips'); MENU.filter(k => !CW_KEY.test(k) && SESS[k] && SESS[k].type === 'w' && !SESS[k].cw).forEach(k => { const b = mk('button', '', 'Copy ' + SESS[k].title); b.type = 'button'; b.addEventListener('click', () => edit(null, k)); r.appendChild(b); }); box.appendChild(r); }
   }
   function row(w){
     const r = mk('div', 'bd-row'), nss = w.cs.filter(c => c.k !== 's' && c.ss).length, nc = w.cs.filter(c => c.k !== 's').length - nss, ns = w.cs.length - nc - nss, mv = w.cs.reduce((a, c) => a + c.n.length, 0);
@@ -8425,11 +8511,11 @@ function pushState(){
   let st;
   if(run){
     const s = run.steps[run.idx];
-    st = {on:1, sid:SID, v:++ver, ack, armed:armed ? 1 : 0, key:run.key, ttl:run.title, i:run.idx, n:run.steps.length, k:s.k, lab:s.lab, nm:s.name,
-      ctx:(s.blk ? s.blk + ' · ' : '') + s.ctx, nx:s.nxLab + ': ' + s.nx, sh:s.alt ? shareOf(s).a + ': ' + s.alt.a + ' · ' + shareOf(s).b + ': ' + s.alt.b : (s.kit ? s.kit.map(k => k.n).join(' · ') : ''),
+    st = {on:1, sid:SID, v:++ver, ack, armed:armed ? 1 : 0, key:run.key, ttl:run.title, i:run.idx, n:run.steps.length, k:s.k, lab:labOf(s), nm:s.name,
+      ctx:(s.blk ? s.blk + ' · ' : '') + s.ctx, nx:s.nxLab + ': ' + s.nx, sh:s.alt ? shareOf(s).a + ': ' + s.alt.a + ' · ' + shareOf(s).b + ': ' + s.alt.b : (s.kit ? s.kit.map(k => k.t || k.n).join(' · ') : ''),
       rem:Math.round(run.paused ? run.remain : Math.max(0, run.endAt - Date.now())), d:run.dur, p:run.paused ? 1 : 0,
       el:Math.round(elapsed()), tot:run.total * 1000};
-    const ld = loadLine(s); if(ld) st.ld = ld.t; if(s.rp) st.rp = 1;
+    const ld = loadLine(s); if(ld) st.ld = ld.t; if(s.rp || s.dn) st.rp = 1; if(s.am) st.am = 1;
   } else st = {on:0, sid:SID, v:++ver, ack, armed:armed ? 1 : 0};
   st.power=Power.packet();
   if(Duo?.on()) Object.assign(st,Duo.packet());
@@ -8869,7 +8955,7 @@ function renderHome(){
   setT(E['pv-tag'], S.tag + (tp.includes(key) ? ' · planned for today' : key === nw || key === ns ? ' · next in rotation' : ''));
   setT(E['pv-title'], S.title); setT(E['pv-sub'], S.sub + ' · about ' + mins(key) + ' min');
   setT(E['pv-gear'], 'You need: ' + gearOf(key, cfg));
-  { const nt = (S.notes || []).join('\n'), ul = E['pv-notes']; if(ul.dataset.t !== nt){ ul.dataset.t = nt; ul.replaceChildren(...(S.notes || []).map(x => { const li = document.createElement('li'); li.textContent = x; return li; })); } ul.hidden = !nt; }
+  { const nts = (S.notes || []).concat(scoreLine(key) || []), nt = nts.join('\n'), ul = E['pv-notes']; if(ul.dataset.t !== nt){ ul.dataset.t = nt; ul.replaceChildren(...nts.map(x => { const li = document.createElement('li'); li.textContent = x; return li; })); } ul.hidden = !nt; }
   setT(E['pv-go'], 'Start ' + S.title);
   const sig = key + '|' + cfg.equip + '|' + cfg.wLen + '|' + cfg.sLen + '|' + cfg.pl + '|' + liftSig() + '|' + withCoach() + '|' + liftWs(key) + '|' + cfg.p1 + '|' + cfg.p2;
   if(sig !== pvSig){
@@ -8881,7 +8967,7 @@ function renderHome(){
       d.className = 'pv-blk' + (blocks.length === 1 ? ' one' : ''); h.textContent = bk.t + ' '; n.textContent = bk.note; h.appendChild(n); g.className = 'pv-moves';
       bk.m.forEach(it => {
         const name = it.n, f = document.createElement('figure'), cv = document.createElement('canvas'), c = document.createElement('figcaption');
-        const ld = liftFor(name, null, 1, 0, false, key, it.rp || bk.rp); f.className = 'mv'; handB(c, name + (it.share ? ' (take turns)' : '') + (it.rp ? ' · ' + (it.rp[0] === it.rp[1] ? it.rp[0] : it.rp[0] + '–' + it.rp[1]) + ' reps' : '') + (ld ? ' · ' + ld.t : '')); f.append(cv, c); g.appendChild(f);
+        const ld = liftFor(name, null, 1, 0, false, key, it.rp || bk.rp); f.className = 'mv'; handB(c, name + (it.x ? ' ' + it.x : '') + (it.share ? ' (take turns)' : '') + (it.rp ? ' · ' + repsT(it.rp) : '') + (ld ? ' · ' + ld.t : '')); f.append(cv, c); g.appendChild(f);
         if(FIGURE.has(name)){ thumbs.push({cv, name}); if(io) io.observe(cv); else cv.__vis = true; }
       });
       d.append(h, g); E['pv-blocks'].appendChild(d);
@@ -9120,7 +9206,8 @@ function remoteTick(){
   E['v-pad'].dataset.phase = own(PHC, st.k) && st.k !== 'done' ? st.k : 'rest';
   setT(E['pd-ttl'], str(st.ttl)); setT(E['pd-phase'], str(st.lab)); setT(E['pd-name'], str(st.nm));
   { const l = document.getElementById('pd-load'); handT(l, str(st.ld)); l.hidden = !st.ld; }
-  setT(document.getElementById('pd-skip'), st.rp && st.k === 'work' ? 'Done' : 'Skip');   // a rep set ends when the reps are in
+  { const lap = !!st.am && !st.p;   // rounds against the clock: Skip counts a round and Back takes one off; paused, they skip and go back as usual
+    setT(document.getElementById('pd-skip'), lap ? 'Round done' : st.rp && st.k === 'work' ? 'Done' : 'Skip'); setT(document.getElementById('pd-back'), lap ? '−1 round' : 'Back'); }   // a rep set ends when the reps are in
   setT(E['pd-ctx'], str(st.ctx)); setT(E['pd-next'], str(st.nx)); setT(E['pd-share'], str(st.sh)); E['pd-share'].hidden = !st.sh;
   { const dEl = document.getElementById('pd-duel'); setT(dEl, st.fd ? 'Form: ' + str(st.fd) : ''); dEl.hidden = !st.fd; }
   const dt = st.p ? 0 : Math.max(0, Date.now() - scr.at);
@@ -9142,7 +9229,7 @@ function paintSetup(s){
   let units = 0;
   s.kit.forEach((k, i) => {
     const f = document.createElement('figure'), n = document.createElement('i'), box = document.createElement('div'), c = document.createElement('figcaption');
-    f.className = 'su-st' + (k.alt ? ' two' : ''); box.className = 'su-cvs'; n.textContent = String(i + 1); c.textContent = k.n; units += k.alt ? 2 : 1;
+    f.className = 'su-st' + (k.alt ? ' two' : ''); box.className = 'su-cvs'; n.textContent = String(i + 1); c.textContent = k.t || k.n; units += k.alt ? 2 : 1;
     (k.alt ? [k.n, k.alt.n] : [k.n]).forEach(name => { const w = document.createElement('span'), cv = document.createElement('canvas'); w.appendChild(cv); box.appendChild(w); if(FIGURE.has(name)) setupCvs.push({cv, name}); });
     if(k.alt){ const who = shareOf({alt:k.alt, rnd:1, fl:s.fl}), u = document.createElement('u'); u.textContent = who.a + ': ' + k.alt.a + ' · ' + who.b + ': ' + k.alt.b; c.appendChild(u); }
     { const ld = liftFor(k.n, k.alt, 1, s.fl, false, undefined, k.rp); if(ld){ const w = document.createElement('b'); w.className = 'su-ld'; w.textContent = ld.t; c.appendChild(w); } }
@@ -9153,13 +9240,14 @@ function paintSetup(s){
 function paintStep(){
   const s = run.steps[run.idx];
   E['v-stage'].dataset.phase = s.k;
-  setT(E['st-where'], run.title + (s.blk ? ' · ' + s.blk : '') + ' · ' + s.ctx);
-  setT(E['st-phase'], s.lab); setT(E['st-name'], s.name); setT(E['st-cue'], s.cue);
+  setT(E['st-where'], run.title + (s.blk && s.blk !== run.title ? ' · ' + s.blk : '') + ' · ' + s.ctx);
+  setT(E['st-phase'], labOf(s)); setT(E['st-name'], s.name); setT(E['st-cue'], s.cue);
+  { const b = document.getElementById('st-skip'), t = s.am ? 'Round done' : (s.rp || s.dn) && s.k === 'work' ? 'Done' : 'Skip'; if(b && b.firstChild && b.firstChild.nodeValue !== t) b.firstChild.nodeValue = t; }
   { const ld = loadLine(s), el = E['st-load'], sig = ld ? ld.t + '|' + ld.n + '|' + !!ld.hp : '';
     el.hidden = !ld; if(el.dataset.s !== sig){ el.dataset.s = sig; el.replaceChildren(); if(ld){ handB(el, ld.t); if(ld.hp){ const h = document.createElement('span'); h.className = 'st-hold'; h.id = 'st-hold'; el.appendChild(h); } if(ld.n){ const sm = document.createElement('small'); sm.textContent = ld.n; el.appendChild(sm); } } }
     run.hp = ld && ld.hp ? ld.hp : null; paintHold(); }
   const alt = (el, lab, txt, col) => { el.replaceChildren(); if(!txt) return; const b = document.createElement('b'); b.textContent = lab; if(col) b.style.color = col; el.append(b, txt); };
-  alt(E['st-easy'], s.tg ? 'Target' : 'Easier', s.tg || s.easy, s.tg ? '#ffc44d' : ''); alt(E['st-hard'], s.ch ? 'Chain' : 'Harder', s.ch || s.hard, s.ch ? '#56d2e2' : ''); alt(E['st-pair'], 'Swap', s.alt ? (run.type === 's' ? 'You trade stations at the swap.' : 'You trade places every round.') : '');
+  alt(E['st-easy'], s.tg ? 'Target' : 'Easier', s.tg || s.easy, s.tg ? '#ffc44d' : ''); alt(E['st-hard'], s.ch ? 'Chain' : 'Harder', s.ch || s.hard, s.ch ? '#56d2e2' : ''); alt(E['st-pair'], 'Swap', s.alt && !s.alt.ks ? (run.type === 's' ? 'You trade stations at the swap.' : 'You trade places every round.') : '');
   const who = shareOf(s), tag = (el, name, what) => { el.hidden = !who; if(!who) return; el.replaceChildren(name); const u = document.createElement('u'); u.textContent = what; el.appendChild(u); };
   E['st-fig'].classList.toggle('dual', !!who); E['st-cv2'].hidden = !who;
   tag(E['st-tag1'], who && who.a, who && s.alt.a); tag(E['st-tag2'], who && who.b, who && s.alt.b);
@@ -9194,7 +9282,7 @@ function cue(s){
   else if(s.k !== 'ready') beep(520, 0.32, 0.22);
   Voice.say(s.say);
 }
-function saveRun(){ LS.set('pw.run', run ? {key:run.key, cfg:run.cfg, idx:run.idx, at:Date.now(), at0:run.at0, got:run.got} : null); }
+function saveRun(){ LS.set('pw.run', run ? {key:run.key, cfg:run.cfg, idx:run.idx, at:Date.now(), at0:run.at0, got:run.got, laps:run.laps, ms:run.ms} : null); }
 /* How much of each move was really done (seconds, per step): skipping or ending early leaves it short. Finished properly = reaching the end
    with at least three quarters of the work and holds done. That earns the real celebration, and the coach sees it. */
 const DONE_OK = 0.75;
@@ -9202,9 +9290,39 @@ function noteStep(){
   const s = run && run.steps[run.idx]; if(!s || !run.dur || (s.k !== 'work' && s.k !== 'hold')) return;
   const sp = Math.min(s.d * 1000, run.dur - (run.paused ? run.remain : Math.max(0, run.endAt - Date.now())));
   run.got[run.idx] = Math.max(run.got[run.idx] || 0, Math.round(sp / 1000));
+  if(s.sc) run.ms[run.idx] = Math.max(run.ms[run.idx] || 0, Math.round(sp));
 }
 // a rep set ends when the reps are in (Done), so 10 seconds or more of one counts as all of it
-function workDone(r){ let all = 0, did = 0; r.steps.forEach((s, i) => { if(s.k === 'work' || s.k === 'hold'){ const g = r.got[i] || 0; all += s.d; did += s.rp && g >= Math.min(10, s.d) ? s.d : Math.min(s.d, g); } }); return all ? did / all : 1; }
+function workDone(r){ let all = 0, did = 0; r.steps.forEach((s, i) => { if(s.k === 'work' || s.k === 'hold'){ const g = r.got[i] || 0; all += s.d; did += (s.rp || s.dn) && g >= Math.min(10, s.d) ? s.d : Math.min(s.d, g); } }); return all ? did / all : 1; }
+/* Rounds against the clock (a step with am, see amrap in build): Skip is "Round done" there. It adds one to the count and the clock runs on;
+   Back takes one off. Paused, both work as on any other step. The count is the score at the finish. A ladder done for time (steps with sc)
+   scores how long its sets took. The score goes on the finish screen, into the log (sc: [r or t, rounds or seconds]) and under the routine's notes. */
+const labOf = s => s.am ? 'Round ' + (((run && run.laps[run.idx]) || 0) + 1) : s.lab;
+function lapBy(n){
+  const i = run.idx, was = run.laps[i] || 0, now = Math.max(0, was + n); if(now === was) return;
+  run.laps[i] = now; beep(n > 0 ? 990 : 520, 0.14, 0.22); Voice.say([now === 1 ? '1 round.' : now + ' rounds.']);
+  setT(E['st-phase'], labOf(run.steps[i])); saveRun(); pushState();
+}
+function nextTap(){
+  if(!run) return;
+  if(run.steps[run.idx].am && !run.paused){ const t = Date.now(); if(t - (run.lapAt || 0) > 2500){ run.lapAt = t; lapBy(1); } return; }   // two taps in a row are one round
+  gotoStep(run.idx + 1);
+}
+function backTap(){ if(!run) return; if(run.steps[run.idx].am && !run.paused){ lapBy(-1); return; } back(); }
+function scoreOf(r){
+  const am = r.steps.map((s, i) => s.am ? (r.laps[i] || 0) : -1).filter(n => n >= 0);
+  if(am.length){ const v = am.reduce((a, b) => a + b, 0); return v ? {k: 'r', v, t: v + (v === 1 ? ' round' : ' rounds')} : null; }
+  const sc = r.steps.map((s, i) => s.sc ? (r.ms[i] || 0) : -1).filter(n => n >= 0);
+  if(!sc.length || sc.some(n => n < 3000)) return null;   // a set skipped: no time
+  const v = Math.round(sc.reduce((a, b) => a + b, 0) / 1000); return {k: 't', v, t: fmt(v * 1000)};
+}
+const scoreT = sc => sc[0] === 'r' ? sc[1] + (sc[1] === 1 ? ' round' : ' rounds') : fmt(sc[1] * 1000);
+// under a routine's notes: the last score and the best, from the sessions done to the end
+function scoreLine(key){
+  const ls = logs.filter(l => l.key === key && l.full && Array.isArray(l.sc) && (l.sc[0] === 'r' || l.sc[0] === 't') && l.sc[1] > 0); if(!ls.length) return '';
+  const best = ls.reduce((a, b) => (b.sc[0] === 'r' ? b.sc[1] > a.sc[1] : b.sc[1] < a.sc[1]) ? b : a), on = l => ' on ' + dShort(new Date(l.at));
+  return 'Last time: ' + scoreT(ls[0].sc) + on(ls[0]) + (ls.length > 1 ? '. Best: ' + scoreT(best.sc) + on(best) : '') + '.';
+}
 function tgNote(a){ if(ROLE === 'screen') Together.note(a); }   // working out together: a change made on purpose goes to the other home
 function gotoStep(i){
   if(!run) return;
@@ -9212,6 +9330,7 @@ function gotoStep(i){
   if(i >= run.steps.length){ finish(true); return; }
   run.idx = Math.max(0, i);
   const s = run.steps[run.idx];
+  if(s.am) run.laps[run.idx] = 0; if(s.sc) run.ms[run.idx] = 0;   // a step started again is counted and timed again
   run.dur = s.d * 1000; run.remain = run.dur; run.endAt = Date.now() + run.dur; run.half = false; run.lastSec = null;
   run.figT0 = performance.now(); run.pausedAt = run.figT0; run.hpRung = {};
   clearTimeout(phaseFlash);
@@ -9229,6 +9348,7 @@ function tick(){
     run.lastSec = sec;
     setT(E['st-time'], clock(sec)); E['st-time'].classList.toggle('long', sec >= 60);
     if(!run.paused && sec <= 3 && sec >= 1 && s.d >= 6) beep(s.k === 'hold' ? 520 : 760, 0.09, s.k === 'hold' ? 0.1 : 0.22);
+    if(s.am && !run.paused && (sec === 600 || sec === 300 || sec === 60) && s.d >= sec + 120) Voice.say([sec === 60 ? 'One minute left.' : sec / 60 + ' minutes left.']);
     const el = elapsed();
     setT(E['st-total'], fmt(el) + ' / ' + fmt(run.total * 1000));
     E['st-fill'].style.width = (100 * el / (run.total * 1000)).toFixed(2) + '%';
@@ -9267,7 +9387,7 @@ function startRun(key, c, at, paused){
   if(Duo?.on())return;
   clearTimeout(doneTimer); done = null;
   const use = Object.assign({}, DEF, cleanCfg(c || cfg)), b = build(key, use);
-  run = {key, type:SESS[key].type, title:SESS[key].title, steps:b.steps, total:b.total, idx:0, cfg:use, paused:false, at0:Date.now(), got:[]}; askQ = []; askNote = null;
+  run = {key, type:SESS[key].type, title:SESS[key].title, steps:b.steps, total:b.total, idx:0, cfg:use, paused:false, at0:Date.now(), got:[], laps:{}, ms:{}}; askQ = []; askNote = null;
   E['st-bar'].querySelectorAll('s').forEach(n => n.remove());
   let prev = b.steps[0].blk;
   b.steps.forEach(s => { if(s.blk !== prev){ prev = s.blk; const n = document.createElement('s'); n.style.left = (100 * s.t0 / b.total).toFixed(2) + '%'; E['st-bar'].appendChild(n); } });
@@ -9424,9 +9544,9 @@ function finish(natural){
   if(!run) return;
   noteStep(); liftAsk(Infinity);
   const r = run, el = elapsed(), counted = natural || el / (r.total * 1000) >= 0.6, pc = Math.round(100 * workDone(r)), proper = natural && pc >= DONE_OK * 100;
-  const min = Math.max(1, Math.round((natural ? r.total * 1000 : el) / 60000));
+  const min = Math.max(1, Math.round((natural ? r.total * 1000 : el) / 60000)), sc = scoreOf(r);
   run = null; saveRun(); clearTimeout(phaseFlash);
-  if(counted){ logs = [{at: Date.now(), key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0, w: Together.withName() || undefined}].concat(logs).slice(0, 60); saveData(true); }
+  if(counted){ logs = [{at: Date.now(), key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0, w: Together.withName() || undefined, sc: sc ? [sc.k, sc.v] : undefined}].concat(logs).slice(0, 60); saveData(true); }
   const cheer = proper ? nextCheer(r.type) : null;
   // With surprise outfits on, both of them turn up to the celebration in a new look, and it stays on until the next one.
   if(cheer && cfg.rk === '1' && applyCfg({k1: randKit(cfg.k1, cfg.l1), k2: randKit(cfg.k2, cfg.l2)})) saveData(true);
@@ -9450,7 +9570,7 @@ function finish(natural){
   E['v-stage'].dataset.phase = 'done'; E['st-over'].hidden = true; E['st-view'].hidden = true;
   E['st-fig'].classList.remove('dual'); E['st-cv2'].hidden = true; E['st-tag1'].hidden = true; E['st-tag2'].hidden = true;
   setT(E['st-where'], r.title + (Together.withName() ? ' · with ' + Together.withName() : '')); setT(E['st-total'], cheer ? min + ' min' : '');
-  setT(E['st-phase'], proper ? 'Done' : natural ? 'Session over' : 'Ended early');
+  setT(E['st-phase'], (proper ? 'Done' : natural ? 'Session over' : 'Ended early') + (sc ? ' · ' + sc.t : ''));
   setT(E['st-name'], cheer ? cheer.text[0] : r.title);
   setT(E['st-cue'], cheer ? cheer.text[1] : min + ' min · ' + pc + '% of the work done' + (natural ? '. Do ' + Math.round(DONE_OK * 100) + '% to finish it properly.' : '') + (counted ? '' : ' · not counted'));
   const sk = proper ? streakTag() : [];
@@ -9461,7 +9581,7 @@ function finish(natural){
   E['st-next'].replaceChildren('Tap for sessions');
   fit();
   if(proper){ beep(660, 0.18, 0.25); setTimeout(() => beep(880, 0.18, 0.25), 200); setTimeout(() => beep(1175, 0.5, 0.28), 400); }
-  if(cheer) Voice.cheer(cheer.text.join(' ') + (dl.lead ? ' ' + pName(dl.lead) + ' wins the form duel!' : ''));
+  if(cheer) Voice.cheer(cheer.text.join(' ') + (sc ? (sc.k === 'r' ? ' ' + sc.t + '.' : ' Your time: ' + sc.t + '.') : '') + (dl.lead ? ' ' + pName(dl.lead) + ' wins the form duel!' : ''));
   else Voice.say([PH.ended]);
   paintAsk(); showView(); pushState();
   doneTimer = setTimeout(goHome, 120000);
@@ -9517,8 +9637,8 @@ function handleCmd(c){
     case 'cw': if(Array.isArray(c.cw) && setCW(c.cw)) saveData(true); break;
     case 'start': if(Array.isArray(c.cw) && setCW(c.cw)) saveData(true); if(typeof c.key === 'string' && own(SESS, c.key) && !SESS[c.key].gone){ if(applyCfg(c.cfg)) saveData(true); startRun(c.key); } break;
     case 'pause': setPaused(!!c.p); break;
-    case 'next': if(run && c.from === run.idx && !(c.v && Hear.dup('skip'))) gotoStep(run.idx + 1); break;   // v: said, not tapped
-    case 'back': if(run && c.from === run.idx && !(c.v && Hear.dup('back'))) back(); break;
+    case 'next': if(run && c.from === run.idx && !(c.v && Hear.dup('skip'))) nextTap(); break;   // v: said, not tapped
+    case 'back': if(run && c.from === run.idx && !(c.v && Hear.dup('back'))) backTap(); break;
     case 'ext': if(run && c.from === run.idx && !(c.v && Hear.dup('plus'))) extend(15000); break;
     case 'end': if(run) finish(false); break;
     case 'cfg': if(applyCfg(c.cfg)) saveData(true); break;
@@ -9593,7 +9713,9 @@ function arm(fs){
   }
   const sv = LS.get('pw.run', null);
   if(!Duo?.on() && !run && sv && typeof sv.key === 'string' && own(SESS, sv.key) && Date.now() - sv.at < 7200000 && !Together.on()){
-    startRun(sv.key, sv.cfg, sv.idx | 0, true); run.got = Array.isArray(sv.got) ? sv.got.map(n => Math.max(0, Number(n) || 0)) : run.steps.slice(0, sv.idx | 0).map(s => s.d); saveRun();
+    startRun(sv.key, sv.cfg, sv.idx | 0, true); run.got = Array.isArray(sv.got) ? sv.got.map(n => Math.max(0, Number(n) || 0)) : run.steps.slice(0, sv.idx | 0).map(s => s.d);
+    [['laps', 'am', 999], ['ms', 'sc', 3600000]].forEach(([f, flag, max]) => { const o = sv[f]; if(o && typeof o === 'object') Object.keys(o).forEach(k => { const n = Math.round(Number(o[k])); if(n > 0 && n <= max && run.steps[k] && run.steps[k][flag]) run[f][k] = n; }); });
+    paintStep(); saveRun();
     if(typeof sv.at0 === 'number'){ run.at0 = sv.at0; saveRun(); paintDuel(); } toast('Picked up where you left off. Paused.');
   }
   pushState(); showView(); paintNote();
@@ -10079,7 +10201,7 @@ const Hear = (() => {
     if((c === 'skip' || c === 'back') && t - stepAt < 1500) return;   // the step has only just changed: the other device acted on this word first
     if(ROLE === 'screen'){
       if(c === 'pause' || c === 'resume'){ const p = c === 'pause'; if(run.paused === p) return; setPaused(p); }
-      else { if(dup(c)) return; if(c === 'skip') gotoStep(run.idx + 1); else if(c === 'back') back(); else extend(15000); }
+      else { if(dup(c)) return; if(c === 'skip') nextTap(); else if(c === 'back') backTap(); else extend(15000); }
     } else {
       const st = screenSt(); if(!st || !st.on) return;
       if(c === 'pause' || c === 'resume'){ const p = c === 'pause' ? 1 : 0; if(!!st.p === !!p) return; send('pause', {p}); }
@@ -10214,9 +10336,9 @@ E['v-stage'].addEventListener('click', e => {
   if(run) setPaused(!run.paused);
 });
 $('#so-resume').addEventListener('click', () => setPaused(false));
-$('#so-back').addEventListener('click', back);
-$('#so-skip').addEventListener('click', () => { if(run) gotoStep(run.idx + 1); });
-$('#st-skip').addEventListener('click', () => { if(run && !done) gotoStep(run.idx + 1); });
+$('#so-back').addEventListener('click', backTap);
+$('#so-skip').addEventListener('click', nextTap);
+$('#st-skip').addEventListener('click', () => { if(run && !done) nextTap(); });
 $('#so-end').addEventListener('click', () => finish(false));
 document.addEventListener('keydown', e => {
   const t = e.target, k = e.key;
@@ -10228,8 +10350,8 @@ document.addEventListener('keydown', e => {
   if(done && !onBtn && (k === ' ' || k === 'Enter')){ e.preventDefault(); goHome(); return; }
   if(!run) return;
   if(!onBtn && (k === ' ' || k === 'Enter' || k === 'k' || k === 'MediaPlayPause')){ e.preventDefault(); setPaused(!run.paused); }
-  else if(k === 'ArrowRight' || k === 'PageDown' || k === 'n' || k === 'MediaTrackNext'){ e.preventDefault(); gotoStep(run.idx + 1); }
-  else if(k === 'ArrowLeft' || k === 'PageUp' || k === 'p' || k === 'MediaTrackPrevious'){ e.preventDefault(); back(); }
+  else if(k === 'ArrowRight' || k === 'PageDown' || k === 'n' || k === 'MediaTrackNext'){ e.preventDefault(); nextTap(); }
+  else if(k === 'ArrowLeft' || k === 'PageUp' || k === 'p' || k === 'MediaTrackPrevious'){ e.preventDefault(); backTap(); }
 });
 const padSt = () => { const st = screenSt(); if(!st) toast('Reconnecting to the big screen. Try again in a moment.'); return st; };
 E['pd-pause'].addEventListener('click', () => { const st = padSt(); if(st) send('pause', {p: st.p ? 0 : 1}); });
