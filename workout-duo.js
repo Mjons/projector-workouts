@@ -341,6 +341,7 @@ window.createWorkoutDuo = function createWorkoutDuo(app){
     }
     const endButton=button('End',confirmEnd);
     root.append(tabs,title,all,pauses,edits,endButton);
+    const extra=app.padExtra?.();if(extra)root.append(extra);
     panels={tabs,title,all,pauses,edits};
   }
   function paintPad(){

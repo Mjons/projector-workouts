@@ -454,7 +454,7 @@ body.tg-on #toast{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 128px)}   
 .mu.sheet .mu-it,.mu.sheet .mu-rm{background:var(--panel)}
 .pd-mu{display:grid;gap:8px}
 .pd-mu-t{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:0 16px;border-radius:14px;background:var(--panel);border:1px solid var(--line);text-align:left;font:600 .95rem/1.2 var(--body)}
-.pd-mu-t span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pd-mu-t span{flex:1 1 0;width:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pd-mu-t u{flex:none;text-decoration:none;font:700 .8rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .pd-mu[data-on="0"] .mu-keys{display:none}
 .pd-mu .mu-keys button{height:52px}
@@ -466,6 +466,10 @@ body.tg-on #toast{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 128px)}   
 body:not([data-view="home"]) #mu-yt.big{height:min(48vh,calc(60vw*9/16));box-shadow:0 0 0 2px var(--amber),0 10px 60px #000d}
 #mu-yt iframe{display:block;width:100%;height:100%;border:0}
 body[data-view="home"]:not([data-pg]) #mu-yt,body[data-view="home"][data-pg="music"] #mu-yt{position:absolute;right:auto;bottom:auto;height:auto;border-radius:12px}
+/* Duo on the big screen: the tile sits above the two halves, in a slot kept free at the right end of the bottom bar */
+body{--duo-yt:clamp(40px,9vh,84px)}
+body[data-view="duo"] #mu-yt{z-index:13;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));height:var(--duo-yt)}
+body[data-yt="1"] #v-duo.dw-stage .dw-bar{min-height:var(--duo-yt);align-items:center;padding-right:calc(var(--duo-yt)*16/9 + 8px)}
 body[data-yt="1"] #st-link{display:none}
 body[data-yt="1"] .st-foot{padding-right:calc(clamp(54px,15vh,150px)*16/9 + 2vw)}
 
@@ -9318,6 +9322,7 @@ function showView(){
   if(v !== curView){
     curView = v; document.body.dataset.view = v; Music.sheet(false); navOnView(v);
     ['home','stage','pad','coach','tg','duo'].forEach(id => { document.getElementById('v-' + id).hidden = id !== v; });
+    if(v !== 'duo' && !E['pd-mu'].closest('#v-pad')) document.getElementById('v-pad').append(E['pd-mu']);   // the music strip visits the Duo remote, then comes home
     if(v === 'home') renderHome();
     if(v === 'stage') fit();
     try{ window.scrollTo(0, 0); }catch(e){}
@@ -9888,6 +9893,7 @@ Duo=window.createWorkoutDuo({
     return Lift.line(lift,[{who:l.person,nm:l.name,name:s.name}],{long:s.lw,ws:liftWs(l.key),rp:s.rp})?.t||'';
   },
   send,publish:pushState,view:showView,toast,workDone,linked:screenLinked,lag:()=>Math.max(0,Date.now()-scr.at),
+  padExtra:()=>ROLE==='screen'?null:E['pd-mu'],   // the same music strip as the one-person remote, under the Duo controls
   playHere(payload){sessionStorage.setItem('pw.duoStart',JSON.stringify(payload));playHere('')},
   canStart:()=>!run&&!Together.on(),arm(){if(!armed)arm()},
   prepare(){clearTimeout(doneTimer);done=null;sel=null;uncrown();if(armed)keepAwake(true)},
