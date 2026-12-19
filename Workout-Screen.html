@@ -822,6 +822,8 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
 .nav-it:hover,.nav-it:active{background:var(--raise)}
 .nav-it[aria-current="page"]{background:var(--raise);box-shadow:inset 4px 0 0 var(--amber)}
 </style>
+<link rel="stylesheet" href="workout-duo.css">
+<script src="workout-duo.js"></script>
 </head>
 <body data-role="screen">
 
@@ -857,6 +859,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
         <div class="seg" role="group" aria-label="Players" data-k="pl"><button data-v="2">Two</button><button data-v="1">One</button></div>
       </div>
       <button class="go" id="pv-go">Start</button>
+      <button id="duo-open" type="button" hidden>Each your own</button>
       <button id="tg-inv" type="button" hidden>With a friend</button>
     </section>
   </div>
@@ -4883,7 +4886,7 @@ const Streak = (() => {
   function clean(s){ s = s && typeof s === 'object' ? s : {}; const n = x => Math.max(0, Math.floor(Number(x) || 0)), k = x => typeof x === 'string' && DK.test(x) ? x : '';
     return {d: n(s.d), db: n(s.db), w: n(s.w), wb: n(s.wb), day: k(s.day), wk: k(s.wk)}; }
   const planned = (plan, k) => !!plan && Array.isArray(plan[k]) && plan[k].some(Boolean);
-  function perDay(logs){ const per = {}; (Array.isArray(logs) ? logs : []).forEach(l => { if(l && typeof l.at === 'number'){ const k = key(l.at); per[k] = (per[k] || 0) + 1; } }); return per; }
+  function perDay(logs){ const per = {}; household(Array.isArray(logs) ? logs : []).forEach(l => { if(l && typeof l.at === 'number'){ const k = key(l.at); per[k] = (per[k] || 0) + 1; } }); return per; }
   // the count up to the end of yesterday (days) and of last week (weeks)
   function advance(s0, logs, plan, now){
     const s = clean(s0), today = key(now || Date.now()), y = add(today, -1), lastMon = add(mon(today), -7), per = perDay(logs);
@@ -4950,6 +4953,7 @@ const E = {};
 const RING = 289.03;
 
 let curView = '', armed = false, awake = 'off', hearOn = false;   // hearOn: this device is listening for voice commands right now
+let Duo;
 let run = null, done = null, doneTimer = 0, phaseFlash = 0;
 let ack = '', ver = 0, remoteAt = 0; const seen = [], SID = Math.random().toString(36).slice(2, 10);
 const scr = {st: null, at: 0, live: false, exp: 0, hold: 0};   // exp: the link counts as live until then; hold: the pad stays up until then without one
@@ -4958,13 +4962,16 @@ let sel = null, pending = null, endArm = 0, pvSig = '', thumbs = [], thumbT = 0;
 /* ---------- sound: beeps, recorded coach voice, speech fallback ---------- */
 let ac = null, vgain = null;
 function unlockAudio(){ try{ ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if(ac.state !== 'running') ac.resume(); if(!vgain){ vgain = ac.createGain(); vgain.gain.value = 1; vgain.connect(ac.destination); } }catch(e){} }
-function beep(freq, dur, vol){
+function beep(freq, dur, vol, side){
   if(!ac) return;
   try{
     const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
     o.type = 'sine'; o.frequency.value = freq;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.03);
+    o.connect(g);
+    if(side!=null && ac.createStereoPanner){ const pan=ac.createStereoPanner(); pan.pan.value=side?.66:-.66; g.connect(pan); pan.connect(ac.destination); }
+    else g.connect(ac.destination);
+    o.start(t); o.stop(t + dur + 0.03);
   }catch(e){}
 }
 const Voice = (() => {
@@ -5051,7 +5058,7 @@ const Voice = (() => {
       src.start(when); nodes.push(src); when += buf.duration; stats.played++; Music.duck(when - ac.currentTime + 0.35);
     }
   }
-  return {say, cheer, stop, stats};
+  return {say, cheer, stop, stats, buffer};
 })();
 /* ---------- music: YouTube links or audio files, played by the big screen, driven from either device ---------- */
 const cleanLib = a => {
@@ -5175,7 +5182,7 @@ const Music = (() => {
     gainTo = to; clearInterval(gainT);
     gainT = setInterval(() => { const d = gainTo - gain; if(Math.abs(d) <= 0.1){ gain = gainTo; clearInterval(gainT); } else gain += d > 0 ? 0.1 : -0.1; applyVol(); }, 45);
   }
-  function duck(sec){ if(!SCREEN || !playing || !(sec > 0)) return; clearTimeout(duckT); ramp(0.3); duckT = setTimeout(() => ramp(1), Math.max(300, sec * 1000)); }
+  function duck(sec){ if(!SCREEN || !playing || !(sec > 0)) return; clearTimeout(duckT); ramp(Duo?.on() ? .5 : .3); duckT = setTimeout(() => ramp(1), Math.max(300, sec * 1000)); }
 
   /* YouTube: the player sits in a small tile on the big screen (in the Music panel at home, in the corner during a session) */
   function place(){
@@ -5660,10 +5667,18 @@ function nextKey(t){
   const order = ORDER[t], last = logs.find(l => l && l.type === t && order.includes(l.key));
   return last ? order[(order.indexOf(last.key) + 1) % order.length] : order[0];
 }
+function household(entries){
+  const ids=new Set();
+  return entries.filter(l=>{
+    if(!l?.duo)return true;
+    if(ids.has(l.duo))return false;
+    ids.add(l.duo);return true;
+  });
+}
 function weekTally(){
   const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   const t0 = d.getTime(); let w = 0, s = 0;
-  logs.forEach(l => { if(l.at >= t0){ if(l.type === 'w') w++; else if(l.type === 's') s++; } });
+  household(logs).forEach(l => { if(l.at >= t0){ if(l.type === 'w') w++; else if(l.type === 's') s++; } });
   return {w, s};
 }
 function saveData(publish){
@@ -8071,6 +8086,7 @@ function pushState(){
       el:Math.round(elapsed()), tot:run.total * 1000};
     const ld = s.k === 'setup' ? null : liftFor(s.name, s.alt, s.rnd, s.fl, s.lw, undefined, s.rp); if(ld) st.ld = ld.t; if(s.rp) st.rp = 1;
   } else st = {on:0, sid:SID, v:++ver, ack, armed:armed ? 1 : 0};
+  if(Duo?.on()) Object.assign(st,Duo.packet());
   if(toCardio) st.cardio = 1;
   if(run){ const d = duelLine(duelOf(runForms())); if(d) st.fd = d; }
   { const q = askNow(); if(q) st.aq = q; if(askNote && Date.now() - askNote.at < 5000) st.an = askNote.t; }
@@ -8723,7 +8739,8 @@ function remoteTick(){
   if(curView === 'home' && (was !== 'home' || linked !== remoteTick.linked)){ remoteTick.linked = linked; renderHome(); }
   E['v-pad'].classList.toggle('busy', !!pending || (curView === 'pad' && !linked));
   Music.paint(); paintAsk();
-  if(curView !== 'pad' && wl && !pending){ try{ wl.release(); }catch(e){} wl = null; }
+  Duo?.updateRemote(curView==='duo'?scr.st:null);
+  if(curView !== 'pad' && curView!=='duo' && wl && !pending){ try{ wl.release(); }catch(e){} wl = null; }
   const st = scr.st;
   if(curView !== 'pad' || !st) return;
   E['v-pad'].dataset.phase = own(PHC, st.k) && st.k !== 'done' ? st.k : 'rest';
@@ -8871,6 +8888,7 @@ function extend(ms){
   tgNote('plus');
 }
 function startRun(key, c, at, paused){
+  if(Duo?.on())return;
   clearTimeout(doneTimer); done = null;
   const use = Object.assign({}, DEF, cleanCfg(c || cfg)), b = build(key, use);
   run = {key, type:SESS[key].type, title:SESS[key].title, steps:b.steps, total:b.total, idx:0, cfg:use, paused:false, at0:Date.now(), got:[]}; askQ = []; askNote = null;
@@ -9108,6 +9126,16 @@ function handleCmd(c){
   if(c.t === 'tg'){ remoteAt = Date.now(); Together.fromPhone(c); return; }   // working out together: the phone's session, every 3 s
   if(c.t === 'lift'){ remoteAt = Date.now(); if(!takeLift(c.lf)) pubData(); return; }   // also background: sent again until the screen's data has it   // sent in the background: it leaves the ack of the remote's last tap alone
   ack = c.id; remoteAt = Date.now();
+  if(c.t==='start' && Array.isArray(c.duo)){
+    if(!run&&!Duo.on()){
+      if(Array.isArray(c.cw)&&setCW(c.cw))saveData(true);
+      Duo.startSession(c.duo);
+    }
+    pushState();return;
+  }
+  if(c.duoId||Duo?.on()&&['start','pause','next','back','ext','end','cardio','peek'].includes(c.t)){
+    Duo?.command(c);pushState();return;
+  }
   switch(c.t){
     case 'cw': if(Array.isArray(c.cw) && setCW(c.cw)) saveData(true); break;
     case 'start': if(Array.isArray(c.cw) && setCW(c.cw)) saveData(true); if(typeof c.key === 'string' && own(SESS, c.key) && !SESS[c.key].gone){ if(applyCfg(c.cfg)) saveData(true); startRun(c.key); } break;
@@ -9147,11 +9175,11 @@ function figFrame(){
 function tgView(){ try{ return Together.view(); }catch(e){ return false; } }   // working out together: the phone's own page
 function showView(){
   let v;
-  if(ROLE === 'screen') v = (run || done) ? 'stage' : 'home';
-  else v = COACH ? 'coach' : padOn() ? 'pad' : tgView() ? 'tg' : 'home';
+  if(ROLE === 'screen') v = Duo?.on()?'duo':(run || done) ? 'stage' : 'home';
+  else v = COACH ? 'coach' : padOn() ? (scr.st.duo?'duo':'pad') : tgView() ? 'tg' : 'home';
   if(v !== curView){
     curView = v; document.body.dataset.view = v; Music.sheet(false); navOnView(v);
-    ['home','stage','pad','coach','tg'].forEach(id => { document.getElementById('v-' + id).hidden = id !== v; });
+    ['home','stage','pad','coach','tg','duo'].forEach(id => { document.getElementById('v-' + id).hidden = id !== v; });
     if(v === 'home') renderHome();
     if(v === 'stage') fit();
     try{ window.scrollTo(0, 0); }catch(e){}
@@ -9172,8 +9200,14 @@ function arm(){
   }catch(e){}
   keepAwake(true).then(paintNote);
   if(playNext && !run && own(SESS, playNext)){ const k = playNext; playNext = ''; startRun(k); pushState(); showView(); paintNote(); return; }
+  if(!run&&!Duo?.on()&&!Together.on()){
+    let queued;
+    try{queued=JSON.parse(sessionStorage.getItem('pw.duoStart'));sessionStorage.removeItem('pw.duoStart')}catch(e){}
+    if(queued?.duo){if(queued.cw?.length)setCW(queued.cw);Duo.startSession(queued.duo);if(Duo.on())return}
+    if(Duo?.restore())return;
+  }
   const sv = LS.get('pw.run', null);
-  if(!run && sv && typeof sv.key === 'string' && own(SESS, sv.key) && Date.now() - sv.at < 7200000 && !Together.on()){
+  if(!Duo?.on() && !run && sv && typeof sv.key === 'string' && own(SESS, sv.key) && Date.now() - sv.at < 7200000 && !Together.on()){
     startRun(sv.key, sv.cfg, sv.idx | 0, true); run.got = Array.isArray(sv.got) ? sv.got.map(n => Math.max(0, Number(n) || 0)) : run.steps.slice(0, sv.idx | 0).map(s => s.d); saveRun();
     if(typeof sv.at0 === 'number'){ run.at0 = sv.at0; saveRun(); paintDuel(); } toast('Picked up where you left off. Paused.');
   }
@@ -9572,7 +9606,7 @@ const Hear = (() => {
   let model = null, loading = null, rec = null, stream = null, ctx = null, node = null, busy = false;
   let idx = -1, stepAt = 0, actAt = 0, holdAt = 0, heardN = 0, last = '', endAt = -9;   // endAt: where the last word heard ended, in seconds of sound
   let fed = 0; const lvl = [];   // seconds of sound given to the recogniser, and the level of each block: [end, mean square, length]
-  const live = () => ROLE === 'screen' ? !!run : padOn();
+  const live = () => ROLE === 'screen' ? !!run||Duo?.on() : padOn();
   function load(){
     if(model) return Promise.resolve(model);
     if(!loading) loading = new Promise((res, rej) => {
@@ -9652,6 +9686,7 @@ const Hear = (() => {
   function act(c){
     const t = Date.now();
     if(t - actAt < 1500 || !live()) return;
+    if(Duo?.voiceCommand(c)){actAt=t;return}
     if(ROLE === 'remote' && Coach.state().sending) return;   // that was said to the coach
     if((c === 'skip' || c === 'back') && t - stepAt < 1500) return;   // the step has only just changed: the other device acted on this word first
     if(ROLE === 'screen'){
@@ -9700,6 +9735,30 @@ const Hear = (() => {
   return {dup, state: () => ({want, on: !!rec, busy, model: !!model, heard: heardN, last, ctx: ctx ? ctx.state : ''})};
 })();
 
+Duo=window.createWorkoutDuo({
+  screen:ROLE==='screen',disabled:COACH||BUILDER,library:SESS,menu:()=>MENU,build,storage:LS,
+  figure:FIGURE,config:()=>cfg,clean:cleanCfg,name:i=>pNm(cfg,i),key:curKey,plan:todayPlan,logs:()=>logs,
+  history(entry){
+    if(logs.some(l=>l.duo===entry.duo&&l.who===entry.who))return;
+    logs=[entry,...logs].slice(0,60);saveData(true);
+  },
+  weighted:n=>own(Lift.T,n),
+  weight(l,s){
+    if(!withCoach()||s.k==='setup')return '';
+    return Lift.line(lift,[{who:l.person,nm:l.name,name:s.name}],{long:s.lw,ws:liftWs(l.key),rp:s.rp})?.t||'';
+  },
+  send,publish:pushState,view:showView,toast,workDone,linked:screenLinked,lag:()=>Math.max(0,Date.now()-scr.at),
+  playHere(payload){sessionStorage.setItem('pw.duoStart',JSON.stringify(payload));playHere('')},
+  canStart:()=>!run&&!Together.on(),arm(){if(!armed)arm()},
+  prepare(){clearTimeout(doneTimer);done=null;sel=null;uncrown();if(armed)keepAwake(true)},
+  voice:Voice,sound:()=>armed&&!!ac,tone:beep,
+  play(buf,pan,ended){
+    const node=ac.createBufferSource();node.buffer=buf;node.onended=ended;
+    if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;node.connect(p);p.connect(vgain)}
+    else node.connect(vgain);
+    node.start();Music.duck(buf.duration+.12);return node;
+  }
+});
 /* ---------- wiring ---------- */
 $('#arm-go').addEventListener('click', arm);
 E['pv-go'].addEventListener('click', () => {
@@ -9768,6 +9827,9 @@ document.addEventListener('keydown', e => {
   const t = e.target, k = e.key;
   if(ROLE !== 'screen' || (t && t.closest && t.closest('input'))) return;
   const onBtn = t && t.closest && t.closest('button,a');
+  if(Duo?.on() && (k===' '||k==='MediaPlayPause'||k==='k'||k==='Enter'&&!onBtn)){
+    if(!document.querySelector('dialog[open]')){e.preventDefault();if(!e.repeat)Duo.toggle()}return;
+  }
   if(done && !onBtn && (k === ' ' || k === 'Enter')){ e.preventDefault(); goHome(); return; }
   if(!run) return;
   if(!onBtn && (k === ' ' || k === 'Enter' || k === 'k' || k === 'MediaPlayPause')){ e.preventDefault(); setPaused(!run.paused); }
@@ -9831,7 +9893,7 @@ if(ROLE === 'remote' && !COACH && !BUILDER && window.BTAccount) window.BTAccount
   refresh: () => { toast('Your workouts are back on this phone.'); setTimeout(() => location.reload(), 700); },
   later: () => navHome()
 });
-window.__pw = {tg: Together.state, build, SESS, meals: Meals, form: Form, tour: Tour, tours: Tours, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
+window.__pw = {duo:Duo, tg: Together.state, build, SESS, meals: Meals, form: Form, tour: Tour, tours: Tours, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
 })();
 </script>
 </body>

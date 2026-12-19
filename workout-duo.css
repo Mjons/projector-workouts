@@ -1,0 +1,74 @@
+﻿#duo-open,.dw button,.dw select{border:1px solid #ffffff26;border-radius:13px;color:#f7fbff;background:#243245;font:700 16px/1.2 system-ui;padding:10px;min-height:46px;cursor:pointer}
+#duo-open{width:100%;margin-top:8px;background:#113f40;color:#90fbe1;border-color:#47cbb455}
+.dw,.dw *{box-sizing:border-box}
+.dw{font:500 16px/1.3 system-ui;color:#f6f8fc;background:#0b1120;font-variant-numeric:tabular-nums}
+.dw button:focus-visible,.dw select:focus-visible{outline:3px solid white;outline-offset:2px}
+.dw button:disabled{opacity:.4}
+.dw button.dw-main{background:#acffcf;color:#0b2230}
+.dw h2,.dw h3,.dw p{margin:0}
+.dw small{font-size:.85em;text-transform:uppercase;font-weight:800;letter-spacing:.07em}
+.dw-picker,.dw-end{width:min(94vw,740px);max-height:92dvh;padding:clamp(14px,3vw,28px);border:1px solid #475666;border-radius:22px;overflow:auto;margin:auto}
+.dw::backdrop{background:#030711ce;backdrop-filter:blur(6px)}
+.dw-picker h2,.dw-end h2{margin-bottom:14px;font-size:1.6rem}
+.dw-cards,.dw-lanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dw-card{display:grid;align-content:start;gap:12px;background:#172135;border-radius:16px;padding:16px;border-top:4px solid var(--lane)}
+.dw-card h3,.dw-card strong{color:var(--lane);font-size:1.15rem}
+.dw-card label{color:#b1c3d5;font-weight:600;font-size:14px;min-width:0}
+.dw-card select{width:100%;margin-top:5px;padding:6px;font-size:15px}
+.dw p.dw-warning{margin:15px 0;color:#f7d9a4}
+.dw-actions,.dw-bar{display:flex;gap:8px}
+.dw-actions button{flex:1;min-width:0}
+.dw-end{width:min(92vw,400px)}
+.dw-end button{display:block;width:100%;margin-top:8px}
+#v-duo{position:fixed;inset:0;z-index:12;height:100dvh;display:flex;flex-direction:column;gap:8px;padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+#v-duo[hidden],.dw [hidden]{display:none}
+.dw-lanes{flex:1;min-height:0;gap:8px;grid-template-rows:minmax(0,1fr)}
+.dw-lane{position:relative;overflow:hidden;container-type:size;border-radius:20px;border-top:5px solid var(--lane);background:radial-gradient(ellipse at 95% 0%,color-mix(in srgb,var(--lane) 14%,transparent),transparent 70%),#121d2e;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:1vh;padding:1.5vh 1.6vw;transition:box-shadow .2s}
+.dw-lane header{display:flex;align-items:center;gap:1em;justify-content:space-between;line-height:1.2;padding-right:30%;font-size:clamp(13px,4cqh,26px)}
+.dw-lane strong,.dw-info small,.dw-dial small,.dw-pad-title small{color:var(--lane)}
+.dw-lane header span{color:#c1cce0;font-size:.84em;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.dw-lane button.dw-lane-pause{position:absolute;top:1vh;right:1.2vw;padding:5px 9px;max-width:34%;font-size:clamp(12px,3.45cqh,20px);min-height:32px}
+.dw-lane.speaking{box-shadow:inset 0 0 0 3px var(--lane),inset 0 0 56px color-mix(in srgb,var(--lane) 25%,transparent)}
+.dw-lane.paused .dw-centre,.dw-lane.paused p,.dw-lane.paused footer{opacity:.48}
+.dw-lane.paused button{background:var(--lane);color:#132134}
+.dw-info{padding-top:1cqh}
+.dw-info small{font-size:clamp(11px,3.7cqh,22px)}
+.dw-info h2{font:800 clamp(18px,min(8cqh,6.7cqw),60px)/1.08 system-ui;letter-spacing:-.035em;overflow-wrap:anywhere}
+.dw-info div{font-weight:750;color:#ffe6a3;font-size:clamp(12px,4cqh,23px)}
+.dw-centre{min-height:0;display:grid;grid-template-columns:1fr 37%;align-items:center;gap:3%;grid-template-rows:100%;container-type:size}
+.dw-centre canvas{width:100%;height:100%;min-width:0;min-height:0}
+.dw-dial{position:relative;display:grid;place-content:center;text-align:center;width:min(37cqw,95cqh);aspect-ratio:1;justify-self:center;container-type:inline-size}
+.dw-dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.dw-dial circle{fill:none;stroke:#2e4053;stroke-width:6}
+.dw-dial circle+circle{stroke:var(--lane);stroke-dasharray:100;stroke-linecap:round}
+.dw-dial b{font:800 28cqw/1.15 system-ui;letter-spacing:-.055em}
+.dw-dial small{font-size:10cqw}
+.dw-lane p,.dw-lane footer{font-size:clamp(13px,4.3cqh,26px);line-height:1.22;overflow-wrap:anywhere}
+.dw-lane p{color:#e0e8f2}
+.dw-lane footer{border-top:1px solid #ffffff24;padding-top:1.4cqh;font-weight:700;color:var(--lane)}
+.dw-bar{justify-content:center}
+.dw-bar button{min-height:36px;padding:6px 25px;font-size:clamp(14px,3vh,22px)}
+.dw-bar .dw-main{min-width:33vw}
+.dw-burst{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.dw-burst i{display:none;position:absolute;background:var(--lane);width:8px;height:16px}
+.dw-burst i:nth-child(odd){background:#fff5c3}
+@media(prefers-reduced-motion:no-preference){.dw-lane.complete .dw-burst i{display:block;animation:dwfall 1.8s both}}
+@keyframes dwfall{from{top:-10%;rotate:0deg}to{top:110%;rotate:570deg}}
+.dw-finish{margin:auto;text-align:center;display:grid;justify-items:center;gap:1.5vh}
+.dw-finish h2{font-size:clamp(26px,7vmin,72px)}
+.dw-finish p{font-size:clamp(16px,3.7vmin,34px)}
+.dw-finish canvas{width:min(85vw,600px);height:42dvh}
+#v-duo.dw-pad{overflow:auto;max-width:640px;margin:auto;padding:clamp(12px,4vmin,28px);gap:1.6vh}
+.dw-pad .dw-actions button{font-size:clamp(14px,4vw,21px);min-height:56px}
+.dw-pad button[aria-pressed=true]{background:var(--lane);color:#101c25}
+.dw-pad-title{flex:1;display:grid;align-content:center;justify-items:center;text-align:center;padding:15px;background:#162236;border-radius:18px;border-top:5px solid var(--lane)}
+.dw-pad-title h2{font-size:clamp(24px,7vmin,44px);margin:4px}
+.dw-pad-title b{font:800 min(22vw,14vh)/1.2 system-ui;letter-spacing:-.055em}
+.dw-pad-title div{margin-top:12px;color:var(--lane)}
+.dw-pad .dw-main{min-height:70px;font-size:24px}
+@media(orientation:portrait){.dw-lanes{grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr))}.dw-lane{padding:10px 4vw;gap:4px}.dw-lane button.dw-lane-pause{right:3vw}}
+@media(max-width:540px){.dw-cards{gap:6px}.dw-card{padding:9px;gap:9px}.dw-card select{font-size:14px;padding:4px}.dw-picker .dw-actions button{font-size:14px;padding:6px}}
+.dw-lane header{padding-right:37%}
+.dw-lane header strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dw-pad-title b{display:grid;place-items:center;width:min(54vw,25vh);aspect-ratio:1;border-radius:50%;font-size:min(15vw,7vh);margin:8px;background:radial-gradient(closest-side,#162236 90%,transparent 91%),conic-gradient(var(--lane) var(--progress),#304458 0)}
+.dw-pad button[aria-pressed=false]{color:var(--lane)}
