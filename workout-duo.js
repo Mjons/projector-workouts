@@ -289,14 +289,16 @@ window.createWorkoutDuo = function createWorkoutDuo(app){
         <b></b><small></small></div></div>
       <p></p><footer></footer><div class="dw-burst" aria-hidden="true"></div>`;
     const get=q=>panel.querySelector(q);
-    const pause=button('',()=>issue('pause',l,{p:!l.paused}),'dw-lane-pause');panel.append(pause);
+    const pause=button('',()=>issue('pause',l,{p:!l.paused}),'dw-lane-pause');
+    const skip=button('Skip',()=>issue('next',l),'dw-lane-skip');
+    get('header').append(skip,pause);
     get('strong').textContent=l.name;get('header span').textContent=l.title;
     for(let i=0;i<26;i++){
       const piece=el('i');piece.style.cssText='left:'+((i*37)%100)+'%;animation-delay:'+(i%7)*.07+'s;transform:rotate('+i*37+'deg)';
       get('.dw-burst').append(piece);
     }
     return {panel,cv:get('canvas'),phase:get('.dw-info small'),name:get('h2'),weight:get('.dw-info div'),
-      arc:get('circle:last-child'),clock:get('b'),elapsed:get('.dw-dial small'),note:get('p'),next:get('footer'),pause};
+      arc:get('circle:last-child'),clock:get('b'),elapsed:get('.dw-dial small'),note:get('p'),next:get('footer'),pause,skip};
   }
   function confirmEnd(){
     const dialog=el('dialog','dw dw-end');
@@ -389,6 +391,11 @@ window.createWorkoutDuo = function createWorkoutDuo(app){
       write(p.note,l.done?(l.complete?'Routine complete':'Routine ended'):tip||'');
       write(p.next,x.next?'Next · '+x.next:'');
       p.pause.hidden=l.done;write(p.pause,(l.paused?'Resume ':'Pause ')+l.name);
+      p.skip.hidden=l.done;
+      const action=x.rep?'Done':'Skip';
+      if(p.skip.textContent!==action||!p.skip.hasAttribute('aria-label')){
+        write(p.skip,action);p.skip.setAttribute('aria-label',action+' for '+l.name);
+      }
       const fig=l.done?'__done':s.fig;
       p.cv.style.visibility=figure.has(fig)&&figure.draw(p.cv,fig,l.done?0:l.spent/1000,{side:x.side,accent:colour[l.person-1],anat:!!(s.tg||s.ch)})?'visible':'hidden';
     });
