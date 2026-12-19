@@ -285,9 +285,19 @@ body.cw-on #v-home{padding-bottom:120px}
 body.fc-on #cw-bar{display:none}
 
 #arm{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:color-mix(in srgb,var(--ink) 93%,transparent);backdrop-filter:blur(8px)}
-#arm-go{display:grid;gap:12px;justify-items:center;text-align:center;max-width:560px;padding:44px 30px;border-radius:28px;background:var(--panel);border:2px solid var(--amber)}
-#arm-go b{font:800 clamp(3rem,12vw,5.5rem)/.9 var(--display);text-transform:uppercase;color:var(--amber)}
-#arm-go span:last-child{color:var(--muted);max-width:40ch}
+/* the start card: two choices, both turn the sound on and keep the display awake. The last one picked is the yellow one */
+#arm-box{display:grid;gap:12px;justify-items:center;text-align:center;width:min(100%,600px);padding:34px 24px;border-radius:28px;background:var(--panel);border:2px solid var(--amber)}
+#arm-t{font:800 clamp(2.4rem,10vw,5rem)/.95 var(--display);text-transform:uppercase;color:var(--amber)}
+#arm-s{color:var(--muted);max-width:42ch}
+#arm-ch{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;margin-top:8px}
+#arm-ch button{display:grid;gap:6px;align-content:center;justify-items:center;min-height:96px;padding:14px 12px;border-radius:18px;background:var(--raise);border:1px solid var(--line);color:var(--text);text-align:center;cursor:pointer}
+#arm-ch button b{font:800 clamp(1.15rem,4vw,1.6rem)/1 var(--display);letter-spacing:.06em;text-transform:uppercase}
+#arm-ch button small{font:500 .86rem/1.3 var(--body);color:var(--muted)}
+#arm-ch button.pri{background:var(--amber);border-color:transparent;color:var(--ink)} #arm-ch button.pri small{color:var(--ink);opacity:.85}
+@media (max-width:440px){#arm-ch{grid-template-columns:1fr}}
+#arm{overflow-y:auto;place-items:safe center}   /* never cut off: a very short screen scrolls the card */
+@media (max-height:480px){#arm{padding:12px} #arm-box{gap:8px;padding:18px 20px} #arm-t{font-size:clamp(1.9rem,12vh,3.4rem)} #arm-s{font-size:.92rem;line-height:1.35} #arm-ch{margin-top:4px} #arm-ch button{min-height:72px;padding:10px}}
+@media (max-height:340px){#arm-s,#arm-ch button small{display:none} #arm-ch button{min-height:56px}}
 /* working out together: the phone's page, its bar over the other pages, the big screen's room and corner picture */
 #tg-inv{width:100%;margin-top:8px;height:52px;border-radius:14px;background:var(--raise);border:1px solid var(--line);color:var(--text);font:700 1.15rem/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
 body[data-role="screen"] #tg-inv{display:none}
@@ -1115,7 +1125,8 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
   <div class="bd-sheet" id="bd-mv" hidden><div class="bd-sheet-box"><canvas id="bd-mv-cv"></canvas><h3 id="bd-mv-h"></h3><p id="bd-mv-cue"></p><p class="note" id="bd-mv-more"></p>
     <div class="pair" id="bd-mv-acts"></div><button id="bd-mv-x" type="button">Close</button></div></div>
 </div>
-<div id="arm" hidden><button id="arm-go" autofocus><span class="eyebrow">Big screen</span><b>Tap to arm</b><span>Turns on sound and full screen and keeps the display awake. Then put this down and drive from the remote, or just tap the screen to pause.</span></button></div>
+<div id="arm" hidden><div id="arm-box" role="dialog" aria-labelledby="arm-t"><span class="eyebrow" id="arm-k">Big screen</span><b id="arm-t">Ready?</b><span id="arm-s">Turns the sound on and keeps the display awake. Then put this down and drive from the remote, or just tap the screen to pause.</span>
+  <div id="arm-ch"><button id="arm-go"><b>Full screen</b><small>Fills the whole screen. Best on a TV or propped up.</small></button><button id="arm-plain"><b>Normal</b><small>Keeps the browser bar, so you can get around as usual.</small></button></div></div></div>
 <section id="v-tg" hidden aria-label="Working out together">
   <header class="pd-top"><span class="chip" id="tg-chip" data-s="off">Waiting</span><b id="tg-ttl">Working out together</b><button id="tg-min" type="button">‹ App</button></header>
   <div class="tg-vids" id="tg-vids" data-them="0"><video id="tg-them" playsinline autoplay muted data-on="0"></video><p id="tg-ph"></p><video id="tg-me" playsinline autoplay muted data-on="0"></video><p id="tg-say" role="status"></p></div>
@@ -9116,7 +9127,7 @@ function autoArm(){
   let t = 0, fs = false; try{ t = Number(sessionStorage.getItem('pw.fromCardio')) || 0; fs = sessionStorage.getItem('pw.fs') === '1'; sessionStorage.removeItem('pw.fromCardio'); }catch(e){}
   if(ROLE !== 'screen' || armed || Date.now() - t > 600000) return;
   unlockAudio(); keepAwake(true);
-  setTimeout(() => { if(!armed && ac && ac.state === 'running') arm(); }, 500);
+  setTimeout(() => { if(!armed && ac && ac.state === 'running') arm(false); }, 500);   // full screen comes back below, from the first tap, if it was on before
   if(fs) document.addEventListener('pointerup', () => { if(document.fullscreenElement) return; const el = document.documentElement; try{ const p = el.requestFullscreen && el.requestFullscreen({navigationUI: 'hide'}); if(p && p.catch) p.catch(() => {}); }catch(e){} }, {once: true, capture: true});   // full screen needs a tap: the first one does it (on finger-up; a phone refuses it on touch-down)
 }
 function handleCmd(c){
@@ -9185,16 +9196,18 @@ function showView(){
     try{ window.scrollTo(0, 0); }catch(e){}
   }
   E.arm.hidden = !(ROLE === 'screen' && !armed);
-  if(ROLE === 'screen' && playNext && !armed && !E.arm.dataset.play){ E.arm.dataset.play = '1'; const S = own(SESS, playNext) ? SESS[playNext] : null, b = document.getElementById('arm-go').children;
-    if(S && b.length >= 3){ b[0].textContent = 'This phone is the big screen'; b[1].textContent = 'Tap to start ' + S.title; b[2].textContent = 'Sound on, full screen and the display kept awake. Prop it up where you can see it, upright or sideways. A TV or projector is optional.'; } else playNext = ''; }
+  if(ROLE === 'screen' && playNext && !armed && !E.arm.dataset.play){ E.arm.dataset.play = '1'; const S = own(SESS, playNext) ? SESS[playNext] : null;
+    if(S){ document.getElementById('arm-k').textContent = 'This phone is the big screen'; document.getElementById('arm-t').textContent = 'Start ' + S.title; document.getElementById('arm-s').textContent = 'Sound on and the display kept awake. Prop it up where you can see it, upright or sideways. A TV or projector is optional.'; } else playNext = ''; }
   if(SOLO) soloBtn().hidden = v !== 'home' || !armed;
   Music.place();
 }
-function arm(){
+// fs: full screen too. Left out (a start from elsewhere), it follows the last choice on the start card; normal until one is made
+function arm(fs){
+  if(typeof fs !== 'boolean') fs = !!LS.get('pw.armFs', false);
   unlockAudio(); armed = true; E.arm.hidden = true; Music.onArm();
   beep(880, 0.15, 0.2); Voice.say([PH.armed]);
   const el = document.documentElement;
-  try{
+  if(fs) try{
     const p = el.requestFullscreen ? el.requestFullscreen({navigationUI:'hide'}) : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
     if(p && p.then) p.then(() => { if(SOLO) return; try{ const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(o && o.catch) o.catch(() => {}); }catch(e){} }).catch(() => {});
   }catch(e){}
@@ -9760,7 +9773,9 @@ Duo=window.createWorkoutDuo({
   }
 });
 /* ---------- wiring ---------- */
-$('#arm-go').addEventListener('click', arm);
+// the start card: full screen, or the normal browser. The choice is remembered on this phone and shown as the yellow button next time
+for(const [id, fs] of [['arm-go', true], ['arm-plain', false]]) $('#' + id).addEventListener('click', () => { LS.set('pw.armFs', fs); arm(fs); });
+$(LS.get('pw.armFs', false) ? '#arm-go' : '#arm-plain').classList.add('pri');
 E['pv-go'].addEventListener('click', () => {
   const key = curKey();
   if(ROLE === 'remote'){ if(screenLinked()) send('start', {key, cfg: Object.assign({}, cfg), cw: SESS[key] && SESS[key].cw ? [SESS[key].cw] : undefined}); else if(COACH){ toast('Their big screen isn’t on.'); return; } else { playHere(key); return; } }
