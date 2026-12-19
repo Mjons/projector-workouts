@@ -1711,16 +1711,14 @@ const SESS = {
     ['Broomstick hip hinge', 'Stick along your back, touching your head, upper back and tailbone. Push the hips back with soft knees, keeping all three touching.', 0, '8 reps', {d:40, sets:2}],
     ['Easy walk', 'Flat ground, standing tall. Build up to 30 minutes. Skip ahead when you are back.', 0, 'Walk', {d:1200}]
   ]},
-  // Sciatica where flared ribs and an old C-section scar are part of the picture: ribs down, scar, deep core, nerve, hips. Fixed times like the back care sessions.
-  SC: {type:'s', fixed:1, unit:'Move', title:'Sciatica · Ribs and scar', sub:'Ribs down, free the C-section scar, glide the nerve, wake the hips', tag:'Back care', gear:'A mat, a couch seat, a little oil or lotion, the lightest loop band, a cushion for the knee', notes:[
+  // Sciatica where flared ribs are part of the picture: ribs down, deep core, nerve, hips. Fixed times like the back care sessions.
+  SC: {type:'s', fixed:1, unit:'Move', title:'Sciatica · Ribs and hips', sub:'Ribs down, glide the nerve, wake the hips', tag:'Back care', gear:'A mat, a couch seat, the lightest loop band, a cushion for the knee', notes:[
     'Once a day. Short walks through the day beat resting.',
-    'Why these moves: flared ribs and a tight scar can leave the deep belly muscles switched off. The back arches, the hips grip, and the nerve gets squeezed. So: ribs down first.',
+    'Why these moves: flared ribs can leave the deep belly muscles switched off. The back arches, the hips grip, and the nerve gets squeezed. So: ribs down first.',
     'Stretches and the nerve glide: go to the first light pull, no further. A tingle that fades within a minute is OK. Pain that spreads further down the leg means do less.',
-    'Scar massage: healed skin only, firm but never sharp. A hard, sore or growing lump by the scar: show a doctor.',
     'Through the day: ribs stacked over hips, not pushed forward. Breathe out before you lift.',
     'See a doctor soon for: numbness between the legs, bladder or bowel changes, a weak or dropping foot, pain down both legs, or leg pain that comes with your period.'], poses: [
     ['90/90 rib breathing', 'On your back, calves up on the couch seat, hands on your lower ribs. In through the nose, into your sides and back. A long sigh out until the ribs sink down and in. Pause for two.', 0, '8 breaths', {d:120}],
-    ['Scar massage', 'Knees bent, a drop of oil. Two fingers on the scar: slide the skin up and down, side to side, then small circles. Work along the whole scar and the skin just above it.', 0, 'Rub', {d:120, tg:'The scar, low on the belly, and the skin just above it'}],
     ['Pelvic tilts', 'Knees bent. Flatten your low back into the floor, then release. Slowly.', 0, '10 slow', {d:60}],
     ['Heel slides', 'Lower belly drawn in. Slide one heel out along the floor and back. The pelvis stays still.', 1, '8 reps', {d:45}],
     ['Knee rocks', 'Knees bent and together. Let both drop a little to one side, then the other.', 0, '10 each way', {d:60}],
@@ -3126,9 +3124,8 @@ const LIB = {
   'Forearm ball roll': Object.assign({hand:1, hot:'fore'}, hk([
     {A:{e:[-40,33], w:10, m:15, p:10, d:5}, ball:[12,11,11], tbl:[-70,130,0]}, {A:{e:[0,33], w:10, m:15, p:10, d:5}, ball:[12,11,11], tbl:[-70,130,0]}], [[1,2,.3],[0,2,.3]])),
   'Shake out': {hand:1, hot:'palm fing', period:.6, fn:u => { const a = Math.sin(u*2*Math.PI), b = Math.sin(u*2*Math.PI - 1.2); return {A:{e:[3*a,0], f:180, w:26*a, m:12+14*b, p:10+8*b, d:6}}; }},
-  // sciatica with flared ribs and an old C-section scar
+  // sciatica with flared ribs
   '90/90 rib breathing': Object.assign({hot:'core', props:[['box',12,92,49]]}, two(sup({laf:[2,90], fa:0, aa:[-27,20], ea:1}), sup({laf:[2,90], fa:0, aa:[-27,23.5], ea:1}), [4,.2,6,.2])),
-  'Scar massage': {hot:'core', period:3.2, fn:u => sup({la:[50,8], aa:[-9 + 4.5*Math.sin(2*Math.PI*u), 24.5 + .7*Math.cos(4*Math.PI*u)], ea:1, abw:[95,91]}), tp:J => [[J.hip[0]-3, J.hip[1]+12.5]]},
   'Lying nerve glide': Object.assign({hot:'thigh'}, two(sup({laf:[350,98], fa:30, lb:[50,8], fb:105, aa:[-4,38]}), sup({laf:[350,22], fa:-58, lb:[50,8], fb:105, aa:[-4,38]}), [1.6,.5,1.6,.4])),
   'Round-back breathing': Object.assign({hot:'back core'}, two(QD({}), QD({bd:9, hd:40}), [2.4,1.2,2.4,.6])),
   '__done': {v:'f', hot:'', keys:[fstand({aaf:[328,340]})]}
