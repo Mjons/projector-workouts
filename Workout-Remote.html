@@ -146,6 +146,7 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .st-alt b{font:700 .82em var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--text);margin-right:.5em}
 .st-load{margin:0 0 .3em;font:800 calc(var(--fit,1)*clamp(1.3rem,7vh,4.6rem))/1 var(--display);letter-spacing:.02em;color:var(--amber);text-wrap:balance}
 .st-load small{display:block;margin-top:.25em;font:600 .4em/1.2 var(--body);letter-spacing:0;color:var(--muted)}
+.st-load .st-hold{display:block;margin-top:.2em;font:800 .62em/1.1 var(--display);letter-spacing:.02em;color:var(--text)} .st-load .st-hold.rest{color:var(--ok)}
 .su-ld{display:block;margin-top:.2em;font:800 1em/1 var(--display);color:var(--amber)}
 .st-clock{position:relative;width:min(46vh,22vw);aspect-ratio:1}
 .st-clock svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -1928,7 +1929,7 @@ const Lift = (() => {
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   // pattern: key, name, anchor move, how the anchor is held (1 the one weight, 2 one in each hand), its share of a goblet squat (to guess a blank one)
   const PAT = [['sq', 'Squat', 'Goblet squats', 1, 1], ['hi', 'Hinge', 'Romanian deadlifts', 2, 0.75], ['lu', 'Lunge', 'Dumbbell reverse lunges', 2, 0.5],
-    ['pu', 'Push', 'Dumbbell bench press', 2, 0.6], ['pl', 'Pull', 'Single-arm rows', 1, 0.75], ['ca', 'Carry', "Farmer's march", 2, 1], ['co', 'Core', 'Kettlebell halos', 1, 0.25]];
+    ['pu', 'Push', 'Dumbbell bench press', 2, 0.6], ['pl', 'Pull', 'Single-arm rows', 1, 0.75], ['ca', 'Carry', "Farmer's march", 2, 1]];   // Core is held for time, not lifted: see HOLD
   const LOW = {sq: 1, hi: 1, lu: 1, ca: 1};   // the lower half of the body; the rest is the upper
   // every loaded move: its pattern, its grip, and its ratio to the pattern's anchor. A loaded move added to the library needs a row here.
   const T = {
@@ -1942,7 +1943,7 @@ const Lift = (() => {
     'Single-arm rows': ['pl', 1, 1], 'Bent-over rows': ['pl', 2, 0.75], 'Dumbbell pullovers': ['pl', 1, 0.7], 'Hammer curls': ['pl', 2, 0.55], 'Biceps curls': ['pl', 2, 0.5],
     'Renegade rows': ['pl', 2, 0.5], 'Upright rows': ['pl', 2, 0.4], 'Reverse flys': ['pl', 2, 0.25],
     "Farmer's march": ['ca', 2, 1], 'Dumbbell shrugs': ['ca', 2, 1],
-    'Kettlebell halos': ['co', 1, 1],
+    'Kettlebell halos': ['pu', 1, 0.4],   // Core's anchor until Core became a plank held for time (HOLD)
     // grip 3: a barbell, the number is the total on the bar
     'Barbell back squats': ['sq', 3, 1.8], 'Barbell front squats': ['sq', 3, 1.5],
     'Barbell deadlifts': ['hi', 3, 3], 'Barbell Romanian deadlifts': ['hi', 3, 2.2], 'Barbell hip thrusts': ['hi', 3, 3], 'Barbell good mornings': ['hi', 3, 1.2],
@@ -1950,6 +1951,12 @@ const Lift = (() => {
     'Barbell bench press': ['pu', 3, 2.2], 'Barbell overhead press': ['pu', 3, 1.3],
     'Barbell bent-over rows': ['pl', 3, 1.6], 'Barbell curls': ['pl', 3, 0.9]
   };
+  /* Held for time, not lifted. The coach types each person's seconds on a pattern's anchor hold (s1/s2); every timed move is that times its
+     ratio, in 5-second steps, and never longer than the step: what's left of the step is rest. A move can be both: a carry has its weight
+     above and its seconds here. q1/q2: how each timed move has grown ({move: {s the seconds now, b the coach's seconds it grew from, h, rr, t}}). */
+  const HOLD = [['pk', 'Core', 'Forearm plank'], ['ca', 'Carry', "Farmer's march"]];
+  const HT = {'Forearm plank': ['pk', 1], 'Bear plank': ['pk', 0.75], 'Side plank': ['pk', 0.6], "Farmer's march": ['ca', 1]};
+  const SMIN = 10, SMAX = 300, SSTEP = 5;
   const BANDS = ['Light', 'Medium', 'Heavy', 'Extra heavy'], BAND_KG = [4, 8, 14], LB = 2.20462, GAP = 14 * 864e5;
   const num = x => { x = Math.round(Number(x) * 100) / 100; return Number.isFinite(x) && x > 0 && x <= 500 ? x : 0; };
   const when = x => { x = Number(x); return Number.isFinite(x) && x > 0 ? Math.round(x) : 0; };
@@ -1966,9 +1973,14 @@ const Lift = (() => {
   // each band level's colour, as the household calls it ("Green"): 16 characters at most, only when any is named
   function bandNames(v){ const bn = [0, 1, 2, 3].map(i => Array.isArray(v) && typeof v[i] === 'string' ? v[i].replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) : ''); return bn.some(Boolean) ? {bn} : {}; }
   const cleanAn = v => { const r = {}; v = obj(v); PAT.forEach(p => { const x = num(v[p[0]]); if(x) r[p[0]] = x; }); return r; };
+  const secs = x => { x = Math.round(Number(x)); return Number.isFinite(x) && x >= SMIN && x <= SMAX ? x : 0; };
+  const cleanS = v => { const r = {}; v = obj(v); HOLD.forEach(p => { const x = secs(v[p[0]]); if(x) r[p[0]] = x; }); return r; };
+  const cleanQ = v => { v = obj(v); const r = {}; Object.keys(HT).forEach(n => { if(!has(v, n)) return; const e = obj(v[n]), t = when(e.t); if(!t) return; const x = {t};
+    if(secs(e.s) && secs(e.b)){ x.s = secs(e.s); x.b = secs(e.b); } if(typeof e.h === 'string' && e.h) x.h = e.h.replace(/[^lrh]/g, '').slice(-3);
+    if(Math.round(Number(e.rr)) === 1) x.rr = 1; r[n] = x; }); return r; };
   const cleanOv = v => { const r = {}; v = obj(v); Object.keys(T).forEach(n => { const x = has(v, n) ? num(v[n]) : 0; if(x) r[n] = x; }); return r; };
   const cleanC = v => { v = obj(v); const n = {}, nv = obj(v.n); Object.keys(T).forEach(k => { const x = has(nv, k) ? Math.round(Number(nv[k])) : 0; if(x && Math.abs(x) <= 3) n[k] = x; });
-    const h = (Array.isArray(v.h) ? v.h : []).filter(k => typeof k === 'string' && (has(T, k) || PAT.some(p => p[0] === k))); return {n, h: [...new Set(h)].slice(0, 60)}; };
+    const h = (Array.isArray(v.h) ? v.h : []).filter(k => typeof k === 'string' && (has(T, k) || has(HT, k) || PAT.some(p => p[0] === k) || HOLD.some(p => p[0] === k))); return {n, h: [...new Set(h)].slice(0, 60)}; };
   // a move's growth: w the weight now, b the anchor it grew from, h the last answers (l light, r right, h heavy), rr About rights in a row,
   // u when it was last done, t when this was written, c the last change {f from, to, by: a the app, k their own answer, c the coach; at, y: why}
   const cleanP = v => { v = obj(v); const r = {}; Object.keys(T).forEach(n => { if(!has(v, n)) return; const e = obj(v[n]), t = when(e.t); if(!t) return; const x = {t};
@@ -1985,8 +1997,8 @@ const Lift = (() => {
   const cleanR = v => { const m = new Map(); (Array.isArray(v) ? v : []).forEach(e => { if(!Array.isArray(e)) return; const at = when(e[0]), w = num(e[2]);
     if(!at || typeof e[1] !== 'string' || !has(T, e[1]) || !w) return; const x = [at, e[1], w, /^[lrh]$/.test(e[3]) ? e[3] : '', e[4] === 'lb' ? 'lb' : 'kg'].concat(num(e[5]) ? [num(e[5])] : []), o = m.get(rkey(x)); if(!o || (!o[3] && x[3])) m.set(rkey(x), x); });
     return trimR([...m.values()]); };
-  const PARTS = [['kt', cleanKit], ['a1', cleanAn], ['o1', cleanOv], ['c1', cleanC], ['p1', cleanP], ['r1', cleanR], ['a2', cleanAn], ['o2', cleanOv], ['c2', cleanC], ['p2', cleanP], ['r2', cleanR], ['f1', cleanAn], ['f2', cleanAn]];
-  const EACH = {p1: 1, p2: 1}, LOG = {r1: 1, r2: 1};   // merged move by move; every entry kept
+  const PARTS = [['kt', cleanKit], ['a1', cleanAn], ['o1', cleanOv], ['c1', cleanC], ['p1', cleanP], ['r1', cleanR], ['a2', cleanAn], ['o2', cleanOv], ['c2', cleanC], ['p2', cleanP], ['r2', cleanR], ['f1', cleanAn], ['f2', cleanAn], ['s1', cleanS], ['s2', cleanS], ['q1', cleanQ], ['q2', cleanQ]];
+  const EACH = {p1: 1, p2: 1, q1: 1, q2: 1}, LOG = {r1: 1, r2: 1};   // merged move by move; every entry kept
   function clean(o){
     const r = {}; if(!o || typeof o !== 'object' || Array.isArray(o)) return r;
     PARTS.forEach(([k, f]) => { const s = o[k]; if(s && typeof s === 'object' && when(s.t)) r[k] = {t: when(s.t), v: f(s.v)}; });
@@ -2016,8 +2028,9 @@ const Lift = (() => {
   const anOf = (lf, who) => (lf['a' + who] || {}).v || {}, ovOf = (lf, who) => (lf['o' + who] || {}).v || {};
   const cOf = (lf, who) => (lf['c' + who] || {}).v || {n: {}, h: []}, pOf = (lf, who) => (lf['p' + who] || {}).v || {};
   const fOf = (lf, who) => (lf['f' + who] || {}).v || {};
-  const any = (lf, who) => [anOf, ovOf, fOf].some(f => Object.keys(f(lf, who)).length > 0);
-  const held = (lf, who, name) => { const h = cOf(lf, who).h || []; return h.includes(name) || (has(T, name) && h.includes(T[name][0])); };
+  const sOf = (lf, who) => (lf['s' + who] || {}).v || {}, qOf = (lf, who) => (lf['q' + who] || {}).v || {};
+  const any = (lf, who) => [anOf, ovOf, fOf, sOf].some(f => Object.keys(f(lf, who)).length > 0);
+  const held = (lf, who, name) => { const h = cOf(lf, who).h || []; return h.includes(name) || (has(T, name) && h.includes(T[name][0])) || (has(HT, name) && h.includes(HT[name][0])); };
   const listed = k => k.p.length > 0 || !!k.a || k.k.length > 0 || k.b.length > 0 || !!k.r;
   // what can be picked up for a move held one way, lightest first
   function loads(k, grip){
@@ -2182,6 +2195,26 @@ const Lift = (() => {
       ul.appendChild(li); }); out.push(el('h5', 'lst-h', you ? 'Moves you’ve outgrown' : 'Moves they’ve outgrown'), ul); }
     return out;
   }
+  /* One person's seconds on a timed move, or null (not a timed move, or no seconds from the coach): {s the seconds for this step, n before the
+     step's length cut it, full: they hold the whole step}. len: how long the move runs (the step, or each side of a switch-sides step). */
+  function hold(lf, who, name, len){
+    const m = has(HT, name) ? HT[name] : null, a = m && sOf(lf, who)[m[0]]; if(!a) return null;
+    const e = qOf(lf, who)[name], n = e && e.s && e.b === a ? e.s : Math.max(SMIN, Math.round(a * m[1] / SSTEP) * SSTEP), L = Math.round(Number(len)) || 0;
+    const s = L > 0 ? Math.min(n, L) : n; return {s, n, full: !(L > 0) || s >= L};
+  }
+  /* An answer after a timed move, about the seconds they had (s, from hold): 'l' too easy, 'r' about right, 'h' too hard. Too hard: 5 seconds
+     less. Too easy, or About right twice in a row: 5 more, up to the step's length (a carry held for the whole step goes up in weight instead:
+     see liftAnswer). Nothing up while the coach holds the move or its pattern. */
+  function holdAnswer(lf, who, name, ans, s, at, len){
+    const m = has(HT, name) ? HT[name] : null, a = m && sOf(lf, who)[m[0]]; s = secs(s); if(!a || !s || !/^[lrh]$/.test(ans)) return lf;
+    const e = qOf(lf, who)[name] || {}, own = !!(e.s && e.b === a), top = Math.min(SMAX, Math.round(Number(len)) || SMAX);
+    let to = s, rr = 0;
+    if(ans === 'h') to = Math.max(SMIN, s - SSTEP);
+    else if(!held(lf, who, name)){ if(ans === 'l' || (own ? e.rr || 0 : 0) + 1 >= 2) to = s + SSTEP; else rr = 1; }
+    if(to > s) to = Math.min(to, Math.max(s, top));
+    const x = {t: at, s: to, b: a, h: ((own && e.h || '') + ans).slice(-3)}; if(rr) x.rr = 1;
+    return Object.assign({}, lf, {['q' + who]: {t: at, v: Object.assign({}, qOf(lf, who), {[name]: x})}});
+  }
   // the coach takes back the last change on a move
   function undo(lf, who, name, at){ const e = pOf(lf, who)[name]; if(!e || !e.c || !e.w) return lf; return put(lf, who, name, Object.assign({}, e, {t: at, w: e.c.f, rr: 0, c: {f: e.c.to, to: e.c.f, by: 'c', at, y: 'u'}}), at); }
   // a new unit for the household: every number converts, to the nearest half
@@ -2193,7 +2226,7 @@ const Lift = (() => {
     ['p1', 'p2'].forEach(s => { if(!lf[s]) return; const v = {}; Object.keys(lf[s].v).forEach(n => { const e = lf[s].v[n]; v[n] = Object.assign({}, e, {t: at}, e.w ? {w: rd(e.w), b: rd(e.b)} : null, e.c ? {c: Object.assign({}, e.c, {f: rd(e.c.f), to: rd(e.c.to)})} : null); }); r[s] = {t: at, v}; });
     return r;
   }
-  return {PAT, T, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, fOf, cOf, pOf, any, held, weigh, say, line, answer, found, used, undo, note, rOf, levels, outgrown, view, convert, n1};
+  return {PAT, T, HOLD, HT, sOf, qOf, hold, holdAnswer, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, fOf, cOf, pOf, any, held, weigh, say, line, answer, found, used, undo, note, rOf, levels, outgrown, view, convert, n1};
 })();
 /* Notes a coach and their client share: an injury, an allergy, a week away. A list and not one block of text, so when both add at once both keep theirs.
    {id, at, by: 'c' the coach or 'm' the client, nm: who wrote it, tx: up to 300 characters, k: 'i' an injury or limit, pinned}. A removed note stays as
@@ -4793,6 +4826,34 @@ function liftFor(name, alt, rnd, fl, long, key, rp){
   if(!name || !withCoach()) return null;
   return Lift.line(lift, liftWho(name, alt, rnd, fl), {long, ws: liftWs(key), rp});
 }
+/* Held for time (see Lift.hold): each person there with their own seconds on a timed move this step; what's left of the step is rest.
+   null when nobody there has seconds for it. holdLen: the step, or each side of a switch-sides step. */
+const holdLen = s => s.sw ? Math.floor(s.d / 2) : s.d;
+function holdFor(s){
+  if(!s || !s.name || s.k === 'setup' || !withCoach()) return null;
+  const ps = liftWho(s.name, s.alt, s.rnd, s.fl).map(p => Object.assign({}, p, {h: Lift.hold(lift, p.who, p.name, holdLen(s))})).filter(p => p.h);
+  return ps.length ? ps : null;
+}
+// the line under the move: their weight, then their seconds ("16 kg each hand · 40 s", "Hold 30 s each side", "Dana 30 s · Sam 45 s")
+function loadLine(s){
+  const ld = s.k === 'setup' ? null : liftFor(s.name, s.alt, s.rnd, s.fl, s.lw, undefined, s.rp), hp = holdFor(s); if(!hp) return ld;
+  const all = liftWho(s.name, s.alt, s.rnd, s.fl).length, same = hp.length === all && hp.every(p => p.h.s === hp[0].h.s), ea = s.sw ? ' each side' : '';
+  const ht = same ? (ld ? '' : 'Hold ') + hp[0].h.s + ' s' + ea : hp.map(p => p.nm + ' ' + p.h.s + ' s').join(' · ') + ea;
+  const rest = hp.some(p => !p.h.full) ? 'Hold, then rest till the next move' : '';
+  return {t: ld ? ld.t + ' · ' + ht : ht, n: ld && ld.n ? ld.n : rest, hp};
+}
+// the hold's own countdown, each person's: "Hold · 12 s", then "Rest"; a beep as each hold ends
+function paintHold(){
+  const h = document.getElementById('st-hold'), s = run && run.steps[run.idx]; if(!h || !s || !run.hp) return;
+  const into = Math.max(0, (run.dur - (run.paused ? run.remain : Math.max(0, run.endAt - Date.now()))) / 1000 - (s.sw && run.half ? run.dur / 2000 : 0));
+  const named = cfg.pl !== '1', on = run.hp.filter(p => !p.h.full), rung = run.hpRung || (run.hpRung = {});
+  const t = on.map(p => { const left = Math.ceil(p.h.s - into), k = run.idx + '|' + (run.half ? 1 : 0) + '|' + p.who;
+    if(left <= 0 && !run.paused && into < p.h.s + 2 && !rung[k]){ rung[k] = 1; beep(520, 0.32, 0.22); }
+    return (named ? p.nm + ' ' : '') + (left > 0 ? 'hold · ' + left + ' s' : 'rest'); }).join('   ·   ');
+  h.hidden = !t; if(!t) return;
+  setT(h, named ? t : t.charAt(0).toUpperCase() + t.slice(1));
+  h.classList.toggle('rest', on.every(p => p.h.s - into <= 0));
+}
 /* How did it feel: after a loaded move's last set, each person who did 10 seconds of it or more gets one question, on the big screen between sets
    and on the phone. The answer moves their weight (see Lift.answer); no answer changes nothing. A question waits 30 minutes at most. */
 let askQ = [], askNote = null;
@@ -4800,9 +4861,9 @@ const askDone = new Set();   // the phone: answers sent, hidden while the screen
 const askPick = new Map();   // the phone: the weight picked in a finding set, shown while the screen catches up ('id|who' to the weight)
 function liftAsk(to){   // to: the step starting now (past the end when the session is over)
   if(!run || ROLE !== 'screen' || !withCoach()) return;
-  const last = {}, did = {}, lw = {}, rp = {}, qrp = {};
+  const last = {}, did = {}, lw = {}, rp = {}, qrp = {}, hl = {};
   run.steps.forEach((s, i) => { if(s.k !== 'work' && s.k !== 'hold') return;
-    liftWho(s.name, s.alt, s.rnd, s.fl).forEach(p => { if(!own(Lift.T, p.name)) return; const k = p.who + '|' + p.name; last[k] = i; lw[k] = !!s.lw; rp[k] = s.rp; did[k] = (did[k] || 0) + (run.got[i] || 0); }); });
+    liftWho(s.name, s.alt, s.rnd, s.fl).forEach(p => { if(!own(Lift.T, p.name) && !own(Lift.HT, p.name)) return; const k = p.who + '|' + p.name; last[k] = i; lw[k] = !!s.lw; rp[k] = s.rp; hl[k] = holdLen(s); did[k] = (did[k] || 0) + (run.got[i] || 0); }); });
   const first = !run.lq; if(first) run.lq = {};   // a session picked up again: whatever was over before is not asked again
   const at = Date.now(), q = {}; let lf = lift;
   Object.keys(last).forEach(k => {
@@ -4814,12 +4875,15 @@ function liftAsk(to){   // to: the step starting now (past the end when the sess
       if(rp[k]) qrp[name] = rp[k];
       (q[name] || (q[name] = [])).push({who, nm: pNm(cfg, who), t: '', find: 1, opts: r.opts, u: r.u, gr: r.grip, o: {long: !!lw[k], ws: liftWs(), rp: rp[k] || null}}); return;
     }
-    if(!r || r.w == null || r.about || r.band != null || r.none) return;
-    lf = Lift.note(lf, who, name, at, r.w, '', r.u, r.n);   // into the 60-day record; the answer fills it in
+    const hd = Lift.hold(lift, who, name, hl[k]), wt = !!(r && r.w != null && !r.about && r.band == null && !r.none);   // hd: held for time (a plank, a carry's seconds)
+    if(!wt && !hd) return;
+    if(wt) lf = Lift.note(lf, who, name, at, r.w, '', r.u, r.n);   // into the 60-day record; the answer fills it in
     if(rp[k]) qrp[name] = rp[k];
-    (q[name] || (q[name] = [])).push({who, nm: pNm(cfg, who), t: Lift.say(r), n: r.n, g: r.g ? 1 : 0, w: r.w, u: r.u});
+    (q[name] || (q[name] = [])).push(Object.assign({who, nm: pNm(cfg, who), t: wt ? Lift.say(r) + (hd ? ' for ' + hd.s + ' s' : '') : 'Held ' + hd.s + ' s'},
+      wt ? {n: r.n, g: r.g ? 1 : 0, w: r.w, u: r.u} : null, hd ? {hs: hd.s, hl: hl[k]} : null));
   });
-  Object.keys(q).forEach(name => askQ.push(Object.assign({id: Math.random().toString(36).slice(2, 9), mv: name, at, ps: q[name]}, qrp[name] ? {rp: qrp[name]} : null)));
+  Object.keys(q).forEach(name => { const ps = q[name], tm = ps.some(p => p.hs) ? (ps.some(p => p.n != null) ? 'c' : 'h') : '';   // tm: held for time, 'h' a hold (too hard), 'c' a carry, weight and time (too heavy)
+    askQ.push(Object.assign({id: Math.random().toString(36).slice(2, 9), mv: name, at, ps}, qrp[name] ? {rp: qrp[name]} : null, tm ? {tm} : null)); });
   if(lf !== lift) takeLift(lf);
   paintAsk();
 }
@@ -4842,9 +4906,14 @@ function liftAnswer(id, who, a, w){
   q.ps = who === 0 ? [] : q.ps.filter(x => x !== p);
   if(p && a !== 's'){
     if(p.find) takeLift(Lift.found(lift, who, q.mv, a, p.w, Date.now(), Object.assign({at0: q.at}, p.o)));
-    else takeLift(Lift.note(Lift.answer(lift, who, q.mv, a, p.n, p.g, Date.now(), !!q.rp), who, q.mv, q.at, p.w, a, p.u, p.n));
-    const r = Lift.weigh(lift, who, q.mv), nm = cfg.pl === '1' ? '' : p.nm + ': ';
-    askNote = {at: Date.now(), t: nm + (p.find ? (r && r.w != null ? Lift.say(Object.assign({}, r, {w: r.n})) + ' next time' : 'noted') : r && r.n > p.n ? 'up to ' + Lift.say(Object.assign({}, r, {w: r.n})) + ' next time' : r && r.n < p.n ? 'down to ' + Lift.say(Object.assign({}, r, {w: r.n})) + ' next time'
+    else {   // held for time: too hard takes 5 seconds off, too easy adds 5; a carry's too heavy is about the weight, and one held for the whole step goes up in weight
+      const now = Date.now(), tm = p.hs != null, wt = p.n != null, full = tm && p.hs >= p.hl, byT = tm && !(wt && (a === 'h' || full));
+      let lf = byT ? Lift.holdAnswer(lift, who, q.mv, a, p.hs, now, p.hl) : lift;
+      if(wt) lf = Lift.note(byT ? lf : Lift.answer(lf, who, q.mv, a, p.n, p.g, now, !!q.rp), who, q.mv, q.at, p.w, a, p.u, p.n);
+      takeLift(lf);
+    }
+    const r = Lift.weigh(lift, who, q.mv), h2 = p.hs != null ? Lift.hold(lift, who, q.mv, p.hl) : null, nm = cfg.pl === '1' ? '' : p.nm + ': ';
+    askNote = {at: Date.now(), t: nm + (h2 && h2.s !== p.hs ? (h2.s > p.hs ? 'up to ' : 'down to ') + h2.s + ' s next time' : p.find ? (r && r.w != null ? Lift.say(Object.assign({}, r, {w: r.n})) + ' next time' : 'noted') : r && r.n > p.n ? 'up to ' + Lift.say(Object.assign({}, r, {w: r.n})) + ' next time' : r && r.n < p.n ? 'down to ' + Lift.say(Object.assign({}, r, {w: r.n})) + ' next time'
       : a === 'l' && Lift.held(lift, who, q.mv) ? 'noted. Your coach is keeping this one where it is.' : 'noted')};
     askNote.t = askNote.t.charAt(0).toUpperCase() + askNote.t.slice(1);
     setTimeout(() => { paintAsk(); pushState(); }, 5200);
@@ -4863,7 +4932,7 @@ function paintAsk(){
           if(op.length) Object.assign(o, {find: p.find, opts: op, u: p.u === 'lb' ? 'lb' : 'kg', gr: p.gr === 2 ? 2 : 1}, p.find === 2 && op.includes(p.w) ? {w: p.w} : {find: 1}); }
         return o; });
       const rp = Array.isArray(x.rp) && x.rp.length === 2 && x.rp.every(n => Number.isInteger(n) && n > 0 && n <= 50) ? x.rp : null;
-      if(ps.length && !askDone.has(x.id + '|0')) q = Object.assign({id: x.id, mv: str(x.mv), ps}, rp ? {rp} : null);
+      if(ps.length && !askDone.has(x.id + '|0')) q = Object.assign({id: x.id, mv: str(x.mv), ps}, rp ? {rp} : null, x.tm === 'h' || x.tm === 'c' ? {tm: x.tm} : null);
     }
   }
   const picked = p => p.find === 2 ? p.w : ROLE === 'screen' ? null : askPick.has(q.id + '|' + p.who) ? askPick.get(q.id + '|' + p.who) : null;
@@ -4877,7 +4946,7 @@ function paintAsk(){
     const rp = q.rp;   // a rep set asks about the reps: the top of the range every set, within it, or short of it
     const all = q.ps.every(p => p.find && picked(p) == null);   // a finding set: which weight they picked comes first
     box.appendChild(mk('h3', '', all ? 'Which weight for ' + q.mv + '?' : rp ? q.mv + ': ' + rp[1] + ' reps every set?' : 'How did ' + q.mv + ' feel?'));
-    const AN = rp ? [['l', rp[1] + ' every set'], ['r', rp[0] < rp[1] ? rp[0] + ' to ' + rp[1] : 'Some sets short'], ['h', 'Under ' + rp[0]]] : [['l', 'Too light'], ['r', 'About right'], ['h', 'Too heavy']];
+    const AN = rp ? [['l', rp[1] + ' every set'], ['r', rp[0] < rp[1] ? rp[0] + ' to ' + rp[1] : 'Some sets short'], ['h', 'Under ' + rp[0]]] : q.tm ? [['l', 'Too easy'], ['r', 'About right'], ['h', q.tm === 'c' ? 'Too heavy' : 'Too hard']] : [['l', 'Too light'], ['r', 'About right'], ['h', 'Too heavy']];
     q.ps.forEach(p => { const d = mk('div', 'fb-p'), l = mk('p'), g = mk('div', 'fb-b'), pw = p.find ? picked(p) : null, choose = p.find && pw == null;
       if(cfg.pl !== '1' && p.nm){ l.appendChild(mk('b', '', p.nm)); l.append(' · '); }
       handB(l, choose ? (all ? 'The one you used, ' + p.u : 'Which weight did you use? (' + p.u + ')') : p.find ? Lift.say({w: pw, u: p.u, grip: p.gr}) : p.t);
@@ -7395,8 +7464,9 @@ const Weights = (() => {
     const ku = Lift.kit(lift).u, rows = (cfg.pl === '1' ? [1] : [1, 2]).map(i => {
       const an = Lift.anOf(lift, i), fd = Lift.fOf(lift, i), n = Object.keys(Lift.ovOf(lift, i)).length, set = Lift.PAT.filter(p => an[p[0]]), one = n ? n + (n === 1 ? ' move' : ' moves') + ' set one by one' : '';
       const fs = Lift.PAT.filter(p => fd[p[0]] && !an[p[0]]), fnd = fs.length ? 'picked: ' + fs.map(p => p[1] + ' ' + Lift.n1(fd[p[0]])).join(' · ') + ' ' + ku : '';
-      return [pNm(cfg, i), set.length ? set.map(p => p[1] + ' ' + Lift.n1(an[p[0]])).join(' · ') + ' ' + ku + (fnd ? ' · ' + fnd : '') + (one ? ' · ' + one : '')
-        : (fnd ? fnd.charAt(0).toUpperCase() + fnd.slice(1) + '. ' : '') + (one ? one + '. ' : '') + cn + ' hasn’t set weights yet, so the first time a move comes up you pick one, and say how it went.']; });
+      const sv = Lift.sOf(lift, i), hs = Lift.HOLD.filter(p => sv[p[0]]).map(p => p[1] + ' ' + sv[p[0]] + ' s').join(' · ');   // held for time: Core 45 s · Carry 40 s
+      return [pNm(cfg, i), set.length ? set.map(p => p[1] + ' ' + Lift.n1(an[p[0]])).join(' · ') + ' ' + ku + (hs ? ' · ' + hs : '') + (fnd ? ' · ' + fnd : '') + (one ? ' · ' + one : '')
+        : (hs ? hs + '. ' : '') + (fnd ? fnd.charAt(0).toUpperCase() + fnd.slice(1) + '. ' : '') + (one ? one + '. ' : '') + cn + ' hasn’t set weights yet, so the first time a move comes up you pick one, and say how it went.']; });
     const ul = el('lw-sum'), rs = JSON.stringify(rows);
     if(ul.dataset.s !== rs){ ul.dataset.s = rs; ul.replaceChildren(...rows.map(([n, t]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = n + ': '; li.append(b, t); return li; })); }
     // their strength over the 60 days: each pattern's level and its line, and the moves they've outgrown, a block each
@@ -8150,7 +8220,7 @@ function pushState(){
       ctx:(s.blk ? s.blk + ' · ' : '') + s.ctx, nx:s.nxLab + ': ' + s.nx, sh:s.alt ? shareOf(s).a + ': ' + s.alt.a + ' · ' + shareOf(s).b + ': ' + s.alt.b : (s.kit ? s.kit.map(k => k.n).join(' · ') : ''),
       rem:Math.round(run.paused ? run.remain : Math.max(0, run.endAt - Date.now())), d:run.dur, p:run.paused ? 1 : 0,
       el:Math.round(elapsed()), tot:run.total * 1000};
-    const ld = s.k === 'setup' ? null : liftFor(s.name, s.alt, s.rnd, s.fl, s.lw, undefined, s.rp); if(ld) st.ld = ld.t; if(s.rp) st.rp = 1;
+    const ld = loadLine(s); if(ld) st.ld = ld.t; if(s.rp) st.rp = 1;
   } else st = {on:0, sid:SID, v:++ver, ack, armed:armed ? 1 : 0};
   if(Duo?.on()) Object.assign(st,Duo.packet());
   if(toCardio) st.cardio = 1;
@@ -8847,8 +8917,9 @@ function paintStep(){
   E['v-stage'].dataset.phase = s.k;
   setT(E['st-where'], run.title + (s.blk ? ' · ' + s.blk : '') + ' · ' + s.ctx);
   setT(E['st-phase'], s.lab); setT(E['st-name'], s.name); setT(E['st-cue'], s.cue);
-  { const ld = s.k === 'setup' ? null : liftFor(s.name, s.alt, s.rnd, s.fl, s.lw, undefined, s.rp), el = E['st-load'], sig = ld ? ld.t + '|' + ld.n : '';
-    el.hidden = !ld; if(el.dataset.s !== sig){ el.dataset.s = sig; el.replaceChildren(); if(ld){ handB(el, ld.t); if(ld.n){ const sm = document.createElement('small'); sm.textContent = ld.n; el.appendChild(sm); } } } }
+  { const ld = loadLine(s), el = E['st-load'], sig = ld ? ld.t + '|' + ld.n + '|' + !!ld.hp : '';
+    el.hidden = !ld; if(el.dataset.s !== sig){ el.dataset.s = sig; el.replaceChildren(); if(ld){ handB(el, ld.t); if(ld.hp){ const h = document.createElement('span'); h.className = 'st-hold'; h.id = 'st-hold'; el.appendChild(h); } if(ld.n){ const sm = document.createElement('small'); sm.textContent = ld.n; el.appendChild(sm); } } }
+    run.hp = ld && ld.hp ? ld.hp : null; paintHold(); }
   const alt = (el, lab, txt, col) => { el.replaceChildren(); if(!txt) return; const b = document.createElement('b'); b.textContent = lab; if(col) b.style.color = col; el.append(b, txt); };
   alt(E['st-easy'], s.tg ? 'Target' : 'Easier', s.tg || s.easy, s.tg ? '#ffc44d' : ''); alt(E['st-hard'], s.ch ? 'Chain' : 'Harder', s.ch || s.hard, s.ch ? '#56d2e2' : ''); alt(E['st-pair'], 'Swap', s.alt ? (run.type === 's' ? 'You trade stations at the swap.' : 'You trade places every round.') : '');
   const who = shareOf(s), tag = (el, name, what) => { el.hidden = !who; if(!who) return; el.replaceChildren(name); const u = document.createElement('u'); u.textContent = what; el.appendChild(u); };
@@ -8904,7 +8975,7 @@ function gotoStep(i){
   run.idx = Math.max(0, i);
   const s = run.steps[run.idx];
   run.dur = s.d * 1000; run.remain = run.dur; run.endAt = Date.now() + run.dur; run.half = false; run.lastSec = null;
-  run.figT0 = performance.now(); run.pausedAt = run.figT0;
+  run.figT0 = performance.now(); run.pausedAt = run.figT0; run.hpRung = {};
   clearTimeout(phaseFlash);
   paintStep(); cue(s); saveRun(); pushState(); tick();
   tgNote('go');
@@ -8930,6 +9001,7 @@ function tick(){
     clearTimeout(phaseFlash); phaseFlash = setTimeout(() => { if(run && run.steps[run.idx] === s){ V.dataset.phase = s.k; setT(E['st-phase'], keep); } }, 4000);
   }
   E['st-arc'].style.strokeDashoffset = (RING * (1 - Math.max(0, Math.min(1, rem / run.dur)))).toFixed(2);
+  if(run.hp) paintHold();
 }
 function setPaused(p){
   if(!run || run.paused === p) return;
