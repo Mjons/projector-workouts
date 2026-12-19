@@ -272,7 +272,7 @@ export function growBanks({T,P,look,flatAt,AT}){
   }
   for(const [g,items] of batches){
     const leaves=g===leaf, lights=g===oval || g===lens;
-    const mat=look.painted({flat:true,vc:leaves,side:leaves?T.DoubleSide:T.FrontSide,emis:lights?.28:0,wind:leaves?.84:0});
+    const mat=look.painted({flat:true,vc:leaves,living:lights||leaves,side:leaves?T.DoubleSide:T.FrontSide,emis:lights?.28:0,wind:leaves?.84:0});
     const mesh=new T.InstancedMesh(g,mat,items.length);
     items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
     P.g.add(mesh);

@@ -645,8 +645,9 @@ export function makeLife(T, U){
     const m = new T.MeshStandardMaterial({vertexColors: true, roughness: o.rough ?? 0.75, metalness: 0, side: o.side ?? T.DoubleSide, transparent: !!o.opacity, opacity: o.opacity ?? 1, flatShading: !!o.flat});
     m.userData.u = u;
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, u);
+      sh.uniforms.uPressure=U.uPressure;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-        attribute float aGlow; uniform float uT, uSway, uSH, uSpd; uniform vec3 uNear, uRet, uCur, uSurge; varying float vGlow;`)
+        attribute float aGlow; uniform float uT, uSway, uSH, uSpd, uPressure; uniform vec3 uNear, uRet, uCur, uSurge; varying float vGlow;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
         vGlow = aGlow; float iph = 0.0; float shrink = 1.0; float iscl = 1.0; vec3 io = vec3(0.0);
         #ifdef USE_INSTANCING
@@ -662,7 +663,15 @@ export function makeLife(T, U){
         #ifdef USE_INSTANCING
           mvPosition = instanceMatrix * mvPosition;
         #endif
-        mvPosition.xyz += curOff; mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;`);
+        mvPosition.xyz += curOff;
+        // Reeds bend around the hull while their roots stay fixed.
+        if(uSway>0. && uPressure>.01){
+          vec3 away=mvPosition.xyz-uNear;
+          float k=(1.-smoothstep(2.,14.,length(away)))*uPressure*smoothstep(0.,.38,hh);
+          mvPosition.xz+=away.xz/max(1.,length(away.xz))*k*min(2.6,iscl*.34);
+          vGlow+=k*.7;
+        }
+        mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         uniform float uGlow; uniform vec3 uGlowC; varying float vGlow;`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

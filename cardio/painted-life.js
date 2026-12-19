@@ -368,7 +368,7 @@ export function makeLife(kit, look){
     const shadeF = (p, n2) => C.set(n2.y > 0.45 ? c2 : n2.y < -0.3 ? c3 : c1);
     for(let i = 0; i < n; i++){ const u = rr(-0.5, 0.5), r = rr(0.35, 0.6) * h * (1 - Math.abs(u) * 0.8); pieces.push(ball(u * w, r * 0.6 + rr(-0.1, 0.4) * h * (1 - Math.abs(u)), rr(-0.25, 0.25) * w * 0.4, r * rr(1.0, 1.4), r, r * rr(0.9, 1.2), shadeF)); }
     pieces.push(ball(0, 0, 0, w * 0.55, h * 0.25, w * 0.22, c3));
-    const m = S(pieces, look.painted({vc: true, rim: o.rim ?? 1.2, fogK: o.fogK ?? 1}));
+    const m = S(pieces, look.painted({vc: true, cloud:true, rim: o.rim ?? 1.2, fogK: o.fogK ?? 1}));
     // how far it reaches: up from its base (top), down (under) and out to the side (half), so it can be kept clear of the road
     let top = 0, under = 0, half = 0; for(const p of pieces){ top = Math.max(top, p.pos[1] + p.scl[1]); under = Math.max(under, p.scl[1] - p.pos[1]); half = Math.max(half, Math.abs(p.pos[0]) + p.scl[0], Math.abs(p.pos[2]) + p.scl[2]); }
     m.userData.top = top; m.userData.under = under; m.userData.half = half; return m;

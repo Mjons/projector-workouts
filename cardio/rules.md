@@ -82,7 +82,7 @@ The times below assume the rider holds each sector's target effort. Speed comes 
 **Gaps found in the review**
 - **Hyperdrive has no warm-up.** The lap opens at Steady, and only 17 s of a 5.4-minute lap is Easy. It ends with two sprints 27 s apart. It is the hardest lap of the three by a wide margin.
 - **Hyperdrive is the same on every lap.** Ember River and Prism Run change their set pieces from lap to lap. Hyperdrive does not.
-- **Ember River's lap is 3.3 minutes.** The user asked for at least 15 minutes. The plan is in `Claude outputs/ember-river-15-plan.md`, and its step 2 is not built yet.
+- **Ember River's lap is 3.3 minutes.** The user asked for at least 15 minutes. The plan is in `Claude outputs/plans/to-review/ember-river-15-plan.md`, and its step 2 is not built yet.
 - **Ember River's push and sprint are short** (23 s and 16 s). They are fine as intervals, but short for the set pieces they carry.
 
 ---
@@ -210,7 +210,7 @@ Ember River throws sparks and sends a ring of light down the tunnel on each stro
 
 ### 5.1 Plan before code
 
-1. Write a plan in `Claude outputs/` before any code: the idea, a sector table (effort, length, time on target, set piece), the peaks per lap, and a map drawn as SVG (see `solo-circuits-maps.mjs`).
+1. Write a plan in `Claude outputs/plans/to-review/` before any code: the idea, a sector table (effort, length, time on target, set piece), the peaks per lap, and a map drawn as SVG (see `Claude outputs/plans/archive/solo-circuits-maps.mjs`).
 2. End the plan with the open decisions, each with a default. The user often answers "defaults".
 3. Check the plan's effort pattern against section 2 before showing it.
 

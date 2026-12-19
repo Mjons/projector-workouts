@@ -26,6 +26,8 @@ export function makeLook(T){
   const C = h => new T.Color(h);
   const U = {   // shared by every painted material: pass these objects on, never copies of them
     uWindOrigin:{value:new T.Vector3()},uGust:{value:0},
+    uMantaWind:{value:new T.Vector3(0,-999,0)},
+    uRowBloom:{value:new T.Vector4(0,0,0,-99)},uBikeBloom:{value:new T.Vector4(0,0,0,-99)},uBloomTime:{value:0},
     uShade: {value: C('#33357e')}, uLit: {value: C('#ffd77e')}, uRim: {value: C('#ffe48e')}, uFog: {value: C('#e9673e')},
     uSky0: {value: C('#3b1d3e')}, uSky1: {value: C('#ff5d32')}, uSun: {value: C('#ff4b2b')}, uRing: {value: C('#ff8a4a')}, uCloud: {value: C('#5a1e3c')},
     uLitDir: {value: new T.Vector3(0.3, 0.8, 0.5).normalize()}, uSunDir: {value: new T.Vector3(0, 0.2, -1).normalize()}, uSunSize: {value: 0.3}, uStars: {value: 0},
@@ -45,7 +47,15 @@ export function makeLook(T){
     const m = new T.ShaderMaterial({
       uniforms: u, vertexColors: !!o.vc, side: o.side ?? T.FrontSide, transparent: (o.alpha ?? 1) < 1 || !!o.transparent, depthWrite: o.depthWrite ?? ((o.alpha ?? 1) >= 1), toneMapped: false,
       vertexShader: `uniform vec3 uColor; uniform float uWind, uT; varying vec3 vN; varying vec3 vW; varying vec3 vC;
-        uniform vec3 uWindOrigin; uniform float uGust;
+        uniform vec3 uWindOrigin, uMantaWind; uniform float uGust;
+        ${o.living || o.cloud ? `
+          uniform vec4 uRowBloom, uBikeBloom;
+          uniform float uBloomTime;
+          float ripple(vec4 wave,vec3 world){
+            float age=uBloomTime-wave.w;
+            float crest=abs(length(world-wave.xyz)-age*26.);
+            return (1.-smoothstep(.6,3.6,crest))*(1.-smoothstep(.47,1.12,age));
+          }` : ''}
         ${o.bank ? 'varying vec2 vBank;' : ''}
         void main(){
           ${o.bank ? 'vBank=uv;' : ''}
@@ -56,8 +66,19 @@ export function makeLook(T){
           #endif
           vec3 p = position;
           vec4 w = m * vec4(p, 1.0);
+          ${o.cloud ? `
+            // Displace the near face of the cloud, leaving the far bank anchored.
+            vec3 a=w.xyz-uWindOrigin,b=w.xyz-uMantaWind;
+            vec3 away=dot(a,a)<dot(b,b)?a:b;
+            float pulse=max(ripple(uRowBloom,w.xyz),ripple(uBikeBloom,w.xyz));
+            float cut=(uGust+.34*pulse)*(1.-smoothstep(3.,17.,length(away)));
+            w.xz+=away.xz*.48*cut;
+            w.y-=1.9*cut;
+          ` : ''}
           if(uWind>0.){
             vec2 away=w.xz-uWindOrigin.xz;
+            vec2 wing=w.xz-uMantaWind.xz;
+            if(abs(w.y-uMantaWind.y)<8. && dot(wing,wing)<dot(away,away))away=wing;
             float gust=uGust*(1.-smoothstep(2.,10.,length(away)))*clamp(p.y,0.,1.);
             w.xz+=away*(.29*gust);
             w.y-=gust*.16;
@@ -70,6 +91,13 @@ export function makeLook(T){
           #ifdef USE_INSTANCING_COLOR
             vC *= instanceColor;
           #endif
+          ${o.living ? `
+            vec3 base=(m*vec4(0.,0.,0.,1.)).xyz;
+            float row=ripple(uRowBloom,base), bike=ripple(uBikeBloom,base);
+            vC+=row*vec3(.04,.56,.51)+bike*vec3(.68,.24,.045);
+            w.y+=max(row,bike)*max(0.,p.y)*.31;
+            vW=w.xyz;
+          ` : ''}
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: PARS + GRAIN + FOG + `
@@ -171,7 +199,14 @@ export function makeLook(T){
         // sparkles
         float st = sparkle(d, 60.0, 0.975) + sparkle(d, 130.0, 0.985) * 0.8;
         col = mix(col, vec3(1.0, 0.96, 0.9), st * uStars * smoothstep(-0.05, 0.2, el));
-        col = mix(col, uFog, uCurtain * 0.92);
+        // Broken dry-brush edges sweep over the horizon between palettes.
+        if(uCurtain > .001){
+          float stroke = el*36. + 1.6*sin(az*3.+uT*.22) + .4*sin(az*11.);
+          float ink = smoothstep(.16,.84,fract(stroke)) * n2(vec2(floor(stroke),az*7.));
+          float wash = uCurtain*(1.-uCurtain);
+          col = mix(col, uFog, uCurtain*.92);
+          col = mix(col, uRim, wash*ink*1.35);
+        }
         col += uFlash;
         col += (pgHash(gl_FragCoord.xy + floor(uT * 12.0) * 17.0) - 0.5) * 0.028 * uGrain;
         gl_FragColor = vec4(col, 1.0);

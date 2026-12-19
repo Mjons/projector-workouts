@@ -5,7 +5,7 @@
    The plan: Claude outputs/fathom-1-plan.md. The animals: ./fathom-life.js (every one a real species).
    The depth on the gauge is told, not built: the world drops about 300 m, the gauge reads 2400 at the bottom. The water's colour, the
    light and the animals say how deep you are. The sea floor is streamed in strips ahead of you, as on Hyperdrive. */
-import {clamp, lerp, smooth, monotone, linear, makeTrack, particles, makeLaps, miniMap, director} from './circuit.js';
+import {clamp, lerp, smooth, monotone, linear, makeTrack, particles, makeLaps, miniMap, director, lensPull} from './circuit.js';
 import {makeLife, SPECIES, LOGBOOK_TOTAL} from './fathom-life.js';
 
 export default function fathom(kit){
@@ -188,6 +188,7 @@ export default function fathom(kit){
   // the shared clock and the craft's position, for everything that sways or pulls in as you pass
   const U = {uT: {value: 0}, uNear: {value: V(0, 999, 0)}, uCaus: {value: 1}, uSunC: {value: new T.Color(0xffffff)}, uTop: {value: new T.Color()}, uHor: {value: new T.Color()}, uBot: {value: new T.Color()}, uShaft: {value: 0}, uSnell: {value: 0}, uAir: {value: 0},
     uSkyTop: {value: new T.Color()}, uSkyHor: {value: new T.Color()}, uSunDir: {value: V(0.3, 0.8, -0.5).normalize()}, uRad: {value: new T.Vector4(R_ISL, R_REEF, 0, 0)}, uDay: {value: 1}, uChop: {value: 0.6}, uRain: {value: 0}, uCloud: {value: 0.35}, uCur: {value: V(0, 0, 0)}, uSurge: {value: V(0, 0, 0)}, uDrift: {value: V(0, 0, 0)}};
+  U.uPressure={value:0};
   const life = makeLife(T, U);
   // the dome round the camera: underwater, brighter above and darker below, with rays of light and the bright window of the surface; in the air, the sky
   const dome = new T.Mesh(new T.SphereGeometry(3000, 32, 18), new T.ShaderMaterial({side: T.BackSide, depthWrite: false, fog: false, uniforms: U,
@@ -589,7 +590,9 @@ export default function fathom(kit){
   function schoolStep(s){
     schools.forEach((m, k) => { let best = null, bd = 1e9; for(const q of schoolAt){ if(q.k !== k) continue; const d = past(q.s, s) > -280 && past(q.s, s) < 60 ? Math.abs(past(q.s, s)) : 1e9; if(d < bd){ bd = d; best = q; } }
       m.visible = !!best && airK < 0.5; if(!best) return; const u = m.userData.u; const p = at3(best.s, best.o == null ? lineAt(best.s) : best.o, best.up, Qa); m.position.set(p.x, p.y, p.z);
-      u.uHoleP.value.copy(craft.position).sub(m.position); u.uHole.value = 6; u.uLight.value = clamp(look.sun / 2, 0.15, 1); }); }
+      u.uHoleP.value.copy(craft.position).sub(m.position);
+      u.uHole.value = 4.4+4.8*U.uPressure.value;
+      u.uLight.value = clamp(look.sun / 2, 0.15, 1); }); }
 
   // in the dark: your wake glows, and pyrosomes, tubes of light, send a wave of light along themselves as you pass
   const PB = 40, PN = 8, pyro = new T.InstancedMesh(new T.SphereGeometry(0.2, 6, 4), new T.MeshBasicMaterial({color: 0xffffff, transparent: true, blending: T.AdditiveBlending, depthWrite: false}), PB * PN);
@@ -1043,12 +1046,16 @@ export default function fathom(kit){
     } else if(tk && !cine){
       const k = clock - tk.from;
       if(tk.kind === 'lunge'){ const a = at3(s + 10, -16, -12, Qa); tPos.set(a.x, a.y, a.z); tLook.copy(bryde.position).lerp(craft.position, 0.4); fov = 66; }
-      else if(tk.kind === 'back'){ const tg = tk.tgt && tk.tgt.position ? tk.tgt.position : (chase && chase.pos) || craft.position; const a = at3(s + (tk.d || 9), lineAt(s) + 2.4, 3.2, Qa); tPos.set(a.x, a.y, a.z); tLook.copy(craft.position).lerp(tg, 0.5); fov = 64; }
-      else if(tk.kind === 'whale'){ const a = at3(s - 6, 9, 3.5, Qa); tPos.set(a.x, a.y, a.z); tLook.copy((tk.tgt || blueWhale).position).lerp(craft.position, 0.35); fov = 62; }
+      else if(tk.kind === 'back'){ const tg = tk.tgt && tk.tgt.position ? tk.tgt.position : (chase && chase.pos) || craft.position;
+        const reveal = tk.tgt===sperm || tk.tgt===squid ? smooth(0,2.5,k) : 0;
+        const a = at3(s + (tk.d || 9) + 3*reveal, lineAt(s) + 2.4 + 3*reveal, 3.2 + reveal, Qa);
+        tPos.set(a.x, a.y, a.z); tLook.copy(craft.position).lerp(tg, tk.tgt ? .28+.22*reveal : .5); fov = 64 + 6*reveal; }
+      else if(tk.kind === 'whale'){ const arc=smooth(0,tk.to-tk.from,k), a = at3(s - 9 + arc*5, 7+arc*4, 2+arc*2.5, Qa); tPos.set(a.x, a.y, a.z); tLook.copy((tk.tgt || blueWhale).position).lerp(craft.position, .55-.25*arc); fov = 66-6*arc; }
       else if(tk.kind === 'breach'){ // from the side as you burst out; then high, the island below; then down to the splash
         // behind and to the left, so the whale, the dolphins and the island on your right are all in the picture; it rises with you and pulls back
         frameAt(s, 0); const up = smooth(0, 6, k) * (1 - smooth(20, 28, k)), a = at3(s - 7.5 - up * 5, -3 - up * 4, 0, Qa);
-        tPos.set(a.x, Math.max(1.2, craft.position.y + 2.2 + up * 4), a.z); tLook.copy(craft.position).addScaledVector(Fv, 22).addScaledVector(Rv, 6 * up); tLook.y = Math.max(tLook.y, 0.5); fov = 62 + up * 6; }
+        const crest=smooth(0,1.45,k)*(1-smooth(6,12,k));
+        tPos.set(a.x, Math.max(1.2, craft.position.y + 2.2 + up * 4 + crest*3), a.z); tLook.copy(craft.position).addScaledVector(Fv, 22).addScaledVector(Rv, 6 * up + 3.2*crest); tLook.y = Math.max(tLook.y, 0.5); fov = 62 + up * 6 + crest*9; }
       cPos.lerp(tPos, camInit ? Math.min(1, dt * 2.2) : 1); cLook.lerp(tLook, camInit ? Math.min(1, dt * 3) : 1); cUp.set(0, 1, 0);
     } else if(cine){
       const o = {clock, dt, s, v: uS / 6, scale: 1.8, narrow: zoneAt(s).id === 'kelp', sprint: boosting || !!chase, lift: 0.5,
@@ -1062,6 +1069,7 @@ export default function fathom(kit){
       const fq = track.at(s - back, Qb); tPos.set(fq.x + fq.rx * latC, hC, fq.z + fq.rz * latC); tLook.copy(craft.position).addScaledVector(Fv, 20).addScaledVector(Uv, 0.8);
       cPos.copy(tPos); cLook.copy(tLook); cUp.lerp(Uv, Math.min(1, dt * 4)).normalize(); fov = 60 + clamp(uS / 45, 0, 1) * 12 + (boosting ? 6 : 0);
     }
+    fov+=lensPull(cam,uS/36,paused()?0:dt,!camInit||fp||cine||!!tk);
     // keep the camera on its side of the surface: below it unless the craft is in the air
     const under = !(breach(s) && craft.position.y > -0.5); if(under && cPos.y > -0.45) cPos.y = -0.45;
     camInit = true; fovNow = lerp(fovNow, fov, Math.min(1, dt * 3));
@@ -1129,6 +1137,9 @@ export default function fathom(kit){
     const q = frameAt(s, roll); craft.position.set(q.x + q.rx * lat, HEIGHT(s) + Math.sin(t * 1.3) * 0.12, q.z + q.rz * lat);
     M4.makeBasis(Rv, Uv, P2.copy(Fv).negate()); craft.quaternion.setFromRotationMatrix(M4);
     U.uNear.value.copy(craft.position);
+    const surge=clamp(uS/44+(boosting ? .36 : 0),0,1);
+    U.uPressure.value=lerp(U.uPressure.value,surge,1-Math.exp(-pdt*5));
+    if(pdt>0&&v>.5&&(st.rev||st.caught))U.uPressure.value=Math.min(1,U.uPressure.value+.28);
     // the wings beat with your legs or your strokes; each turn or stroke sends a pulse into the water
     const cad = l === 'bike' ? Lr.rpm || 0 : Lr.spm || 0; wingPh += pdt * (cad / 60) * TAU * (l === 'bike' ? 0.5 : 1); const wa = Math.sin(wingPh) * clamp(cad / 30, 0, 1) * 0.22 + 0.04;
     wings[0].rotation.z = -wa; wings[1].rotation.z = wa;

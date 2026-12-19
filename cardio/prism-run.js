@@ -5,7 +5,7 @@
    each part picks a version of its own. Built from the cardio page's own pieces (the kit) and the shared circuit code.
    Prism Duo (its own tab, mode 'prismduo') is this same course for two: the cyclist rides the road and the rower flies the Prism Skiff beside it.
    You move along together at the pace of the two of you; the harder worker pulls ahead, up to DMAX metres, and then a tow beam brings the other along. */
-import {clamp, lerp, smooth, monotone, makeTrack, particles, makeLaps, miniMap, fmt, director} from './circuit.js';
+import {clamp, lerp, smooth, monotone, makeTrack, particles, makeLaps, miniMap, fmt, director, lensPull} from './circuit.js';
 import {makeDive,planets} from './planet-dive.js';
 import {makeEarth} from './living-earth.js';
 import {makeStarWhales} from './star-whale.js';
@@ -14,6 +14,7 @@ import {makeStation} from './space-station.js';
 import {makeGasGiant, makeIceWorld} from './prism-planets.js';
 import {makeDrifters} from './space-drifters.js';
 import {makeEater} from './world-eater.js';
+import {prismChimes} from './prism-chimes.js';
 
 export default function prismRun(kit){
   const {T, R, S, CARDIO, sfx} = kit;
@@ -439,6 +440,7 @@ export default function prismRun(kit){
   const duoOn = () => S.mode === 'prismduo';
   // the ship flies beside the road on the right; the two of you can be DMAX metres apart before the tow beam takes the strain
   const DUO_OFF = 6.8, DUO_UP = 1.5, DMAX = 30;
+  const resonance=prismChimes(T,scene,at3,L);
   // the Prism Skiff: a long six-sided crystal hull with a rainbow line down each side, two engines that flare with every stroke, and the rower on deck
   const skiff = (() => {
     const g = new T.Group(), body = new T.Group(); g.add(body);
@@ -498,6 +500,7 @@ export default function prismRun(kit){
   function shipStep(dt, t, s, pdt, show, qb){
     skiff.g.visible = show; if(!show){ tow.visible = false; towK = 0; return; }
     const W = S.row, rs = kit.rowStep(pdt), sS = s - pairD / 2;
+    if(pdt&&W.who&&W.v>.5&&rs.caught)resonance.hit(sS,true);
     const q = at3(sS, DUO_OFF, DUO_UP + Math.sin(t * 1.3) * 0.16, QS); skiff.g.position.set(q.x, q.y, q.z); orient(skiff.g, q);
     skiff.body.rotation.set(rs.surge * 0.22 + Math.sin(t * 0.9) * 0.02, 0, Math.sin(t * 0.7) * 0.05); skiff.body.position.z = -rs.surge * 1.4;   // the nose lifts and the ship lunges on the drive
     // the engines: a burst at every catch, a steady burn while you row
@@ -601,7 +604,7 @@ export default function prismRun(kit){
   const MARKS = [{s: 70}, {s: AT.flare}, {s: AT.crystal0 + 30}, {s: 1250}, {s: 1545}, {s: 1810}, {s: 2080}, {s: 2420}, {s: 2700}, {s: AT.gate}];
   const map = miniMap(track, SECTORS, MARKS, $('mmap'));
   // Prism Duo keeps its own best laps: under the name of whoever rides alone, or the rower's when there are two
-  const laps = makeLaps(kit, {get id(){ return duoOn() ? 'prismduo' : 'prism'; }, get name(){ return duoOn() ? 'Prism Duo' : 'Prism Run'; }, track, sectors: SECTORS, mapInfo: map.info,
+  const laps = makeLaps(kit, {get id(){ return duoOn() && S.bike.who && S.row.who ? 'prismduo' : 'prism'; }   /* one rider keeps their Prism Run best laps */, get name(){ return duoOn() ? 'Prism Duo' : 'Prism Run'; }, track, sectors: SECTORS, mapInfo: map.info,
     get lane(){ if(!duoOn()) return 'bike'; const b = !!S.bike.who, r = !!S.row.who; return b && !r ? 'bike' : r && !b ? 'row' : undefined; },
     onStart: () => { planLap(laps.st.lap); prevS = laps.st.s; started = true; pairD = 0; clearScenes(); }});
   const threat = $('threat');
@@ -737,6 +740,9 @@ export default function prismRun(kit){
     if(v === 1){ const j = grab('jelly'); js.push({j, s: 1830, off: 0, up: 9.5, sc: 6, ph: 0, big: true}); spot(j.g, 9, 40); later(6, () => { kit.banner('The big one', 'Ride under it', 'cute'); say('big', 1); }); }
     let t = 0; if(v !== 1) spot(js[1].j.g, 4, 30);
     act(dt => { t += dt; js.forEach(o => { const q = at3(o.s + Math.sin(t * 0.2 + o.ph) * 4, o.off + Math.sin(t * 0.3 + o.ph) * 2, o.up + Math.sin(t * 0.8 + o.ph) * 1.4 + t * 0.05, Q1); o.j.g.position.set(q.x, q.y, q.z); o.j.g.scale.setScalar(o.sc); o.j.update(dt, t, o.ph);
+        const response=Math.min(1,resonance.resonance(o.s,false)+resonance.resonance(o.s,true));
+        o.j.bell.material.uniforms.uA.value=1+.62*response;
+        o.j.bell.scale.y*=1+.22*response;
         if(o.big && !o.rung && track.ahead(o.s - 2, riderS()) < 4){ o.rung = true; sfx.play('pr-chime', {n: 0.75}); for(let k = 0; k < 90; k++) bloom.add(q.x + rr(-6, 6), q.y - rr(0, 6), q.z + rr(-6, 6), rr(-1, 1), rr(-1.5, 0.5), rr(-1, 1), rr(2, 4), rr(0.2, 0.5), 0.1, 1); } });
       if(v === 2) for(let k = per(90, dt); k > 0; k--){ const q = at3(riderS() + rr(-10, 80), rr(-40, 40), rr(-25, -8), Q2); bloom.add(q.x, q.y, q.z, rr(-0.3, 0.3), rr(2.5, 5), rr(-0.3, 0.3), rr(6, 10), rr(0.3, 0.8), rr(0.2, 0.5), 0.9); }
       if(riderS() > 1950 || riderS() < 1600){ js.forEach(o => give('jelly', o.j)); return false; } });
@@ -909,6 +915,7 @@ export default function prismRun(kit){
     // the rider: legs from the real cadence; a pulse of light runs ahead at each turn of the pedals
     const bs = kit.bikeStep(paused ? 0 : dt, S.view && S.view.bike === 'fp' ? 1 : undefined); kit.dressTick(t);
     const duo = duoOn(), W = S.row;
+    if(pdt&&B.who&&B.v>.5&&bs.rev)resonance.hit(laps.st.s+(duo?pairD/2:0),false);
     if(bs.rev && B.v > 0.5){ pulseN++; roadU.uPulseS.value = laps.st.s + (duo ? pairD / 2 : 0); roadU.uPulseT.value = t; curtainU.uPulse.value = vers.aurora === 1 ? 1 : 0.35; }
     // speed: your effort, except in the countdown; the warp carries you. Prism Duo: the two of you together (pairV)
     const sNow = laps.st.s, inWarp = !!warp && sNow >= AT.warp - 1; let v = B.who ? B.v : 0;
@@ -998,6 +1005,7 @@ export default function prismRun(kit){
     if(R.domElement.width !== Math.round(w * R.getPixelRatio()) || R.domElement.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false);
     cam.aspect = w / h; cam.updateProjectionMatrix();
     const scale = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); pools.forEach(p => { p.mat.uniforms.uScale.value = scale; }); cloudMat.uniforms.uScale.value = scale;
+    resonance.tick(pdt,s,duo,!!warp||laps.st.count>0||!!laps.st.jumped,kit.quality===0);
     kit.weather?.(scene,cam,laps.st,dt,bike.visible?bike.position:skiff.g.position,v,{
       at:at3,solar:sunL,diving:route.active&&s>=route.start&&s<=route.end,destination:route.index,
       partner:duo&&skiff.g.visible&&bike.visible?skiff.g.position:null,link:1-smooth(3,11,Math.abs(pairD)),
@@ -1026,6 +1034,20 @@ export default function prismRun(kit){
       wPos.set(q.x - q.fx * back + q.ux * high + q.rx * lat, q.y - q.fy * back + q.uy * high + q.ry * lat, q.z - q.fz * back + q.uz * high + q.rz * lat); wLook.set(q.x + q.fx * 6 + q.ux * 0.9 + q.rx * lat, q.y + q.fy * 6 + q.uy * 0.9 + q.ry * lat, q.z + q.fz * 6 + q.uz * 0.9 + q.rz * lat); }
     wUp.set(q.ux, q.uy, q.uz); if(!cine || diving) f = fp ? 72 + clamp(v - 5, 0, 13) : 58 + clamp(v - 6, 0, 9);
     if(diving) f += 12 * Math.abs(q.fy);
+    f += lensPull(cam,v/10,S.ride?.pAt?0:dt,!camInit||fp||cine||!!warp);
+    if(diving && !fp){
+      // Use the local road frame even on the far side of the planet.
+      const path = s<1000 ? early : dive, a=s-path.start, b=path.end-s;
+      const entry=smooth(0,32,a)*(1-smooth(48,92,a));
+      const exit=smooth(0,24,b)*(1-smooth(40,85,b));
+      const bank=(entry-exit)*(duo?.055:.085)*(path===early?1:-1);
+      const sweep=bank*23, rise=entry*2.4+exit*1.6, back=entry*1.8+exit*3.2;
+      wPos.x+=q.rx*sweep+q.ux*rise-q.fx*back;
+      wPos.y+=q.ry*sweep+q.uy*rise-q.fy*back;
+      wPos.z+=q.rz*sweep+q.uz*rise-q.fz*back;
+      wUp.set(q.ux+bank*q.rx,q.uy+bank*q.ry,q.uz+bank*q.rz).normalize();
+      f+=4*entry+7*exit;
+    }
     if(diving && early.index===2){
       const breach=smooth(213,239,s)*smooth(295,266,s);
       wLook.y+=breach*2.4;

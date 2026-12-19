@@ -13,7 +13,7 @@
      Shelter (a tunnel of arches) and the HYPER GATE (a warp tunnel that fires you back to the start line).
    The ground is streamed: strips are built a few kilometres ahead of you and dropped behind.
    Looks (sky, light, colours, paint, post effects) come from ./hyperdrive-look.js, which Astra owns; see HYPERDRIVE-ASTRA.md. */
-import {clamp, lerp, smooth, monotone, makeTrack, particles, makeLaps, miniMap, director} from './circuit.js';
+import {clamp, lerp, smooth, monotone, makeTrack, particles, makeLaps, miniMap, director, lensPull} from './circuit.js';
 import {makeShips} from './hyperdrive-ships.js';   // the other ships you can pick from the remote (Jet Shark, Disco Tub)
 
 export default function hyperdrive(kit){
@@ -232,8 +232,12 @@ export default function hyperdrive(kit){
         const tx = a.x + a.p.rx * (-Math.sin(tilt) * ht), tz = a.z + a.p.rz * (-Math.sin(tilt) * ht), ty = base + Math.cos(tilt) * ht;
         for(let j = 0; j < (lean ? 3 : 2); j++){ const sc = r(3, lean ? 7 : 6); crowns.push({x: tx + r(-2, 2), y: ty + r(-1.5, 2), z: tz + r(-2, 2), sx: sc * r(1, 1.5), sy: sc * r(0.55, 0.8), sz: sc * r(1, 1.5), ry: r(0, TAU), c: c.setHSL(r(0.22, 0.33), r(0.45, 0.65), r(0.2, 0.36)).clone()}); } }
       // scrapyard: giant tanks half in the sand, ribs of wrecks (kept clear of the Shelter's arches)
-      if(w.scrap > 0.4 && R0() < 0.07 && !(s > ARCH0 - 40 && s < ARCH1 + 40)){ const sd = R0() < 0.5 ? -1 : 1, near = R0() < 0.35, o = sd * (HW(s) + (near ? r(9, 18) : r(20, 120))), a = at(s, o), rad = near ? r(6, 10) : r(5, 14);
-        tanks.push({x: a.x, y: groundAt(s, o) + rad * 0.35, z: a.z, sx: rad, sy: r(18, 44), sz: rad, rz: Math.PI / 2 + r(-0.15, 0.15), ry: a.yaw + r(-1.2, 1.2), order: 'YZX'}); }
+      if(w.scrap > 0.4 && R0() < 0.07 && !(s > ARCH0 - 40 && s < ARCH1 + 40)){
+        const sd = R0() < 0.5 ? -1 : 1, near = R0() < 0.35, gap = near ? r(9, 18) : r(20, 120);
+        const rad = near ? r(6, 10) : r(5, 14), len = r(18, 44);
+        // The cylinder lies on its side. Keep both ends clear at every yaw.
+        const o = sd * (HW(s) + Math.max(gap, Math.hypot(rad, len / 2) + 2)), a = at(s, o);
+        tanks.push({x: a.x, y: groundAt(s, o) + rad * 0.35, z: a.z, sx: rad, sy: len, sz: rad, rz: Math.PI / 2 + r(-0.15, 0.15), ry: a.yaw + r(-1.2, 1.2), order: 'YZX'}); }
       if(w.scrap > 0.4 && R0() < 0.09){ const sd = R0() < 0.5 ? -1 : 1, o = sd * (HW(s) + r(8, 90)), a = at(s, o), rad = r(5, 12); ribs.push({x: a.x, y: groundAt(s, o) - rad * 0.15, z: a.z, sx: rad, sy: rad * r(1, 1.5), sz: rad, ry: a.yaw + r(-0.6, 0.6), rz: r(-0.25, 0.25)}); }
       // dunes: sandstone spires, and the bleached ribs of something enormous (a hint)
       if(w.dune > 0.4 && R0() < 0.05){ const sd = R0() < 0.5 ? -1 : 1, o = sd * (HW(s) + r(20, 220)), a = at(s, o), ht = r(25, 90), rad = r(4, 12); spires.push({x: a.x, y: groundAt(s, o) - 2, z: a.z, sx: rad, sy: ht, sz: rad * r(0.8, 1.2), ry: r(0, TAU), rz: r(-0.08, 0.08), order: 'YZX'}); }
@@ -782,7 +786,7 @@ export default function hyperdrive(kit){
     cam.aspect = vw / H; cam.updateProjectionMatrix();
     const scale = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); pools.forEach(p => { p.mat.uniforms.uScale.value = scale; });
     const rival=PL[1-P.i];
-    kit.weather?.(scene,cam,laps.st,dt,ship.position,uS,{at:track.side,floor:groundAt,sun,boost:boosting,view:vi,split:vn>1,partner:rival.ctl!=='none'?rival.rig.ship.position:null,link:1-smooth(1,12,Math.abs(prog(P)-prog(rival))),low:kit.quality===0,length:L,edge:S.circ?.sec?.left});
+    kit.weather?.(scene,cam,laps.st,dt,ship.position,uS,{sky:sky.material.uniforms,at:track.side,floor:groundAt,sun,boost:boosting,view:vi,split:vn>1,partner:rival.ctl!=='none'?rival.rig.ship.position:null,link:1-smooth(1,12,Math.abs(prog(P)-prog(rival))),low:kit.quality===0,length:L,edge:S.circ?.sec?.left});
     let drawn = false;
     if(vn === 1){ R.setScissorTest(false); R.setViewport(0, 0, W, H); if(look && look.render) try{ drawn = !!look.render(ctx, info); }catch(e){ if(!ctx.renderErr){ ctx.renderErr = 1; lookErr('render', e); } drawn = false; } }
     else { R.setViewport(vx, 0, vw, H); R.setScissor(vx, 0, vw, H); R.setScissorTest(true); }
@@ -889,12 +893,17 @@ export default function hyperdrive(kit){
       cPos.copy(tPos); cLook.lerp(tLook, camInit ? Math.min(1, dt * 8) : 1); cUp.set(0, 1, 0); fov = 62;
     } else {
       // the chase: low behind the ship, tied to the track (never trailing), leaning a little with it
-      frameAt(s, roll * 0.35); const back = 7.2 + clamp(uS / 150, 0, 1) * 1.6 - (boosting ? 0.8 : 0);
-      latC = camInit ? lerp(latC, (lineAt(s - back) + P.side) * 0.75 + lat * 0.25, Math.min(1, dt * 5)) : lat; hC = camInit ? lerp(hC, ship.position.y + 2.1, Math.min(1, dt * 6)) : ship.position.y + 2.1;
+      const motion=split ? .55 : 1, canyon=1-smooth(3500,3900,s);
+      const skim=motion*smooth(65,145,uS)*(canyon+smooth(DROP_END,9250,s)*(1-smooth(12600,HOL0,s)));
+      // Carry the exit move over the lap seam, clear of the start countdown.
+      const exit=motion*(s>GATE ? smooth(LAP-340,LAP-60,s) : laps.st.lap>1 ? 1-smooth(0,290,s) : 0);
+      frameAt(s, roll * (.35+.13*canyon*motion)); const back = 7.2 + 2*exit + clamp(uS / 150, 0, 1) * 1.6 - (boosting ? 0.8 : 0);
+      latC = camInit ? lerp(latC, (lineAt(s - back) + P.side) * 0.75 + lat * 0.25, Math.min(1, dt * 5)) : lat; hC = camInit ? lerp(hC, ship.position.y + 2.1 - .68*skim + 1.5*exit, Math.min(1, dt * 6)) : ship.position.y + 2.1;
       const fq = track.at(s - back, Q2); tPos.set(fq.x + fq.rx * latC, Math.max(floorY(s - back) + 1.5, hC), fq.z + fq.rz * latC);
       tLook.copy(ship.position).addScaledVector(F, 24).addScaledVector(Up, 1.4);
       cPos.copy(tPos); cLook.copy(tLook);
-      cUp.lerp(Up, Math.min(1, dt * 4)).normalize(); fov = 62 + clamp(uS / 150, 0, 1) * 16 + (boosting ? 8 : 0) + warpK * 26;
+      cUp.lerp(Up, Math.min(1, dt * 4)).normalize(); fov = 62 + clamp(uS / 150, 0, 1) * 16 + (boosting ? 8 : 0) + warpK * 26 + 4*exit;
+      fov+=motion*lensPull(cam,uS/150,paused()?0:dt,!camInit||!!spy||!!laps.st.jumped);
     }
     camInit = true; fovNow = lerp(fovNow, fov, Math.min(1, dt * 3));
     if(spy){ ship.updateMatrixWorld(true); cPos.copy(ship.localToWorld(P1.copy(spy.p))); cLook.copy(ship.localToWorld(P2.copy(spy.l))); cUp.set(0, 1, 0); fovNow = spy.fov || 40; }

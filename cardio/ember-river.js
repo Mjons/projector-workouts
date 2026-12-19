@@ -2,7 +2,7 @@
    The lap: a crater lake high up, a gorge where water meets lava, a ford of longnecks, lava rapids and a fall, a lava tube,
    a T-rex on a black-sand coast, a basin of geysers, and the flight back to the lake. The volcano builds over four laps:
    quiet, rumbling, eruption, aftermath. Built from the cardio page's own pieces (the kit) and the shared circuit code. */
-import {EFFORT, clamp, lerp, smooth, monotone, linear, makeTrack, trackField, particles, makeLaps, miniMap, chaseCam, fmt, director} from './circuit.js';
+import {EFFORT, clamp, lerp, smooth, monotone, linear, makeTrack, trackField, particles, makeLaps, miniMap, chaseCam, fmt, director, lensPull} from './circuit.js';
 import {skyVisitors} from './sky-visitors.js';
 
 export default function emberRiver(kit){
@@ -232,6 +232,9 @@ export default function emberRiver(kit){
   waterU.uParadise = paradise;
   waterU.uStrokeOrigin = {value:new T.Vector2()};
   waterU.uHeading = {value:new T.Vector2()};
+  waterU.uRaftWake = {value:new T.Vector4()};
+  waterU.uRaftHeading = {value:new T.Vector2()};
+  waterU.uPedalT = {value:-99};
   const waterMat = new T.ShaderMaterial({
     fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), waterU),   // waterU itself, not a copy, so the frame's updates reach the shader
     vertexShader: `
@@ -244,11 +247,28 @@ export default function emberRiver(kit){
     fragmentShader: `
       uniform float uTime, uNight, uPulseS, uPulseT, uHeat, uWake, uAfter; uniform vec3 uSky, uSun, uSunCol, uBoat;
       uniform vec2 uStrokeOrigin, uHeading;
+      uniform vec2 uRaftHeading;
+      uniform vec4 uRaftWake;
+      uniform float uPedalT;
       uniform float uParadise;
       varying float vS, vU, vLava, vCrust, vHalf; varying vec3 vTint, vW;
       #include <fog_pars_fragment>
       float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+      // Two spreading bow waves and a broken train of bubbles aft. The
+      // raft and boat use their own heading, even on opposite sides of a bend.
+      float hullTrail(vec2 delta,vec2 dir,float age,float width){
+        float aft=-dot(delta,dir)+1.35;
+        if(aft<0. || aft>19.)return 0.;
+        float lateral=abs(dot(delta,vec2(-dir.y,dir.x)));
+        float chop=vn(vW.xz*2.4+dir*uTime*1.9);
+        float seam=abs(lateral-(width+.245*aft+.32*chop));
+        float foam=(1.-smoothstep(.045,.33,seam))*(.42+.8*chop);
+        float beat=1.-smoothstep(.05,.48,abs(aft-2.-age*8.));
+        float churn=(1.-smoothstep(.2,width+.12*aft,lateral))*smoothstep(.47,.78,chop);
+        return smoothstep(0.,1.2,aft)*(1.-smoothstep(3.,19.,aft))*
+          (foam*(.68+.32*beat)+churn*(.56+.44*beat));
+      }
       // Difference between the two closest seeds leaves a hot seam around each raft.
       vec2 plates(vec2 p){
         vec2 cell = floor(p), f = fract(p);
@@ -338,6 +358,11 @@ export default function emberRiver(kit){
               (wake*(0.3+flecks*flecks*1.8)+exp(-ring*4.0-age*1.3)+0.13*exp(-bd*0.6));
           }
           col += vec3(0.8) * uWake * exp(-bd * 0.5) * (0.5 + 0.5 * sin(bd * 3.0 - t * 6.0)) * 0.12 * (1.0 - uNight * 0.6);
+        }
+        if(uWake>0.){
+          float froth=abs(vW.y-uBoat.y)<6. ? hullTrail(vW.xz-uBoat.xz,uHeading,uTime-uPulseT,.49) : 0.;
+          if(uRaftWake.w>0. && abs(vW.y-uRaftWake.y)<6.)froth=max(froth,hullTrail(vW.xz-uRaftWake.xz,uRaftHeading,uTime-uPedalT,.95));
+          col=mix(col,mix(vec3(.63,1.,.98),vec3(2.6,.81,.055),vLava),clamp(froth*uWake,0.,.94));
         }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -1418,7 +1443,7 @@ export default function emberRiver(kit){
   /* ---------- the ride: laps, the camera, the map ---------- */
   const MARKS = [{s: 60}, {s: 215}, {s: 420}, {s: 680}, {s: 780}, {s: 940}, {s: VENT}];
   const map = miniMap(track, SECTORS, MARKS, $('mmap'));
-  const laps = makeLaps(kit, {get id(){ return duoOn() ? 'emberduo' : 'ember'; }, get name(){ return duoOn() ? 'Ember Duo' : 'Ember River'; },
+  const laps = makeLaps(kit, {get id(){ return duoOn() && S.bike.who && S.row.who ? 'emberduo' : 'ember'; }, get name(){ return duoOn() ? 'Ember Duo' : 'Ember River'; },
     get lane(){ if(!duoOn()) return undefined; const b = !!S.bike.who, r = !!S.row.who; return b && !r ? 'bike' : r && !b ? 'row' : undefined; },   // best laps: per rider, or per pair
     track, sectors: SECTORS, mapInfo: map.info, onStart: () => { planLap(laps.st.lap); paradise.value = ph===0 ? 1 : 0; prevS = laps.st.s; started = true; pairD = 0; clearScenes(); }});
   const cc = chaseCam(T), cam = cc.cam, cineDir = director(T, Math.random);
@@ -2070,7 +2095,10 @@ export default function emberRiver(kit){
         P3v.set(bp.x - F.tx * 26 + sx * 6, bp.y + 11, bp.z - F.tz * 26 + sz * 6).lerp(P5v.set(bp.x - sx * 46 - F.tx * 12, bp.y + 7, bp.z - sz * 46 - F.tz * 12), kS);
         P4v.set(bp.x + F.tx * 16, bp.y - 5, bp.z + F.tz * 16).lerp(P5v.set(bp.x + F.tx * 4, bp.y + 1.5, bp.z + F.tz * 4), kS);
         P4v.lerp(visitors.root.position,0.32*sighting);
-        fv = lerp(64, 56, kS); }
+        // Climb over the carrier's shoulder before the side view.
+        const reveal = smooth(.07,.30,w)*(1-smooth(.42,.56,w))*(1-sighting);
+        P3v.y += 7*reveal; P4v.y -= 3*reveal;
+        fv = lerp(64, 56, kS) + 6*reveal; }
       else { P3v.set(DROPCAM.x, HOME.y + 1.4, DROPCAM.z); P4v.set(bp.x, bp.y + 1, bp.z); fv = 58; }
       take = {pos: P3v, look: P4v, fov: fv, k: kSky}; }
     const kFall = !fp ? smooth(650, 662, s) * (1 - smooth(688, 694, s)) : 0;
@@ -2078,8 +2106,9 @@ export default function emberRiver(kit){
     const kErupt = !fp && erupted ? smooth(0, 0.6, t - takeT) * (1 - smooth(3.6, 5, t - takeT)) : 0;
     if(kErupt > 0.001){   // from the far side of the boat, so the boat is in front and the volcano blows behind it
       let dx = FOC.x - craterTop.x, dz = FOC.z - craterTop.z; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
-      const cx = FOC.x + dx * (16 + gap * 0.5), cz = FOC.z + dz * (16 + gap * 0.5), cy = Math.max(FOC.y + 3, groundAt(cx, cz) + 2);
-      take = {pos: P3v.set(cx, cy, cz), look: P4v.set(cx - dx * 50, cy + 14, cz - dz * 50), fov: 64, k: kErupt}; }
+      const pull = smooth(.35,3.7,t-takeT), distance = 16 + gap*.5 + 10*pull;
+      const cx = FOC.x + dx*distance, cz = FOC.z + dz*distance, cy = Math.max(FOC.y + 3 + 3*pull, groundAt(cx, cz) + 2);
+      take = {pos: P3v.set(cx, cy, cz), look: P4v.set(cx - dx * 50, cy + 14, cz - dz * 50), fov: 64 + 6*pull, k: kErupt}; }
     // the rex chase: now and then a look back from in front of the boat
     const kBack = !fp && lookBack ? smooth(lookBack.from, lookBack.from + 0.4, t) * (1 - smooth(lookBack.to - 0.5, lookBack.to, t)) : 0;
     if(lookBack && t > lookBack.to) lookBack = null;
@@ -2099,14 +2128,24 @@ export default function emberRiver(kit){
     const tx = FF.tx*Math.cos(glance)-FF.tz*Math.sin(glance);
     const tz = FF.tz*Math.cos(glance)+FF.tx*Math.sin(glance);
     const wide = two ? 2.5 + gap * 0.55 : 0, up2 = two ? 0.9 + gap * 0.05 : 0;   // Ember Duo: further back and higher, so both of you are in the picture
-    cc.update(dt, {x: FOC.x, y: fpB ? raft.g.position.y : FOC.y, z: FOC.z, tx, tz, fp, eye, back: (under ? 7 : inTube ? 7.5 : chaseBack) + wide, high: (under ? 1.9 : inTube ? 2.6 : 3.4) + up2, lookY: fpB ? 2.3 + 2.05*sighting : under ? 2.2 : 2.05*sighting, fov: fp ? 74 + clamp((v - 5) / 13, 0, 1) * 14 : inLift ? 60 : 55 + clamp(v - 6, 0, 8), take, base, snap: cut, minY: kSky > 0.001 ? null : FOC.y + 0.8});
+    const skim = smooth(588,623,s)*(1-smooth(642,655,s));
+    const pullFov = lensPull(cam,v/8,pdt,fp||cine||!!take||!!laps.st.jumped);
+    cc.update(dt, {x: FOC.x, y: fpB ? raft.g.position.y : FOC.y, z: FOC.z, tx, tz, fp, eye, back: (under ? 7 : inTube ? 7.5 : chaseBack) + wide - 1.35*skim, high: (under ? 1.9 : inTube ? 2.6 : 3.4) + up2 - (two?1.1:1.8)*skim, lookY: fpB ? 2.3 + 2.05*sighting : under ? 2.2 : 2.05*sighting, fov: fp ? 74 + clamp((v - 5) / 13, 0, 1) * 14 : inLift ? 60 : 55 + clamp(v - 6, 0, 8) + 5*skim + pullFov, take, base, snap: cut, minY: kSky > 0.001 ? null : FOC.y + 0.8});
     // keep the chase camera out of the tunnel's roof and the ground
     if(!fp && !take){ const gy = groundAt(cam.position.x, cam.position.z) + 1.2; if(cam.position.y < gy && !inTube) cam.position.y = gy; }
     skyDome.position.copy(cam.position);
     skyU.time.value = t;
     skyU.vdir.value.subVectors(craterTop, cam.position);
     waterU.uTime.value = t; fallU.uTime.value = t; waterU.uBoat.value.copy(rowOn ? boat.position : raft.g.position); waterU.uWake.value = clamp(v / 5, 0, 1); waterU.uHeat.value = 1 + cur.glow.r * 0.4;
-    waterU.uHeading.value.set(F.tx,F.tz);
+    if(air)waterU.uWake.value=0;
+    waterU.uHeading.value.set(rowOn?F.tx:RF.tx,rowOn?F.tz:RF.tz);
+    const rp=raft.g.position;
+    waterU.uRaftWake.value.set(rp.x,rp.y,rp.z,two?1:0);
+    waterU.uRaftHeading.value.set(RF.tx,RF.tz);
+    if(bikeOn&&bs.rev&&B.v>.5){
+      waterU.uPedalT.value=t;
+      if(!rowOn)waterU.uPulseT.value=t;
+    }
     // the stroke's glow on the gauge of how fast the river moves past
     sfx.wind(inLift ? 14 : v); sfx.heartbeat(heartLevel, performance.now());
     glare = Math.max(0, glare - dt * 0.5); flashEl.style.opacity = (glare * glare).toFixed(3);

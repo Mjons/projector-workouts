@@ -1,5 +1,6 @@
 import {landmarks} from './circuit-landmarks.js';
 import {rareEncounters} from './rare-encounters.js';
+import {lapScenery} from './lap-scenery.js';
 
 // Each view has its own wind, light and moving foreground. World coordinates keep
 // the field steady through camera cuts, banked bends and first-person views.
@@ -10,7 +11,7 @@ const profiles={
   row:{colors:[0xffd48a,0x91e1ff,0xff6638,0x97ffce],cross:[314,438]},
   bike:{colors:[0x75eaff,0xcd80ff,0xff965c,0x5bffb3],cross:[1695,1910]},
   hyper:{colors:[0xffc36b,0x91e2ff,0xff7950,0xb7ffaf],cross:[9100,12600]},
-  painted:{colors:[0xffbb62,0x97ecff,0xff547a,0x86ffb4],cross:[2030,2280]},
+  painted:{colors:[0xffbb62,0xffaa46,0xc4faff,0xff83ab],cross:[2030,2280]},
   fathom:{colors:[0x80faff,0x77aaff,0x50ffba,0xb998ff],cross:[7150,8000]}
 };
 export function makeWeather(T,S){
@@ -110,7 +111,7 @@ function build(T,scene){
   const times=[0,0], phases=[0,0],pulses=[0,0],fronts=[0,0];
   const offsets=[new T.Vector3(),new T.Vector3()];
   const breeze=new T.Vector3();
-  let animate;
+  let animate, evolve;
   function step(key,S,cam,st,dt,pos,speed,seed,opt){
     const config=profiles[key], view=opt.view||0;
     const t=times[view]+=dt, s=st.s, lap=st.lap;
@@ -119,7 +120,7 @@ function build(T,scene){
     // Offset the special visitor by half a cycle from the mass migration.
     const sighting=encounter(S.mode,st,t,seed,opt);
     if(S.circ && !view)S.circ.sighting=sighting;
-    const season=lap<=3?lap-1:(seed+lap*7+Math.floor(s/(opt.length||1)*4))%4;
+    const season=key==='row' && lap>3 ? (seed+lap*7+Math.floor(s/(opt.length||1)*4))%4 : (lap-1)%4;
     const rare=(seed+lap)%12===0;
     const sea=key==='fathom', space=key==='bike', fast=key==='hyper', paint=key==='painted';
     const rain=key==='row'&&s<210&&season===1 || fast&&s>7780&&s<13100&&season!==0;
@@ -143,6 +144,8 @@ function build(T,scene){
     weather.brush.value=paint?1:0;
     // Integrate velocity so a weather change never teleports a long-running field.
     breeze.set(sea?.82:2.1+swell*2,rain?-15:sea?.36:space?.06:inside?.55:-1.35,space?2.4:.6);
+    if(paint&&season===1)breeze.y=1.7;
+    if(paint&&season===2)breeze.set(1.1,-2.6,.4);
     weather.wind.value.copy(offsets[view].addScaledVector(breeze,dt));
     weather.lengthK.value=rain?1:fast?.33:0;
     weather.strength.value=(opt.low?.56:.86)*(.48+.49*swell+.22*front+.21*together);
@@ -176,6 +179,10 @@ function build(T,scene){
     trails(pos,opt.partner,phases[view],together,effort);
     const [a,b]=config.cross;
     flock(key,(s-a)/(b-a),t,rare,season,opt.at,a,b,color,seed);
+    if(key!=='row'){
+      evolve??=lapScenery(T,group,key);
+      evolve(scene,st,t,opt);
+    }
   }
   return {step,group};
 }

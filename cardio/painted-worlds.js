@@ -6,7 +6,7 @@
    Between places a curtain of painted cloud closes for a moment while the colours change. Laps 1-3 build up each place's set piece; from lap 4 each picks a version.
    At the jungle the road forks: left is Glow Jungle, right is Frost Lagoon (the remote picks; odd laps go left and even laps right if nobody does).
    The plan is in Claude outputs/painted-worlds-plan.md; the look is painted-look.js, the creatures painted-life.js. */
-import {clamp, lerp, smooth, monotone, makeTrack, trackField, particles, makeLaps, miniMap, director} from './circuit.js';
+import {clamp, lerp, smooth, monotone, makeTrack, trackField, particles, makeLaps, miniMap, director, lensPull} from './circuit.js';
 import {PALETTES, makeLook, applyPalette} from './painted-look.js';
 import {makeLife} from './painted-life.js';
 import {paintBanks, growBanks} from './painted-banks.js';
@@ -718,6 +718,7 @@ export default function paintedWorlds(kit){
     const W = S.row, rs = kit.rowStep(pdt, fpRow ? 1 : undefined), sS = s - pairD / 2;
     const q = at3(sS, DUO_OFF, DUO_UP + Math.sin(t * 1.1) * 0.25, QS); ride.g.position.set(q.x, q.y, q.z); orient(ride.g, q);
     ride.g.rotateZ(Math.sin(t * 0.7) * 0.05); ride.body.rotation.x = -rs.surge * 0.25;
+    if(pdt&&rs.caught&&W.v>.5)U.uRowBloom.value.set(q.x,q.y,q.z,U.uBloomTime.value);
     if(rs.caught && W.v > 0.5){ strokeKick = 1; for(const sd of [-1, 1]){ const n = at3(sS + 0.5, DUO_OFF + sd * 4.6, DUO_UP, Q1); for(let k = 0; k < 10; k++) sparks.add(n.x, n.y, n.z, rr(-1, 1), rr(-0.5, 1.5), rr(-1, 1), rr(0.4, 0.9), rr(0.12, 0.25), 0.02, 1); } }
     strokeKick = Math.max(0, strokeKick - dt * 2);
     ride.update(dt, t, W.who ? clamp(W.v / 6, 0.1, 1) : 0.15, rs.caught && W.v > 0.5 ? 1 : 0);
@@ -990,6 +991,17 @@ export default function paintedWorlds(kit){
     else { const two = bikeOn && rowOn, back = 9.5 + clamp(v - 7, 0, 8) * 0.25 + (chase ? 3 : 0) + (two ? 3 + gap * 0.55 : 1.5), high = 3.5 + (two ? 1.1 + gap * 0.05 : 0.6), lat = duoLat;
       wPos.set(q.x - q.fx * back + q.ux * high + q.rx * lat, q.y - q.fy * back + q.uy * high + q.ry * lat, q.z - q.fz * back + q.uz * high + q.rz * lat); wLook.set(q.x + q.fx * 6 + q.ux * 1.1 + q.rx * lat, q.y + q.fy * 6 + q.uy * 1.1 + q.ry * lat, q.z + q.fz * 6 + q.uz * 1.1 + q.rz * lat); }
     wUp.set(q.ux, q.uy, q.uz); if(!cine) f = fp ? 72 + clamp(v - 5, 0, 13) : 58 + clamp(v - 6, 0, 9);
+    f += lensPull(cam,v/10,S.ride?.pAt?0:dt,!camInit||fp||cine||!!beamOn);
+    if(!cine && !fp && !beamOn && !chase && !inAir(s)){
+      // Rise through the colour wash, then drift across the new skyline.
+      const section=secOf(s), age=s-ORDER[section].sec.from;
+      const reveal=smooth(0,25,age)*(1-smooth(37,78,age));
+      const sweep=(section%2?1:-1)*2.6*reveal;
+      wPos.x+=q.rx*sweep+(q.ux*3.2-q.fx*2.7)*reveal;
+      wPos.y+=q.ry*sweep+(q.uy*3.2-q.fy*2.7)*reveal;
+      wPos.z+=q.rz*sweep+(q.uz*3.2-q.fz*2.7)*reveal;
+      f+=5*reveal;
+    }
     if(beamOn) f += 14 * smooth(0, 1.2, beamOn.t) * (1 - smooth(AT.top + 40, AT.land, s));
     // shots of its own: the line-up, the strike, the leaps, the spray, the launch, the view from the top
     let k = 0; const cnt = laps.st.count;
@@ -1057,7 +1069,11 @@ export default function paintedWorlds(kit){
     // the pair on the road and on the manta
     const q = fr(s, Q3), qb = fr(s + pairD / 2, QB); bike.position.set(qb.x, qb.y, qb.z); orient(bike, qb); rider.x = q.x; rider.y = q.y; rider.z = q.z;
     bike.visible = !!B.who || !W.who; const mantaOn = !!W.who || !B.who;
+    U.uBloomTime.value+=pdt;
     const qm = mantaStep(dt, t, s, pdt, mantaOn, bike.visible ? qb : null, S.view && S.view.row === 'fp' && !fpB);
+    if(mantaOn)U.uMantaWind.value.copy(ride.g.position);
+    else U.uMantaWind.value.set(0,-999,0);
+    if(pdt&&bike.visible&&bs.rev&&B.v>.5)U.uBikeBloom.value.set(qb.x,qb.y,qb.z,U.uBloomTime.value);
     duoLat = lerp(duoLat, mantaOn ? (bike.visible ? DUO_OFF / 2 : DUO_OFF) : 0, Math.min(1, dt * 1.5));
     { const shown = (bike.visible ? 1 : 0) | (mantaOn ? 2 : 0), was = duoShown; duoShown = shown;
       if(was && (was | shown) === 3 && was !== shown && (shown !== 3 ? was !== 3 : !!(B.who && W.who))){ kit.flash(0.35); sfx.play('pw-whoosh'); kit.banner(shown === 3 ? 'Two riders!' : 'Swap!', shown === 3 ? 'Bike on the road · the rower rides the manta' : shown === 2 ? 'You’re on the manta now' : 'You’re on the bike now', 'gold'); } }

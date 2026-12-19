@@ -11,6 +11,8 @@ const events={
   fathom:    ['The Glass Queen', 8090,8690, 29,'bell']
 };
 
+// ?rare=1 shows the visitor on every lap (for testing; &s= starts the ride just before it).
+const FORCE=typeof location!=='undefined'&&/[?&]rare=1(&|$)/.test(location.search);
 const tau=Math.PI*2, {sin,cos}=Math;
 const ink=0x111531,teal=0x165471,mint=0x63ffe2,gold=0xffc04c,ivory=0xffefbf,red=0xff4939;
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
@@ -19,7 +21,7 @@ export function rareEncounters(T,parent){
   // Build only on a sighting. The same buffers serve both views in a race.
   let show;
   return (mode,st,t,seed,opt)=>{
-    const e=events[mode],eligible=e&&(seed+st.lap)%12===6;
+    const e=events[mode],eligible=e&&(FORCE||(seed+st.lap)%12===6);
     const u=eligible?(st.s-e[1])/(e[2]-e[1]):-1;
     if(u<=0||u>=1){if(show)show.root.visible=false;return null;}
     show??=makeStage(T,parent);

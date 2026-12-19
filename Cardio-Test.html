@@ -176,6 +176,7 @@ body.ward #wd{display:block} body.ward .hud{display:none}
 .tabs button{min-height:38px;padding:0 16px;border-radius:999px;background:color-mix(in srgb,var(--ink) 72%,transparent);border:1px solid var(--line);font:700 .98rem var(--display);letter-spacing:.1em;text-transform:uppercase;backdrop-filter:blur(5px)}
 .tabs button[aria-selected="true"]{background:var(--amber);color:var(--ink);border-color:transparent}
 .tabs button:disabled{opacity:.45;cursor:default}
+.tabs button[hidden]{display:none}
 body.circ .duo-only{display:none!important}
 body:not(.circ) .circ-only{display:none!important}
 body.circ-row .lane-bike,body.circ-bike .lane-row{display:none!important}   /* a circuit shows only its own machine */
@@ -248,12 +249,12 @@ body.m-hyper .bar #b-bike,body.m-hyper .bar #b-row{display:block!important}   /*
   <div class="ctl">
     <div class="tabs" role="tablist" aria-label="Ride">
       <button role="tab" data-mode="duo" aria-selected="true">Duo</button>
-      <button role="tab" data-mode="bike" aria-selected="false">Bike circuit</button>
+      <button role="tab" data-mode="bike" aria-selected="false" hidden>Bike circuit</button>   <!-- hidden for now: Prism Duo rides solo too (?mode=bike still opens it) -->
       <button role="tab" data-mode="prismduo" aria-selected="false">Prism Duo</button>
       <button role="tab" data-mode="painted" aria-selected="false">Painted Worlds</button>
       <button role="tab" data-mode="daywheel" aria-selected="false">Daywheel</button>
       <button role="tab" data-mode="emberduo" aria-selected="false">Ember Duo</button>
-      <button role="tab" data-mode="row" aria-selected="false">Rower circuit</button>
+      <button role="tab" data-mode="row" aria-selected="false" hidden>Rower circuit</button>   <!-- hidden for now: Ember Duo rows solo too (?mode=row still opens it) -->
       <button role="tab" data-mode="hyper" aria-selected="false">Hyperdrive</button>
       <button role="tab" data-mode="duohd" aria-selected="false">Duo HD</button>
       <button role="tab" data-mode="fathom" aria-selected="false">Fathom</button>
@@ -1793,7 +1794,7 @@ const CARDIO = (() => {
   if(q.get('players') === '1' || q.get('players') === '2') state.players = Number(q.get('players'));
   if(q.get('view') || q.get('cine')){ const v = q.get('view') || '', c = q.get('cine') || ''; state.view.bike = /b/.test(v) ? 'fp' : /b/.test(c) ? 'cine' : 'chase'; state.view.row = /r/.test(v) ? 'fp' : /r/.test(c) ? 'cine' : 'chase'; }
   // ?mode=row opens a circuit; with demo, &lap= and &s= start the ride there with no countdown (for testing set pieces)
-  setMode(q.get('mode') || savedMode);
+  setMode(q.get('mode') || ({bike: 'prismduo', row: 'emberduo'})[savedMode] || savedMode);   // the solo circuits' tabs are hidden: their duos take one rider too
   if(q.get('s') || q.get('lap')) state.circStart = {s: Number(q.get('s')) || 0, lap: Math.max(1, Number(q.get('lap')) || 1), noCount: true};
   if(q.get('tgt') === '0') state.tgt = false;
   if(q.get('demo')){ state.demo = true; $('b-demo').setAttribute('aria-pressed', 'true'); startRide(Number(q.get('at')) || 0); }

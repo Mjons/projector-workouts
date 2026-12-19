@@ -81,6 +81,13 @@ const noise = `
 const shared = `
   uniform float hdTime, hdNight, hdDetail, hdWarp, hdBoost, hdShade, hdWet, hdDune, hdStorm, hdWaterY, hdRim, hdSunAmt, hdSunSize;
   uniform vec3 hdSunDir, hdSunCol, hdFog, uHor, uTop;
+  uniform vec4 hdPod;
+  uniform vec3 hdForward;
+  // Distance astern and sideways in the active ship's heading.
+  vec2 hdTrack(vec3 point){
+    vec2 v=point.xz-hdPod.xz;
+    return vec2(-dot(v,hdForward.xz),abs(dot(v,vec2(-hdForward.z,hdForward.x))));
+  }
 `;
 
 /* The sky: the course's two-colour gradient, plus haze at the horizon in the fog's colour (so far-off things melt into it),
@@ -220,6 +227,16 @@ const details = {
       outgoingLight += hdFog * hdStorm * (1. - hdSteep) * smoothstep(.2, .5, hdBlow) * .5;
     }
     outgoingLight *= 1. + .1 * hdDune * (1. - hdSteep) * sin((hdWorld.x * .8 + hdWorld.z * .6) * .24 + hdNoise(hdWorld.xz * .03) * 7.);
+    // The two engine jets scour the dry surface. Cut out the airborne drop.
+    vec2 jet=hdTrack(hdWorld);
+    float thrust=hdPod.w*(1.-hdWet)*(1.-hdSteep)*(1.-smoothstep(2.,6.,abs(hdWorld.y-hdPod.y)));
+    if(jet.x>0. && jet.x<23. && thrust>.01){
+      float groove=abs(jet.y-2.05-.042*jet.x);
+      float wash=thrust*(1.-smoothstep(3.,23.,jet.x))*smoothstep(0.,2.,jet.x);
+      outgoingLight*=1.-.48*wash*(1.-smoothstep(.16,.54,groove));
+      outgoingLight+=mix(vec3(.8,.32,.08),vec3(.1,.78,1.),hdBoost)*wash*
+        (1.-smoothstep(.05,.22,abs(groove-.62)))*(.3+.6*hdBoost);
+    }
     if(hdDune > .01){
       // the low sun glances off the sand: a road of light toward it
       vec3 hdV = normalize(vViewPosition);
@@ -251,6 +268,14 @@ const details = {
     hdSpec *= smoothstep(.42, .7, hdNoise(hdP * 13. + vec2(-hdTime * 3.1, hdTime * 2.7)));
     hdSpec *= .3 + .7 * smoothstep(8., 30., length(vViewPosition));
     outgoingLight += hdSunCol * hdSunAmt * min(hdSpec * 5., 1.8);
+    vec2 wake=hdTrack(hdWorld);
+    if(wake.x> -2. && wake.x<38. && abs(hdWorld.y-hdPod.y)<5.){
+      float side=wake.y-2.15-(.23+.12*hdBoost)*wake.x+(hdR3-.5)*.88;
+      float rim=1.-smoothstep(.05,.72,abs(side));
+      float spray=smoothstep(.36,.69,hdR1)*(1.-smoothstep(.1,2.,abs(side+1.)));
+      float k=smoothstep(-2.,1.,wake.x)*(1.-smoothstep(5.,38.,wake.x))*hdPod.w;
+      outgoingLight+=vec3(.65,1.24,1.42)*k*(rim+.6*spray)*(.6+hdR2);
+    }
     if(hdDetail > .5){
       vec2 hdF = vec2(hdUV.x * 44., hdUV.y * 40.);          // metres across the river, metres down it
       float hdLong = hdNoise(vec2(hdF.x * 1.3, hdF.y * .045 - hdTime * .5));
@@ -419,6 +444,7 @@ export function dress(ctx){
   if(scenes.has(scene)) return;
   const u = {hdTime: {value: 0}, hdNight: {value: 0}, hdDetail: {value: 1}, hdWarp: {value: 0}, hdBoost: {value: 0}, hdShade: {value: 0}, hdWet: {value: 0}, hdDune: {value: 0}, hdStorm: {value: 0}, hdWaterY: {value: -0.3}, hdRim: {value: 0.5},
     hdSunAmt: {value: 1}, hdSunSize: {value: 1}, hdSunDir: {value: new T.Vector3(...SUN.canyon.dir).normalize()}, hdSunCol: {value: new T.Color(SUN.canyon.col)},
+    hdPod:{value:new T.Vector4()}, hdForward:{value:new T.Vector3()},
     hdFog: {value: fog ? fog.color : new T.Color(0x808080)}};
   // the sky's own two colours, shared with every dressed material (the water mirrors them, the mountains fade into them)
   const su = sky?.material?.uniforms;
@@ -476,6 +502,12 @@ export function tick(ctx, info){
   const q2 = ctx.kit.quality >= 2, sec = info.section, sp = SUN[sec] || SUN.canyon;
   u.hdDetail.value = q2 ? 1 : 0;
   u.hdTime.value = info.t;
+  if(ctx.ship){
+    const p=ctx.ship.position;
+    u.hdPod.value.set(p.x,p.y,p.z,Math.min(1,info.speed/82));
+    const f=u.hdForward.value.set(0,0,-1).applyQuaternion(ctx.ship.quaternion);
+    f.y=0; f.normalize();
+  }
   u.hdWarp.value = info.warp || 0;
   u.hdNight.value += (sp.night - u.hdNight.value) * ease(2.5);
   u.hdShade.value += ((sec === 'canyon' || sec === 'drop' ? 1 : 0) - u.hdShade.value) * ease(1.6);
