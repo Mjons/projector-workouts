@@ -4,3 +4,8 @@ nul
 .wrangler/
 .dev.vars*
 node_modules/
+
+# Claude's working files (plans, test rigs, screenshots) stay on this PC, not in the site
+Claude outputs/
+# source art zips
+*.zip
