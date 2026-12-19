@@ -693,6 +693,16 @@ const MUSIC = (() => {
     if(dir < 0 && mode === 'f' && audio && audio.currentTime > 4){ audio.currentTime = 0; return; }
     advance(dir);
   }
+  // −10, +30, +60 from the remote: jump inside the track. Past the end it moves on to the next track (a live stream stops near its live edge).
+  function seekBy(s){
+    if(!s) return;
+    if(mode === 'f' && audio){ const d = Number(audio.duration) || 0, t = Math.max(0, (audio.currentTime || 0) + s); if(d && t >= d - 1){ step(1); return; } audio.currentTime = t; lastPos = t; note(); return; }
+    if(mode === 'y' && ytReady && !fresh){ try{
+      const d = Number(yt.getDuration()) || 0, live = !!(yt.getVideoData() || {}).isLive; let t = Math.max(0, (Number(yt.getCurrentTime()) || 0) + s);
+      if(d && t >= d - 1){ if(!live){ step(1); return; } t = Math.max(0, d - 2); }
+      yt.seekTo(t, true); lastPos = t; wdMove = Date.now(); note();
+    }catch(e){} }
+  }
   function toggle(){
     fails = 0;
     if(blocked){ unblock(true); return; }
@@ -732,7 +742,7 @@ const MUSIC = (() => {
     document.addEventListener('pointerdown', e => { if(bigTill && e.target.id !== 'mu-big'){ bigTill = 0; size(Date.now()); } }, {passive: true});   // a tap beside the big video puts it back
     paint();
   }
-  return {init, play, toggle, step, plPlay, setVol, setShuf, setBig, get playing(){ return playing; }, get title(){ return title; }, get blocked(){ return blocked; },
+  return {init, play, toggle, step, seekBy, plPlay, setVol, setShuf, setBig, get playing(){ return playing; }, get title(){ return title; }, get blocked(){ return blocked; },
     get info(){ return {t: title, p: playing, v: vol, sh: shuf, e: err, pl: curPl, own, b: big ? 1 : 0, vs: cur, yt: mode === 'y' ? 1 : 0, pls: pls.map(o => [o.id, o.n, o.it.length])}; },
     // for a video recording: the audio file's player (its sound can be recorded), and whether YouTube is playing (its sound cannot)
     get el(){ return mode === 'f' ? audio : null; }, get vol(){ return vol; }, get tube(){ return mode === 'y' && playing; }};
@@ -1789,7 +1799,7 @@ const CARDIO = (() => {
       case 'ward': wardrobe(m.on !== false); break;
       case 'kit': if((m.w === 0 || m.w === 1) && Number.isInteger(m.s) && m.s >= 0 && m.s < 12 && (m.d === 1 || m.d === -1)){ if(!state.ward) wardrobe(true); kitStep(m.w, m.s, m.d); } break;
       case 'surprise': if(m.w === 0 || m.w === 1){ if(!state.ward) wardrobe(true); kitSurprise(m.w); } break;
-      case 'mu': if(m.a === 'toggle') MUSIC.toggle(); else if(m.a === 'next') MUSIC.step(1); else if(m.a === 'prev') MUSIC.step(-1); else if(m.a === 'vol' && (m.d === 10 || m.d === -10)) MUSIC.setVol(m.d);
+      case 'mu': if(m.a === 'toggle') MUSIC.toggle(); else if(m.a === 'next') MUSIC.step(1); else if(m.a === 'prev') MUSIC.step(-1); else if(m.a === 'seek' && [-10, 30, 60].includes(m.d)) MUSIC.seekBy(m.d); else if(m.a === 'vol' && (m.d === 10 || m.d === -10)) MUSIC.setVol(m.d);
         else if(m.a === 'shuf') MUSIC.setShuf(!MUSIC.info.sh); else if(m.a === 'pl' && typeof m.id === 'string') MUSIC.plPlay(m.id); else if(m.a === 'big') MUSIC.setBig(); break;
       case 'rec': if(m.on === true){ if(!REC.on){ REC.start(); log('Remote: recording'); } } else if(m.on === false) REC.stop(); break;
       case 'recstats': REC.setStats(m.on == null ? !REC.stats : !!m.on); break;
