@@ -124,6 +124,10 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 #inv-box .lnk{color:var(--text);font:500 .8rem/1.3 ui-monospace,Consolas,monospace;word-break:break-all;user-select:all;background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 #wk{background:var(--card);border:1px solid var(--amber);border-radius:18px;padding:6px;display:grid;gap:8px}
 #wk-f{width:100%;height:min(82dvh,900px);border:0;border-radius:14px;background:var(--ink)}
+#dr{display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:var(--raise)} #dr p{margin:0;color:var(--muted);font-size:.9rem} #dr .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#dr textarea{width:100%;box-sizing:border-box;min-height:96px;padding:10px 12px;border-radius:12px;background:var(--ink);border:1px solid var(--line);color:inherit;font:500 1rem/1.4 var(--body);resize:vertical}
+#dr label{display:flex;gap:8px;align-items:center;flex:1 1 12em;color:var(--muted)} #dr select{flex:1;min-width:0;min-height:44px;background:var(--ink);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:0 8px;font:500 .95rem var(--body)}
+#dr-st[data-k="err"]{color:var(--amber)} #dr-st:empty{display:none}
 #wk-send{display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:var(--raise)} #wk-send-l{display:grid;gap:6px} #wk-send-l label{display:flex;gap:8px;align-items:center}
 #wk-send-l input{min-height:0;width:22px;height:22px} #wk-send p{margin:0;color:var(--muted);font-size:.85rem} #wk-send .row{display:flex;gap:8px}
 .wkl,.pll{font-size:.8rem}
@@ -369,6 +373,17 @@ body[data-v="menu"] #bd-col{display:none}
       </section>
       </div>
       <section id="wk" class="mn-pg" hidden aria-label="Your workouts">
+        <div id="dr" hidden aria-label="Describe a workout">
+          <b>Describe a workout</b>
+          <div id="dr-off" hidden><p id="dr-off-t"></p><div class="row"><button id="dr-off-go" hidden>Sign in</button></div></div>
+          <div id="dr-on" hidden>
+            <p>Say or type what you want, as you would to a colleague. Claude drafts it from the app’s moves and it opens below for you to check. To talk, tap the microphone on your keyboard.</p>
+            <textarea id="dr-tx" rows="4" maxlength="2000" placeholder="Three supersets of three moves each. Every superset has an upper-body move and a core move, and the lower-body moves work the posterior chain." aria-label="The workout you want"></textarea>
+            <div class="row"><label>For <select id="dr-for" aria-label="Who it’s for"></select></label><button class="pri" id="dr-go">Draft it</button></div>
+            <p id="dr-for-n"></p>
+          </div>
+          <p id="dr-st" role="status"></p>
+        </div>
         <iframe id="wk-f" title="Workout builder"></iframe>
         <div id="wk-send" hidden><b id="wk-send-h"></b><div id="wk-send-l"></div><div class="row"><button class="pri" id="wk-send-go">Send</button><button id="wk-send-x">Cancel</button></div>
           <p>Each client gets it locked so only their phones can open it. It shows up in their app next time they open it, under From your coach.</p></div>
@@ -1437,16 +1452,16 @@ body[data-v="menu"] #bd-col{display:none}
   /* ---- workouts: built with the app's own builder (in the panel above), kept on this phone, sent to clients locked with each phone's key ---- */
   const WK = /^u[a-z0-9]{6}$/;
   const loadWk = () => (Array.isArray(LS.get('pw.coachWk', [])) ? LS.get('pw.coachWk', []) : []).filter(w => w && WK.test(w.id) && Array.isArray(w.cs)).slice(0, 50);
-  let wks = loadWk(), sendId = '';
+  let wks = loadWk(), sendId = '', wkMoves = null;   // wkMoves: every move the builder knows, as it sent them when it opened
   const saveWk = () => LS.set('pw.coachWk', wks);
   const wkPost = () => { const fr = $('wk-f'); if(fr.contentWindow) fr.contentWindow.postMessage({pw: 'board', t: 'lib', list: wks, me: myName()}, location.origin); };
   function openWk(){
     if(!myName()){ needName('Type your name first: clients see who the workouts are from.', 'mn'); return false; }
-    $('wk').hidden = false; const fr = $('wk-f'); if(!fr.getAttribute('src')) fr.src = 'Workout-Remote.html?b=' + Date.now().toString(36) + '#builder=1'; else wkPost();
+    $('wk').hidden = false; drPaint(); const fr = $('wk-f'); if(!fr.getAttribute('src')) fr.src = 'Workout-Remote.html?b=' + Date.now().toString(36) + '#builder=1'; else wkPost();
     return true;
   }
   addEventListener('message', e => { const m = e.data; if(e.origin !== location.origin || !m || m.pw !== 'build' || e.source !== $('wk-f').contentWindow) return;
-    if(m.t === 'ready') wkPost();
+    if(m.t === 'ready'){ if(Array.isArray(m.moves)) wkMoves = m.moves; wkPost(); }
     else if(m.t === 'save' && m.w && WK.test(m.w.id)){ const w = Object.assign({}, m.w, {by: myName() || 'Your coach'}); wks = [w].concat(wks.filter(x => x.id !== w.id)).slice(0, 50); saveWk(); wkPost(); toast('Saved. Tap Send to… to give it to clients.'); }
     else if(m.t === 'del'){ wks = wks.filter(x => x.id !== m.id); saveWk(); wkPost(); }
     else if(m.t === 'send') pickSend(m.id);
@@ -1471,6 +1486,61 @@ body[data-v="menu"] #bd-col{display:none}
     }
     save(); $('wk-send').hidden = true; paint(); toast('Sent to ' + n + (n === 1 ? ' client' : ' clients') + '. It shows up in their app next time they open it.');
   }
+  /* ---- drafting with Claude: the coach describes a workout, the server asks Claude (worker/draft.js), and the draft opens in the builder
+     above, unsaved. Claude is sent the words, the app's moves and, for a picked client, only their kit and pinned injury notes:
+     never their name, weights or anything else. Needs a coach account, and the server lets in only the coaches it lists. ---- */
+  let drOk = null, drAt = 0, drBusy = false;   // drOk: what the server said ({on, why}), asked again after 5 minutes
+  const drApi = async (path, body, ms) => {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms || 20000);
+    let r; try{ r = await fetch('/api/' + path, {method: body ? 'POST' : 'GET', headers: Object.assign({'x-bt': '1'}, body ? {'content-type': 'application/json'} : {}), body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store', signal: ac.signal}); }
+    catch(e){ throw new Error(ac.signal.aborted ? 'That took too long. Try again, or ask for fewer workouts at a time.' : 'No connection. Check the internet and try again.'); }
+    finally{ clearTimeout(t); }
+    let j = {}; try{ j = await r.json(); }catch(e){}
+    if(!r.ok) throw new Error(j.error || 'Something went wrong (' + r.status + ').');
+    return j;
+  };
+  function drSt(t, err){ const p = $('dr-st'); setT(p, t || ''); p.dataset.k = err ? 'err' : ''; }
+  async function drPaint(){
+    const A = window.BTAccount, on = !!(A && A.signedIn), here = !!(A && A.here);
+    $('dr').hidden = !here; if(!here) return;
+    if(!on){ drOk = null; $('dr-on').hidden = true; $('dr-off').hidden = false; setT($('dr-off-t'), 'Sign in to your coach account to draft workouts with Claude.'); $('dr-off-go').hidden = false; return; }
+    if(!drOk || Date.now() - drAt > 300000){ drAt = Date.now(); try{ drOk = await drApi('draft'); }catch(e){ drOk = {on: false, why: e.message}; drAt = 0; } }
+    $('dr-on').hidden = !drOk.on; $('dr-off').hidden = !!drOk.on; $('dr-off-go').hidden = true; setT($('dr-off-t'), drOk.why || '');
+    const sel = $('dr-for'), was = sel.value, list = [['', 'No one in particular']].concat(clients.map(c => [c.room, nameOf(c)]));
+    if(sel.dataset.s !== JSON.stringify(list)){ sel.dataset.s = JSON.stringify(list); sel.replaceChildren(...list.map(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; })); sel.value = list.some(x => x[0] === was) ? was : ''; }
+    drFor();
+  }
+  // what goes with the brief for the picked client: the kit they own and the pinned injury notes, with their names taken out
+  function drClient(room){
+    const c = clients.find(k => k.room === room); if(!c) return null;
+    const kit = new Set((c.fm && c.fm.kt || []).map(Intake.kit)), k = Lift.kit(liftBase(c));
+    if(k.p.length || k.a) kit.add('Dumbbells'); if(k.k.length) kit.add('Kettlebells'); if(k.b.length) kit.add('Bands'); if(k.r) kit.add('Barbell');
+    const d = L(c.room).data, who = [c.nm, d && d.p1, d && d.p2, nameOf(c)].filter(Boolean).join(' ').split(/[^\p{L}'’]+/u).filter(x => x.length > 2);
+    const scrub = t => who.reduce((a, w) => a.replace(new RegExp('(^|[^\\p{L}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([\'’]s)?(?![\\p{L}])', 'giu'), (x, p, s) => p + (s ? 'the client’s' : 'the client')), t);
+    return {kit: Array.from(kit).join(', '), inj: NoteList.live(c.nt).filter(n => n.k === 'i').map(n => scrub(n.tx))};
+  }
+  function drFor(){ const x = drClient($('dr-for').value);
+    setT($('dr-for-n'), !x ? 'A general workout: any move in the app.' : 'Claude is told their kit (' + (x.kit || 'not listed yet') + ')' + (x.inj.length ? ' and their ' + x.inj.length + (x.inj.length === 1 ? ' pinned injury note' : ' pinned injury notes') : ', and that no injuries are pinned') + '. Not their name.'); }
+  async function drGo(){
+    if(drBusy) return;
+    const brief = $('dr-tx').value.trim(); if(brief.length < 3){ drSt('Say what you want in the workout first.', true); $('dr-tx').focus(); return; }
+    if(!wkMoves){ drSt('The builder is still opening. Try again in a moment.', true); return; }
+    drBusy = true; $('dr-go').disabled = true; const t0 = Date.now(), tick = setInterval(() => drSt('Drafting… ' + Math.round((Date.now() - t0) / 1000) + 's. It usually takes under a minute.'), 1000);
+    drSt('Drafting… It usually takes under a minute.');
+    try{
+      const r = await drApi('draft', {brief, moves: wkMoves, client: drClient($('dr-for').value)}, 150000);
+      if(!Array.isArray(r.drafts) || !r.drafts.length){ drSt((r.note ? r.note + ' ' : '') + 'No workout came out of that. Try saying it another way.', true); return; }
+      $('wk-f').contentWindow.postMessage({pw: 'board', t: 'draft', ws: r.drafts, note: r.note || '', drop: r.dropped || []}, location.origin);
+      drSt(r.drafts.length === 1 ? 'Done. It’s open below: check it, then Save.' : 'Done: ' + r.drafts.length + ' workouts. The first is open below; each one you save or skip brings up the next.');
+      $('wk-f').scrollIntoView({behavior: 'smooth', block: 'start'});
+    }catch(e){ drSt(e.message + ' You can always build it by hand below.', true); if(/sign in/i.test(e.message)) drPaint(); }
+    finally{ clearInterval(tick); drBusy = false; $('dr-go').disabled = false; }
+  }
+  $('dr-go').addEventListener('click', () => { drGo(); });
+  $('dr-for').addEventListener('change', drFor);
+  $('dr-tx').addEventListener('input', () => { if($('dr-st').dataset.k === 'err' && !drBusy) drSt(''); });
+  $('dr-off-go').addEventListener('click', () => { openMenu('acct'); const A = window.BTAccount; if(A && !A.signedIn) A.open('in'); });
+
   /* ---- plans: the coach fills in a client's calendar, four weeks from today, two slots a day as in their app ---- */
   const PL_DAYS = 28, WDS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MOS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   let plRoom = '', plBase = {};
@@ -2292,7 +2362,7 @@ body[data-v="menu"] #bd-col{display:none}
   if(window.BTAccount) window.BTAccount.mount($('acct'), {
     keys: KEEP, spec: {'pw.clients': {list: 'room'}, 'pw.coachWk': {list: 'id'}, 'pw.coachHist': {hist: 'at', max: HMAX}},
     refresh: reloadStore, busy: () => !!dirty() || !$('lv').hidden || !!take, name: myName, toast,
-    onStatus: (signed, open) => paintAcct0(signed, open)
+    onStatus: (signed, open) => { paintAcct0(signed, open); if(view === 'menu' && mnPg === 'wk') drPaint(); }
   });
   window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end, get view(){ return cur(); }, openClient, setTab, openMenu, back, dirty, tour: Tours, Tour, save, formSweep, needsOf, goodOf};
   // opened from a coach link's "Add to my coach board": the room arrives in the address

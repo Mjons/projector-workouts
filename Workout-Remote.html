@@ -713,6 +713,7 @@ body[data-role="screen"] #bd-home{display:none}
 .bd-row b{font:700 1.15rem var(--display);letter-spacing:.02em} .bd-row small{color:var(--muted)} .bd-row .pair{display:flex;gap:6px;flex-wrap:wrap}
 .bd-ed,.bd-list{display:grid;gap:10px} .bd-list>.pri{justify-self:start}
 .bd-ed .tot{font:800 1.4rem var(--display);color:var(--amber)}
+.bd-draft{display:grid;gap:6px;padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--amber)} .bd-draft b{font:700 1rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--amber)} .bd-draft p{margin:0}
 .bd-ed label.tg{display:flex;gap:8px;align-items:center;font-weight:600} .bd-ed label.tg input{min-height:0;width:22px;height:22px}
 .bd-c{display:grid;gap:8px;padding:12px;border-radius:16px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--ember)}
 .bd-c h4{margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px;font:800 1.2rem var(--display);letter-spacing:.04em}
@@ -7588,6 +7589,7 @@ const Build = (() => {
   const CHIPS = ['All moves', 'Stretches', 'Dumbbells', 'TRX', 'Barbell', 'Full body', 'Upper body', 'Lower body', 'Legs', 'Push', 'Pull', 'High intensity', 'Warm-up'];   // stretches show under their own chip, or when searched for
   const obs = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { e.target.__vis = e.isIntersecting; }), {rootMargin: '120px'}) : null;
   let figs = [];
+  let drafts = [], dInfo = null;   // on the coach board: workouts Claude drafted, opened one at a time; dInfo is the one open now {i, n, note, drop}
   const all = () => (BUILDER ? lib : cws).filter(w => !w.del);
   const post = m => { try{ parent.postMessage(Object.assign({pw: 'build'}, m), location.origin); }catch(e){} };
   const rid = () => { const r = new Uint8Array(6); crypto.getRandomValues(r); return 'u' + Array.from(r, b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); };
@@ -7732,6 +7734,10 @@ const Build = (() => {
   }
   function paintEd(){
     const box = el('bd-ed'); box.replaceChildren(); if(!ed) return; const ro = ed.ro;
+    if(dInfo){ const d = mk('div', 'bd-draft'); d.appendChild(mk('b', '', 'Drafted by Claude' + (dInfo.n > 1 ? ' · workout ' + dInfo.i + ' of ' + dInfo.n : '')));
+      if(dInfo.note) d.appendChild(mk('p', '', dInfo.note));
+      if(dInfo.drop.length) d.appendChild(mk('p', '', 'Left out, as the app doesn’t have them: ' + dInfo.drop.join(', ') + '.'));
+      d.appendChild(mk('p', 'note', 'Check it and change what you like, then Save. Nothing reaches a client until you send it.')); box.appendChild(d); }
     const ti = mk('input'); ti.maxLength = 40; ti.placeholder = 'Workout name'; ti.value = ed.ti; ti.disabled = ro; ti.addEventListener('input', () => { ed.ti = ti.value; });
     box.append(mk('p', 'tot', 'About ' + minsOf(ed) + ' min'), ti);
     if(ed.nt || !ro){ const nt = mk('input'); nt.maxLength = 200; nt.placeholder = BUILDER ? 'A note for your client (optional)' : 'A note (optional)'; nt.value = ed.nt || ''; nt.disabled = ro; nt.addEventListener('input', () => { ed.nt = nt.value; }); box.appendChild(nt); }
@@ -7751,7 +7757,7 @@ const Build = (() => {
     const p = mk('div', 'pair'), btn = (t, f, cls) => { const b = mk('button', cls || '', t); b.type = 'button'; b.addEventListener('click', f); p.appendChild(b); };
     if(ro){ btn('Copy to change it', () => { ed = Object.assign(ed, {id: '', by: '', ro: false, ti: (ed.ti + ' (copy)').slice(0, 40)}); paint(); }, 'pri'); btn('Start', () => start(ed.id)); }
     else { btn('Save', () => save(false), 'pri'); if(!BUILDER) btn('Save and start', () => save(true)); }
-    btn(ro ? 'Back' : 'Cancel', () => { ed = null; pickC = -1; paint(); });
+    btn(ro ? 'Back' : dInfo ? (drafts.length ? 'Skip it, next draft' : 'Throw it away') : 'Cancel', () => { ed = null; pickC = -1; if(!nextDraft()) paint(); });
     box.appendChild(p);
   }
   // the warm-up's or the cool-down's own card: the seconds, the moves in order, and the way back to the standard one
@@ -7846,10 +7852,19 @@ const Build = (() => {
     if(!ed.cs.some(c => c.n.length)){ toast('Add at least one move: tap Pick moves on a circuit.'); return; }
     const w = cleanCW([Object.assign({}, ed, {id: ed.id || rid(), at: Date.now(), ti, by: BUILDER ? me : ''})])[0];
     if(!w){ toast('That workout didn’t save.'); return; }
-    if(BUILDER){ post({t: 'save', w}); lib = mergeCW(lib, [w]); ed = null; paint(); return; }
+    if(BUILDER){ post({t: 'save', w}); lib = mergeCW(lib, [w]); ed = null; if(!nextDraft()) paint(); return; }
     setCW([w]); if(screenLinked() && !pending && !go) send('cw', {cw: [w]});
     toast('Saved. It’s with your sessions now.'); ed = null; paint(); if(go) start(w.id);
   }
+  // the next of Claude's drafts, opened in the editor as a new workout; false when there are none left
+  function nextDraft(){
+    const w = drafts.shift(); if(!w){ dInfo = null; return false; }
+    const c = cleanCW([Object.assign({}, w, {id: 'utmp000', at: 1, by: ''})])[0];
+    if(!c) return nextDraft();
+    dInfo = Object.assign({}, dInfo, {i: dInfo ? dInfo.i + 1 : 1}); edit(Object.assign(c, {id: ''})); return true;
+  }
+  // every move as [name, its groups, its kit, a stretch, held each side]: what Claude may pick from
+  const library = () => Array.from(MOVES.entries()).map(([n, e]) => [n, e.tags.filter(Boolean).concat(e.of ? ['dumbbell version of ' + e.of] : []).join(', '), e.eq.join(' '), e.st ? 1 : 0, e.mv.sd ? 1 : 0]);
   function paint(){
     if(!open) return;
     el('bd-t-moves').setAttribute('aria-selected', String(tab === 'moves')); el('bd-t-build').setAttribute('aria-selected', String(tab === 'build'));
@@ -7869,12 +7884,14 @@ const Build = (() => {
     if(BUILDER){
       document.body.classList.add('bld-only'); setT(el('bd-t-build'), 'Workouts'); show('build');
       addEventListener('message', e => { const m = e.data; if(e.origin !== location.origin || e.source !== parent || !m || m.pw !== 'board') return;
-        if(m.t === 'lib'){ lib = cleanCW(m.list); me = String(m.me || '').slice(0, 30); paint(); } });
-      post({t: 'ready'});
+        if(m.t === 'lib'){ lib = cleanCW(m.list); me = String(m.me || '').slice(0, 30); paint(); }
+        else if(m.t === 'draft' && Array.isArray(m.ws) && m.ws.length){ drafts = m.ws.slice(0, 6); dInfo = {i: 0, n: drafts.length, note: String(m.note || '').slice(0, 400), drop: (Array.isArray(m.drop) ? m.drop : []).map(x => String(x).slice(0, 60)).slice(0, 20)};
+          pickC = -1; el('bd-mv').hidden = true; nextDraft(); } });
+      post({t: 'ready', moves: library()});
     }
   }
   setTimeout(wire, 0);
-  return {paint, open: show, state: () => ({open, tab, pickC, ed: ed && JSON.parse(JSON.stringify(ed)), lib: lib.length})};
+  return {paint, open: show, state: () => ({open, tab, pickC, ed: ed && JSON.parse(JSON.stringify(ed)), lib: lib.length, drafts: drafts.length, dInfo})};
 })();
 const screenLinked = () => scr.live && !!scr.st && Date.now() < scr.exp;
 // The pad stays up through a short gap in the link, so a missed heartbeat or a phone waking up doesn't bounce to the session list and back.

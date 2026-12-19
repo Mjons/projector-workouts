@@ -3,7 +3,8 @@
 // Files over 25 MiB live in the R2 bucket burntout-files and are served by worker/site.js.
 // /api/ is worker/api.js: accounts, sign-in, the coach board's locked copy (D1 "burntout" + R2 burntout-private), the move from github.io.
 // www.burntout.app is a separate tiny Worker in worker/www/ that redirects here.
-// Secrets (set with npx wrangler secret put NAME, never in this file): RESEND_API_KEY, TURNSTILE_SECRET_KEY, SERVER_KEY.
+// Secrets (set with npx wrangler secret put NAME, never in this file): RESEND_API_KEY, TURNSTILE_SECRET_KEY, SERVER_KEY,
+//   ANTHROPIC_API_KEY (drafting workouts with Claude, worker/draft.js) and DRAFT_EMAILS (the coach account emails allowed to draft; * for every coach).
 {
   "name": "burntout",
   "main": "worker/site.js",

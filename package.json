@@ -3,6 +3,7 @@
   "private": true,
   "description": "The Cloudflare Worker behind burntout.app (sign-in, board sync, the move from github.io). The site itself has no build step.",
   "dependencies": {
+    "@anthropic-ai/sdk": "1.23.0",
     "@simplewebauthn/server": "14.1.0"
   }
 }

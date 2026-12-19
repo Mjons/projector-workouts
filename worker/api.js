@@ -5,6 +5,8 @@
 // A device that holds the vault key also works out a "vault proof" from it; the server keeps only a hash of that proof and asks for it
 // before anything that changes the account's locked data, so someone who only got into the email can't spoil the board.
 //
+// /api/draft is the one route that isn't about accounts: a signed-in coach describes a workout and Claude drafts it (worker/draft.js).
+//
 // All routes are under /api/. Every call must carry the header "x-bt: 1" (a cross-site form can't), except /api/move, which the old
 // github.io pages post to across sites.
 
@@ -12,6 +14,7 @@ import {
   generateRegistrationOptions, verifyRegistrationResponse,
   generateAuthenticationOptions, verifyAuthenticationResponse
 } from '@simplewebauthn/server';
+import {draft, cleanMoves, cleanClient, DraftError, MAX as DRAFT_MAX} from './draft.js';
 
 const YEAR = 365 * 864e5, MIN = 60e3;
 const enc = new TextEncoder();
@@ -144,6 +147,18 @@ async function getPending(env, id, kind) {
 }
 const dropPending = (env, id) => env.DB.prepare('DELETE FROM pending WHERE id = ?').bind(id).run();
 const ticketOf = (env, id) => getPending(env, id, 'ticket');
+
+/* ---------- drafting workouts with Claude: who may, and how often ----------
+   The API key is ours and every ask costs a few cents, so it is for coaches we have let in: the secret DRAFT_EMAILS lists their
+   account emails (commas or spaces between them; * lets every coach account in). A coach gets 50 asks a day, and all coaches
+   together 300, so a mistake or a stolen sign-in can't run up a bill. Set a monthly limit in the Claude Console as well. */
+const DRAFT_DAY = 50, DRAFT_ALL = 300;
+function draftWhy(env, s) {
+  if (s.kind !== 'coach') return 'Drafting is for coach accounts.';
+  if (!env.ANTHROPIC_API_KEY && !env.DEV) return 'Drafting isn’t set up on the server yet.';
+  const ok = String(env.DRAFT_EMAILS || (env.DEV ? '*' : '')).toLowerCase().split(/[\s,;]+/).filter(Boolean);
+  return ok.includes('*') || (s.email && ok.includes(String(s.email).toLowerCase())) ? '' : 'Drafting with Claude isn’t switched on for your account yet.';
+}
 
 /* ---------- the routes ---------- */
 export async function api(req, env, ctx) {
@@ -477,6 +492,27 @@ const ROUTES = {
     const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
     await env.DB.prepare('UPDATE approvals SET account = ? WHERE id = ? AND account IS NULL').bind('no', String(body.id || '')).run();
     return json({ok: true});
+  },
+
+  /* a workout drafted by Claude from the coach's own words */
+  'GET draft': async ({req, env}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    const why = draftWhy(env, s);
+    return json({on: !why, why, max: DRAFT_MAX.brief});
+  },
+  'POST draft': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Sign in to your account first.');
+    const why = draftWhy(env, s); if (why) return fail(403, why);
+    const brief = typeof body.brief === 'string' ? body.brief.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim() : '';
+    if (brief.length < 3) return fail(400, 'Say what you want in the workout first.');
+    if (brief.length > DRAFT_MAX.brief) return fail(400, 'That’s too long. Keep it under ' + DRAFT_MAX.brief + ' characters.');
+    if (JSON.stringify(body.moves || null).length > 80000) return fail(413, 'Too big.');
+    const moves = cleanMoves(body.moves);
+    if (moves.length < 10) return fail(400, 'The move library didn’t come through. Close Workouts, open it again and try once more.');
+    if (!await limit(env, 'dr:' + s.account, DRAFT_DAY, 86400)) return fail(429, 'That’s ' + DRAFT_DAY + ' drafts today, which is the most. It opens again tomorrow.');
+    if (!await limit(env, 'dr:all', DRAFT_ALL, 86400)) return fail(429, 'Drafting is resting for today. Try again tomorrow.');
+    try { return json(await draft(env, {brief, moves, client: cleanClient(body.client)})); }
+    catch (e) { if (e instanceof DraftError) return fail(e.status, e.message); throw e; }
   },
 
   /* testing only */
