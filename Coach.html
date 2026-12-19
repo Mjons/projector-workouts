@@ -128,6 +128,10 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 #dr textarea{width:100%;box-sizing:border-box;min-height:96px;padding:10px 12px;border-radius:12px;background:var(--ink);border:1px solid var(--line);color:inherit;font:500 1rem/1.4 var(--body);resize:vertical}
 #dr label{display:flex;gap:8px;align-items:center;flex:1 1 12em;color:var(--muted)} #dr select{flex:1;min-width:0;min-height:44px;background:var(--ink);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:0 8px;font:500 .95rem var(--body)}
 #dr-st[data-k="err"]{color:var(--amber)} #dr-st:empty{display:none}
+#dr-who{display:grid;gap:8px;font-size:.9rem;border-top:1px solid var(--line);padding-top:8px} #dr-who summary{cursor:pointer;font-weight:700;min-height:32px} #dr-who>div{display:grid;gap:8px;margin-top:6px}
+#dr-who .row input{flex:1 1 12em;min-width:0} #dr-who-l{display:grid;gap:6px} #dr-who-l:empty{display:none}
+.dw{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:10px;background:var(--ink)} .dw span{display:grid;min-width:0} .dw b{overflow-wrap:anywhere;font-weight:600} .dw i{font-style:normal;color:var(--muted);font-size:.82rem} .dw i.warn{color:var(--amber)}
+#dr-who-st[data-k="err"]{color:var(--amber)} #dr-who-st:empty{display:none}
 #wk-send{display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:var(--raise)} #wk-send-l{display:grid;gap:6px} #wk-send-l label{display:flex;gap:8px;align-items:center}
 #wk-send-l input{min-height:0;width:22px;height:22px} #wk-send p{margin:0;color:var(--muted);font-size:.85rem} #wk-send .row{display:flex;gap:8px}
 .wkl,.pll{font-size:.8rem}
@@ -383,6 +387,12 @@ body[data-v="menu"] #bd-col{display:none}
             <p id="dr-for-n"></p>
           </div>
           <p id="dr-st" role="status"></p>
+          <details id="dr-who" hidden><summary>Who can draft</summary><div>
+            <p>Only you see this. Add the email a coach signs in with, and Describe a workout shows on their board. Each coach gets 50 drafts a day, and everyone together 300; it all runs on your Claude key.</p>
+            <div id="dr-who-l"></div>
+            <div class="row"><input id="dr-who-in" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="Their email" aria-label="Email of a coach to let in"><button class="pri" id="dr-who-add">Add</button></div>
+            <p id="dr-who-st" role="status"></p>
+          </div></details>
         </div>
         <iframe id="wk-f" title="Workout builder"></iframe>
         <div id="wk-send" hidden><b id="wk-send-h"></b><div id="wk-send-l"></div><div class="row"><button class="pri" id="wk-send-go">Send</button><button id="wk-send-x">Cancel</button></div>
@@ -1509,6 +1519,7 @@ body[data-v="menu"] #bd-col{display:none}
     if(!on){ drOk = null; $('dr-on').hidden = true; $('dr-off').hidden = false; setT($('dr-off-t'), 'Sign in to your coach account to draft workouts with Claude.'); $('dr-off-go').hidden = false; return; }
     if(!drOk || Date.now() - drAt > 300000){ drAt = Date.now(); try{ drOk = await drApi('draft'); }catch(e){ drOk = {on: false, why: e.message}; drAt = 0; } }
     $('dr-on').hidden = !drOk.on; $('dr-off').hidden = !!drOk.on; $('dr-off-go').hidden = true; setT($('dr-off-t'), drOk.why || '');
+    $('dr-who').hidden = !drOk.owner; if(drOk.owner && $('dr-who').open) dwLoad();
     const sel = $('dr-for'), was = sel.value, list = [['', 'No one in particular']].concat(clients.map(c => [c.room, nameOf(c)]));
     if(sel.dataset.s !== JSON.stringify(list)){ sel.dataset.s = JSON.stringify(list); sel.replaceChildren(...list.map(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; })); sel.value = list.some(x => x[0] === was) ? was : ''; }
     drFor();
@@ -1539,6 +1550,32 @@ body[data-v="menu"] #bd-col{display:none}
     }catch(e){ drSt(e.message + ' You can always build it by hand below.', true); if(/sign in/i.test(e.message)) drPaint(); }
     finally{ clearInterval(tick); drBusy = false; $('dr-go').disabled = false; }
   }
+  /* ---- who can draft: only the owner (the server says who) sees this list. The server keeps it; adding an email lets that coach account in ---- */
+  let dwBusy = false;
+  function dwSt(t, err){ const p = $('dr-who-st'); setT(p, t || ''); p.dataset.k = err ? 'err' : ''; }
+  function dwPaint(r){
+    const box = $('dr-who-l'), row = (email, note, warn, rm) => {
+      const d = document.createElement('div'), sp = document.createElement('span'), b = document.createElement('b'), i = document.createElement('i');
+      d.className = 'dw'; b.textContent = email; i.textContent = note; if(warn) i.className = 'warn'; sp.append(b, i); d.appendChild(sp);
+      if(rm){ const x = document.createElement('button'); x.textContent = 'Remove'; x.dataset.drop = email; x.setAttribute('aria-label', 'Remove ' + email); d.appendChild(x); }
+      return d; };
+    const rows = (r.fixed || []).map(e => row(e, 'Set on the server · always in', false, false))
+      .concat((r.list || []).filter(x => !(r.fixed || []).includes(x.email)).map(x => row(x.email,
+        x.acct === 'coach' ? 'Can draft' : x.acct === 'client' ? 'That’s a client account: drafting needs a coach account' : 'Can draft once they make a coach account with this email', x.acct !== 'coach', true)));
+    box.replaceChildren(...rows);
+    if(r.all) dwSt('The server lets every coach in at the moment (DRAFT_EMAILS is *), so this list only counts if that changes.');
+  }
+  async function dwLoad(){ try{ dwPaint(await drApi('draft/who')); }catch(e){ dwSt(e.message, true); } }
+  async function dwDo(body){
+    if(dwBusy) return; dwBusy = true; $('dr-who-add').disabled = true; dwSt('');
+    try{ dwPaint(await drApi('draft/who', body)); if(body.add){ $('dr-who-in').value = ''; dwSt('Added ' + body.add + '.'); } else dwSt('Removed ' + body.drop + '.'); }
+    catch(e){ dwSt(e.message, true); }
+    finally{ dwBusy = false; $('dr-who-add').disabled = false; }
+  }
+  $('dr-who').addEventListener('toggle', () => { if($('dr-who').open) dwLoad(); });
+  $('dr-who-add').addEventListener('click', () => { const v = $('dr-who-in').value.trim().toLowerCase(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){ dwSt('Type their whole email address.', true); $('dr-who-in').focus(); return; } dwDo({add: v}); });
+  $('dr-who-in').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); $('dr-who-add').click(); } });
+  $('dr-who-l').addEventListener('click', e => { const b = e.target.closest('button[data-drop]'); if(b) dwDo({drop: b.dataset.drop}); });
   $('dr-go').addEventListener('click', () => { drGo(); });
   $('dr-for').addEventListener('change', drFor);
   $('dr-tx').addEventListener('input', () => { if($('dr-st').dataset.k === 'err' && !drBusy) drSt(''); });

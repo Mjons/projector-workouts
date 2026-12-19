@@ -137,6 +137,18 @@ async function signedIn(env, account, label, extra, notify, ctx) {
   return json(Object.assign({me: m}, extra || {}), 200, {'set-cookie': setCookie(tok)});
 }
 
+// for the owner's list: each email, and whether a coach account has it yet (a client account can't draft)
+async function draftWho(env) {
+  const l = await draftList(env), fixed = draftFixed(env);
+  const kinds = new Map();
+  for (let i = 0; i < l.length; i += 50) {
+    const part = l.slice(i, i + 50);
+    const r = (await env.DB.prepare('SELECT email, kind FROM accounts WHERE deleted IS NULL AND email IN (' + part.map(() => '?').join(',') + ')').bind(...part).all()).results;
+    r.forEach(a => kinds.set(a.email, a.kind));
+  }
+  return {list: l.map(e => ({email: e, acct: kinds.get(e) || ''})), fixed: fixed.filter(e => e !== '*'), all: fixed.includes('*'), max: DRAFT_LIST_MAX};
+}
+
 /* ---------- pending items (passkey challenges, email tickets) ---------- */
 async function putPending(env, data, mins) { const id = rnd(18); await env.DB.prepare('INSERT INTO pending (id, data, exp) VALUES (?, ?, ?)').bind(id, JSON.stringify(data), now() + mins * MIN).run(); return id; }
 async function getPending(env, id, kind) {
@@ -149,15 +161,30 @@ const dropPending = (env, id) => env.DB.prepare('DELETE FROM pending WHERE id = 
 const ticketOf = (env, id) => getPending(env, id, 'ticket');
 
 /* ---------- drafting workouts with Claude: who may, and how often ----------
-   The API key is ours and every ask costs a few cents, so it is for coaches we have let in: the secret DRAFT_EMAILS lists their
-   account emails (commas or spaces between them; * lets every coach account in). A coach gets 50 asks a day, and all coaches
-   together 300, so a mistake or a stolen sign-in can't run up a bill. Set a monthly limit in the Claude Console as well. */
-const DRAFT_DAY = 50, DRAFT_ALL = 300;
-function draftWhy(env, s) {
+   The API key is ours and every ask costs a few cents, so it is for coaches we have let in. Two lists let them in:
+   - the secret DRAFT_EMAILS: account emails (commas or spaces between them; * lets every coach account in), fixed on the server;
+   - the list the owner keeps on the board (Menu → Workouts → Who can draft), in the settings table.
+   The owner is whoever the secret OWNER_EMAILS names, or when it isn't set, whoever DRAFT_EMAILS names.
+   A coach gets 50 asks a day, and all coaches together 300, so a mistake or a stolen sign-in can't run up a bill.
+   Set a monthly limit in the Claude Console as well. */
+const DRAFT_DAY = 50, DRAFT_ALL = 300, DRAFT_LIST_MAX = 200;
+const emailsOf = v => String(v || '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+const draftFixed = env => emailsOf(env.DRAFT_EMAILS || (env.DEV ? '*' : ''));
+const draftOwners = env => { const o = emailsOf(env.OWNER_EMAILS); return (o.length ? o : draftFixed(env)).filter(e => e !== '*'); };
+const isOwner = (env, s) => s.kind === 'coach' && !!s.email && draftOwners(env).includes(String(s.email).toLowerCase());
+async function draftList(env) {   // the owner's list; empty if the settings table isn't there yet
+  try {
+    const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'draft_emails'").first();
+    const l = r ? JSON.parse(r.v) : [];
+    return Array.isArray(l) ? l.filter(e => cleanEmail(e) === e) : [];
+  } catch (e) { return []; }
+}
+async function draftWhy(env, s) {
   if (s.kind !== 'coach') return 'Drafting is for coach accounts.';
   if (!env.ANTHROPIC_API_KEY && !env.DEV) return 'Drafting isn’t set up on the server yet.';
-  const ok = String(env.DRAFT_EMAILS || (env.DEV ? '*' : '')).toLowerCase().split(/[\s,;]+/).filter(Boolean);
-  return ok.includes('*') || (s.email && ok.includes(String(s.email).toLowerCase())) ? '' : 'Drafting with Claude isn’t switched on for your account yet.';
+  const ok = draftFixed(env), em = String(s.email || '').toLowerCase();
+  if (ok.includes('*') || isOwner(env, s) || (em && ok.includes(em))) return '';
+  return em && (await draftList(env)).includes(em) ? '' : 'Drafting with Claude isn’t switched on for your account yet.';
 }
 
 /* ---------- the routes ---------- */
@@ -497,12 +524,29 @@ const ROUTES = {
   /* a workout drafted by Claude from the coach's own words */
   'GET draft': async ({req, env}) => {
     const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
-    const why = draftWhy(env, s);
-    return json({on: !why, why, max: DRAFT_MAX.brief});
+    const why = await draftWhy(env, s);
+    return json({on: !why, why, max: DRAFT_MAX.brief, owner: isOwner(env, s)});
+  },
+  /* the owner's list of who can draft: see it, add an email, take one off */
+  'GET draft/who': async ({req, env}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!isOwner(env, s)) return fail(403, 'Only the owner can change who drafts.');
+    return json(await draftWho(env));
+  },
+  'POST draft/who': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!isOwner(env, s)) return fail(403, 'Only the owner can change who drafts.');
+    const add = body.add != null ? cleanEmail(body.add) : null, drop = body.drop != null ? cleanEmail(body.drop) : null;
+    if (!add && !drop) return fail(400, body.add != null ? 'That doesn’t look like an email address.' : 'Bad request.');
+    let l = await draftList(env);
+    if (add && !l.includes(add)) { if (l.length >= DRAFT_LIST_MAX) return fail(400, 'The list is full (' + DRAFT_LIST_MAX + ').'); l = l.concat([add]).sort(); }
+    if (drop) l = l.filter(e => e !== drop);
+    await env.DB.prepare("INSERT OR REPLACE INTO settings (k, v, at) VALUES ('draft_emails', ?, ?)").bind(JSON.stringify(l), now()).run();
+    return json(await draftWho(env));
   },
   'POST draft': async ({req, env, body}) => {
     const s = await who(req, env); if (!s) return fail(401, 'Sign in to your account first.');
-    const why = draftWhy(env, s); if (why) return fail(403, why);
+    const why = await draftWhy(env, s); if (why) return fail(403, why);
     const brief = typeof body.brief === 'string' ? body.brief.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim() : '';
     if (brief.length < 3) return fail(400, 'Say what you want in the workout first.');
     if (brief.length > DRAFT_MAX.brief) return fail(400, 'That’s too long. Keep it under ' + DRAFT_MAX.brief + ' characters.');
@@ -564,7 +608,7 @@ async function move(req, env, url, p) {
 export async function nightly(env) {
   const t = now(), cut = t - 30 * 864e5, day = new Date(t).toISOString().slice(0, 10);
   const out = {at: t};
-  for (const tb of ['accounts', 'passkeys', 'sessions', 'boards']) out[tb] = (await env.DB.prepare('SELECT * FROM ' + tb).all()).results;
+  for (const tb of ['accounts', 'passkeys', 'sessions', 'boards', 'settings']) out[tb] = (await env.DB.prepare('SELECT * FROM ' + tb).all()).results;
   await env.PRIV.put('backup/db-' + day + '.json', JSON.stringify(out));
   const each = async (prefix, fn) => { let cur; do { const l = await env.PRIV.list({prefix, cursor: cur, limit: 1000}); for (const o of l.objects) await fn(o); cur = l.truncated ? l.cursor : null; } while (cur); };
   await each('backup/', async o => { if (o.uploaded.getTime() < cut) await env.PRIV.delete(o.key); });

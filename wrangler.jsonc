@@ -4,7 +4,8 @@
 // /api/ is worker/api.js: accounts, sign-in, the coach board's locked copy (D1 "burntout" + R2 burntout-private), the move from github.io.
 // www.burntout.app is a separate tiny Worker in worker/www/ that redirects here.
 // Secrets (set with npx wrangler secret put NAME, never in this file): RESEND_API_KEY, TURNSTILE_SECRET_KEY, SERVER_KEY,
-//   ANTHROPIC_API_KEY (drafting workouts with Claude, worker/draft.js) and DRAFT_EMAILS (the coach account emails allowed to draft; * for every coach).
+//   ANTHROPIC_API_KEY (drafting workouts with Claude, worker/draft.js) and DRAFT_EMAILS (the coach account emails always allowed to draft; * for every coach),
+//   OWNER_EMAILS (optional: who may change the board's Who can draft list; unset, it is whoever DRAFT_EMAILS names).
 {
   "name": "burntout",
   "main": "worker/site.js",
