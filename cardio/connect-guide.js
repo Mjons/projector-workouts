@@ -42,8 +42,24 @@ function crank(wake){   // the bike sensor: a pod on the pedal arm
       : `<text x="128" y="72" font-size="12" font-weight="700" fill="${C.amber}">sensor</text><path d="M 132 76 L 130 92" stroke="${C.amber}" stroke-width="2.5"/>`}
   </svg>`;
 }
+function watch(mode){   // a watch on its strap. mode: share (the heart rate sharing switch, turned on) or beat (sharing: the heart and waves going out)
+  const face = mode === 'share'
+    ? `<text x="110" y="66" font-size="10" font-weight="700" text-anchor="middle" fill="${C.muted}">Share heart rate</text>
+       <rect x="84" y="76" width="52" height="28" rx="14" fill="${C.ok}" class="cg-hl"/><circle cx="122" cy="90" r="10" fill="${C.text}"/>
+       <text x="110" y="124" font-size="9" text-anchor="middle" fill="${C.muted}">Connected Fitness</text>`
+    : `<text x="110" y="84" font-size="34" text-anchor="middle" fill="#ff5a7a" class="cg-pulse">♥</text>
+       <text x="110" y="116" font-size="20" font-weight="800" text-anchor="middle" fill="${C.text}">72</text>`;
+  const waves = mode === 'beat' ? `<g fill="none" stroke="${C.amber}" stroke-width="4" stroke-linecap="round" class="cg-pulse"><path d="M 176 62 A 34 34 0 0 1 176 112"/><path d="M 192 48 A 54 54 0 0 1 192 126"/></g>` : '';
+  return `<svg viewBox="0 0 220 170" aria-hidden="true">
+    <rect x="86" y="0" width="48" height="34" rx="8" fill="#2b3854"/><rect x="86" y="136" width="48" height="34" rx="8" fill="#2b3854"/>
+    <circle cx="110" cy="85" r="58" fill="${C.body}" stroke="${C.edge}" stroke-width="5"/><circle cx="110" cy="85" r="49" fill="${C.ink}"/>
+    <rect x="166" y="76" width="8" height="18" rx="3" fill="${C.edge}"/>${face}${waves}
+  </svg>`;
+}
 function one(dev){   // a machine talks to one phone at a time
-  const box = dev === 'row'
+  const box = dev === 'hr'
+    ? `<circle cx="40" cy="85" r="26" fill="${C.body}" stroke="${C.edge}" stroke-width="3"/><text x="40" y="94" font-size="22" text-anchor="middle" fill="#ff5a7a">♥</text><text x="40" y="128" font-size="10" font-weight="700" text-anchor="middle" fill="${C.muted}">watch</text>`
+    : dev === 'row'
     ? `<rect x="10" y="56" width="58" height="58" rx="10" fill="${C.body}" stroke="${C.edge}" stroke-width="3"/><rect x="19" y="64" width="40" height="28" rx="3" fill="${C.lcd}"/><text x="39" y="106" font-size="9" font-weight="700" text-anchor="middle" fill="${C.muted}">PM5</text>`
     : `<g transform="rotate(30 40 85)"><rect x="18" y="73" width="44" height="24" rx="10" fill="${C.amber}"/></g><text x="40" y="124" font-size="10" font-weight="700" text-anchor="middle" fill="${C.muted}">sensor</text>`;
   const phone = (x, y, label, good) => `<rect x="${x}" y="${y}" width="40" height="66" rx="8" fill="${C.body}" stroke="${good ? C.ok : C.edge}" stroke-width="3"/><text x="${x + 20}" y="${y + 38}" font-size="8.5" font-weight="700" text-anchor="middle" fill="${good ? C.ok : C.muted}">${label}</text>`;
@@ -54,7 +70,7 @@ function one(dev){   // a machine talks to one phone at a time
   </svg>`;
 }
 function chooser(dev){   // the phone's Bluetooth list, with the right one picked
-  const mine = dev === 'row' ? 'PM5 430…' : 'CADENCE…', others = dev === 'row' ? ['Living room TV', 'Earbuds'] : ['Earbuds', 'Kitchen speaker'];
+  const mine = dev === 'row' ? 'PM5 430…' : dev === 'hr' ? 'Pixel Watch…' : 'CADENCE…', others = dev === 'row' ? ['Living room TV', 'Earbuds'] : ['Earbuds', 'Kitchen speaker'];
   const row = (y, t, hl) => `<rect x="62" y="${y}" width="96" height="20" rx="4" fill="${hl ? C.amber : '#202a3e'}"${hl ? ' class="cg-hl"' : ''}/><text x="68" y="${y + 14}" font-size="10" font-weight="${hl ? 800 : 500}" fill="${hl ? C.ink : C.muted}">${t}</text>`;
   return `<svg viewBox="0 0 220 170" aria-hidden="true">
     <rect x="52" y="4" width="116" height="162" rx="14" fill="${C.body}" stroke="${C.edge}" stroke-width="3"/>
@@ -95,12 +111,27 @@ const DEVICES = {
       ['The sensor isn’t in the list', 'It only shows while awake: pedal while the list is open. Close other cycling apps and switch off bike computers. No light at all when you pedal? Its battery (usually a coin cell) may be flat.'],
       ['Connected, but the number stays at 0', 'Some sensors measure wheel speed instead of pedalling. It must sit on a pedal arm and be set to cadence: see its little manual (on many you take the battery out and put it back to switch).'],
       ['It connected, then dropped', 'Sensors sleep when the pedals stop. Pedal again: this page reconnects by itself.']
+    ]},
+  /* a watch or chest strap sharing its heart rate (the standard heart rate service). Pixel Watch steps from Google's support page
+     (Connected Fitness, Pixel Watch 2 and newer); Garmin's from its manuals (Broadcast Heart Rate). Its heart line: cardio/heart-rate.js */
+  hr: {name: 'Watch', long: 'Watch or heart rate strap', icon: '⌚', btn: 'Connect watch', unit: 'beats a minute',
+    steps: [
+      {t: 'Turn on heart rate sharing', b: 'Pixel Watch 2 or newer: swipe down from the clock face and tap Connected Fitness (or Settings, Connectivity, Share heart rate). Garmin: hold the top button, then Broadcast Heart Rate. A chest strap: wet the pads and put it on: it starts by itself.', art: () => watch('share')},
+      {t: 'Keep it on and awake', b: 'Wear it snug on your wrist: it only shares while it can feel your pulse. Pixel Watch: if you see Allow more devices, tap it. Garmin: leave the broadcast screen open.', art: () => watch('beat')},
+      {t: 'Free it up', b: 'A watch may share with one thing at a time. Disconnect it from Zwift, Peloton, a gym machine or a bike computer it is linked to.', art: () => one('hr')},
+      {go: true, t: 'Pick it on this phone', b: 'Tap the yellow button. A list opens: pick your watch (Pixel Watch, Forerunner, or the strap’s name), then Pair. If the watch asks to allow it, say yes.', art: () => chooser('hr')},
+      {live: true, t: 'Check the beat', b: 'Your heart rate shows here, and on your card during the ride. Give it a few seconds.'}
+    ],
+    next: auto => auto ? 'Next time, turn on sharing on the watch: it connects by itself.' : 'Next time: turn on sharing on the watch, then tap Connect watch here.',
+    trouble: [
+      ['The watch isn’t in the list', 'Sharing has to be on and the watch on your wrist. Pixel Watch 2 needs its 2025 update: look for Connected Fitness when you swipe down. An Apple Watch needs a sharing app (such as HeartCast). Samsung Galaxy Watches can’t share their heart rate: a chest strap works instead.'],
+      ['Connected, but no number', 'Move the watch a finger’s width above the wrist bone and tighten it, or wet a chest strap’s pads. It only sends while it reads a pulse.'],
+      ['It connected, then dropped', 'Some watches stop sharing when their screen times out. Turn sharing on again: this page reconnects by itself.'],
+      ['The number jumps around', 'Wrist readings wobble with hard arm work, like rowing. A chest strap is steadier. The rides never ask you to reach a heart rate.']
     ]}
-  /* watch: {name: 'Watch', ...} goes here once a watch's heart rate drives a rider. Steps: turn on heart rate broadcast on the watch
-     (Garmin: Broadcast Heart Rate; Pixel Watch / Fitbit: heart rate sharing), keep it awake, pick it in the list, check the beat. */
 };
 const IDS = Object.keys(DEVICES);
-const ORDER = ['bike', 'row'];   // the picker shows the bike first, as the bar does
+const ORDER = ['bike', 'row', 'hr'];   // the picker shows the bike first, as the bar does
 
 /* ---- styles, added once to whichever page uses the guide ---- */
 function css(text){ const s = document.createElement('style'); s.textContent = text; document.head.appendChild(s); }
@@ -171,7 +202,7 @@ function screen(api){
   const root = document.createElement('div'); root.id = 'cg'; root.hidden = true; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'cg-h');
   const hint = document.createElement('div'); hint.id = 'cg-hint'; hint.hidden = true; hint.setAttribute('role', 'dialog'); hint.setAttribute('aria-label', 'Connect help');
   document.body.append(root, hint);
-  { const bar = document.querySelector('.bar'), after = document.getElementById('b-row');   // the bar's own way in
+  { const bar = document.querySelector('.bar'), after = document.getElementById('b-hr') || document.getElementById('b-row');   // the bar's own way in
     const b = document.createElement('button'); b.id = 'b-help'; b.textContent = 'Connect help';
     b.addEventListener('click', () => G.open()); if(bar && after) after.after(b); else if(bar) bar.appendChild(b); }
 
@@ -260,7 +291,7 @@ function screen(api){
     hint.dataset.why = why; hint.hidden = !why; if(!why) return;
     const lane = hintDev;
     hint.innerHTML = why === 'first'
-      ? `<b>First time here?</b><span>We’ll walk you through connecting your bike sensor or rower, one step at a time.</span><div><button class="pri" data-h="go">Show me how</button><button data-h="no">I know how</button></div>`
+      ? `<b>First time here?</b><span>We’ll walk you through connecting your bike sensor, rower or watch, one step at a time.</span><div><button class="pri" data-h="go">Show me how</button><button data-h="no">I know how</button></div>`
       : `<b>${esc(DEVICES[lane] ? DEVICES[lane].name : 'It')} didn’t connect</b><span>Want help? We’ll go through it step by step.</span><div><button class="pri" data-h="go">Show me how</button><button data-h="no">Not now</button></div>`;
     hint.querySelectorAll('[data-h]').forEach(b => b.addEventListener('click', () => {
       if(b.dataset.h === 'go'){ if(why === 'fail' && DEVICES[lane]) G.open(lane, true); else G.open(); }
@@ -348,7 +379,7 @@ function remote(api){
     if(g.nobt) h = `<h2>Connect help</h2><h3>The big screen can’t connect machines</h3><p>Its browser has no Bluetooth. The big screen needs Chrome on an Android phone; iPhones and iPads can’t connect machines.</p><div class="row">${btn('close', 'OK')}</div>`;
     else if(!g.nm) h = `<h2>Connect help</h2><h3>Which machine?</h3><div class="devs">` + g.devs.map(([id, nm, ic, on]) => `<button data-a="pick" data-d="${id}" data-on="${on}"><b>${ic}</b>${esc(nm)}<small>${on ? 'connected ✓' : 'not connected'}</small></button>`).join('') + `</div><div class="row">${btn('close', 'Close')}</div>`;
     else if(g.tr) h = `<h2>Connect help · ${esc(g.nm)} · trouble</h2>` + g.tr.map(([q, a], k) => `<details name="cgr-tr"${k === 0 ? ' open' : ''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('') + `<div class="row">${btn('steps', '‹ Steps')}${btn('close', 'Close')}</div>`;
-    else if(g.done) h = `<h2>Connect help · ${esc(g.nm)}</h2><h3>${esc(g.nm)} connected ✓</h3><div class="cg-live ok">${g.rate}<small>${esc(g.unit)}</small></div><p>${esc(g.done)}</p><div class="row">${g.other ? btn('pick', 'Connect the other machine', false, ` data-d="${g.other}"`) : ''}${btn('close', 'Done', true)}</div>`;
+    else if(g.done) h = `<h2>Connect help · ${esc(g.nm)}</h2><h3>${esc(g.nm)} connected ✓</h3><div class="cg-live ok">${g.rate}<small>${esc(g.unit)}</small></div><p>${esc(g.done)}</p><div class="row">${g.other ? btn('pick', 'Connect the ' + (g.other === 'hr' ? 'watch' : g.other === 'row' ? 'rower' : 'bike sensor') + ' too', false, ` data-d="${g.other}"`) : ''}${btn('close', 'Done', true)}</div>`;
     else {
       h = `<h2>Connect help · ${esc(g.nm)} · step ${g.i + 1} of ${g.n}</h2><h3>${esc(g.go ? 'Pick it on the big screen phone' : g.t)}</h3>` + (g.go ? '' : `<p>${esc(g.b)}</p>`);   /* the connect step's own words say "the yellow button", which is on the big screen */
       if(g.go) h += g.on ? `<p class="cg-tap">${esc(g.nm)} connected ✓</p>` : `<p class="cg-tap">Now tap the yellow “${esc(g.btn)}” button on the big screen phone. The list only opens from a tap on that phone.</p>` + (g.msg ? `<p>${esc(g.msg)}</p>` : '');

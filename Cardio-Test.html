@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <script src="move.js"></script>
 <script src="cardio/connect-guide.js"></script>
+<script src="cardio/heart-rate.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
 <meta name="robots" content="noindex">
@@ -261,6 +262,7 @@ body.m-hyper .bar #b-bike,body.m-hyper .bar #b-row{display:block!important}   /*
       <button id="b-home">‹ Workouts</button>
       <button id="b-bike" class="lane-bike">Connect bike sensor</button>
       <button id="b-row" class="lane-row">Connect rower</button>
+      <button id="b-hr">Connect watch</button>
       <button id="b-mach" hidden>Switch machine</button>
       <button id="b-ride" class="pri">Start test ride</button>
       <button id="b-pause" hidden>Pause</button>
@@ -383,7 +385,14 @@ const BLE = (() => {
   const pmExtra1 = d => d.byteLength < 9 ? null : {t: u24(d, 0) / 100, speed: d.getUint16(3, true) / 1000, spm: d.getUint8(5), hr: d.getUint8(6), pace: d.getUint16(7, true) / 100};
   // Additional stroke data: stroke power (watts), stroke count.
   const pmStroke2 = d => d.byteLength < 9 ? null : {watts: d.getUint16(3, true), strokes: d.getUint16(7, true)};
-  return {csc, power, cadenceMeter, PM, pmGeneral, pmExtra1, pmStroke2};
+  /* Heart rate measurement (0x2A37), from a watch or chest strap: flags, then beats a minute as uint8, or uint16 if bit 0.
+     Bits 1 and 2 are skin contact: bit 2 says the sensor can tell, bit 1 that it is touching. contact is null when it can't tell. */
+  function hrm(d){
+    if(d.byteLength < 2) return {bpm: 0, contact: null};
+    const f = d.getUint8(0), bpm = f & 1 ? (d.byteLength >= 3 ? d.getUint16(1, true) : 0) : d.getUint8(1);
+    return {bpm, contact: f & 4 ? !!(f & 2) : null};
+  }
+  return {csc, power, cadenceMeter, PM, pmGeneral, pmExtra1, pmStroke2, hrm};
 })();
 if(typeof module !== 'undefined') module.exports = BLE;
 </script>
@@ -733,6 +742,8 @@ const CARDIO = (() => {
     cast: {bike: 0, solo: 0}, ward: false,
     bike: {on: false, rpm: 0, watts: null, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Bike'},
     row: {on: false, live: {rowing: false, spm: 0, speed: 0, pace: 0, at: -1e9}, spm: 0, speed: 0, pace: 0, watts: 0, dist: 0, strokeState: 0, catchAt: 0, driveS: 0, gap: 0.25, pkAt: 0, pkN: 0, name: '', who: '', w: 0, v: 0, d: 0, kmh: 0, label: 'Rower'},
+    // hr: a watch or chest strap (on, bpm, at) and the PM5's own heart rate (pm, pmAt). cardio/heart-rate.js decides whose lane it is and writes L.hr, L.hrZ, L.hrE
+    hr: {on: false, bpm: 0, at: -1e9, name: '', contact: null, pm: 0, pmAt: -1e9},
     demo: false, ride: null, seg: null, result: null,
     players: 1, rival: 'even', level: {bike: 150, row: 150}, view: {bike: 'chase', row: 'chase'}, ui: 'full',
     // mode: 'duo' (bike and rower side by side) or a one-player circuit ('row': Ember River). circ: the circuit's lap and sector, filled by the course. tgt: show effort targets on a circuit
@@ -753,7 +764,7 @@ const CARDIO = (() => {
   const HD = m => m === 'hyper' || m === 'duohd' || m === 'fathom';   // the two courses that take either machine
   const PAIR = m => m === 'prismduo' || m === 'daywheel' || m === 'painted' || m === 'emberduo';   // the courses for two: the bike and the rower together, or one person on either (Prism Duo, Painted Worlds, Ember Duo)
   const hyperMv = {b: false, r: false, bAt: 0, rAt: 0, bOn: 0, rOn: 0};
-  const linkWas = {bike: false, row: false}, linkAt = {bike: 0, row: 0};   // for the "connected" banner   // moving now, and when each machine last started moving
+  const linkWas = {bike: false, row: false, hr: false}, linkAt = {bike: 0, row: 0, hr: 0};   // for the "connected" banner   // moving now, and when each machine last started moving
   const CIRC_LANE = {row: 'row', bike: 'bike', prismduo: 'bike', daywheel: 'bike', painted: 'bike', emberduo: 'row', get hyper(){ return hyperLane(); }, get duohd(){ return hyperLane(); }, get fathom(){ return hyperLane(); }};
   function hyperLane(){ const B = state.bike, R = state.row, now = performance.now(), bm = B.on && (meter.value(now) > 10 || B.watts > 20), rm = R.on && R.live && R.live.rowing && R.live.speed > 0.3 && now - R.live.at < 4000;
     if(bm && !hyperMv.b) hyperMv.bAt = now; hyperMv.b = bm; if(rm && !hyperMv.r) hyperMv.rAt = now; hyperMv.r = rm;
@@ -843,9 +854,9 @@ const CARDIO = (() => {
   async function connect(k, label, opts, healthy, named){
     if(!navigator.bluetooth){ note(noBt()); return; }
     const brief = t => { note(t); setTimeout(() => { if($('note').textContent === t) note(''); }, 6000); };
-    const lane = k === rowK ? 'row' : 'bike';
+    const lane = k === rowK ? 'row' : k === hrK ? 'hr' : 'bike';
     if(k.picking && Date.now() - (k.pickAt || 0) < 3000) return;   /* its chooser has only just opened. Later than that, a tap that reaches the page means no chooser is showing: open it again */
-    claim(); bikeK.gone = rowK.gone = false;
+    claim(); bikeK.gone = rowK.gone = hrK.gone = false;
     hold[lane] = Date.now() + 60000;   /* the chooser is opening: nothing automatic underneath it */
     if(!healthy()) k.cancel(); else k.stop();
     k.picking = true; k.pickAt = Date.now();
@@ -859,7 +870,7 @@ const CARDIO = (() => {
       log(label + ' connect failed: ' + e.message); if(GUIDE) GUIDE.failed(lane, e);   /* the connect guide offers itself, or says so on its connect step */
       if(e.name !== 'NotFoundError'){ { const W = CARDIO.world; if(W && W.banner) W.banner(label + ' did not connect', /gesture/i.test(e.message) ? 'Tap its Connect button once more' : 'Wake it up, then tap its Connect button', 'scary'); }
         note(label + ': ' + e.message + (lane === 'row' && /15 s|attempt failed|GATT/i.test(e.message) ? '. Turn the PM5 off and on, close other tabs and rowing apps, then try again.' : '')); if(k.dev && !k.busy) k.again(); }   /* it didn't connect: keep trying by itself */
-      else { if(lane === 'row' && !(k.dev && k.dev.gatt.connected)) note(heldNote()); else if(lane === 'bike' && !state.bike.on) note('Not seeing the bike sensor in the list? Turn the pedals to wake it, and close any other app or tab linked to it. Then tap Connect bike sensor again.'); if(k.dev && !k.dev.gatt.connected && !k.busy) k.again(); }   /* chooser closed: carry on with the retries */
+      else { if(lane === 'hr' && !state.hr.on) note('Not seeing your watch in the list? Turn on heart rate sharing on the watch (Pixel Watch: Connected Fitness; Garmin: Broadcast Heart Rate), keep it on your wrist, then tap Connect watch again. Connect help shows how.'); else if(lane === 'row' && !(k.dev && k.dev.gatt.connected)) note(heldNote()); else if(lane === 'bike' && !state.bike.on) note('Not seeing the bike sensor in the list? Turn the pedals to wake it, and close any other app or tab linked to it. Then tap Connect bike sensor again.'); if(k.dev && !k.dev.gatt.connected && !k.busy) k.again(); }   /* chooser closed: carry on with the retries */
     }
   }
 
@@ -898,13 +909,24 @@ const CARDIO = (() => {
       if(p.strokeState === 2 && R.strokeState !== 2) R.catchAt = now; else if(p.strokeState !== 2 && R.strokeState === 2 && now - R.catchAt < 2000) R.driveS = (now - R.catchAt) / 1000; };
     const sub = async (id, kind, fn) => { try{ const ch = await svc.getCharacteristic(id); ch.addEventListener('characteristicvaluechanged', e => { const p = fn(e.target.value); raw(kind, e.target.value, p); }); await ch.startNotifications(); return true; }catch(e){ log('Rower: ' + kind + ' not available (' + e.message + ')'); return false; } };
     const a = await sub(BLE.PM.general, 'rower status', d => { const p = BLE.pmGeneral(d); if(p){ strokeAt(p); R.strokeState = p.strokeState; M.rowing = p.rowingState === 1; } return p; });
-    const b = await sub(BLE.PM.extra1, 'rower rate', d => { const p = BLE.pmExtra1(d); if(p){ M.spm = !M.rowing ? 0 : p.spm <= 60 ? p.spm : M.spm; M.speed = p.speed; M.pace = p.pace; M.at = performance.now(); }   /* the PM5 sometimes reports a junk rate on the first stroke after a pause */ return p; });
+    const b = await sub(BLE.PM.extra1, 'rower rate', d => { const p = BLE.pmExtra1(d); if(p){ M.spm = !M.rowing ? 0 : p.spm <= 60 ? p.spm : M.spm; M.speed = p.speed; M.pace = p.pace; M.at = performance.now(); if(p.hr > 25 && p.hr < 255){ state.hr.pm = p.hr; state.hr.pmAt = M.at; } }   /* a heart rate strap paired with the PM5 sends its beats here (255: none) */   /* the PM5 sometimes reports a junk rate on the first stroke after a pause */ return p; });
     if(!a && !b) throw new Error('The monitor did not offer its rowing data.');
     R.on = true; M.at = performance.now(); log('Rower connected: ' + R.name);
     if(!R.fw){ R.fw = '?'; server.getPrimaryService(BLE.PM.info).then(sv => sv.getCharacteristic(BLE.PM.fw)).then(c => c.readValue()).then(v => { R.fw = new TextDecoder().decode(v).replace(/\0/g, '').trim() || '?'; log('Rower firmware version: ' + R.fw); }).catch(e => log('Rower firmware version: could not read (' + e.message + ')')); }
   }
   const rowK = keeper('Rower', rowLink, () => { state.row.on = false; }, () => state.row.on);
   const connectRower = () => connect(rowK, 'Rower', {filters: [{services: [BLE.PM.disc]}, {namePrefix: 'PM5'}], optionalServices: [BLE.PM.info, BLE.PM.ctl, BLE.PM.row]}, () => state.row.on && performance.now() - state.row.live.at < 6000, dev => { state.row.name = dev.name || 'PM5'; });
+
+  /* ---- watch: any watch or chest strap that shares its heart rate (the standard heart rate service). Shown on the rider's card; cardio/heart-rate.js does the zones ---- */
+  async function hrLink(dev){
+    const server = await dev.gatt.connect(), ch = await (await server.getPrimaryService(0x180D)).getCharacteristic(0x2A37), H = state.hr;
+    ch.addEventListener('characteristicvaluechanged', e => { const p = BLE.hrm(e.target.value); raw('heart rate', e.target.value, p); H.contact = p.contact;
+      if(p.bpm > 25 && p.bpm < 240 && p.contact !== false){ H.bpm = p.bpm; H.at = performance.now(); } });   /* off the wrist: no beat, so the number goes after a few seconds */
+    await ch.startNotifications();
+    H.on = true; H.at = performance.now(); log('Watch connected: ' + H.name);
+  }
+  const hrK = keeper('Watch', hrLink, () => { state.hr.on = false; state.hr.bpm = 0; }, () => state.hr.on);
+  const connectWatch = () => connect(hrK, 'Watch', {filters: [{services: [0x180D]}], optionalServices: [0x180D]}, () => state.hr.on && performance.now() - state.hr.at < 8000, dev => { state.hr.name = dev.name || 'watch'; });
   /* leaving the page (back to workouts, a reload, closing the tab): hang up first, so nothing is left half-connected */
   /* ---- connecting by themselves ----
      Chrome can hand back the machines this page was allowed to use before, and say when one wakes up and starts broadcasting
@@ -913,12 +935,13 @@ const CARDIO = (() => {
   const AUTO = !!(navigator.bluetooth && typeof navigator.bluetooth.getDevices === 'function');
   const REM = (() => { try{ return JSON.parse(localStorage.getItem('cardio.bt') || '{}') || {}; }catch(e){ return {}; } })();
   function remember(lane, dev){ REM[lane] = dev.id; try{ localStorage.setItem('cardio.bt', JSON.stringify(REM)); }catch(e){} }
-  const lastTry = {bike: 0, row: 0}, gap = {bike: 8000, row: 8000}, hold = {bike: 0, row: 0};
+  const lastTry = {bike: 0, row: 0, hr: 0}, gap = {bike: 8000, row: 8000, hr: 8000}, hold = {bike: 0, row: 0, hr: 0};
+  const KOF = {bike: () => bikeK, row: () => rowK, hr: () => hrK}, LNAME = {bike: 'Bike', row: 'Rower', hr: 'Watch'};
   function autoOpen(lane, why){
-    const k = lane === 'row' ? rowK : bikeK, now = Date.now();
+    const k = KOF[lane](), now = Date.now();
     if(yielded || !k.dev || k.gone || k.busy || k.timer || now < hold[lane] || (k.dev.gatt.connected && state[lane].on) || now - lastTry[lane] < gap[lane]) return;
-    lastTry[lane] = now; k.tries = 0; log((lane === 'row' ? 'Rower' : 'Bike') + ': ' + why + ', connecting by itself');
-    k.open().then(ok => { if(ok){ gap[lane] = 8000; keepAwake(); note(''); } }).catch(e => { lastTry[lane] = Date.now(); gap[lane] = Math.min(60000, gap[lane] * 2); log((lane === 'row' ? 'Rower' : 'Bike') + ' auto-connect: ' + e.message + ' (next try in ' + Math.round(gap[lane] / 1000) + ' s)'); if(lane === 'row' && /15 s/.test(e.message)) note('The rower answers but won\u2019t finish connecting. Turn the PM5 off and on (or let it sleep a minute), then tap Connect rower.'); });   /* it wouldn't connect: wait longer each time */
+    lastTry[lane] = now; k.tries = 0; log(LNAME[lane] + ': ' + why + ', connecting by itself');
+    k.open().then(ok => { if(ok){ gap[lane] = 8000; keepAwake(); note(''); } }).catch(e => { lastTry[lane] = Date.now(); gap[lane] = Math.min(60000, gap[lane] * 2); log(LNAME[lane] + ' auto-connect: ' + e.message + ' (next try in ' + Math.round(gap[lane] / 1000) + ' s)'); if(lane === 'row' && /15 s/.test(e.message)) note('The rower answers but won\u2019t finish connecting. Turn the PM5 off and on (or let it sleep a minute), then tap Connect rower.'); });   /* it wouldn't connect: wait longer each time */
   }
   async function autoConnect(){
     claim();
@@ -926,9 +949,9 @@ const CARDIO = (() => {
     let devs = []; try{ devs = await navigator.bluetooth.getDevices(); }catch(e){ log('Auto-connect unavailable: ' + e.message); return; }
     log('Auto-connect: ' + devs.length + ' machine' + (devs.length === 1 ? '' : 's') + ' remembered' + (devs.length ? ' (' + devs.map(d => d.name || '?').join(', ') + ')' : ''));
     for(const dev of devs){
-      const lane = dev.id === REM.row ? 'row' : dev.id === REM.bike ? 'bike' : /^PM5/i.test(dev.name || '') ? 'row' : 'bike', k = lane === 'row' ? rowK : bikeK;
+      const lane = dev.id === REM.row ? 'row' : dev.id === REM.bike ? 'bike' : dev.id === REM.hr ? 'hr' : /^PM5/i.test(dev.name || '') ? 'row' : /watch|heart|hrm|polar|tickr|forerunner|fenix|venu|vivo|coros|whoop|fitbit|charge/i.test(dev.name || '') ? 'hr' : 'bike', k = KOF[lane]();
       if(k.dev && k.dev !== dev && k.dev.id !== REM[lane] && dev.id !== REM[lane]) continue;   /* two sensors remembered: the one last picked wins */
-      if(!k.dev || k.dev.id !== dev.id){ (lane === 'row' ? state.row : state.bike).name = dev.name || (lane === 'row' ? 'PM5' : 'sensor'); k.take(dev); }
+      if(!k.dev || k.dev.id !== dev.id){ state[lane].name = dev.name || ({row: 'PM5', bike: 'sensor', hr: 'watch'})[lane]; k.take(dev); }
       if(typeof dev.watchAdvertisements === 'function' && !dev.__watch){
         dev.__watch = true;
         dev.addEventListener('advertisementreceived', () => autoOpen(lane, 'woke up'));
@@ -938,18 +961,18 @@ const CARDIO = (() => {
     }
   }
   /* after a drop and the retries giving up, a machine that wakes again still comes back by itself */
-  const dropLinks = () => { for(const k of [bikeK, rowK]){ k.gone = true; k.stop(); k.hangUp(); } };
+  const dropLinks = () => { for(const k of [bikeK, rowK, hrK]){ k.gone = true; k.stop(); k.hangUp(); } };
   addEventListener('pagehide', dropLinks);
-  addEventListener('pageshow', e => { if(e.persisted) bikeK.gone = rowK.gone = false; });
+  addEventListener('pageshow', e => { if(e.persisted) bikeK.gone = rowK.gone = hrK.gone = false; });
   /* ---- one Cardio tab at a time holds the machines ----
      A PM5 takes one connection and goes quiet while it has one, so a Cardio tab left open from before would keep it from this one:
      Chrome's chooser can't list it and this page waits on "connecting". The tab you're looking at claims the machines; any other
      Cardio tab in this browser lets go of them and stops connecting by itself until you go back to it. */
   const TAB = Math.random().toString(36).slice(2), chan = (() => { try{ return new BroadcastChannel('cardio-machines'); }catch(e){ return null; } })();
   let yielded = false;
-  function claim(){ if(document.hidden) return; if(yielded){ yielded = false; bikeK.gone = rowK.gone = false; note(''); } try{ if(chan) chan.postMessage({t: 'claim', id: TAB}); }catch(e){} }
+  function claim(){ if(document.hidden) return; if(yielded){ yielded = false; bikeK.gone = rowK.gone = hrK.gone = false; note(''); } try{ if(chan) chan.postMessage({t: 'claim', id: TAB}); }catch(e){} }
   if(chan) chan.onmessage = e => { const m = e.data || {}; if(m.t !== 'claim' || m.id === TAB || yielded) return;
-    yielded = true; if(state.ride) stopRide('stopped: another Cardio tab took the machines'); dropLinks(); for(const k of [bikeK, rowK]) k.cancel();
+    yielded = true; if(state.ride) stopRide('stopped: another Cardio tab took the machines'); dropLinks(); for(const k of [bikeK, rowK, hrK]) k.cancel();
     log('Another Cardio tab took over the machines'); note('Another Cardio tab is using the machines. Come back to this one to take them back.'); };
   const heldNote = () => 'Not seeing the PM5 in the list? It only takes one connection and goes quiet while something has it: another Chrome tab, the ErgData app, or Android Bluetooth (forget it there). Close those, put the PM5 on its Connect screen, then tap Connect rower again.';
   const noBt = () => 'This browser has no Bluetooth. Use Chrome or Edge on Android, Windows, a Mac or a Chromebook, on a secure (https) page. iPhones and iPads do not support it.';
@@ -1229,6 +1252,8 @@ const CARDIO = (() => {
     setT($('b-bike'), B.on ? 'Bike ✓' : bikeK.status ? 'Bike: ' + bikeK.status + '…' : 'Connect bike sensor'); setT($('b-row'), R.on ? 'Rower ✓' : rowK.status ? 'Rower: ' + rowK.status + '…' : 'Connect rower');
     $('b-bike').dataset.on = B.on ? '1' : '0'; $('b-row').dataset.on = R.on ? '1' : '0';
     $('b-bike').dataset.s = B.on ? 'on' : bikeK.status ? 'try' : 'off'; $('b-row').dataset.s = R.on ? 'on' : rowK.status ? 'try' : 'off';
+    { const H = state.hr; setT($('b-hr'), H.on ? 'Watch ✓' : hrK.status ? 'Watch: ' + hrK.status + '…' : 'Connect watch'); $('b-hr').dataset.on = H.on ? '1' : '0';   /* the watch is optional: never red */
+      if(!!H.on !== linkWas.hr){ linkWas.hr = !!H.on; const W = CARDIO.world; if(H.on){ linkAt.hr = now; if(W && W.banner) W.banner('Watch connected', 'Heart rate on your card', 'gold'); SFX.play('sparkle'); } else if(now - (linkAt.hr || 0) > 5000 && W && W.banner) W.banner('Watch disconnected', 'Trying to reconnect', 'scary'); } }
     for(const [k, L, nm, go] of [['bike', B, 'Bike', 'Start pedalling'], ['row', R, 'Rower', 'Start rowing']]){ if(!!L.on === linkWas[k]) continue; linkWas[k] = !!L.on; const W = CARDIO.world;
       if(L.on){ linkAt[k] = now; if(W && W.banner) W.banner(nm + ' connected', go, 'gold'); SFX.play('sparkle'); }
       else if(now - linkAt[k] > 5000 && W && W.banner) W.banner(nm + ' disconnected', 'Trying to reconnect', 'scary'); }
@@ -1273,6 +1298,7 @@ const CARDIO = (() => {
   /* ---- buttons ---- */
   $('b-bike').addEventListener('click', connectBike);
   $('b-row').addEventListener('click', connectRower);
+  $('b-hr').addEventListener('click', connectWatch);
   $('b-mach').addEventListener('click', () => hyperPick(hyperLast === 'bike' ? 'row' : 'bike', true));
   for(const l of ['bike', 'row']) $(l === 'bike' ? 'b-bike' : 'b-row').addEventListener('click', () => { if(HD(state.mode) && !state[l].on){ hyperWant = l; hyperWantAt = performance.now(); } });   /* Hyperdrive: the machine you connect takes over as soon as it is connected */
   $('b-ride').addEventListener('click', () => { if(state.ride) stopRide(); else startRide(); });
@@ -1694,14 +1720,17 @@ const CARDIO = (() => {
       const W = CARDIO.world, sc = state.circ && state.circ.sec; if(W && W.banner) W.banner(sc && sc.name || r.name, r.note, 'cute'); };
     requestAnimationFrame(say); }
   /* step-by-step help for connecting the machines (cardio/connect-guide.js); the remote mirrors it. Its Connect button presses the bar's, so Hyperdrive's pick still follows */
-  const GUIDE = window.ConnectGuide ? window.ConnectGuide.screen({bt: () => !!navigator.bluetooth, auto: AUTO, connect: {bike: () => $('b-bike').click(), row: () => $('b-row').click()},
-    status: d => { const now = performance.now(), M = state.row.live; return d === 'row' ? {on: !!state.row.on, st: rowK.status, rate: M.rowing && now - M.at < 4000 ? Math.round(M.spm) : 0} : {on: !!state.bike.on, st: bikeK.status, rate: Math.round(meter.value(now)), speedOnly: !!bikeLink.warned}; },
-    remembered: () => !!(REM.bike || REM.row), riding: () => !!state.ride, demo: () => !!state.demo, log, pub: () => LINK.pub()}) : null;
+  const GUIDE = window.ConnectGuide ? window.ConnectGuide.screen({bt: () => !!navigator.bluetooth, auto: AUTO, connect: {bike: () => $('b-bike').click(), row: () => $('b-row').click(), hr: () => $('b-hr').click()},
+    status: d => { const now = performance.now(), M = state.row.live, H = state.hr; return d === 'hr' ? {on: !!H.on, st: hrK.status, rate: H.on && now - H.at < 5000 ? Math.round(H.bpm) : 0} : d === 'row' ? {on: !!state.row.on, st: rowK.status, rate: M.rowing && now - M.at < 4000 ? Math.round(M.spm) : 0} : {on: !!state.bike.on, st: bikeK.status, rate: Math.round(meter.value(now)), speedOnly: !!bikeLink.warned}; },
+    remembered: () => !!(REM.bike || REM.row || REM.hr), riding: () => !!state.ride, demo: () => !!state.demo, log, pub: () => LINK.pub()}) : null;
+  /* heart rate from a watch or the PM5 (cardio/heart-rate.js): the heart line on the rider's card, the Heart rate panel, the strain. Whose lane: the one rider in use, or the panel's pick when two ride */
+  const HRM = window.HeartRate ? window.HeartRate.screen({state, read: () => ({watch: state.hr, pm: {bpm: state.hr.pm, at: state.hr.pmAt}}),
+    defLane: () => HD(state.mode) ? hyperLast : state.mode === 'row' || state.mode === 'emberduo' ? 'row' : 'bike', log, pub: () => LINK.pub(), guide: d => { if(GUIDE) GUIDE.open(d); }}) : null;
   LINK.setSnap(() => {
     const B = state.bike, R = state.row, s = state.seg, now = performance.now(), res = state.result && now < state.result.until ? state.result.text : '';
     const ev = $('evt'), showEv = ev.classList.contains('show');
     const bt = s && B.who ? bikeTarget(s) : null, rt = s && R.who ? s.spm : null;
-    return {gd: GUIDE ? GUIDE.snap() : null, ward: !!state.ward, paused: !!(state.ride && state.ride.pAt), kits: CAST.map(c => c.k.slice()), who: CAST.map(c => c.n), ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
+    return {gd: GUIDE ? GUIDE.snap() : null, hr: HRM ? HRM.snap() : null, ward: !!state.ward, paused: !!(state.ride && state.ride.pAt), kits: CAST.map(c => c.k.slice()), who: CAST.map(c => c.n), ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
       players: state.players, rival: state.rival, cast: castLine(), seats: seatsNow(), names: [castOf('bike') >= 0 ? CAST[castOf('bike')].n : '', castOf('row') >= 0 ? CAST[castOf('row')].n : ''], rivals: Object.keys(RIVAL), lv: LEVELS, level: state.level, view: state.view, ui: state.ui, demo: !!state.demo,
       gap: $('gap').textContent, threat: txt('threat'), hot: $('threat').dataset.hot === '1', evt: showEv ? [ev.children[0].textContent, ev.children[1].textContent] : null,
       b: {who: B.who, on: !!B.on, st: $('bk-st').textContent, c: Math.round(B.rpm), k: Math.round(B.kmh), w: Math.round(B.w), tg: bt, p: verdict(B.rpm, bt, 4)},
@@ -1714,6 +1743,7 @@ const CARDIO = (() => {
     switch(m.k){
       case 'home': goHome(); break;
       case 'guide': if(GUIDE) GUIDE.cmd(m); break;
+      case 'hr': if(HRM) HRM.cmd({num: m.num, lane: m.lane}); break;
       case 'ride': if(state.ride && m.on !== true){ stopRide(); log('Remote: ride stopped'); } else if(!state.ride && m.on !== false){ startRide(); log('Remote: ride started'); } break;
       case 'players': if(m.n === 1 || m.n === 2){ state.players = m.n; save(); } break;
       case 'mode': setMode(m.m); break;
@@ -1749,14 +1779,14 @@ const CARDIO = (() => {
   try{ fsWanted = sessionStorage.getItem('pw.fs') === '1'; }catch(e){}
   document.addEventListener('pointerup', e => {   /* a touch only counts as a tap when the finger lifts: full screen asked on touch-down is refused */
     if(!fsCan() || !(fsWanted || e.pointerType === 'touch')) return;
-    if(e.target && e.target.closest && e.target.closest('#b-bike,#b-row,#b-mach,#cg-go,#lg-copy,#rc-list')) return;
+    if(e.target && e.target.closest && e.target.closest('#b-bike,#b-row,#b-hr,#b-mach,#cg-go,#lg-copy,#rc-list')) return;
     fsWanted = true; const el = document.documentElement;
     try{ const p = el.requestFullscreen({navigationUI: 'hide'}); if(p && p.then) p.then(() => { if(innerWidth <= innerHeight) return; try{ const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(o && o.catch) o.catch(() => {}); }catch(e){} }).catch(() => {}); }catch(e){}
   }, true);
   autoConnect(); addEventListener('pageshow', e => { if(e.persisted) autoConnect(); });
   document.addEventListener('visibilitychange', () => { if(!document.hidden) autoConnect(); });
   log('Page loaded. Bluetooth ' + (navigator.bluetooth ? 'available' : 'NOT available') + ' · secure page ' + window.isSecureContext + ' · ' + navigator.userAgent);
-  if(!navigator.bluetooth){ note(noBt()); $('b-bike').disabled = true; $('b-row').disabled = true; }
+  if(!navigator.bluetooth){ note(noBt()); $('b-bike').disabled = true; $('b-row').disabled = true; $('b-hr').disabled = true; }
   else note('Connect one or both machines. Close any other app that is linked to them first: a sensor talks to one device at a time.');
   // ?demo=1 starts with simulated data and the test ride already going (&at=seconds jumps into it).
   const q = new URLSearchParams(location.search);
@@ -2360,7 +2390,7 @@ function world(T){
   const rOwn = [rTorso, rHead, rCap, RW.hd, RW.nk, RW.hp, RW.free, RW.tag, RW.coil];   // the same in the boat   // your own first-person view: no head or back in the way, the hands stay
 
   /* ---------- working hard shows: strain and sweat ----------
-     Each rider's strain (STR above) comes from their watts against their own level: nothing at their usual effort, building from 1.2 times it
+     Each rider's strain (STR above) comes from their watts against their own level, or their heart rate's effort when a watch says it is higher: nothing at their usual effort, building from 1.2 times it
      and full at 1.8 times (a Push segment asks 1.5, a Sprint 2.2). Under strain the pose works harder (poseBike, poseBoat), the brows come
      down, the teeth grit and the cheeks flush. Sweat runs down the temples, flies off the head and drips from the chin, and the drops that
      land on the machine stay there as beads (the bars and top tube of the bike; the rail, floats, crossbars and monitor of the rower) until
@@ -2402,7 +2432,7 @@ function world(T){
     function face(sw, head){ const f = sw.face; f.position.copy(head.position); f.scale.copy(head.scale); f.quaternion.copy(head.quaternion); }
     function step(lane, dt){
       const sw = kits[lane === 'bike' ? 0 : 1], st = STR[lane], L = S[lane];
-      const lv = (S.level && S.level[lane]) || 150, ratio = L.who ? (L.w || 0) / lv : 0;
+      const lv = (S.level && S.level[lane]) || 150, ratio = L.who ? Math.max((L.w || 0) / lv, L.who === 'you' ? L.hrE || 0 : 0) : 0;   // a heart rate (cardio/heart-rate.js) counts too: the harder of the two, so a sprint shows before the heart catches up
       const want = force != null && L.who ? force : smooth(1.2, 1.8, ratio);
       st.a += (want - st.a) * Math.min(1, dt * (want > st.a ? 0.9 : 0.4));
       st.wet = clamp(st.wet + dt * (st.a > 0.3 ? st.a / 18 : -1 / 80), 0, 1);
