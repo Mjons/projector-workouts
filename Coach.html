@@ -350,6 +350,7 @@ body[data-v="menu"] #bd-col{display:none}
         <button data-pg="keep"><b>Keep this board safe</b><span>Move it to another phone, or save a backup</span></button>
         <button data-pg="name"><b>Your name</b><span id="mn-s-name"></span></button>
         <button data-pg="help"><b>Help and tours</b><span>Getting started, and an advanced tour of the whole board</span></button>
+        <button id="mn-fb" type="button"><b>Send feedback</b><span>A problem, or an idea for the app</span></button>
       </nav>
       <div class="why" id="mn-why" hidden><p id="mn-why-t"></p><button class="pri" id="mn-why-go" hidden>Add your name</button></div>
       <section id="help" class="mn-pg" hidden aria-label="Help and tours">
@@ -448,6 +449,7 @@ body[data-v="menu"] #bd-col{display:none}
   </div>
 </main>
 <script src="account.js"></script>
+<script src="feedback.js"></script>
 <script>
 (() => {
   'use strict';
@@ -2284,6 +2286,7 @@ body[data-v="menu"] #bd-col{display:none}
   }
   $('mn-open').addEventListener('click', () => { if(view !== 'menu'){ openMenu(''); return; } const n = navD - navMb; if(n > 0) history.go(-n); else apply({v: 'board', d: 0}); });
   $('mn-list').addEventListener('click', e => { const b = e.target.closest('button[data-pg]'); if(b) openMenu(b.dataset.pg); });
+  $('mn-fb').addEventListener('click', () => { if(window.BTFeedback) BTFeedback.open({page: 'Coach board', details: () => ({clients: document.querySelectorAll('#mn-cls-l > *').length})}); });
   $('mn-back').addEventListener('click', back); $('cp-back').addEventListener('click', back);
   $('cp-h').addEventListener('click', () => { if(clients.length < 2) return; const sl = $('cp-sl'), o = sl.hidden; if(!o){ slShut(); return; } sl.hidden = false; $('cp-h').setAttribute('aria-expanded', 'true'); sl.dataset.sig = ''; clRows(sl, cpRoom); });
   $('cp-sl').addEventListener('click', e => { const b = e.target.closest('button[data-room]'); if(!b) return; slShut(); openClient(b.dataset.room); });

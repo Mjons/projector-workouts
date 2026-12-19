@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="move.js"></script>
+<script src="feedback.js"></script>
 <script src="cardio/connect-guide.js"></script>
 <script src="cardio/heart-rate.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -259,6 +260,11 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
       </section>
 
       <section>
+        <h2>Feedback</h2>
+        <div class="row"><button id="fb-open">Send feedback</button></div>
+      </section>
+
+      <section>
         <h2>Testing</h2>
         <div class="row"><button id="demo">Demo data</button><button id="repair">Change code</button></div>
       </section>
@@ -468,6 +474,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
   $('fx-on').addEventListener('click', () => send('fx', {a: 'on'}));
   document.querySelectorAll('[data-fx="vol"]').forEach(b => b.addEventListener('click', () => send('fx', {a: 'vol', d: Number(b.dataset.d)})));
   $('demo').addEventListener('click', () => send('demo'));
+  $('fb-open').addEventListener('click', () => { if(window.BTFeedback) BTFeedback.open({page: 'Cardio remote'}); });
   $('home').addEventListener('click', () => { if(live()){ send('home'); setTimeout(toWorkouts, 1500); } else toWorkouts(); });   // the big screen goes back too, and says so
   $('repair').addEventListener('click', () => { $('pair').hidden = false; setT($('pair-p'), 'Type the code shown on the big screen under Remote.'); $('pair-in').value = room; $('pair-in').focus(); });
   $('pair-f').addEventListener('submit', e => { e.preventDefault(); const v = roomOf($('pair-in').value); if(v.length < 4){ setT($('pair-p'), 'That code looks too short. It is two groups of five letters and numbers.'); return; }

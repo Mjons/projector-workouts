@@ -71,7 +71,7 @@ async function limit(env, k, max, secs) {
 const slow = () => fail(429, 'Too many tries. Wait a few minutes and try again.');
 
 /* ---------- email ---------- */
-async function sendMail(env, to, subject, text) {
+async function sendMail(env, to, subject, text, replyTo) {
   if (env.DEV || !env.RESEND_API_KEY) {   // testing: keep it in the outbox table instead
     await env.DB.prepare('INSERT INTO outbox (email, subject, body, at) VALUES (?, ?, ?, ?)').bind(to, subject, text, now()).run();
     return true;
@@ -79,9 +79,27 @@ async function sendMail(env, to, subject, text) {
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json'},
-    body: JSON.stringify({from: 'burntout.app <noreply@burntout.app>', to: [to], subject, text})
+    body: JSON.stringify(Object.assign({from: 'burntout.app <noreply@burntout.app>', to: [to], subject, text}, replyTo ? {reply_to: replyTo} : {}))
   });
   return r.ok;
+}
+
+/* ---------- feedback from the menus: kept, then emailed to the owner (the secret FEEDBACK_TO) ---------- */
+const FB_KINDS = {problem: 'Problem', idea: 'Idea', other: 'Other'};
+async function mailFeedback(env, f) {
+  if (!env.FEEDBACK_TO) return false;
+  const info = (() => { try { return JSON.parse(f.info || '{}'); } catch (e) { return {}; } })();
+  const lines = Object.entries(info).map(([k, v]) => k + ': ' + (typeof v === 'string' ? v : JSON.stringify(v)));
+  const first = f.msg.replace(/\s+/g, ' ').trim();
+  const subject = 'Feedback (' + (FB_KINDS[f.kind] || 'Other') + '): ' + (first.length > 60 ? first.slice(0, 57) + '…' : first);
+  const text = f.msg + '\n\n---\n' +
+    'From: ' + (f.contact || 'no contact given') + (f.who ? ' (signed in as ' + f.who + ')' : '') + '\n' +
+    'Page: ' + (f.page || '?') + '\n' +
+    'Sent: ' + new Date(f.at).toUTCString() + '\n' +
+    (lines.length ? '\nDevice details:\n' + lines.join('\n') + '\n' : '\nNo device details (they chose not to send them).\n') +
+    '\nFeedback #' + f.id;
+  const replyTo = cleanEmail(f.contact);
+  try { return await sendMail(env, env.FEEDBACK_TO, subject, text, replyTo || undefined); } catch (e) { return false; }
 }
 async function human(env, token, ip) {
   if (!env.TURNSTILE_SECRET_KEY) return true;
@@ -591,6 +609,30 @@ const ROUTES = {
     return json({room: JSON.parse(r.data).room});
   },
 
+  'POST feedback': async ({req, env, ctx, body, ip}) => {
+    const kind = FB_KINDS[body.kind] ? body.kind : 'other';
+    const msg = typeof body.msg === 'string' ? body.msg.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim() : '';
+    if (!msg) return fail(400, 'Write something first.');
+    if (msg.length > 4000) return fail(400, 'That’s too long. Keep it under 4,000 letters.');
+    const contact = (typeof body.contact === 'string' ? body.contact : '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 120);
+    const page = (typeof body.page === 'string' ? body.page : '').replace(/[\u0000-\u001f]/g, '').slice(0, 60);
+    let info = '';
+    if (body.info && typeof body.info === 'object' && !Array.isArray(body.info)) {
+      const o = {};
+      for (const [k, v] of Object.entries(body.info).slice(0, 30)) if (/^[\w .-]{1,40}$/.test(k) && ['string', 'number', 'boolean'].includes(typeof v)) o[k] = typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').slice(0, 300) : v;
+      info = JSON.stringify(o);
+    }
+    if (!await limit(env, 'fbip:' + ip, 8, 3600) || !await limit(env, 'fb:all', 300, 86400)) return fail(429, 'That’s a lot of feedback at once. Wait a while and try again.');
+    const s = await who(req, env);
+    const at = now();
+    const r = await env.DB.prepare('INSERT INTO feedback (at, kind, msg, contact, page, info, account) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(at, kind, msg, contact, page, info, s ? s.account : null).run();
+    const id = r.meta && r.meta.last_row_id;
+    const f = {id, at, kind, msg, contact, page, info, who: s ? (s.name || s.email || s.kind + ' account') : ''};
+    ctx.waitUntil(mailFeedback(env, f).then(ok => ok && env.DB.prepare('UPDATE feedback SET mailed = 1 WHERE id = ?').bind(id).run()).catch(() => {}));
+    return json({ok: true, id});
+  },
+
   /* testing only */
   'GET dev/outbox': async ({env, url}) => {
     if (!env.DEV) return fail(404, 'Not found.');
@@ -640,13 +682,17 @@ async function move(req, env, url, p) {
 export async function nightly(env) {
   const t = now(), cut = t - 30 * 864e5, day = new Date(t).toISOString().slice(0, 10);
   const out = {at: t};
-  for (const tb of ['accounts', 'passkeys', 'sessions', 'boards', 'settings']) out[tb] = (await env.DB.prepare('SELECT * FROM ' + tb).all()).results;
+  for (const tb of ['accounts', 'passkeys', 'sessions', 'boards', 'settings', 'feedback']) out[tb] = (await env.DB.prepare('SELECT * FROM ' + tb).all()).results;
   await env.PRIV.put('backup/db-' + day + '.json', JSON.stringify(out));
   const each = async (prefix, fn) => { let cur; do { const l = await env.PRIV.list({prefix, cursor: cur, limit: 1000}); for (const o of l.objects) await fn(o); cur = l.truncated ? l.cursor : null; } while (cur); };
   await each('backup/', async o => { if (o.uploaded.getTime() < cut) await env.PRIV.delete(o.key); });
   await each('m/', async o => { if (o.uploaded.getTime() < t - 864e5) await env.PRIV.delete(o.key); });
   const latest = new Map((await env.DB.prepare('SELECT account, ver FROM boards').all()).results.map(b => [b.account, pad(b.ver)]));
   await each('b/', async o => { const [, acct, ver] = o.key.split('/'); if (latest.get(acct) !== ver && o.uploaded.getTime() < cut) await env.PRIV.delete(o.key); });
+  // feedback whose email didn't go out (Resend down, FEEDBACK_TO not set yet): try again, a few at a time
+  for (const f of (await env.DB.prepare('SELECT * FROM feedback WHERE mailed = 0 ORDER BY at LIMIT 20').all()).results) {
+    if (await mailFeedback(env, f)) await env.DB.prepare('UPDATE feedback SET mailed = 1 WHERE id = ?').bind(f.id).run();
+  }
   const gone = (await env.DB.prepare('SELECT id FROM accounts WHERE deleted IS NOT NULL AND deleted < ?').bind(cut).all()).results;
   for (const a of gone) {
     await each('b/' + a.id + '/', async o => { await env.PRIV.delete(o.key); });

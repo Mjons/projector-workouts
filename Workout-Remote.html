@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <script src="move.js"></script>
 <script src="account.js"></script>
+<script src="feedback.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
 <meta name="mobile-web-app-capable" content="yes">
@@ -8610,6 +8611,8 @@ function navMenu(on, keep){
       list.appendChild(b);
     });
     if(ROLE==='screen')list.prepend(Power.main());
+    if(window.BTFeedback){ const b = document.createElement('button'), h = document.createElement('b'), sp = document.createElement('span');
+      b.type = 'button'; b.className = 'nav-it'; b.id = 'nav-fb'; h.textContent = 'Send feedback'; sp.textContent = 'A problem, or an idea for the app'; b.append(h, sp); list.appendChild(b); }
     m.hidden = false;
     try{ if(!(history.state && history.state.pw)) history.pushState({pw: 'nav'}, ''); }catch(e){}
     const cur = list.querySelector('[aria-current]'); try{ (cur || list.firstChild).focus({preventScroll: true}); }catch(e){}
@@ -8625,6 +8628,20 @@ if(NAV_ON){
   if(history.state && history.state.pw){ try{ history.replaceState(null, ''); }catch(e){} }   // a reload always opens on Home
   ['nav-open', 'nav-open2'].forEach(id => navEl(id).addEventListener('click', () => { navMenu(true); buzz(); }));
   navEl('nav-x').addEventListener('click', () => navMenu(false));
+  // Send feedback (feedback.js): the menu closes and the form opens, with a few lines about this device and session if they agree.
+  navEl('nav-list').addEventListener('click', e => {
+    if(!(e.target.closest && e.target.closest('#nav-fb')) || !window.BTFeedback) return;
+    buzz(); navMenu(false);
+    BTFeedback.open({page: ROLE === 'screen' ? 'Big screen' : 'Remote', details: () => {
+      const o = {role: ROLE, view: curView, menuPage: navPg};
+      try{ o.linked = ROLE === 'screen' ? remoteLinked() : screenLinked(); }catch(err){}
+      try{ if(run) o.session = (SESS[run.key] ? SESS[run.key].title : run.key) + ', step ' + (run.idx + 1) + ' of ' + run.steps.length + (run.paused ? ', paused' : ''); }catch(err){}
+      try{ o.batterySaver = JSON.parse(localStorage.getItem('pw.save') || 'false') ? 'on' : 'off'; }catch(err){}
+      try{ const m = Music.view(); if(m && m.t) o.music = m.t + (m.p ? '' : ' (paused)') + (m.e ? ' · ' + m.e : ''); }catch(err){}
+      try{ if(window.Duo && Duo.on && Duo.on()) o.duo = 'on'; }catch(err){}
+      return o;
+    }});
+  });
   navEl('nav').addEventListener('click', e => { if(e.target === navEl('nav')) navMenu(false); });
   navEl('pg-back').addEventListener('click', () => { navHome(); buzz(); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.lk-a[data-pg],.nav-it[data-pg]'); if(!b) return; buzz(); navTo(b.dataset.pg); });
