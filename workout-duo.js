@@ -89,8 +89,13 @@ window.createWorkoutDuo = function createWorkoutDuo(app){
     if(audioLog.length>600)audioLog.shift();
   }
   function chime(l,count=false){
-    const s=l.steps[l.i],pitch=l.person===1?480:880;
-    app.tone(pitch*(count?.8:active(s)?1.32:1),count?.08:.21,count?.11:.18,l.side);
+    const s=l.steps[l.i],pitch=l.person===1?520:880,f=pitch*(count?.8:active(s)?1.32:1);
+    if(count){app.tone(f,.11,.22,l.side)}
+    else{
+      // A change rings two rising notes, as loud as the solo work beep.
+      app.tone(f,.16,.3,l.side);
+      setTimeout(()=>app.tone(f*1.5,.32,.3,l.side),150);
+    }
     log('chime',l,{i:l.i});
   }
   function cancel(l){
