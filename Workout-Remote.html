@@ -8557,6 +8557,7 @@ const Tours = (() => {
   const ADV = [
     {go: home, t: 'The advanced tour goes through every page and what it does. Skip any time; it’s in Settings → Tours whenever you want it again.'},
     {go: home, at: '#tile-cardio', t: 'Cardio: ride a bike or row through 3D courses, racing the AI or each other. It needs a Bluetooth bike sensor or a Concept2 rower.'},
+    {go: home, at: '#duo-open', t: 'Each your own: two people, each on their own routine at the same time. The big screen splits in two, each half with its own clock, and the remote pauses or skips either person.'},
     {go: () => page('plan'), at: '#cal-lib', t: 'Plan: your routines. Drag one onto a day, or tap it and then tap the days. Two a day at most.'},
     {at: '#cal-grid', t: 'Your days. Home shows what’s on today and what’s next. If you have a coach, the days they plan for you land here too, and you can still move them.'},
     {go: () => builder('moves'), at: '#bd-q', t: 'Every move in the app. Search by name, body part or kit: try “dumbbell lunge”. The buttons below filter by kind.'},
@@ -8571,6 +8572,8 @@ const Tours = (() => {
     {go: () => page('form'), at: '#fc-open', t: 'Form check: film a set with the camera and get a score out of 100, with tips. In a workout, Film form on the remote does it for each set.'},
     {go: () => page('chars'), at: '#kit-pv', t: 'Characters: dress up the two figures on the big screen. Tap the picture to see their celebrations.'},
     {go: () => page('set'), at: () => el('hear-seg').closest('.set'), t: 'Voice commands: say pause, resume, skip, back or plus during a workout, hands free. It listens on the phone only.'},
+    {at: '#pg-set .power-main', t: 'Battery saver: one switch to make this phone last longer during a workout. The screen may sleep, and figures and video get a little plainer.'},
+    {at: '#power-link', t: 'Advanced battery settings: pick each saving yourself, for this phone or for the big screen, and see how much each one saves.'},
     {at: () => el('nm-1').closest('.set'), t: 'Your names, as the big screen shows them.'},
     {at: () => el('pair-code').closest('.set'), t: 'The pairing code links this phone to its big screen. Another phone with the same code is a second remote.'},
     {go: home, t: 'During a workout this phone is the remote: Pause, Back, Skip, +15 seconds and End. On a reps move, Skip turns into Done: tap it when your reps are in. With a coach, after a weighted move it asks how the weight felt, and your answer sets the next one.'}
@@ -8593,6 +8596,7 @@ const Tours = (() => {
   const SADV = [
     {go: home, t: 'The advanced tour goes through every page on the big screen. Skip any time; it’s in Settings → Tours whenever you want it again.'},
     {go: home, at: '#tile-cardio', t: 'Cardio: ride a bike or row through 3D courses, racing the AI or each other. It needs a Bluetooth bike sensor or a Concept2 rower.'},
+    {go: home, at: '#duo-open', t: 'Each your own: two people, each on their own routine at the same time. The big screen splits in two, each half with its own clock, and the remote pauses or skips either person.'},
     {go: () => page('plan'), at: '#cal-lib', t: 'Plan: your routines. Drag one onto a day, or pick it and then pick the days. Two a day at most.'},
     {at: '#cal-grid', t: 'Your days. Home marks what’s planned for today and what comes next.'},
     {go: () => page('music'), at: '#mu-add', t: 'Music: paste a YouTube link to add a song or a playlist, and make playlists for your workouts. It plays from the big screen, and the phone remote has the controls too.'},
@@ -8603,6 +8607,7 @@ const Tours = (() => {
     {go: () => page('set'), at: row('set-view-list'), t: 'Big screen preview: the moves before a workout as a short list, or as cards with each move drawn.'},
     {at: row('set-voice-2'), t: 'Voice: Coach talks you through each move, Names only just says what’s next, or turn it off.'},
     {at: row('hear-seg'), t: 'Voice commands: say pause, resume, skip, back or plus during a workout, hands free. The big screen listens with its own microphone, only while a workout is on.'},
+    {at: '#pg-set .power-main', t: 'Battery saver: plainer 3D, fewer frames and pixels, so a projector phone runs cooler and lasts longer. The same switch is at the top of the menu, and the phone remote can pick each saving for this screen.'},
     {at: row('nm-1'), t: 'Your names, as they show on screen.'},
     {at: row('pair-code'), t: 'The pairing code links a phone to this screen as its remote. A second phone with the same code is a second remote.'},
     {go: home, t: 'During a workout: Space or OK pauses, the right arrow skips and the left goes back. A clicker or a TV remote works too. The phone remote also has +15 seconds and End.'}

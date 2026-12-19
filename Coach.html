@@ -2394,13 +2394,15 @@ body[data-v="menu"] #bd-col{display:none}
     const ADV = [
       {go: board, t: 'The advanced tour goes through every part of the board. Skip any time; it’s under Menu → Help and tours whenever you want it again.'},
       {go: () => menu('wk'), at: '#wk-f', t: 'Workouts: build your own from every move in the app, as circuits, supersets and single moves, each move timed or by reps. Then send them to clients.'},
+      {go: () => menu('wk'), at: '#dr', skip: () => $('dr').hidden, t: 'Describe a workout: type or say what you want, as you would to a colleague. Claude drafts it from the app’s moves, and it opens in the builder for you to check before you send it.'},
+      {at: '#dr-who', skip: () => $('dr-who').hidden, t: 'Who can draft: as the owner, add or remove the coach emails allowed to use Describe a workout.'},
       {go: () => menu('cl'), at: '#mn-cls', t: 'Clients: everyone on your board, with your invite link.'},
       {at: '#add', t: 'Someone who can’t use your link can send you their coach link or pairing code from their app (Coach → Invite a coach). Paste it here to add them.'},
       {go: () => menu('sf'), at: '#sf', t: 'Sign-up form: when someone joins, they answer health questions, tell you their goal, days and kit, and agree to the safety points and your terms. Paste your own terms here.'},
       {go: () => client('ov'), at: '#cp-ab', skip: none, t: 'About: their goal, days, kit and health answers. A Yes to a health question shows ⚠ on their card until you tap Cleared to train.'},
       {go: () => client('ov'), at: () => $('cp-ov').querySelector('.acts'), skip: none, t: 'Ask to look in: while they work out, you can ask to join with camera and voice. Their phone asks them, and nothing happens without their Yes.'},
       {go: () => client('plan'), at: '#pl', skip: () => !linked(), t: 'Plan: pick what they do each day, two things a day at most. Send plan puts it in their calendar, and they can still move a day.'},
-      {go: () => client('lift'), at: '#lw-an', skip: () => !linked(), t: 'Weights: for each kind of move, type a starting weight they can lift 12 to 15 times. The app works out every other move from it, rounded to the weights they own, and moves it up or down as they say how it felt.'},
+      {go: () => client('lift'), at: '#lw-an', skip: () => !linked(), t: 'Weights: for each kind of move, type a starting weight they can lift 12 to 15 times. Core is a plank: type how many seconds each person holds it. Carry has seconds beside its weight. The app works out every other move from these, rounded to the weights they own, and moves them up or down as they say how it felt.'},
       {go: () => client('meals'), at: '#cp-ml', skip: none, t: 'Meals: their meal photos and weigh-ins wait here until you tap Got it, which deletes them from their phone too.'},
       {go: board, skip: linked, t: () => none() ? 'Once a client joins, their page has an Overview with Ask to look in, a Plan for their days, their Weights, and the Meals they send you. Run this tour again then to see each part.'
         : nameOf(first()) + ' was added by their code, so their Plan and Weights open once they join from your invite link. Then you plan their days and set their starting weights there.'},
