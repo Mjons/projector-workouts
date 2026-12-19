@@ -126,6 +126,8 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
 #rec-go[data-on="1"] i{border-radius:2px;animation:recdot 1s infinite alternate} @keyframes recdot{to{opacity:.3}}
 #rec-line{margin:10px 0 0;color:var(--muted);font-size:.88rem;line-height:1.35} #rec-line[data-bad="1"]{color:var(--amber)}
 </style>
+<link rel="stylesheet" href="power.css">
+<script src="power.js"></script>
 </head>
 <body>
 <main>
@@ -204,7 +206,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
       <section id="recs" hidden>
         <h2>Video recording</h2>
         <div class="row"><button id="rec-go"><i></i><span>Record video</span></button><button id="rec-stats">Stats on video</button></div>
-        <p id="rec-line"></p>
+        <p class="power-record" hidden>Recording uses extra battery.</p><p id="rec-line"></p>
       </section>
 
       <section id="seats">
@@ -320,6 +322,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
   function tg(el, L){ el.hidden = L.tg == null; if(L.tg == null) return; el.dataset.p = L.p; setT(el.children[0], L.tg); setT(el.children[1], L.p === 'low' ? 'Push' : L.p === 'high' ? 'Ease off' : 'On pace'); }
   let plSig = '', rvSig = '';
   function paint(){
+    Power.sync(live()&&st.ride);
     const on = live(), any = clients.some(c => c.connected);
     $('st').dataset.s = on ? 'on' : any ? 'wait' : 'off';
     setT($('st-t'), !room ? 'Not paired' : on ? 'Big screen linked' : any ? 'Looking for the big screen…' : 'Connecting…');
@@ -401,6 +404,8 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
     $('demo').setAttribute('aria-pressed', String(!!s.demo));
     setT($('foot'), s.bt ? 'Connect the bike and the rower on the big screen phone: Bluetooth needs a tap there.' : 'The big screen’s browser has no Bluetooth. Use Chrome on the Android phone for the machines.');
   }
+  Power.mount({screen:false,cardio:true,anchor:$('fx-on').parentNode,
+    peer:()=>live()?st.power:null,send:power=>send('power',{power})});
   setInterval(paint, 1000);
 
   /* the circuit: lap time, best, sector, and the map with you on it */

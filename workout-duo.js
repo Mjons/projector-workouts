@@ -403,6 +403,9 @@ window.createWorkoutDuo = function createWorkoutDuo(app){
         write(p.skip,action);p.skip.setAttribute('aria-label',action+' for '+l.name);
       }
       const fig=l.done?'__done':s.fig;
+      const still=l.paused||l.done?[fig,l.i,l.spent,innerWidth,innerHeight,Power.dpr,devicePixelRatio].join('/'):'';
+      if(still&&p.frozen===still)return;
+      p.frozen=still;
       p.cv.style.visibility=figure.has(fig)&&figure.draw(p.cv,fig,l.done?0:l.spent/1000,{side:x.side,accent:colour[l.person-1],anat:!!(s.tg||s.ch)})?'visible':'hidden';
     });
   }

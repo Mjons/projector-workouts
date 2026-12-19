@@ -200,6 +200,8 @@ body.m-hyper .bar #b-bike,body.m-hyper .bar #b-row{display:block!important}   /*
   .stat{flex-wrap:wrap;gap:calc(var(--u)*.6) calc(var(--u)*1.8)} .card.row .stat{justify-content:flex-start}
 }
 </style>
+<link rel="stylesheet" href="power.css">
+<script src="power.js"></script>
 </head>
 <body>
 <canvas id="world"></canvas>
@@ -300,12 +302,16 @@ body.m-hyper .bar #b-bike,body.m-hyper .bar #b-row{display:block!important}   /*
     <p class="sn-hint" id="mu-hint"></p>
     <h3>Sound effects</h3>
     <div class="sn-row"><button id="fx-on" aria-pressed="true">On</button><button id="fx-vd">Vol −</button><span id="fx-vol">70%</span><button id="fx-vu">Vol +</button><button id="fx-test">Test</button></div>
+    <div id="power-reload" hidden>
+      <p class="sn-hint">Reopen cardio to apply the new 3D detail level. Finish your ride and recording first.</p>
+      <button id="power-reopen" type="button">Reopen cardio</button>
+    </div>
   </div>
 </aside>
 <aside id="recp" hidden>
   <header><b>Video recording</b><button id="rc-x">Close</button></header>
   <div class="sn-body">
-    <p id="rc-line">Not recording</p>
+    <p class="power-record" hidden>Recording uses extra battery.</p><p id="rc-line">Not recording</p>
     <div class="sn-row"><button id="rc-go" class="pri" aria-pressed="false">Record</button><button id="rc-stats" aria-pressed="true">Stats on video: on</button></div>
     <h3>Videos on this phone</h3>
     <div id="rc-list"></div>
@@ -1733,17 +1739,32 @@ const CARDIO = (() => {
     const B = state.bike, R = state.row, s = state.seg, now = performance.now(), res = state.result && now < state.result.until ? state.result.text : '';
     const ev = $('evt'), showEv = ev.classList.contains('show');
     const bt = s && B.who ? bikeTarget(s) : null, rt = s && R.who ? s.spm : null;
-    return {gd: GUIDE ? GUIDE.snap() : null, hr: HRM ? HRM.snap() : null, ward: !!state.ward, paused: !!(state.ride && state.ride.pAt), kits: CAST.map(c => c.k.slice()), who: CAST.map(c => c.n), ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
+    return {power:Power.packet(), gd: GUIDE ? GUIDE.snap() : null, hr: HRM ? HRM.snap() : null, ward: !!state.ward, paused: !!(state.ride && state.ride.pAt), kits: CAST.map(c => c.k.slice()), who: CAST.map(c => c.n), ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
       players: state.players, rival: state.rival, cast: castLine(), seats: seatsNow(), names: [castOf('bike') >= 0 ? CAST[castOf('bike')].n : '', castOf('row') >= 0 ? CAST[castOf('row')].n : ''], rivals: Object.keys(RIVAL), lv: LEVELS, level: state.level, view: state.view, ui: state.ui, demo: !!state.demo,
       gap: $('gap').textContent, threat: txt('threat'), hot: $('threat').dataset.hot === '1', evt: showEv ? [ev.children[0].textContent, ev.children[1].textContent] : null,
       b: {who: B.who, on: !!B.on, st: $('bk-st').textContent, c: Math.round(B.rpm), k: Math.round(B.kmh), w: Math.round(B.w), tg: bt, p: verdict(B.rpm, bt, 4)},
       r: {who: R.who, on: !!R.on, st: $('rw-st').textContent, c: Math.round(R.spm), k: Math.round(R.kmh), w: Math.round(R.w), pace: R.pace > 0 && R.pace < 600 && R.speed > 0 ? clock(R.pace) : '', tg: rt, p: verdict(R.spm, rt, 2)},
       mu: MUSIC.info, fx: {on: SFX.on, v: Math.round(SFX.vol * 100)}, bt: !!navigator.bluetooth, mach: HD(state.mode) && !hyperRace ? hyperLast : '', race: state.mode === 'duohd' && hyperRace, mode: state.mode, tgt: state.tgt, ship: state.ship, bob: !!state.bob, solo: state.cast.solo, circ: circSnap(), rec: REC.snap};
   });
+  function detailHint(){
+    $('power-reload').hidden=state.renderDetail==null||state.renderDetail===Power.q3d;
+    $('power-reopen').disabled=!!state.ride||!!REC.on;
+  }
+  $('power-reopen').onclick=()=>{
+    if(!state.ride&&!REC.on)location.reload();
+  };
+  $('b-snd').addEventListener('click',detailHint);
+  Power.mount({screen:true,cardio:true,anchor:$('fx-on').parentNode,publish:()=>LINK.pub(),
+    change(){
+      detailHint();
+      if(!$('power-reload').hidden)Power.notice('Reopen cardio after your ride to apply 3D detail changes.');
+      LINK.pub();
+    }});
   LINK.start(m => {
     SFX.unlock();
     const lvl = (k, d) => { const i = LEVELS.indexOf(state.level[k]); state.level[k] = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, (i < 0 ? 0 : i) + d))]; save(); };
     switch(m.k){
+      case 'power': Power.apply(m.power);break;
       case 'home': goHome(); break;
       case 'guide': if(GUIDE) GUIDE.cmd(m); break;
       case 'hr': if(HRM) HRM.cmd({num: m.num, lane: m.lane}); break;
@@ -1813,9 +1834,11 @@ if(THREE){ try{ world(THREE); }catch(e){ CARDIO.log('3D world failed: ' + e.mess
 
 function world(T){
   const S = CARDIO.state, cv = document.getElementById('world'), $ = id => document.getElementById(id);
-  const R = new T.WebGLRenderer({canvas: cv, antialias: true, powerPreference: 'high-performance'});
-  let pixelRatio = Math.min(1.5, window.devicePixelRatio || 1); R.setPixelRatio(pixelRatio);
-  R.toneMapping = T.ACESFilmicToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  const R = new T.WebGLRenderer({canvas: cv, antialias: Power.q3d>0, powerPreference: Power.q3d?'high-performance':'low-power'});
+  S.renderDetail=Power.q3d;
+  const resolution=()=>Math.min(Power.dpr===1.5?1:1.5,window.devicePixelRatio||1);
+  let pixelRatio=resolution(); R.setPixelRatio(pixelRatio);
+  R.toneMapping = T.ACESFilmicToneMapping; R.shadowMap.enabled = Power.q3d>0; R.shadowMap.type = T.PCFSoftShadowMap;
   R.autoClear = false; R.setScissorTest(true);
   const scene = new T.Scene();
   scene.fog = new T.Fog(0xbfe0ff, 70, 620);
@@ -3582,7 +3605,7 @@ function world(T){
   api.dir = DIR;
   const BIG = 1.2; let fanW = 0, kBike = 0, kBoat = 0, surgeNow = 0;
   function poseAll(kb, kr){ if(kb !== kBike){ kBike = kb; poseBike(ang, Math.min(1, S.bike.rpm / 90), kb); } if(kr !== kBoat){ kBoat = kr; poseBoat(phase, kr); } }
-  let leadSide = 0, ang = 0, phase = 0.9, lastCatch = 0, last = performance.now(), slow = 0, quality = 2, tAll = 0;
+  let leadSide = 0, ang = 0, phase = 0.9, lastCatch = 0, last = performance.now(), slow = 0, quality = Power.q3d, tAll = 0;
 
   /* ---------- circuits: a course file builds its own world from the pieces here, and draws while its tab is open ---------- */
   // k: body size, as in the duo ride (BIG from outside, 1 in your own first-person view)
@@ -3653,15 +3676,20 @@ function world(T){
   const note = t => { const el = document.getElementById('note'); if(el) el.textContent = t; };
 
   // every finished picture is handed to the recorder, which copies it only while a video is being made
+  const allowScene=Power.limiter();
   function frame(now){
     requestAnimationFrame(frame);
+    if(document.hidden||!allowScene(now,Power.fps))return;
+    // An automatic quality drop still wins if the user later disables the pixel cap.
+    const ratio=quality<S.renderDetail?1:resolution();
+    if(ratio!==pixelRatio){pixelRatio=ratio;R.setPixelRatio(ratio)}
     try{ draw(now); } finally { CARDIO.rec.frame(cv, now); }
   }
   function draw(now){
     const dt = clamp((now - last) / 1000, 0, 0.1); last = now; clock += dt; tAll += dt;
     const B = S.bike, W = S.row;
     // auto quality: drop resolution, then shadows, if the phone struggles
-    slow = slow * 0.97 + (dt > 0.036 ? 1 : 0) * 0.03;
+    slow = slow * 0.97 + (dt > (Power.fps?0.052:0.036) ? 1 : 0) * 0.03;
     if(slow > 0.6 && quality > 0 && tAll > 6){ quality--; slow = 0; if(quality === 1){ pixelRatio = 1; R.setPixelRatio(1); } else { R.shadowMap.enabled = false; scene.traverse(o => { if(o.material) o.material.needsUpdate = true; }); } CARDIO.log('Graphics: quality lowered to ' + quality + ' for smoother frames'); }
     // the wardrobe takes over the screen while it is open; the ride waits behind it
     if(S.ward){ CHAT.place(); if(!wardOn){ wardOn = true; ROOM.open(); sfx.wind(0); sfx.rain(0); } const w = cv.clientWidth, h = cv.clientHeight; if(cv.width !== Math.round(w * R.getPixelRatio()) || cv.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false); ROOM.frame(dt, w, h); return; }

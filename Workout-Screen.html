@@ -844,6 +844,8 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
 </style>
 <link rel="stylesheet" href="workout-duo.css">
 <script src="workout-duo.js"></script>
+<link rel="stylesheet" href="power.css">
+<script src="power.js"></script>
 </head>
 <body data-role="screen">
 
@@ -4378,7 +4380,7 @@ return {draw, ids, dress, kit, names, WEAR, PAL, hairCol, say};
 /* Draw one frame. side 'R' mirrors the picture; half = true swaps sides (for switch-halfway moves). */
 function draw(canvas, name, time, opt){
   const g = get(name); if(!g) return false;
-  const an = g.an, o = opt || {}, dpr = Math.min(3, window.devicePixelRatio || 1);
+  const an = g.an, o = opt || {}, dpr = Math.min(Power.dpr, window.devicePixelRatio || 1);
   const W = canvas.clientWidth, H = canvas.clientHeight; if(!W || !H) return false;
   if(canvas.width !== Math.round(W*dpr) || canvas.height !== Math.round(H*dpr)){ canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr); }
   const ctx = canvas.getContext('2d'), e = an.ext, bw = e.x1-e.x0, bh = e.y1-e.y0;
@@ -5720,11 +5722,20 @@ function buzz(){ try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){} }
 
 /* ---------- keep the display awake ---------- */
 let wl = null, nsv = null;
+function padSleep(){return ROLE==='remote'&&!Power.awake&&!document.body.classList.contains('fc-on')}
+function releasePad(){
+  if(wl){const lock=wl;wl=null;lock.release().catch(()=>{});}
+}
 async function keepAwake(video){
+  if(!video&&padSleep())return;
   if(document.visibilityState !== 'visible') return;
   try{
     if('wakeLock' in navigator){
-      if(!wl){ wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); }
+      if(!wl){
+        const lock=await navigator.wakeLock.request('screen');
+        if(!video&&padSleep()){lock.release().catch(()=>{});return}
+        wl=lock;lock.addEventListener('release',()=>{if(wl===lock)wl=null});
+      }
       awake = 'on'; return;
     }
   }catch(e){}
@@ -5745,7 +5756,12 @@ async function keepAwake(video){
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState !== 'visible') return;
   if(ROLE === 'screen' && armed) keepAwake(true).then(paintNote);
-  if(ROLE === 'remote'){ padGrace(); if(curView === 'pad') keepAwake(false); }
+  if(ROLE === 'remote'){
+    padGrace();
+    if(!COACH) Link.pub('hi',{n:1},false);
+    if(curView === 'pad'||curView==='duo')keepAwake(false);
+    remoteTick();
+  }
 });
 
 let toastTimer = 0;
@@ -5915,8 +5931,8 @@ const Coach = (() => {
     busy = true; paint();
     try{
       if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('insecure'), {name: 'Insecure'});
-      media = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 24, max: 30}},
-        audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
+      media = await Power.camera({facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}},
+        {echoCancellation:true,noiseSuppression:true,autoGainControl:true});
       media.getAudioTracks().forEach(t => { t.enabled = false; });
       const v = $i('cc-v'); v.srcObject = media; v.play().catch(() => {});
       on = true; onAt = Date.now(); beat(); keepAwake(true);
@@ -6119,9 +6135,9 @@ const Coach = (() => {
     allow.set(a.f, Date.now() + 4 * 3600000);
     if(!lookS && navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
       const gum = c => navigator.mediaDevices.getUserMedia(c), vid = {facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 24, max: 30}};
-      try{ lookS = await gum({video: vid, audio: mic ? false : MIC}); lookAt = Date.now(); }
+      try{ lookS = await Power.camera(vid,mic ? false : MIC); lookAt = Date.now(); }
       catch(e){
-        try{ lookS = await gum({video: vid, audio: false}); lookAt = Date.now(); }
+        try{ lookS = await Power.camera(vid,false); lookAt = Date.now(); }
         catch(x){ toast('The camera didn’t start, so your coach can talk to you but not see you.'); if(!mic) try{ lookS = await gum({audio: MIC}); lookAt = Date.now(); }catch(y){} }
       }
     }
@@ -6439,7 +6455,7 @@ const Together = (() => {
     if(media || mediaJob) return;
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ camErr = true; err = 'The camera needs the app’s https address.'; hi(); paint(); return; }
     const gum = c => navigator.mediaDevices.getUserMedia(c);
-    mediaJob = gum({video: VID, audio: MIC}).catch(e => { if(e && e.name === 'NotAllowedError') throw e; return gum({audio: MIC}).then(s => { err = 'The camera didn’t start, so your friend hears you but can’t see you.'; return s; }); })
+    mediaJob = Power.camera(VID,MIC).catch(e => { if(e && e.name === 'NotAllowedError') throw e; return gum({audio: MIC}).then(s => { err = 'The camera didn’t start, so your friend hears you but can’t see you.'; return s; }); })
       .then(s => { mediaJob = null;
         if(kind !== 'c' || !S){ s.getTracks().forEach(t => t.stop()); return; }
         media = s; camErr = false; applyUi(); vadStart(); peers.forEach(p => { if(p.pc) setTracks(p.pc); }); hi(); paint(); },
@@ -8226,6 +8242,7 @@ function pushState(){
       el:Math.round(elapsed()), tot:run.total * 1000};
     const ld = loadLine(s); if(ld) st.ld = ld.t; if(s.rp) st.rp = 1;
   } else st = {on:0, sid:SID, v:++ver, ack, armed:armed ? 1 : 0};
+  st.power=Power.packet();
   if(Duo?.on()) Object.assign(st,Duo.packet());
   if(toCardio) st.cardio = 1;
   if(run){ const d = duelLine(duelOf(runForms())); if(d) st.fd = d; }
@@ -8404,6 +8421,7 @@ function navMenu(on, keep){
       if(p === navPg) b.setAttribute('aria-current', 'page');
       list.appendChild(b);
     });
+    if(ROLE==='screen')list.prepend(Power.main());
     m.hidden = false;
     try{ if(!(history.state && history.state.pw)) history.pushState({pw: 'nav'}, ''); }catch(e){}
     const cur = list.querySelector('[aria-current]'); try{ (cur || list.firstChild).focus({preventScroll: true}); }catch(e){}
@@ -8874,13 +8892,17 @@ function remoteTick(){
     if(scr.st && scr.st.ack === pending.c.id) pending = null;
     else if(Date.now() - pending.at > 900){ if(pending.tries >= 3){ pending = null; toast('The big screen didn’t answer. Check that it’s open and online.'); } else flush(); }
   }
+  if(document.hidden&&Power.tick===250)return;
   const was = curView, linked = screenLinked();
+  Power.sync(linked&&scr.st.on);
   showView();
   if(curView === 'home' && (was !== 'home' || linked !== remoteTick.linked)){ remoteTick.linked = linked; renderHome(); }
   E['v-pad'].classList.toggle('busy', !!pending || (curView === 'pad' && !linked));
   Music.paint(); paintAsk();
   Duo?.updateRemote(curView==='duo'?scr.st:null);
-  if(curView !== 'pad' && curView!=='duo' && wl && !pending){ try{ wl.release(); }catch(e){} wl = null; }
+  if(curView==='pad'||curView==='duo'){
+    if(was!==curView&&!wl)keepAwake(false);
+  }else if(wl&&!pending)releasePad();
   const st = scr.st;
   if(curView !== 'pad' || !st) return;
   E['v-pad'].dataset.phase = own(PHC, st.k) && st.k !== 'done' ? st.k : 'rest';
@@ -9268,6 +9290,7 @@ function handleCmd(c){
   if(c.t === 'tg'){ remoteAt = Date.now(); Together.fromPhone(c); return; }   // working out together: the phone's session, every 3 s
   if(c.t === 'lift'){ remoteAt = Date.now(); if(!takeLift(c.lf)) pubData(); return; }   // also background: sent again until the screen's data has it   // sent in the background: it leaves the ack of the remote's last tap alone
   ack = c.id; remoteAt = Date.now();
+  if(c.t==='power'){Power.apply(c.power);return}
   if(c.t==='start' && Array.isArray(c.duo)){
     if(!run&&!Duo.on()){
       if(Array.isArray(c.cw)&&setCW(c.cw))saveData(true);
@@ -9296,9 +9319,14 @@ function handleCmd(c){
   pushState();
 }
 /* figure: a new loop for every step, frozen while paused, mirrored for the second side */
-function figFrame(){
+const allowFigure=Power.limiter();
+let frozenFigure='';
+function figFrame(now){
   requestAnimationFrame(figFrame);
-  if(curView !== 'stage') return;
+  if(curView !== 'stage'||document.hidden||!allowFigure(now,Power.fps||60))return;
+  const freeze=run?.paused?[run.key,run.idx,run.pausedAt,innerWidth,innerHeight,Power.dpr,devicePixelRatio].join('/'): '';
+  if(freeze&&freeze===frozenFigure)return;
+  frozenFigure=freeze;
   const cv = E['st-cv']; let name = '', side = 'L', t = performance.now() / 1000, ph = 'done';
   if(run){ const s = run.steps[run.idx]; name = s.fig; side = s.side || 'L'; if(s.sw && run.half) side = 'R'; t = ((run.paused ? run.pausedAt : performance.now()) - run.figT0) / 1000; ph = E['v-stage'].dataset.phase; }
   else if(done){
@@ -9467,7 +9495,8 @@ const FormCam = (() => {
     camOff();
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('insecure'), {name: 'Insecure'});
     const tt = Together.camTrack();   // working out with a friend: score from the call's own camera, so it opens only once
-    stream = tt ? new MediaStream([tt.clone()]) : await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: facing}, width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 30}}});
+    const video={facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}};
+    stream=tt?Power.track(new MediaStream([tt.clone()]),tt.getConstraints(),true):await Power.camera(video,false,true);
     V.srcObject = stream; V.muted = true; Coach.cam(stream);
     await V.play();
     R.classList.toggle('mirror', tt ? (tt.getSettings().facingMode || 'user') === 'user' : facing === 'user');
@@ -9550,7 +9579,7 @@ const FormCam = (() => {
     raf = requestAnimationFrame(loop);
     if(!lm || !stream || V.readyState < 2 || !V.videoWidth) return;
     const now = performance.now();
-    if(now - lastT < 30 || V.currentTime === lastVT) return;
+    if(now - lastT < (Power.cam?65:30) || V.currentTime === lastVT) return;
     lastT = now; lastVT = V.currentTime;
     let res = null; try{ res = lm.detectForVideo(V, now); }catch(e){ return; }
     const L = res && res.landmarks && res.landmarks[0], W = res && res.worldLandmarks && res.worldLandmarks[0];
@@ -9747,7 +9776,7 @@ document.getElementById('fm').addEventListener('click', () => { clearTimeout(fmT
 const Hear = (() => {
   const LIB = window.__HEAR_LIB || 'voice/vosk.js', MODEL = window.__HEAR_MODEL || 'voice/model.tar.gz';
   const WORDS = ['pause', 'resume', 'skip', 'back', 'plus'], $i = id => document.getElementById(id);
-  let want = !COACH && LS.get('pw.hear', false) === true;
+  let want = !COACH && LS.get('pw.hear', false) === true, opening = null;
   let model = null, loading = null, rec = null, stream = null, ctx = null, node = null, busy = false;
   let idx = -1, stepAt = 0, actAt = 0, holdAt = 0, heardN = 0, last = '', endAt = -9;   // endAt: where the last word heard ended, in seconds of sound
   let fed = 0; const lvl = [];   // seconds of sound given to the recogniser, and the level of each block: [end, mean square, length]
@@ -9780,17 +9809,19 @@ const Hear = (() => {
     if(ctx){ try{ ctx.close(); }catch(e){} ctx = null; }
   }
   // Switched off: the model gives its memory back. It is kept on the device, so the next switch-on is quick.
-  function drop(){ if(model && !want && !rec){ try{ model.terminate(); }catch(e){} model = null; } }
+  function drop(){ if(model && (!want||!Power.hear) && !rec){ try{ model.terminate(); }catch(e){} model = null; } }
   // Asks for the mic and gets the model ready. Outside a session that is all: the mic is let go again until one starts.
   async function open(){
-    if(busy || rec) return;
+    if(!Power.hear||busy || rec) return;
     busy = true; paint();
     let s = null;
     try{
       if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('insecure'), {name: 'Insecure'});
       s = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
+      if(!Power.hear){s.getTracks().forEach(t=>t.stop());return}
+      opening=s;
       const m = await load();
-      if(!want || !live() || document.visibilityState !== 'visible'){ s.getTracks().forEach(t => t.stop()); drop(); return; }
+      if(opening!==s||!Power.hear || !want || !live() || document.visibilityState !== 'visible'){ s.getTracks().forEach(t => t.stop()); drop(); return; }
       const c = new (window.AudioContext || window.webkitAudioContext)(), rate = c.sampleRate;
       const r = new m.KaldiRecognizer(rate, JSON.stringify(WORDS.concat('[unk]')));
       r.setWords(true); r.on('result', x => { if(rec === r) heard(x); });
@@ -9810,7 +9841,7 @@ const Hear = (() => {
     }catch(e){
       if(s && s !== stream) s.getTracks().forEach(t => t.stop());
       shut(); want = false; LS.set('pw.hear', false); toast(why(e));
-    }finally{ busy = false; paint(); }
+    }finally{ opening=null; busy = false; paint(); }
   }
   // A word sung in a song is no louder than the song around it; a word said over the music is. Measured over music with singing at voice level:
   // 1.3 times the level drops most false commands and almost no real ones until the music is as loud as the voice.
@@ -9845,12 +9876,13 @@ const Hear = (() => {
     actAt = t; toast(c === 'plus' ? 'Heard “plus”: 15 more seconds' : 'Heard “' + c + '”');
   }
   function paint(){
-    const s = !want ? 'off' : rec ? (ctx.state === 'running' ? 'on' : 'tap') : (busy || loading) ? 'load' : 'ready', me = ROLE === 'remote' ? 'This phone' : 'The big screen';
+    const s = !Power.hear||!want ? 'off' : rec ? (ctx.state === 'running' ? 'on' : 'tap') : (busy || loading) ? 'load' : 'ready', me = ROLE === 'remote' ? 'This phone' : 'The big screen';
     hearOn = s === 'on';
-    $i('hear-seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.h === '1') === want)));
-    const pb = $i('pd-hear'); pb.setAttribute('aria-pressed', String(want)); pb.dataset.s = s;
+    $i('hear-seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.h === '1') === (Power.hear&&want))));
+    const pb = $i('pd-hear'); pb.disabled=!Power.hear; pb.setAttribute('aria-pressed', String(Power.hear&&want)); pb.dataset.s = s;
     setT($i('pd-hear-t'), s === 'on' ? 'Listening' : s === 'tap' ? 'Tap to hear' : s === 'load' ? 'Loading' : s === 'ready' ? 'Voice on' : 'Voice');
-    setT($i('hear-note'), s === 'load' ? 'Getting voice commands ready. The first time downloads a speech model of about 28 MB.'
+    $i('hear-seg').querySelectorAll('button').forEach(b=>b.disabled=!Power.hear);
+    setT($i('hear-note'), !Power.hear?'Off while battery saver is on':s === 'load' ? 'Getting voice commands ready. The first time downloads a speech model of about 28 MB.'
       : s === 'off' ? 'Say pause, resume, skip, back or plus (15 more seconds) during a session and it happens, hands free. ' + me + ' listens with its own microphone, only while a session is on, and the sound never leaves it. Turning this on downloads a speech model of about 28 MB, once.'
       : 'Voice commands are on. During a session, say pause, resume, skip, back or plus (15 more seconds), each word on its own and clearly. ' + me + ' listens only while a session is on, and the sound never leaves it.');
     if(ROLE === 'screen') paintLink();
@@ -9864,7 +9896,7 @@ const Hear = (() => {
   function tick(){
     const i = ROLE === 'screen' ? (run ? run.idx : -1) : (scr.st && scr.st.on ? scr.st.i : -1);
     if(i !== idx){ idx = i; stepAt = Date.now(); }
-    const need = want && live() && document.visibilityState === 'visible';
+    const need = Power.hear && want && live() && document.visibilityState === 'visible';
     if(need){ if(!rec && !busy && Date.now() >= holdAt) open(); }
     else if(rec){ shut(); paint(); }
   }
@@ -9874,10 +9906,13 @@ const Hear = (() => {
   document.addEventListener('pointerdown', () => { if(ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }, true);
   if(!COACH){
     setInterval(tick, 250);
-    if(want) setTimeout(() => { if(want && !model && !loading){ load().then(() => { drop(); paint(); }, () => {}); paint(); } }, 1500);   // have the model in memory before the session starts
+    if(want) setTimeout(() => { if(Power.hear && want && !model && !loading){ load().then(() => { drop(); paint(); }, () => {}); paint(); } }, 1500);   // have the model in memory before the session starts
   }
   paint();
-  return {dup, state: () => ({want, on: !!rec, busy, model: !!model, heard: heardN, last, ctx: ctx ? ctx.state : ''})};
+  return {dup, power(){
+    if(!Power.hear&&opening){opening.getTracks().forEach(t=>t.stop());opening=null}
+    tick();paint();if(!Power.hear)drop();
+  }, state: () => ({want, on: !!rec, busy, model: !!model, heard: heardN, last, ctx: ctx ? ctx.state : ''})};
 })();
 
 Duo=window.createWorkoutDuo({
@@ -10016,9 +10051,26 @@ if(!BUILDER) Link.start(ROLE === 'screen' ? {
   data: m => onData(m),
   rtc: m => Coach.msg(m)
 });
-setInterval(tick, 100);
+Power.mount({
+  screen:ROLE==='screen',disabled:COACH||BUILDER,toast,anchor:document.getElementById('hear-note'),
+  peer:ROLE==='remote'?()=>screenLinked()?scr.st.power:null:null,
+  send:power=>send('power',{power}),publish:pushState,
+  change(){
+    Power.updateCamera();Hear.power();
+    if(ROLE==='screen')pushState();
+    else if(padSleep())releasePad();
+    else if(curView==='pad'||curView==='duo')keepAwake(false);
+  }
+});
+// The workout clock belongs to the screen. The remote only needs its pad refresh.
+if(ROLE==='screen')setInterval(tick,100);
 if(ROLE === 'remote'){
-  setInterval(remoteTick, 200);
+  function pollPad(){
+    const idle=document.hidden||!['pad','duo'].includes(curView);
+    if(!document.hidden||pending||Power.tick===100)remoteTick();
+    setTimeout(pollPad,idle&&Power.tick===250?250:200);
+  }
+  setTimeout(pollPad,200);
   if(!COACH) setInterval(() => { Link.pub('hi', {n: hiFirst ? 1 : 0}, false); hiFirst = false; }, 3000);
 } else {
   setInterval(() => { pushState(); paintLink(); }, 3000);
