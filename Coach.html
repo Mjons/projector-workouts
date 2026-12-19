@@ -1026,7 +1026,7 @@ body[data-v="menu"] #bd-col{display:none}
     const m0 = /^pwk1\/([a-z0-9-]+)\/(state|data|cardio\/state)$/.exec(topic); if(!m0 || !clients.some(c => c.room === m0[1])) return;
     let m; try{ m = JSON.parse(String(payload)); }catch(e){ return; } if(!m || typeof m !== 'object') return;
     const x = L(m0[1]), now = Date.now(), fresh = !(pkt && pkt.retain);
-    if(m0[2] === 'data'){ if(!x.data || (typeof m.t === 'number' && m.t >= (x.data.t || 0))) x.data = {t: m.t || 0, p1: m.cfg && m.cfg.p1, p2: m.cfg && m.cfg.p2, pl: m.cfg && m.cfg.pl, look: m.cfg && m.cfg.look, logs: Array.isArray(m.logs) ? m.logs.slice(0, 40) : [], hist: cleanHist(m.hist), plan: m.plan && typeof m.plan === 'object' && !Array.isArray(m.plan) ? m.plan : null,
+    if(m0[2] === 'data'){ if(!x.data || (typeof m.t === 'number' && m.t >= (x.data.t || 0))) x.data = {t: m.t || 0, p1: m.cfg && m.cfg.p1, p2: m.cfg && m.cfg.p2, pl: m.cfg && m.cfg.pl, look: m.cfg && m.cfg.look, eq: m.cfg && (m.cfg.equip === 'bw' || m.cfg.equip === 'db') ? m.cfg.equip : '', logs: Array.isArray(m.logs) ? m.logs.slice(0, 40) : [], hist: cleanHist(m.hist), plan: m.plan && typeof m.plan === 'object' && !Array.isArray(m.plan) ? m.plan : null,
       mn: Array.isArray(m.mn) ? m.mn.filter(x => Array.isArray(x) && typeof x[0] === 'string' && /^[A-Za-z0-9]{1,8}$/.test(x[0]) && typeof x[1] === 'string').slice(0, 80).map(x => [x[0], x[1].slice(0, 40), x[2] === 's' ? 's' : 'w']) : null, stk: m.stk && typeof m.stk === 'object' ? Streak.clean(m.stk) : null, fd: null, lf: m.lf && typeof m.lf === 'object' ? Lift.clean(m.lf) : null}; if(clients.some(c => c.room === m0[1])) keepHist(m0[1], cleanHist(m.hist)); return; }
     if(m0[2] === 'cardio/state'){ if(fresh){ x.cd = m; x.cdAt = now; } return; }
     if(m.cardio){ if(fresh){ x.here = now; x.cdAt = Math.max(x.cdAt, now - 1); } return; }   // the big screen is in cardio
@@ -1454,7 +1454,10 @@ body[data-v="menu"] #bd-col{display:none}
   const loadWk = () => (Array.isArray(LS.get('pw.coachWk', [])) ? LS.get('pw.coachWk', []) : []).filter(w => w && WK.test(w.id) && Array.isArray(w.cs)).slice(0, 50);
   let wks = loadWk(), sendId = '', wkMoves = null;   // wkMoves: every move the builder knows, as it sent them when it opened
   const saveWk = () => LS.set('pw.coachWk', wks);
-  const wkPost = () => { const fr = $('wk-f'); if(fr.contentWindow) fr.contentWindow.postMessage({pw: 'board', t: 'lib', list: wks, me: myName()}, location.origin); };
+  // the clients go along for the builder's Preview for: their names, their people, dumbbells or bodyweight, and their weights as this board holds them
+  const wkCl = () => clients.map(c => { const d = L(c.room).data || {}; let lf = null; try{ lf = liftBase(c); }catch(e){}
+    return {room: c.room, nm: nameOf(c), pl: d.pl, p1: d.p1, p2: d.p2, eq: d.eq, lf}; });
+  const wkPost = () => { const fr = $('wk-f'); if(fr.contentWindow) fr.contentWindow.postMessage({pw: 'board', t: 'lib', list: wks, me: myName(), cl: wkCl()}, location.origin); };
   function openWk(){
     if(!myName()){ needName('Type your name first: clients see who the workouts are from.', 'mn'); return false; }
     $('wk').hidden = false; drPaint(); const fr = $('wk-f'); if(!fr.getAttribute('src')) fr.src = 'Workout-Remote.html?b=' + Date.now().toString(36) + '#builder=1'; else wkPost();

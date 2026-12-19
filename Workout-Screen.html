@@ -716,13 +716,18 @@ body[data-role="screen"] #bd-home{display:none}
 .bd-sheet{position:fixed;inset:0;z-index:44;background:#0b1220e8;display:grid;place-items:center;padding:16px}
 .bd-sheet-box{width:min(480px,100%);max-height:100%;overflow:auto;display:grid;gap:8px;padding:14px;border-radius:20px;background:var(--panel);border:1px solid var(--line)}
 .bd-sheet-box canvas{width:100%;height:240px} .bd-sheet-box h3{margin:0;font:800 1.5rem/1.1 var(--display)} .bd-sheet-box p{margin:0}
-.bd-sheet-box button,.bd-row button,.bd-ed button{min-height:44px;padding:0 14px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:700 .95rem var(--display);letter-spacing:.06em;text-transform:uppercase}
+.bd-sheet-box button,.bd-row button,.bd-ed button,.bd-pvw>.pair button{min-height:44px;padding:0 14px;border-radius:12px;background:var(--raise);border:1px solid var(--line);font:700 .95rem var(--display);letter-spacing:.06em;text-transform:uppercase}
 .bd .pri{background:var(--amber);color:var(--ink)!important;border-color:transparent}
 .bd-list-h{margin:10px 0 0;font:700 .9rem var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .bd-row{display:grid;gap:6px;padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
 .bd-row b{font:700 1.15rem var(--display);letter-spacing:.02em} .bd-row small{color:var(--muted)} .bd-row .pair{display:flex;gap:6px;flex-wrap:wrap}
 .bd-ed,.bd-list{display:grid;gap:10px} .bd-list>.pri{justify-self:start}
 .bd-ed .tot{font:800 1.4rem var(--display);color:var(--amber)}
+.bd-ml li button.bd-fb{width:52px;height:52px;min-width:52px;min-height:52px;padding:0;border-radius:10px;background:var(--ink);border:1px solid var(--line)} .bd-fb canvas{width:100%;height:100%;display:block}
+.bd-c>button.bd-fb.one{width:120px;height:110px;padding:0;border-radius:12px;background:var(--ink);border:1px solid var(--line)}
+.bd-pvw{display:grid;gap:10px} .bd-pvw>.pair{display:flex;gap:6px;flex-wrap:wrap} .bd-prev{--ph:var(--amber)} .bd-prev h2{font-size:clamp(1.6rem,5vw,2.2rem)} .bd-pvnt{margin:0}
+.bd-pvf{display:block;width:100%;padding:0;margin:0;border:0;background:none;min-height:0;cursor:pointer}
+.bd-pvfor{display:flex;gap:8px;align-items:center;font-weight:600;color:var(--muted)} .bd-pvfor select{flex:1;min-width:0;min-height:44px;background:var(--ink);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:0 8px;font:500 .95rem var(--body)}
 .bd-draft{display:grid;gap:6px;padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--amber)} .bd-draft b{font:700 1rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--amber)} .bd-draft p{margin:0}
 .bd-ed label.tg{display:flex;gap:8px;align-items:center;font-weight:600} .bd-ed label.tg input{min-height:0;width:22px;height:22px}
 .bd-c{display:grid;gap:8px;padding:12px;border-radius:16px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--ember)}
@@ -1121,7 +1126,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <p class="bd-key" aria-hidden="true"><span><i style="background:#ff6b3d"></i>Exercise</span><span><i style="background:#b9a6ff"></i>Stretch</span></p>
     <div class="bd-grid" id="bd-grid"></div>
   </section>
-  <section id="bd-build" class="bd-pane" hidden><div id="bd-list" class="bd-list"></div><div id="bd-ed" class="bd-ed" hidden></div></section>
+  <section id="bd-build" class="bd-pane" hidden><div id="bd-list" class="bd-list"></div><div id="bd-ed" class="bd-ed" hidden></div><div id="bd-pvw" class="bd-pvw" hidden></div></section>
   <div class="bd-sheet" id="bd-mv" hidden><div class="bd-sheet-box"><canvas id="bd-mv-cv"></canvas><h3 id="bd-mv-h"></h3><p id="bd-mv-cue"></p><p class="note" id="bd-mv-more"></p>
     <div class="pair" id="bd-mv-acts"></div><button id="bd-mv-x" type="button">Close</button></div></div>
 </div>
@@ -7643,6 +7648,7 @@ const Build = (() => {
   const obs = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { e.target.__vis = e.isIntersecting; }), {rootMargin: '120px'}) : null;
   let figs = [];
   let drafts = [], dInfo = null;   // on the coach board: workouts Claude drafted, opened one at a time; dInfo is the one open now {i, n, note, drop}
+  let edFigs = [], pvFigs = [], pv = null, pvFor = '', cl = [];   // the editor's and the preview's moving figures; pv: the workout previewed {w, from: 'list' or 'ed'}; cl: the coach's clients, from the board   // on the coach board: workouts Claude drafted, opened one at a time; dInfo is the one open now {i, n, note, drop}
   const all = () => (BUILDER ? lib : cws).filter(w => !w.del);
   const post = m => { try{ parent.postMessage(Object.assign({pw: 'build'}, m), location.origin); }catch(e){} };
   const rid = () => { const r = new Uint8Array(6); crypto.getRandomValues(r); return 'u' + Array.from(r, b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); };
@@ -7687,12 +7693,12 @@ const Build = (() => {
   const tots = () => { const box = el('bd-ed'); setT(box.querySelector('.tot'), 'About ' + minsOf(ed) + ' min'); box.querySelectorAll('.tg-t').forEach(s => setT(s, ed[s.dataset.k] ? endNote(s.dataset.k) : END[s.dataset.k].t)); };
   function frame(t){
     raf = 0; if(!open) return;
-    figs.forEach(f => { if(f.cv.__vis || !obs) FIGURE.draw(f.cv, f.n, t / 1000, {accent: f.ac}); });
+    [figs, edFigs, pvFigs].forEach(l => l.forEach(f => { if(f.cv.__vis || !obs) FIGURE.draw(f.cv, f.n, t / 1000, {accent: f.ac}); }));
     const sh = el('bd-mv'); if(!sh.hidden && sh.dataset.n) FIGURE.draw(el('bd-mv-cv'), sh.dataset.n, t / 1000, {accent: sh.dataset.k === 'st' ? ST_C : EX_C});
     raf = requestAnimationFrame(frame);
   }
   function show(t){ tab = t || tab; open = true; el('bd').hidden = false; document.body.classList.add('bd-on'); paint(); if(!raf) raf = requestAnimationFrame(frame); }
-  function close(){ if(BUILDER){ post({t: 'close'}); return; } open = false; el('bd').hidden = true; pickC = -1; document.body.classList.remove('bd-on'); }
+  function close(){ if(BUILDER){ post({t: 'close'}); return; } open = false; pv = null; el('bd').hidden = true; pickC = -1; document.body.classList.remove('bd-on'); }
   // ---- the library
   const dbN = e => e.mv.db && typeof e.mv.db.n === 'string' ? e.mv.db.n : '';   // its dumbbell version, if it has one by another name
   function shown(){
@@ -7720,12 +7726,12 @@ const Build = (() => {
       if(FIGURE.has(n)){ figs.push({cv, n, ac: e.st ? ST_C : EX_C}); if(obs) obs.observe(cv); }
       b.addEventListener('click', () => { if(pkB()) addMove(n); else sheet(n); }); g.appendChild(b); });
   }
-  function sheet(n){
+  function sheet(n, look){   // look: opened from a figure in the editor or the preview, so no Add buttons
     const e = MOVES.get(n), sh = el('bd-mv'), m = e.mv; sh.dataset.n = FIGURE.has(n) ? n : ''; sh.dataset.k = e.st ? 'st' : 'ex'; el('bd-mv-cv').hidden = !FIGURE.has(n);
     setT(el('bd-mv-h'), n); setT(el('bd-mv-cue'), m.cue || '');
     setT(el('bd-mv-more'), [e.st ? (m.sd ? 'A stretch, held on each side in turn' : 'A stretch, held') : '', m.easy ? 'Easier: ' + m.easy : '', m.hard ? 'Harder: ' + m.hard : '', m.tg ? 'Target: ' + m.tg : '', dbN(e) ? 'With dumbbells: ' + dbN(e) : '', e.of ? 'The dumbbell version of ' + e.of : '', e.eq.includes('trx') ? 'On the TRX' : '', e.eq.includes('bar') ? 'With a barbell' : '', e.ins.length ? 'In ' + e.ins.join(', ') : 'In the library, not in a routine yet'].filter(Boolean).join(' · '));
     const acts = el('bd-mv-acts'); acts.replaceChildren();
-    if(ed && !ed.ro){
+    if(ed && !ed.ro && !look){
       ed.cs.forEach((c, i) => { if(c.k === 's') return; const b = mk('button', 'pri', 'Add to ' + cName(i)); b.type = 'button'; b.addEventListener('click', () => { pickC = i; addMove(n); sh.hidden = true; }); acts.appendChild(b); });
       if(ed.cs.length < CW_MAX.cs){ const b = mk('button', ed.cs.some(c => c.k !== 's') ? '' : 'pri', 'Add on its own, as sets'); b.type = 'button';
         b.addEventListener('click', () => { ed.cs.push(Object.assign(NEW_S(), {n: [n]}, e.st ? {on: 30, rb: 10} : null)); buzz(); toast(n + ' added on its own'); sh.hidden = true; pickC = -1; tab = 'build'; paint(); }); acts.appendChild(b); }
@@ -7735,6 +7741,13 @@ const Build = (() => {
   }
   const cName = i => { if(i === -2 || i === -3) return i === -2 ? 'Warm-up' : 'Cool-down'; const c = ed && ed.cs[i]; if(!c) return ''; if(c.k === 's') return c.n[0] || 'Single move'; if(c.f) return 'Finisher';
     let k = 0; for(let j = 0; j <= i; j++) if(ed.cs[j].k !== 's' && !ed.cs[j].ss === !c.ss) k++; return (c.ss ? 'Superset ' : 'Circuit ') + k; };
+  // a move's small moving figure, for a row in the editor or a card in the preview: tap it for the big card
+  function fig(n, list, cls){
+    const b = mk('button', cls || 'bd-fb'), cv = mk('canvas'), st = MOVES.has(n) && !!MOVES.get(n).st; b.type = 'button'; b.setAttribute('aria-label', 'See ' + n); b.appendChild(cv);
+    if(FIGURE.has(n)){ list.push({cv, n, ac: st ? ST_C : EX_C}); if(obs) obs.observe(cv); }
+    b.addEventListener('click', () => { if(MOVES.has(n)) sheet(n, true); }); return b;
+  }
+  const unfig = list => { list.forEach(f => { if(obs) obs.unobserve(f.cv); }); list.length = 0; };
   function addMove(n){
     const c = pkB(); if(!c) return;
     if(c.k === 's'){ const was = c.n[0]; c.n = [n]; if(MOVES.get(n).st && !was){ c.on = 30; c.rb = 10; } buzz(); toast(n + (was ? ' instead of ' + was : ' added')); pickC = -1; tab = 'build'; paint(); return; }
@@ -7762,6 +7775,7 @@ const Build = (() => {
     if(!BUILDER) btn('Start', () => start(w.id), 'pri');
     if(BUILDER) btn('Send to…', () => post({t: 'send', id: w.id}), 'pri');
     if(BUILDER || !w.by) btn('Edit', () => edit(w)); else btn('See', () => edit(w));
+    btn('Preview', () => { pv = {w, from: 'list'}; paint(); try{ el('bd').scrollTo(0, 0); }catch(e){} });
     btn('Copy', () => edit(Object.assign({}, w, {id: '', by: '', ti: (w.ti + ' (copy)').slice(0, 40)})));
     const d = btn(delAsk === w.id ? 'Tap again' : 'Delete', () => { if(delAsk !== w.id){ delAsk = w.id; paint(); setTimeout(() => { if(delAsk === w.id){ delAsk = ''; paint(); } }, 4000); return; } delAsk = ''; del(w); });
     r.appendChild(p); return r;
@@ -7783,10 +7797,10 @@ const Build = (() => {
     ed = w ? JSON.parse(JSON.stringify(w)) : {id: '', ti: '', by: '', nt: '', wu: 1, cd: 1, cs: [NEW_C(0)]};
     ed.wb = ed.wb || stdEnd('wu'); ed.cb = ed.cb || stdEnd('cd');   // always there to edit; saving drops them again while they are the standard ones
     ed.ro = !BUILDER && !!w && !!w.by && !fromKey && !!w.id;
-    tab = 'build'; pickC = -1; paint(); try{ el('bd').scrollTo(0, 0); }catch(e){}
+    tab = 'build'; pickC = -1; pv = null; paint(); try{ el('bd').scrollTo(0, 0); }catch(e){}
   }
   function paintEd(){
-    const box = el('bd-ed'); box.replaceChildren(); if(!ed) return; const ro = ed.ro;
+    const box = el('bd-ed'); box.replaceChildren(); unfig(edFigs); if(!ed) return; const ro = ed.ro;
     if(dInfo){ const d = mk('div', 'bd-draft'); d.appendChild(mk('b', '', 'Drafted by Claude' + (dInfo.n > 1 ? ' · workout ' + dInfo.i + ' of ' + dInfo.n : '')));
       if(dInfo.note) d.appendChild(mk('p', '', dInfo.note));
       if(dInfo.drop.length) d.appendChild(mk('p', '', 'Left out, as the app doesn’t have them: ' + dInfo.drop.join(', ') + '.'));
@@ -7810,6 +7824,7 @@ const Build = (() => {
     const p = mk('div', 'pair'), btn = (t, f, cls) => { const b = mk('button', cls || '', t); b.type = 'button'; b.addEventListener('click', f); p.appendChild(b); };
     if(ro){ btn('Copy to change it', () => { ed = Object.assign(ed, {id: '', by: '', ro: false, ti: (ed.ti + ' (copy)').slice(0, 40)}); paint(); }, 'pri'); btn('Start', () => start(ed.id)); }
     else { btn('Save', () => save(false), 'pri'); if(!BUILDER) btn('Save and start', () => save(true)); }
+    if(ed.cs.some(c => c.n.length)) btn('Preview', () => { pv = {w: JSON.parse(JSON.stringify(ed)), from: 'ed'}; paint(); try{ el('bd').scrollTo(0, 0); }catch(e){} });
     btn(ro ? 'Back' : dInfo ? (drafts.length ? 'Skip it, next draft' : 'Throw it away') : 'Cancel', () => { ed = null; pickC = -1; if(!nextDraft()) paint(); });
     box.appendChild(p);
   }
@@ -7826,7 +7841,7 @@ const Build = (() => {
       l.appendChild(n); nums.appendChild(l); });
     d.appendChild(nums);
     const ul = mk('ol', 'bd-ml');
-    b.n.forEach((n, j) => { const li = mk('li'), mv = blkMoves({n: [n]}, X.own)[0]; li.dataset.k = mv && mv.st ? 'st' : 'ex'; li.appendChild(mk('span', '', n + (mv && mv.sd ? ' · both sides' : '')));
+    b.n.forEach((n, j) => { const li = mk('li'), mv = blkMoves({n: [n]}, X.own)[0]; li.dataset.k = mv && mv.st ? 'st' : 'ex'; li.appendChild(fig(n, edFigs)); li.appendChild(mk('span', '', n + (mv && mv.sd ? ' · both sides' : '')));
       if(!ro) [['↑', () => { if(j){ b.n.splice(j - 1, 0, b.n.splice(j, 1)[0]); paint(); } }], ['↓', () => { if(j < b.n.length - 1){ b.n.splice(j + 1, 0, b.n.splice(j, 1)[0]); paint(); } }], ['✕', () => { if(b.n.length > 1){ b.n.splice(j, 1); paint(); } }]]
         .forEach(([t, f]) => { const x = mk('button', '', t); x.type = 'button'; x.disabled = t === '✕' && b.n.length === 1; x.setAttribute('aria-label', t === '✕' ? 'Remove ' + n : 'Move ' + n + (t === '↑' ? ' up' : ' down')); x.addEventListener('click', f); li.appendChild(x); });
       else { const x = mk('button', '', 'See'); x.type = 'button'; x.addEventListener('click', () => sheet(n)); li.appendChild(x); }
@@ -7846,6 +7861,7 @@ const Build = (() => {
     d.appendChild(h);
     if(one){   // a single move: which one, how many sets, how long, the rests
       const mv = c.n[0] && MOVES.get(c.n[0]), st = !!(mv && mv.st);
+      if(mv) d.appendChild(fig(c.n[0], edFigs, 'bd-fb one'));
       d.appendChild(mk('p', 'note', mv ? (st ? 'Stretch' : 'Move') + ' on its own' + (mv.mv.sd ? ', held on each side in turn' : '') + '.' : 'Pick the move or stretch to do on its own.'));
       // reps: a target range for each set, with the seconds as a time limit (they tap Done when the reps are in)
       const reps = !!(mv && !st && Array.isArray(c.rp));
@@ -7882,7 +7898,7 @@ const Build = (() => {
       l.appendChild(n); nums.appendChild(l); });
     d.appendChild(nums); tlFill(tlw, c);
     const ul = mk('ol', 'bd-ml');
-    c.n.forEach((n, j) => { const li = mk('li'), st = MOVES.has(n) && !!MOVES.get(n).st, r = !st && a[j]; li.dataset.k = st ? 'st' : 'ex'; li.appendChild(mk('span', '', n + (ro && r ? ' · ' + repT(r) : '')));
+    c.n.forEach((n, j) => { const li = mk('li'), st = MOVES.has(n) && !!MOVES.get(n).st, r = !st && a[j]; li.dataset.k = st ? 'st' : 'ex'; li.appendChild(fig(n, edFigs)); li.appendChild(mk('span', '', n + (ro && r ? ' · ' + repT(r) : '')));
       if(!ro) [['↑', () => { if(j){ mvMove(c, j, j - 1); paint(); } }], ['↓', () => { if(j < c.n.length - 1){ mvMove(c, j, j + 1); paint(); } }], ['✕', () => { rmMove(c, j); paint(); }]]
         .forEach(([t, f]) => { const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-label', t === '✕' ? 'Remove ' + n : 'Move ' + n + (t === '↑' ? ' up' : ' down')); b.addEventListener('click', f); li.appendChild(b); });
       else { const b = mk('button', '', 'See'); b.type = 'button'; b.addEventListener('click', () => sheet(n)); li.appendChild(b); }
@@ -7909,6 +7925,42 @@ const Build = (() => {
     setCW([w]); if(screenLinked() && !pending && !go) send('cw', {cw: [w]});
     toast('Saved. It’s with your sessions now.'); ed = null; paint(); if(go) start(w.id);
   }
+  // ---- the preview: the workout as the client's phone shows it before they start, block by block, every move moving.
+  // On the coach board, Preview for picks a client: their people, their dumbbells-or-bodyweight setting and their weights, as the board holds them.
+  const KITW = {db: 'dumbbells', kb: 'a kettlebell', trx: 'a TRX', bar: 'a barbell'};
+  const kitOf = ns => { const e = new Set(); ns.forEach(n => { const m = MOVES.get(n); if(m) m.eq.forEach(k => e.add(k)); }); return Object.keys(KITW).filter(k => e.has(k)).map(k => KITW[k]); };
+  function paintPv(){
+    const box = el('bd-pvw'); box.hidden = false; unfig(pvFigs); box.replaceChildren();
+    const top = mk('div', 'pair'), back = mk('button', '', pv.from === 'ed' ? '‹ Back to editing' : '‹ Back'); back.type = 'button'; back.addEventListener('click', () => { pv = null; paint(); }); top.appendChild(back); box.appendChild(top);
+    const c = cleanCW([Object.assign({}, pv.w, {id: 'utmp000', at: 1})])[0];
+    if(!c){ box.appendChild(mk('p', 'note', 'Add a move first: there’s nothing to show yet.')); return; }
+    const who = BUILDER ? cl.find(x => x.room === pvFor) || null : null;
+    if(BUILDER && cl.length){ const l = mk('label', 'bd-pvfor', 'Preview for '), s = mk('select');
+      [['', 'No one in particular']].concat(cl.map(x => [x.room, x.nm])).forEach(([v, t]) => { const o = mk('option', '', t); o.value = v; s.appendChild(o); });
+      s.value = who ? who.room : ''; s.addEventListener('change', () => { pvFor = s.value; paint(); }); l.appendChild(s); box.appendChild(l); }
+    const pc = BUILDER ? Object.assign({}, DEF, {pl: '1'}, who ? {pl: who.pl, p1: who.p1, p2: who.p2, equip: who.eq || DEF.equip} : null) : cfg;
+    let blocks, secs;
+    SESS.__pv = {type: 'w', title: c.ti, cw: c};
+    try{ blocks = outline('__pv', pc); secs = build('__pv', pc).total; }finally{ delete SESS.__pv; }
+    const ppl = pc.pl === '1' ? [1] : [1, 2];
+    const wt = (n, rp) => { if(BUILDER) return who && who.lf ? Lift.line(who.lf, ppl.map(i => ({who: i, nm: pNm(pc, i), name: n})), {long: false, ws: c.ls || 0, rp}) : null;
+      SESS.__pv = {type: 'w', cw: c}; try{ return liftFor(n, null, 1, 0, false, '__pv', rp); }finally{ delete SESS.__pv; } };
+    const card = mk('div', 'prev bd-prev'), min = Math.max(1, Math.round(secs / 60)), kit = kitOf(blocks.flatMap(b => b.m.map(x => x.n)));
+    card.append(mk('h2', '', c.ti), mk('p', 'sub', 'About ' + min + ' min' + (who ? ' · as ' + who.nm + ' will see it' : '')), mk('p', 'sub', 'You need: a mat' + (kit.length ? ', ' + kit.join(', ') : '')));
+    if(c.nt) card.appendChild(mk('p', 'bd-pvnt', c.nt));
+    const bl = mk('div', 'pv-blocks');
+    blocks.forEach(bk => { const d = mk('div', 'pv-blk' + (blocks.length === 1 ? ' one' : '')), h = mk('h3', '', bk.t + ' '), g = mk('div', 'pv-moves'); h.appendChild(mk('span', '', bk.note));
+      bk.m.forEach(it => { const f = mk('figure', 'mv'), cap = mk('figcaption'), rp = it.rp || bk.rp, ld = wt(it.n, rp);
+        handB(cap, it.n + (it.share ? ' (take turns)' : '') + (it.rp ? ' · ' + (it.rp[0] === it.rp[1] ? it.rp[0] : it.rp[0] + '–' + it.rp[1]) + ' reps' : '') + (ld && ld.t ? ' · ' + ld.t : ''));
+        f.append(fig(it.n, pvFigs, 'bd-pvf'), cap); g.appendChild(f); });
+      d.append(h, g); bl.appendChild(d); });
+    card.appendChild(bl); box.appendChild(card);
+    if(who && !who.lf && c.cs.some(x => x.n.some(n => own(Lift.T, n)))) box.appendChild(mk('p', 'note', 'No weights for ' + who.nm + ' yet: set them on their Weights tab, and they show here.'));
+    const p = mk('div', 'pair'), btn = (t, fn, cls) => { const b = mk('button', cls || '', t); b.type = 'button'; b.addEventListener('click', fn); p.appendChild(b); };
+    if(pv.from === 'list'){ const w = pv.w; if(BUILDER){ btn('Send to…', () => post({t: 'send', id: w.id}), 'pri'); btn('Edit', () => edit(w)); } else { btn('Start', () => start(w.id), 'pri'); btn(w.by ? 'See' : 'Edit', () => edit(w)); } }
+    else btn('Back to editing', () => { pv = null; paint(); }, 'pri');
+    box.appendChild(p);
+  }
   // the next of Claude's drafts, opened in the editor as a new workout; false when there are none left
   function nextDraft(){
     const w = drafts.shift(); if(!w){ dInfo = null; return false; }
@@ -7922,7 +7974,7 @@ const Build = (() => {
     if(!open) return;
     el('bd-t-moves').setAttribute('aria-selected', String(tab === 'moves')); el('bd-t-build').setAttribute('aria-selected', String(tab === 'build'));
     el('bd-moves').hidden = tab !== 'moves'; el('bd-build').hidden = tab !== 'build';
-    if(tab === 'moves') paintMoves(); else { paintList(); paintEd(); }
+    if(tab === 'moves') paintMoves(); else if(pv){ el('bd-list').hidden = true; el('bd-ed').hidden = true; paintPv(); } else { el('bd-pvw').hidden = true; unfig(pvFigs); paintList(); paintEd(); }
     paintPick();
   }
   function wire(){
@@ -7937,7 +7989,10 @@ const Build = (() => {
     if(BUILDER){
       document.body.classList.add('bld-only'); setT(el('bd-t-build'), 'Workouts'); show('build');
       addEventListener('message', e => { const m = e.data; if(e.origin !== location.origin || e.source !== parent || !m || m.pw !== 'board') return;
-        if(m.t === 'lib'){ lib = cleanCW(m.list); me = String(m.me || '').slice(0, 30); paint(); }
+        if(m.t === 'lib'){ lib = cleanCW(m.list); me = String(m.me || '').slice(0, 30);
+          cl = (Array.isArray(m.cl) ? m.cl : []).slice(0, 100).filter(x => x && typeof x.room === 'string').map(x => { const lf = x.lf && typeof x.lf === 'object' ? Lift.clean(x.lf) : null;
+            return {room: x.room.slice(0, 40), nm: String(x.nm || x.room).slice(0, 40), pl: x.pl === '2' ? '2' : '1', p1: String(x.p1 || '').slice(0, 20), p2: String(x.p2 || '').slice(0, 20), eq: x.eq === 'bw' || x.eq === 'db' ? x.eq : '', lf: lf && Object.keys(lf).length ? lf : null}; });
+          paint(); }
         else if(m.t === 'draft' && Array.isArray(m.ws) && m.ws.length){ drafts = m.ws.slice(0, 6); dInfo = {i: 0, n: drafts.length, note: String(m.note || '').slice(0, 400), drop: (Array.isArray(m.drop) ? m.drop : []).map(x => String(x).slice(0, 60)).slice(0, 20)};
           pickC = -1; el('bd-mv').hidden = true; nextDraft(); } });
       post({t: 'ready', moves: library()});
