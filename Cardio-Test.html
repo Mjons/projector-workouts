@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="move.js"></script>
+<script src="cardio/connect-guide.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
 <meta name="robots" content="noindex">
@@ -854,7 +855,7 @@ const CARDIO = (() => {
       await k.open(); hold[lane] = 0; keepAwake(); note('');
     }catch(e){
       hold[lane] = Date.now() + (e.name === 'NotFoundError' ? 8000 : 15000);
-      log(label + ' connect failed: ' + e.message);
+      log(label + ' connect failed: ' + e.message); if(GUIDE) GUIDE.failed(lane, e);   /* the connect guide offers itself, or says so on its connect step */
       if(e.name !== 'NotFoundError'){ { const W = CARDIO.world; if(W && W.banner) W.banner(label + ' did not connect', /gesture/i.test(e.message) ? 'Tap its Connect button once more' : 'Wake it up, then tap its Connect button', 'scary'); }
         note(label + ': ' + e.message + (lane === 'row' && /15 s|attempt failed|GATT/i.test(e.message) ? '. Turn the PM5 off and on, close other tabs and rowing apps, then try again.' : '')); if(k.dev && !k.busy) k.again(); }   /* it didn't connect: keep trying by itself */
       else { if(lane === 'row' && !(k.dev && k.dev.gatt.connected)) note(heldNote()); else if(lane === 'bike' && !state.bike.on) note('Not seeing the bike sensor in the list? Turn the pedals to wake it, and close any other app or tab linked to it. Then tap Connect bike sensor again.'); if(k.dev && !k.dev.gatt.connected && !k.busy) k.again(); }   /* chooser closed: carry on with the retries */
@@ -1691,11 +1692,15 @@ const CARDIO = (() => {
     let n = 0; const say = () => { if(++n < 3 && document.visibilityState === 'visible') return requestAnimationFrame(say);   // once the course has drawn a frame there, so the name is the one it shows
       const W = CARDIO.world, sc = state.circ && state.circ.sec; if(W && W.banner) W.banner(sc && sc.name || r.name, r.note, 'cute'); };
     requestAnimationFrame(say); }
+  /* step-by-step help for connecting the machines (cardio/connect-guide.js); the remote mirrors it. Its Connect button presses the bar's, so Hyperdrive's pick still follows */
+  const GUIDE = window.ConnectGuide ? window.ConnectGuide.screen({bt: () => !!navigator.bluetooth, auto: AUTO, connect: {bike: () => $('b-bike').click(), row: () => $('b-row').click()},
+    status: d => { const now = performance.now(), M = state.row.live; return d === 'row' ? {on: !!state.row.on, st: rowK.status, rate: M.rowing && now - M.at < 4000 ? Math.round(M.spm) : 0} : {on: !!state.bike.on, st: bikeK.status, rate: Math.round(meter.value(now)), speedOnly: !!bikeLink.warned}; },
+    remembered: () => !!(REM.bike || REM.row), riding: () => !!state.ride, demo: () => !!state.demo, log, pub: () => LINK.pub()}) : null;
   LINK.setSnap(() => {
     const B = state.bike, R = state.row, s = state.seg, now = performance.now(), res = state.result && now < state.result.until ? state.result.text : '';
     const ev = $('evt'), showEv = ev.classList.contains('show');
     const bt = s && B.who ? bikeTarget(s) : null, rt = s && R.who ? s.spm : null;
-    return {ward: !!state.ward, paused: !!(state.ride && state.ride.pAt), kits: CAST.map(c => c.k.slice()), who: CAST.map(c => c.n), ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
+    return {gd: GUIDE ? GUIDE.snap() : null, ward: !!state.ward, paused: !!(state.ride && state.ride.pAt), kits: CAST.map(c => c.k.slice()), who: CAST.map(c => c.n), ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
       players: state.players, rival: state.rival, cast: castLine(), seats: seatsNow(), names: [castOf('bike') >= 0 ? CAST[castOf('bike')].n : '', castOf('row') >= 0 ? CAST[castOf('row')].n : ''], rivals: Object.keys(RIVAL), lv: LEVELS, level: state.level, view: state.view, ui: state.ui, demo: !!state.demo,
       gap: $('gap').textContent, threat: txt('threat'), hot: $('threat').dataset.hot === '1', evt: showEv ? [ev.children[0].textContent, ev.children[1].textContent] : null,
       b: {who: B.who, on: !!B.on, st: $('bk-st').textContent, c: Math.round(B.rpm), k: Math.round(B.kmh), w: Math.round(B.w), tg: bt, p: verdict(B.rpm, bt, 4)},
@@ -1707,6 +1712,7 @@ const CARDIO = (() => {
     const lvl = (k, d) => { const i = LEVELS.indexOf(state.level[k]); state.level[k] = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, (i < 0 ? 0 : i) + d))]; save(); };
     switch(m.k){
       case 'home': goHome(); break;
+      case 'guide': if(GUIDE) GUIDE.cmd(m); break;
       case 'ride': if(state.ride && m.on !== true){ stopRide(); log('Remote: ride stopped'); } else if(!state.ride && m.on !== false){ startRide(); log('Remote: ride started'); } break;
       case 'players': if(m.n === 1 || m.n === 2){ state.players = m.n; save(); } break;
       case 'mode': setMode(m.m); break;
@@ -1742,7 +1748,7 @@ const CARDIO = (() => {
   try{ fsWanted = sessionStorage.getItem('pw.fs') === '1'; }catch(e){}
   document.addEventListener('pointerup', e => {   /* a touch only counts as a tap when the finger lifts: full screen asked on touch-down is refused */
     if(!fsCan() || !(fsWanted || e.pointerType === 'touch')) return;
-    if(e.target && e.target.closest && e.target.closest('#b-bike,#b-row,#b-mach,#lg-copy,#rc-list')) return;
+    if(e.target && e.target.closest && e.target.closest('#b-bike,#b-row,#b-mach,#cg-go,#lg-copy,#rc-list')) return;
     fsWanted = true; const el = document.documentElement;
     try{ const p = el.requestFullscreen({navigationUI: 'hide'}); if(p && p.then) p.then(() => { if(innerWidth <= innerHeight) return; try{ const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(o && o.catch) o.catch(() => {}); }catch(e){} }).catch(() => {}); }catch(e){}
   }, true);

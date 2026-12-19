@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="move.js"></script>
+<script src="cardio/connect-guide.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
 <meta name="robots" content="noindex">
@@ -493,6 +494,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
   $('wd-sur').addEventListener('click', () => send('surprise', {w: wdWho}));
   $('pz').addEventListener('click', () => send('pause', {on: !(st && st.paused)}));
   window.REMOTE = {get st(){ return st; }, get room(){ return room; }, send};
+  if(window.ConnectGuide) window.ConnectGuide.remote({send, st: () => live() ? st : null});   /* the connect guide, mirrored from the big screen */
   connect();
 })();
 </script>
