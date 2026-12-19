@@ -245,6 +245,20 @@ export function director(T, rnd){
 }
 
 /* The chase camera: behind and above, turning with the river, lagging a little; and the first-person seat. A course can take it over for a moment. */
+// A brief lens pull on acceleration. Two time scales reject stroke jitter
+// and return to neutral at cruising speed. Split views have separate histories.
+const lensHistory = new WeakMap();
+export function lensPull(cam, speed, dt, reset){
+  let h = lensHistory.get(cam);
+  if(!h || reset){
+    lensHistory.set(cam, {fast:speed, slow:speed});
+    return 0;
+  }
+  h.fast += (speed - h.fast) * (1 - Math.exp(-dt * 5));
+  h.slow += (speed - h.slow) * (1 - Math.exp(-dt * 1.25));
+  return clamp((h.fast - h.slow) * 6, -0.8, 1.8);
+}
+
 export function chaseCam(T){
   const cam = new T.PerspectiveCamera(55, 16 / 9, 0.1, 2600), pos = new T.Vector3(), look = new T.Vector3(), want = new T.Vector3(), wantL = new T.Vector3();
   let init = false, fov = 55, shake = 0;
