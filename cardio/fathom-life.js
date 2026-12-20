@@ -49,7 +49,6 @@ export const SPECIES = {
   commonOcto: ['Common octopus', 'Hunts by throwing its web of arms over a rock and feeling underneath for crabs.'],
   moonJelly: ['Moon jelly', 'About 95% water, with no brain, no heart and no blood.']
 };
-export const LOGBOOK_TOTAL = 80;   // the full list in Claude outputs/fathom-2-animals.md; the rest arrive with stage 4
 
 export function makeLife(T, U){
   const TAU = Math.PI * 2, V = (x, y, z) => new T.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));

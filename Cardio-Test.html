@@ -778,11 +778,11 @@ const CARDIO = (() => {
      With one rider, the AI flies a second ship on the other machine. To see the race with demo data, add ?race=1 to the address. */
   let hyperRace = false, hyperBothAt = 0;
   const RACE_Q = new URLSearchParams(location.search).get('race') === '1';
-  const HD = m => m === 'hyper' || m === 'duohd' || m === 'fathom';   // the two courses that take either machine
-  const PAIR = m => m === 'prismduo' || m === 'daywheel' || m === 'painted' || m === 'emberduo';   // the courses for two: the bike and the rower together, or one person on either (Prism Duo, Painted Worlds, Ember Duo)
+  const HD = m => m === 'hyper' || m === 'duohd';   // the two courses that take either machine
+  const PAIR = m => m === 'prismduo' || m === 'daywheel' || m === 'painted' || m === 'emberduo' || m === 'fathom';   // the courses for two: the bike and the rower together, or one person on either (Prism Duo, Painted Worlds, Ember Duo)
   const hyperMv = {b: false, r: false, bAt: 0, rAt: 0, bOn: 0, rOn: 0};
   const linkWas = {bike: false, row: false, hr: false}, linkAt = {bike: 0, row: 0, hr: 0};   // for the "connected" banner   // moving now, and when each machine last started moving
-  const CIRC_LANE = {row: 'row', bike: 'bike', prismduo: 'bike', daywheel: 'bike', painted: 'bike', emberduo: 'row', get hyper(){ return hyperLane(); }, get duohd(){ return hyperLane(); }, get fathom(){ return hyperLane(); }};
+  const CIRC_LANE = {row: 'row', bike: 'bike', prismduo: 'bike', daywheel: 'bike', painted: 'bike', emberduo: 'row', get hyper(){ return hyperLane(); }, get duohd(){ return hyperLane(); }, fathom: 'bike'};
   function hyperLane(){ const B = state.bike, R = state.row, now = performance.now(), bm = B.on && (meter.value(now) > 10 || B.watts > 20), rm = R.on && R.live && R.live.rowing && R.live.speed > 0.3 && now - R.live.at < 4000;
     if(bm && !hyperMv.b) hyperMv.bAt = now; hyperMv.b = bm; if(rm && !hyperMv.r) hyperMv.rAt = now; hyperMv.r = rm;
     if(bm) hyperMv.bOn = now; if(rm) hyperMv.rOn = now;

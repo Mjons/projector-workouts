@@ -9,3 +9,6 @@ node_modules/
 Claude outputs/
 # source art zips
 *.zip
+
+# Fathom field-camera pictures: kept local, not published (rights not cleared)
+cardio/fathom-plates/

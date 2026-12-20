@@ -1,4 +1,10 @@
-/* Fathom: a ten-minute dive on the bike or the rower, whichever you are on. Hyperdrive's craft and throttle, pointed at the real ocean.
+/* Fathom: a ten-minute dive for the bike, the rower, or both together. Hyperdrive's craft and throttle, pointed at the real ocean.
+   One or two: one rider (on either machine) has the glider to themselves. When the second machine starts up a second glider joins off the
+   first one's wing, and when it stops the glider goes again; nothing else changes. The pair share one lap position (the duo pattern of
+   Painted Worlds and Prism Duo: pairD, a tow line at the limit), the throttle and the boost run on the two efforts together, a chase is
+   after whoever is behind, and each rider's logbook gets every species.
+   The close look: in the cinematic view, a species that is new to a logbook gets the camera to itself for about four seconds while its
+   card is up (spotted(key, target, size) and examStep below).
    One lap is one dive, about 14 km: a sunlit lagoon, the coral, a sardine run, a kelp forest, a court of cuttlefish, over the shelf edge
    and down the Wall, an underwater avalanche, the open Blue, the glowing dark, volcanic chimneys on the sea floor, a giant squid and a
    sperm whale, a whale fall, and then up behind the whale and out through the surface into the air, back down into the lagoon.
@@ -6,7 +12,13 @@
    The depth on the gauge is told, not built: the world drops about 300 m, the gauge reads 2400 at the bottom. The water's colour, the
    light and the animals say how deep you are. The sea floor is streamed in strips ahead of you, as on Hyperdrive. */
 import {clamp, lerp, smooth, monotone, linear, makeTrack, particles, makeLaps, miniMap, director, lensPull} from './circuit.js';
-import {makeLife, SPECIES, LOGBOOK_TOTAL} from './fathom-life.js';
+import {makeLife, SPECIES as animals} from './fathom-life.js';
+import {expedition} from './fathom-expedition.js';
+import {archive, fieldGuide} from './fathom-field.js';
+import {habitats} from './fathom-habitats.js';
+const SPECIES = {...animals};
+for(const [key,plate] of Object.entries(archive)) SPECIES[key]=plate.slice(2,4);
+const LOGBOOK_TOTAL=Object.keys(SPECIES).filter(key=>!archive[key]?.[4]).length;
 
 export default function fathom(kit){
   const {T, R, S, CARDIO, sfx} = kit;
@@ -345,47 +357,63 @@ export default function fathom(kit){
     let built = 0; for(const k of want){ if(chunks.has(k)) continue; if(!all && built) break; try{ chunks.set(k, buildChunk(k)); }catch(e){ log('Strip ' + k + ' failed: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); chunks.set(k, new T.Group()); } built++; }
   }
 
-  /* ---------- the craft: a glider with wings like a manta's; you ride on top, in an open cockpit ---------- */
-  const craft = new T.Group(), hull = new T.Group(); craft.add(hull); scene.add(craft);
-  const body = new T.Group(); hull.add(body); body.scale.setScalar(0.72); body.position.y = 0.02;   // the glider's own parts, smaller than the rider's scale
+  /* ---------- the craft: a glider with wings like a manta's; you ride on top, in an open cockpit. There are two of them: one rider has the first to
+     themselves, on the line, exactly as before. With two riders the bike has the first and the rower flies the second (amber where the first is cyan) off its left wing ---------- */
   const mats = {
     hull: new T.MeshStandardMaterial({color: 0xe8f2f4, roughness: 0.35, metalness: 0.3}), dark: new T.MeshStandardMaterial({color: 0x123040, roughness: 0.5, metalness: 0.5}),
     wing: new T.MeshStandardMaterial({color: 0x1a6a80, roughness: 0.4, metalness: 0.25, side: T.DoubleSide}), glow: new T.MeshStandardMaterial({color: 0x081418, emissive: 0x40f0ff, emissiveIntensity: 2.2, roughness: 0.3}),
     lamp: new T.MeshBasicMaterial({color: 0xfff6d8})
   };
+  const mats2 = Object.assign({}, mats, {wing: new T.MeshStandardMaterial({color: 0x8a4a26, roughness: 0.4, metalness: 0.25, side: T.DoubleSide}), glow: new T.MeshStandardMaterial({color: 0x181008, emissive: 0xffa540, emissiveIntensity: 2.2, roughness: 0.3})});
   const RIM = 0.62;
-  { const pr = []; for(let i = 0; i <= 18; i++){ const u = i / 18; pr.push(new T.Vector2(Math.max(0.02, Math.sin(Math.PI * Math.pow(u, 0.7)) * 0.95), (u - 0.5) * 5.4)); }
-    const pod = new T.Mesh(new T.LatheGeometry(pr, 20), mats.hull); pod.rotation.x = -Math.PI / 2; pod.scale.set(1.05, 1, 0.6); hull.add(pod);
-    const rim = new T.Mesh(new T.TorusGeometry(1, 0.09, 8, 28), mats.dark); rim.rotation.x = Math.PI / 2; rim.scale.set(0.72, 1.45, 1); rim.position.set(0, RIM - 0.02, 0.35); hull.add(rim);
-    const hole = new T.Mesh(new T.CircleGeometry(1, 28), new T.MeshStandardMaterial({color: 0x06090c, roughness: 1})); hole.rotation.x = -Math.PI / 2; hole.scale.set(0.7, 1.42, 1); hole.position.set(0, RIM - 0.06, 0.35); hull.add(hole);
-    const stripe = new T.Mesh(new T.TorusGeometry(1, 0.035, 6, 40), mats.glow); stripe.rotation.x = Math.PI / 2; stripe.scale.set(0.98, 2.55, 1); stripe.position.set(0, 0.05, 0); hull.add(stripe);
-    for(const sd of [-1, 1]){ const l = new T.Mesh(new T.CircleGeometry(0.16, 14), mats.lamp); l.position.set(sd * 0.42, 0.05, -2.62); l.rotation.y = Math.PI; hull.add(l); }
-    const tail = new T.Mesh(new T.ShapeGeometry(new T.Shape([new T.Vector2(0, 0), new T.Vector2(1.6, 0.25), new T.Vector2(1.7, 1.2), new T.Vector2(0.6, 0.15)])), mats.wing); tail.rotation.y = -Math.PI / 2; tail.position.set(0, 0.3, 1.6); body.add(tail); }
-  // the wings beat in time with your legs or your strokes
-  const wings = [-1, 1].map(sd => { const pivot = new T.Group(); pivot.position.set(sd * 0.85, 0.02, 0.2); body.add(pivot);
-    const sh = new T.Shape([new T.Vector2(0, -1.6), new T.Vector2(1.6, -0.6), new T.Vector2(3.4, 0.5), new T.Vector2(3.6, 0.9), new T.Vector2(2.0, 1.1), new T.Vector2(0.4, 1.5), new T.Vector2(0, 1.3)]);
-    const w = new T.Mesh(new T.ShapeGeometry(sh, 6), mats.wing); w.rotation.x = -Math.PI / 2; w.scale.x = sd; pivot.add(w);
-    const edge = new T.Mesh(new T.BoxGeometry(3.6, 0.05, 0.08), mats.glow); edge.position.set(sd * 1.8, 0.01, -0.55); edge.rotation.y = sd * -0.55; pivot.add(edge);
-    const jet = new T.Mesh(new T.CylinderGeometry(0.28, 0.34, 1.6, 14), mats.dark); jet.rotation.x = Math.PI / 2; jet.position.set(sd * 1.5, -0.25, 0.6); pivot.add(jet);
-    const ring = new T.Mesh(new T.TorusGeometry(0.3, 0.05, 6, 18), mats.glow); ring.position.set(sd * 1.5, -0.25, 1.42); pivot.add(ring);
-    return pivot; });
+  function makeGlider(mats){
+    const craft = new T.Group(), hull = new T.Group(); craft.add(hull); scene.add(craft);
+    const body = new T.Group(); hull.add(body); body.scale.setScalar(0.72); body.position.y = 0.02;   // the glider's own parts, smaller than the rider's scale
+    { const pr = []; for(let i = 0; i <= 18; i++){ const u = i / 18; pr.push(new T.Vector2(Math.max(0.02, Math.sin(Math.PI * Math.pow(u, 0.7)) * 0.95), (u - 0.5) * 5.4)); }
+      const pod = new T.Mesh(new T.LatheGeometry(pr, 20), mats.hull); pod.rotation.x = -Math.PI / 2; pod.scale.set(1.05, 1, 0.6); hull.add(pod);
+      const rim = new T.Mesh(new T.TorusGeometry(1, 0.09, 8, 28), mats.dark); rim.rotation.x = Math.PI / 2; rim.scale.set(0.72, 1.45, 1); rim.position.set(0, RIM - 0.02, 0.35); hull.add(rim);
+      const hole = new T.Mesh(new T.CircleGeometry(1, 28), new T.MeshStandardMaterial({color: 0x06090c, roughness: 1})); hole.rotation.x = -Math.PI / 2; hole.scale.set(0.7, 1.42, 1); hole.position.set(0, RIM - 0.06, 0.35); hull.add(hole);
+      const stripe = new T.Mesh(new T.TorusGeometry(1, 0.035, 6, 40), mats.glow); stripe.rotation.x = Math.PI / 2; stripe.scale.set(0.98, 2.55, 1); stripe.position.set(0, 0.05, 0); hull.add(stripe);
+      for(const sd of [-1, 1]){ const l = new T.Mesh(new T.CircleGeometry(0.16, 14), mats.lamp); l.position.set(sd * 0.42, 0.05, -2.62); l.rotation.y = Math.PI; hull.add(l); }
+      const tail = new T.Mesh(new T.ShapeGeometry(new T.Shape([new T.Vector2(0, 0), new T.Vector2(1.6, 0.25), new T.Vector2(1.7, 1.2), new T.Vector2(0.6, 0.15)])), mats.wing); tail.rotation.y = -Math.PI / 2; tail.position.set(0, 0.3, 1.6); body.add(tail); }
+    // the wings beat in time with your legs or your strokes
+    const wings = [-1, 1].map(sd => { const pivot = new T.Group(); pivot.position.set(sd * 0.85, 0.02, 0.2); body.add(pivot);
+      const sh = new T.Shape([new T.Vector2(0, -1.6), new T.Vector2(1.6, -0.6), new T.Vector2(3.4, 0.5), new T.Vector2(3.6, 0.9), new T.Vector2(2.0, 1.1), new T.Vector2(0.4, 1.5), new T.Vector2(0, 1.3)]);
+      const w = new T.Mesh(new T.ShapeGeometry(sh, 6), mats.wing); w.rotation.x = -Math.PI / 2; w.scale.x = sd; pivot.add(w);
+      const edge = new T.Mesh(new T.BoxGeometry(3.6, 0.05, 0.08), mats.glow); edge.position.set(sd * 1.8, 0.01, -0.55); edge.rotation.y = sd * -0.55; pivot.add(edge);
+      const jet = new T.Mesh(new T.CylinderGeometry(0.28, 0.34, 1.6, 14), mats.dark); jet.rotation.x = Math.PI / 2; jet.position.set(sd * 1.5, -0.25, 0.6); pivot.add(jet);
+      const ring = new T.Mesh(new T.TorusGeometry(0.3, 0.05, 6, 18), mats.glow); ring.position.set(sd * 1.5, -0.25, 1.42); pivot.add(ring);
+      return pivot; });
+    return {craft, hull, body, wings, lane: '', machine: null, ph: 0, s: 0, lat: 0, roll: 0};
+  }
+  const G1 = makeGlider(mats), G2 = makeGlider(mats2); G2.craft.visible = false;
+  const {craft, hull, body, wings} = G1;   // the first glider: the lights, the camera and the set pieces are all worked out from it
   // headlamps: a beam ahead and a soft light round the craft (always in the scene, so the count of lights never changes)
   const beam = new T.SpotLight(0xfff0d0, 0, 90, 0.5, 0.55, 1.1); beam.position.set(0, 0.4, -2.4); craft.add(beam); beam.target.position.set(0, -2, -30); craft.add(beam.target);
   const fill = new T.PointLight(0x9fe8ff, 0, 22, 1.6); fill.position.set(0, 2.2, 0.5); craft.add(fill);
   const RS = 1.3, MOUNT = {bike: {y: RIM - 1.04 * RS, z: 0.35, eye: V(0, 1.9, -0.32)}, row: {y: RIM - 0.6 * RS, z: 0.15}};
+  // lane and machine are the first glider's: the only rider, or the bike when there are two
   let lane = '', machine = null, floatsWas = [], wheelWas = true;
-  function mount(l){
-    unmount(); lane = l; machine = l === 'bike' ? kit.bike : kit.boat; if(!machine) return;
-    hull.add(machine); machine.position.set(0, MOUNT[l].y, MOUNT[l].z); machine.rotation.set(0, 0, 0); machine.quaternion.identity(); machine.scale.setScalar(RS); machine.visible = true;
+  function mount(g, l){
+    unmount(g); g.lane = l; const m = g.machine = l === 'bike' ? kit.bike : kit.boat; if(g === G1){ lane = l; machine = m; } if(!m) return;
+    g.hull.add(m); m.position.set(0, MOUNT[l].y, MOUNT[l].z); m.rotation.set(0, 0, 0); m.quaternion.identity(); m.scale.setScalar(RS); m.visible = true;
     if(l === 'row'){ floatsWas = (kit.floats || []).map(f => f.visible); (kit.floats || []).forEach(f => { f.visible = false; }); if(kit.sternWheel){ wheelWas = kit.sternWheel.visible; kit.sternWheel.visible = false; } }
-    log('Rider on the ' + l);
+    log('Rider on the ' + l + (g === G2 ? ' (second glider)' : ''));
   }
-  function unmount(){
-    if(!machine) return;
-    kit.scene.add(machine); machine.position.set(0, 0, 0); machine.quaternion.identity(); machine.rotation.set(0, 0, 0); machine.scale.setScalar(1);
-    if(lane === 'row'){ (kit.floats || []).forEach((f, i) => { f.visible = floatsWas[i] !== false; }); if(kit.sternWheel) kit.sternWheel.visible = wheelWas; }
-    machine = null; lane = '';
+  function unmount(g){
+    const m = g.machine, was = g.lane; g.machine = null; g.lane = ''; if(g === G1){ machine = null; lane = ''; } if(!m) return;
+    kit.scene.add(m); m.position.set(0, 0, 0); m.quaternion.identity(); m.rotation.set(0, 0, 0); m.scale.setScalar(1);
+    if(was === 'row'){ (kit.floats || []).forEach((f, i) => { f.visible = floatsWas[i] !== false; }); if(kit.sternWheel) kit.sternWheel.visible = wheelWas; }
   }
+
+  /* ---------- the duo: one lap position for the pair, as on Painted Worlds and Prism Duo. pairD is how far the bike is ahead of the rower: each sits half of it
+     either side of the lap position, and at DMAX the one in front tows the other. With one rider none of this moves and the second glider is put away ---------- */
+  const DUO_OFF = 4.4, DUO_WIDE = 6.8, DUO_UP = 2, DMAX = 14;   // the second glider flies to the left and above, wings overlapping the first's; where the water is too shallow to stack them it moves out to the side instead
+  let two = false, pairD = 0, towing = false, towK = 0, towSaid = -99, duoLat = 0, duoUp = 0, duoShown = 0;
+  const focus = V();   // what the camera frames: the one glider, or the middle of the two
+  const gliders = () => two ? [G1, G2] : [G1];
+  const rear = () => two && pairD > 0 ? G2 : G1;   // whoever is behind: the one a chase is after
+  const tow = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 1, 6, 1, true), new T.MeshBasicMaterial({color: 0xcff8ff, transparent: true, opacity: 0, depthWrite: false})); tow.visible = false; tow.frustumCulled = false; scene.add(tow);
 
   /* ---------- particles: bubbles, glowing plankton, silt, smoke, spray; and the snow that is always falling ---------- */
   const bubbles = particles(T, scene, {n: 700, color: 0xe8fbff, soft: 0.5, drag: 0.6});
@@ -431,14 +459,22 @@ export default function fathom(kit){
   rainLines.frustumCulled = false; rainLines.visible = false; scene.add(rainLines);
 
   /* ---------- the logbook: the species you have seen, kept for each rider ---------- */
-  const logKey = () => 'fathom.log.' + ((lane && S[lane] && S[lane].label) || 'you');
-  let book = new Set(), bookKey = '';
-  const loadBook = () => { const k = logKey(); if(k === bookKey) return; bookKey = k; try{ book = new Set(JSON.parse(localStorage.getItem(k) || '[]')); }catch(e){ book = new Set(); } };
+  // one book for each rider, under their name, and both get the credit when two ride. A rider with no name of their own keeps the book the level always had
+  const logName = l => { const n = S[l] && S[l].label; return !n || n === 'Bike' || n === 'Rower' ? 'You' : String(n); };
+  const books = {};
+  const bookOf = l => { const name = logName(l), k = 'fathom.log.' + name; if(!books[k]){ let set; try{ set = new Set(JSON.parse(localStorage.getItem(k) || '[]')); }catch(e){ set = new Set(); } books[k] = {k, name, set}; } return books[k]; };
+  const ridersNow = () => { const a = ['bike', 'row'].filter(k => S[k] && S[k].who); return a.length ? a : [lane || 'row']; };
+  const booksNow = () => [...new Set(ridersNow().map(bookOf))];
   const cardQ = [], seenLap = new Set();
-  function spotted(key){
-    if(!SPECIES[key] || seenLap.has(key)) return; seenLap.add(key); loadBook();
-    const fresh = !book.has(key); if(fresh){ book.add(key); try{ localStorage.setItem(bookKey, JSON.stringify([...book])); }catch(e){} }
-    cardQ.push({key, fresh}); if(fresh) sfx.play('fa-chime'); log('Spotted ' + SPECIES[key][0] + (fresh ? ' (new)' : ''));
+  const guide=fieldGuide({T,life,R,spotted,queue:cardQ,seen:seenLap});
+  // target: the animal itself, for the close look in the cinematic view: an object, a herd (the one nearest you stands for it), a point, or a function that gives a point.
+  // size: about how long it is, in metres (or how big the group is), to frame it by. No target: the card only.
+  function spotted(key, tgt, size){
+    if(!SPECIES[key] || seenLap.has(key)) return; seenLap.add(key);
+    const bs = booksNow(), news = bs.filter(b => !b.set.has(key)), fresh = news.length > 0;
+    for(const b of news){ b.set.add(key); try{ localStorage.setItem(b.k, JSON.stringify([...b.set])); }catch(e){} }
+    cardQ.push({key, fresh, who: fresh && news.length < bs.length ? news[0].name : '', tgt: tgt || null, size: size || 0});
+    if(fresh) sfx.play('fa-chime'); log('Spotted ' + SPECIES[key][0] + (fresh ? ' (new' + (news.length < bs.length ? ' for ' + news[0].name : '') + ')' : ''));
   }
 
   /* ---------- sounds ---------- */
@@ -502,10 +538,11 @@ export default function fathom(kit){
     turtles: ['Two turtles, dancing.', 'Loggerheads. Look at the heads on them.'],
     hunt: ['It’s hunting!', 'It threw itself over that rock like a net.'],
     rain: ['Hear the rain up top?', 'Rain on the surface.'],
-    choppy: ['Bumpy up there today.', 'Feel the swell?']
+    choppy: ['Bumpy up there today.', 'Feel the swell?'],
+    tow: ['Hold on, I’ve got you.', 'Tow line’s tight. Catch up!']
   };
   const used = {};
-  const say = (cat, delay) => { const l = LINES[cat]; if(!l) return; let i; do i = Math.floor(Math.random() * l.length); while(l.length > 1 && i === used[cat]); used[cat] = i; later(delay ?? 0.4, () => { try{ kit.CHAT.say(lane || 'row', l[i]); }catch(e){} }); };
+  const say = (cat, delay) => { const l = LINES[cat]; if(!l) return; let i; do i = Math.floor(Math.random() * l.length); while(l.length > 1 && i === used[cat]); used[cat] = i; later(delay ?? 0.4, () => { try{ const a = ridersNow(); kit.CHAT.say(a[Math.floor(Math.random() * a.length)], l[i]); }catch(e){} }); };
 
   /* ---------- the animals and the set pieces ---------- */
   const actors = [], timers = [], spots = [], takes = [], leads = [];
@@ -606,7 +643,7 @@ export default function fathom(kit){
     pyro.visible = dark && pyroAt.length > 0; if(!pyro.visible) return;
     const near = pyroAt.filter(q => past(q.s, s) > -220 && past(q.s, s) < 40).slice(0, PN); let n = 0;
     for(const q of near){ const p = at3(q.s, q.o, q.up, Qa), dx = p.x - craft.position.x, dy = p.y - craft.position.y, dz = p.z - craft.position.z;
-      if(dx * dx + dy * dy + dz * dz < 22 * 22 && clock - q.trig > 8){ q.trig = clock; if(!said.has('pyro')){ said.add('pyro'); spotted('pyrosome'); } }
+      if(dx * dx + dy * dy + dz * dz < 22 * 22 && clock - q.trig > 8){ q.trig = clock; if(!said.has('pyro')){ said.add('pyro'); spotted('pyrosome', V(p.x, p.y, p.z), 7); } }
       PE.set(q.tilt, q.yaw, 0); PQ.setFromEuler(PE); const front = (clock - q.trig) * 5;
       for(let i = 0; i < PB; i++){ const along = i / PB * q.len, a = i * 2.2; P1.set(Math.cos(a) * 0.6, Math.sin(a) * 0.6, along - q.len / 2).applyQuaternion(PQ);
         D.position.set(p.x + P1.x, p.y + P1.y, p.z + P1.z); D.rotation.set(0, 0, 0); D.scale.setScalar(1); D.updateMatrix(); pyro.setMatrixAt(n * PB + i, D.matrix);
@@ -648,11 +685,12 @@ export default function fathom(kit){
     // the moon jellies: each smack sits a fixed way round the course; one in three stretches has none
     for(const m of moons){ const kk = Math.ceil((s - 50 - m.ds) / MOON_W), sj = kk * MOON_W + m.ds, on = sj < L && hsh(kk, 3) > 0.3 && MOON_Z.includes(zoneAt(sj).id) && airK < 0.5; m.g.visible = on; if(!on) continue;
       const o = ((m.o + moonLat + hsh(kk, 7) * 20 + 22) % 44 + 44) % 44 - 22, p = at3(sj, o, m.up + Math.sin(clock * 0.4 + m.ph) * 0.5, Qa); m.g.position.set(p.x, Math.min(-1.5, p.y), p.z); m.g.scale.setScalar(m.sz * 1.6); m.g.rotation.set(Math.sin(clock * 0.3 + m.ph) * 0.25, m.ph, Math.cos(clock * 0.25 + m.ph) * 0.25);
-      if(!said.has('moon') && Math.abs(past(sj, s)) < 14 && Math.abs(o - lineAt(sj)) < 12){ said.add('moon'); spotted('moonJelly'); } }
+      if(!said.has('moon') && Math.abs(past(sj, s)) < 14 && Math.abs(o - lineAt(sj)) < 12){ said.add('moon'); spotted('moonJelly', m.g, m.sz * 3); } }
   }
 
   // the cast's hiding: a new ride or a new lap starts with an empty sea
   function clearScenes(){ actors.length = 0; timers.length = 0; takes.length = 0; spots.length = 0; chase = null; heart = 0; threatHide();
+    guide.reset();cardQ.length=0;cardT=0;exam=examWant=null;H.card?.classList.remove('show');
     [turtle, manta, bryde, octo, blueWhale, angler, squid, sperm, dolphins, gannets, lions, parrots, cuttles, hammers, dumbos, spinners, garis, clowns, tangs, chromis, atolla, salps, siph, skeleton, boulders, whaleShark, mola, sleeper, rays, whitetips, whalers, octo2, crabs, loggers, pinnacle].forEach(o => { o.visible = false; });
     combs.forEach(c => { c.visible = false; }); balls.forEach(b => { b.m.visible = false; }); pools.forEach(p => p.clear()); cineDir.reset(); farHide(); farNext = clock + 4; }
   const threat = $('threat');
@@ -674,7 +712,7 @@ export default function fathom(kit){
       cr.forEach((c, i) => { const ss = sC + c.ds + Math.sin(t * 0.2 + c.ph) * 3, p = at3(ss, c.o + Math.sin(t * 0.3 * c.sp + c.ph) * 1.5, 0, Qa); let x = p.x, z = p.z, y = c.y + Math.sin(t * c.sp * 1.6 + c.ph) * 0.18;
         const dx = x - cp.x, dz = z - cp.z, d = Math.hypot(dx, dz), push = Math.max(0, 5 - d); if(push > 0 && cp.y > y - 3.5){ x += dx / (d + 0.01) * push; z += dz / (d + 0.01) * push; y = Math.min(-0.25, y + push * 0.15); }
         eu.set(-0.5 + Math.sin(t * c.sp + c.ph) * 0.25, c.ph + t * 0.25 * (i % 2 ? 1 : -1), Math.sin(t * 0.8 * c.sp + c.ph) * 0.25, 'YXZ'); tq.setFromEuler(eu); herdSet(crabs, i, x, y, z, tq, 0.24 * c.sc); });
-      herdDone(crabs); if(past(sC - 85, s) > 0 && !said.has('crabs')){ said.add('crabs'); spotted('swimCrab'); say('crabs'); spot(crabs, 1, 10); kit.banner('Swimming crabs', 'A swarm under the surface', 'cute'); }
+      herdDone(crabs); if(past(sC - 85, s) > 0 && !said.has('crabs')){ said.add('crabs'); spotted('swimCrab', crabs, 2.5); say('crabs'); spot(crabs, 1, 10); kit.banner('Swimming crabs', 'A swarm under the surface', 'cute'); }
       if(s > 700 && s < 13000){ crabs.visible = false; return false; } }); }
   // another day in the lagoon: three spotted eagle rays fly past in a line, and the last drops to the sand to dig
   function raysScene(){ let t = 0; rays.visible = true; const tq = new T.Quaternion(), eu = new T.Euler(), s0 = 170; spot(rays, 2, 30);
@@ -683,14 +721,14 @@ export default function fathom(kit){
         const p = at3(ss, o, 0, Qa), fl = floorAt(ss, o, p.x, p.z), y = lerp(p.y - 0.4 + Math.sin(t * 0.6 + i) * 0.4 - i * 0.5, (fl ?? p.y - 4) + 0.5, dig);
         frameAt(ss, 0, Qb); eu.set(-0.05 + dig * 0.2, track.yawOf(Qb.tx, Qb.tz) + 0.15 * (1 - k), Math.sin(t * 0.7 + i) * 0.12, 'YXZ'); tq.setFromEuler(eu); herdSet(rays, i, p.x, y, p.z, tq);
         if(dig > 0.9 && Math.random() < dt * 8) silt.add(p.x + rr(-0.5, 0.5), y - 0.3, p.z + rr(-0.5, 0.5), rr(-0.6, 0.6), rr(0.3, 1), rr(-0.6, 0.6), rr(2, 3), 0.4, 1.4, 0.5); }
-      herdDone(rays); if(t > 3 && !said.has('rays')){ said.add('rays'); spotted('eagleRay'); say('rays'); }
+      herdDone(rays); if(t > 3 && !said.has('rays')){ said.add('rays'); spotted('eagleRay', rays); say('rays'); }
       if(t > 32){ rays.visible = false; return false; } }); }
   // the lagoon's first cast: a turtle swims up and keeps you company
   function turtleScene(){
     let t = 0; const s0 = 120; turtle.visible = true; spot(turtle, 1.5, 30);
     act(dt => { t += dt; const s = riderS(), k = smooth(0, 4, t), leave = smooth(22, 30, t), ss = lerp(s0 + 40, s + 7, k) + leave * 12, o = 4.5 + leave * 12 + Math.sin(t * 0.4) * 0.6;
       place(turtle, ss, o, -0.6 + Math.sin(t * 0.7) * 0.3, 1, -0.05, Math.sin(t * 0.8) * 0.1, -0.25 * (1 - k));
-      if(t > 3 && !said.has('turtle')){ said.add('turtle'); spotted('greenTurtle'); say('turtle'); }
+      if(t > 3 && !said.has('turtle')){ said.add('turtle'); spotted('greenTurtle', turtle); say('turtle'); }
       if(t > 34){ turtle.visible = false; return false; } }); }
   function reefFish(){ tangs.visible = chromis.visible = clowns.visible = parrots.visible = true; let t = 0; const tq = new T.Quaternion(), eu = new T.Euler();
     act(dt => { t += dt; const s = riderS(); if(s > 1520 && s < 13000){ tangs.visible = chromis.visible = clowns.visible = parrots.visible = false; return false; }
@@ -705,7 +743,7 @@ export default function fathom(kit){
       // parrotfish grazing along the reef, nose down
       for(let i = 0; i < 10; i++){ const ss = s + 20 + i * 14 - ((t * 2 + i * 7) % 30), o = (i % 2 ? 1 : -1) * (7 + (i * 5) % 14), p = at3(ss, o, -4 + Math.sin(t + i) * 0.3, Qa); frameAt(ss, 0, Qb); eu.set(0.35, track.yawOf(Qb.tx, Qb.tz) + (i % 3) - 1, 0, 'YXZ'); tq.setFromEuler(eu); herdSet(parrots, i, p.x, p.y, p.z, tq); }
       herdDone(chromis); herdDone(tangs); herdDone(clowns); herdDone(parrots);
-      const z = zoneAt(s).id; if(z === 'coral' && !said.has('reef')){ said.add('reef'); spotted('coral'); later(4, () => spotted('xmasWorm')); later(8, () => spotted('clownfish')); later(13, () => spotted('parrotfish')); say('reef', 2); }
+      const z = zoneAt(s).id; if(z === 'coral' && !said.has('reef')){ said.add('reef'); spotted('coral'); later(4, () => spotted('xmasWorm')); later(8, () => spotted('clownfish', clowns, 2)); later(13, () => spotted('parrotfish', parrots, 2.5)); say('reef', 2); }
     }); }
   // 2 · the coral: a manta holds still at a cleaning station while small wrasse work over it
   // another day at the station: whitetip reef sharks, two resting on the sand, two cruising slowly past you the other way
@@ -714,18 +752,18 @@ export default function fathom(kit){
       for(let i = 0; i < 4; i++){ let ss, o, y, yaw;
         if(i < 2){ ss = s0 + i * 8; o = 5.5 + i * 3; const p = at3(ss, o, 0, Qa), fl = floorAt(ss, o, p.x, p.z); y = (fl ?? p.y - 5) + 0.35; frameAt(ss, 0, Qb); yaw = track.yawOf(Qb.tx, Qb.tz) + 2.3 + i * 1.4; herdSet(whitetips, i, p.x, y, p.z, tq.setFromEuler(eu.set(0, yaw, 0, 'YXZ'))); }
         else { const j = i - 2; ss = s0 + 150 + j * 14 - t * 2.6; o = -3.5 - j * 3 + Math.sin(t * 0.5 + j) * 0.6; const p = at3(ss, o, -1.2 - j * 0.8 + Math.sin(t * 0.7 + j) * 0.3, Qa); frameAt(ss, 0, Qb); yaw = track.yawOf(Qb.tx, Qb.tz) + Math.PI; herdSet(whitetips, i, p.x, p.y, p.z, tq.setFromEuler(eu.set(0, yaw, 0, 'YXZ'))); } }
-      herdDone(whitetips); if(ahead(s, s0) < 45 && !said.has('sharks')){ said.add('sharks'); spotted('whitetip'); say('sharks'); spot(whitetips, 1.5, 12); }
+      herdDone(whitetips); if(ahead(s, s0) < 45 && !said.has('sharks')){ said.add('sharks'); spotted('whitetip', whitetips); say('sharks'); spot(whitetips, 1.5, 12); }
       if(past(s0 + 260, s) > 0 || t > 60){ whitetips.visible = false; return false; } }); }
   // another day: two loggerhead turtles circling each other in open water beside you, one over the other
   function turtlesScene(){ let t = 0, met = -1; const s0 = 1150, ctr = V(); loggers.visible = true;
     const ring = (c, a, k, out) => out.set(c.x + Math.cos(a) * 2.6, c.y + Math.sin(a * 0.5 + k) * 0.8 + k * 0.9, c.z + Math.sin(a) * 2.6);
     act(dt => { t += dt; const s = riderS(); if(met < 0 && ahead(s, s0) < 35) met = t; const m = met < 0 ? 0 : t - met, sc = met < 0 ? s0 : Math.max(s0, s + 11 - m * 1.8), c = at3(sc, 6.5, 1.5, Qa); ctr.set(c.x, c.y, c.z);
       for(let i = 0; i < 2; i++){ const a = t * 0.7 + i * Math.PI; ring(c, a, i, Pa); ring(c, a - 0.2, i, Pb); D.position.copy(Pa); D.lookAt(Pb); D.rotateZ(-0.45); D.scale.setScalar(1.1 * VIS(1.1) * (i ? 1 : 1.15)); D.updateMatrix(); loggers.setMatrixAt(i, D.matrix); }
-      herdDone(loggers); if(met >= 0 && !said.has('logger')){ said.add('logger'); spotted('loggerhead'); say('turtles'); spot(loggers, 3, 12); kit.banner('Loggerhead turtles', 'Circling each other', 'cute'); takes.push({from: clock + 1.5, to: clock + 6.5, kind: 'whale', tgt: {position: ctr}}); }
+      herdDone(loggers); if(met >= 0 && !said.has('logger')){ said.add('logger'); spotted('loggerhead', loggers, 3.5); say('turtles'); spot(loggers, 3, 12); kit.banner('Loggerhead turtles', 'Circling each other', 'cute'); takes.push({from: clock + 1.5, to: clock + 6.5, kind: 'whale', tgt: {position: ctr}}); }
       if((met >= 0 && m > 16) || (s > 1500 && s < 13000)){ loggers.visible = false; return false; } }); }
   function mantaScene(){ if(cast.coral === 'sharks') return sharksScene(); if(cast.coral === 'turtles') return turtlesScene(); let t = 0; const s0 = 1180; manta.visible = true; spot(manta, 5, 30); kit.banner('Cleaning station', 'A manta ray waits its turn', 'cute');
     act(dt => { t += dt; const s = riderS(), sm = Math.max(s0, s + 16 - Math.max(0, t - 2) * 4); place(manta, sm, 7, 2 + Math.sin(t * 0.5) * 0.4, -1, 0.08, Math.sin(t * 0.6) * 0.06, 0.4);
-      if(s > s0 - 30 && !said.has('manta')){ said.add('manta'); spotted('manta'); say('manta'); }
+      if(s > s0 - 30 && !said.has('manta')){ said.add('manta'); spotted('manta', manta); say('manta'); }
       if(ahead(sm, s) > 60 && ahead(sm, s) < 2000){ manta.visible = false; return false; } }); }
   // 3 · the sardine run: three balls, dolphins herding them, gannets diving in from above, and a whale coming up through the last
   function sardineScene(){ kit.banner('The Sardine Run', 'Through the bait ball!', 'gold'); say('ball', 3);
@@ -734,7 +772,7 @@ export default function fathom(kit){
     const tq = new T.Quaternion(), eu = new T.Euler();
     act(dt => { t += dt; const s = riderS();
       // the balls part round you
-      balls.forEach((b, i) => { const u = ballMats[i]; P1.copy(craft.position).sub(b.m.position); u.uHoleP.value.copy(P1); u.uHole.value = 7; b.m.visible = Math.abs(ahead(s, b.s)) < 500 || ahead(b.s, s) < 120; if(ahead(b.s, s) < 40 && !b.seen){ b.seen = 1; spotted('sardine'); sfx.play('fa-bubble', {vol: 1.5}); } });
+      balls.forEach((b, i) => { const u = ballMats[i]; P1.copy(craft.position).sub(b.m.position); u.uHoleP.value.copy(P1); u.uHole.value = 7; b.m.visible = Math.abs(ahead(s, b.s)) < 500 || ahead(b.s, s) < 120; if(ahead(b.s, s) < 40 && !b.seen){ b.seen = 1; spotted('sardine', b.m, 16); sfx.play('fa-bubble', {vol: 1.5}); } });
       // dolphins circle the ball ahead of you, then race you out
       const ball = balls.find(b => ahead(s, b.s) < 400 && ahead(s, b.s) > -60) || balls[2];
       for(let i = 0; i < 8; i++){ const a = t * 0.55 + i / 8 * TAU, rad = ball.r + 5 + Math.sin(t + i) * 2, cx = ball.m.position;
@@ -744,7 +782,7 @@ export default function fathom(kit){
         else if(!leadNow){ x = cx.x + Math.cos(a) * rad; z = cx.z + Math.sin(a) * rad; y = cx.y + Math.sin(a * 2 + i) * 6; eu.set(Math.cos(a * 2 + i) * 0.3, -a - Math.PI, 0, 'YXZ'); }
         else { const p = at3(s + 8 + i * 2.5, (i % 2 ? 1 : -1) * (2.5 + i * 0.6), 0.8 + Math.sin(t * 2 + i) * 0.8, Qa); x = p.x; y = p.y; z = p.z; frameAt(s, 0, Qb); eu.set(Math.sin(t * 2 + i) * 0.2, track.yawOf(Qb.tx, Qb.tz), 0, 'YXZ'); leads.push(p); }
         tq.setFromEuler(eu); herdSet(pk, i, x, y, z, tq); }
-      herdDone(pk); if(t > 2 && !said.has('dolphin')){ said.add('dolphin'); if(sharksOn){ spotted('copperShark'); say('whalers', 2); } else { spotted('dolphin'); sfx.play('fa-whistle', {pan: -0.4}); } }
+      herdDone(pk); if(t > 2 && !said.has('dolphin')){ said.add('dolphin'); if(sharksOn){ spotted('copperShark', pk); say('whalers', 2); } else { spotted('dolphin', pk); sfx.play('fa-whistle', {pan: -0.4}); } }
       if(!sharksOn && Math.random() < dt * 0.8) sfx.play('fa-whistle', {pan: rr(-0.8, 0.8), vol: 0.6});
       // gannets: down through the surface like arrows, trailing bubbles, then floating up
       dive.forEach((g, i) => { g.t += dt; if(g.t < 0){ herdSet(gannets, i, 0, -999, 0, tq, 0.001); return; } if(g.t > 4){ g.t = -rnd() * 1.5; g.s = s + rr(25, 70); g.o = rr(-14, 14); }
@@ -752,7 +790,7 @@ export default function fathom(kit){
         const p = at3(g.s, g.o, 0, Qa), d = Math.min(1, g.t / 1.1); p.y = lerp(1, -15, 1 - Math.pow(1 - d, 2)) + (g.t > 1.1 ? (g.t - 1.1) * 3 : 0);
         eu.set(g.t < 1.1 ? Math.PI / 2 - 0.05 : -0.6, i, 0, 'YXZ'); tq.setFromEuler(eu); herdSet(gannets, i, p.x, p.y, p.z, tq, 0.95);
         if(g.t < 1.2 && p.y < 0) for(let k = 0; k < 2; k++) bubbles.add(p.x + rr(-0.2, 0.2), p.y + rr(0, 1), p.z + rr(-0.2, 0.2), 0, rr(0.5, 2), 0, rr(1, 2), 0.12, 0.25, 0.9); });
-      herdDone(gannets); if(t > 4 && !said.has('gannet')){ said.add('gannet'); spotted('gannet'); }
+      herdDone(gannets); if(t > 4 && !said.has('gannet')){ said.add('gannet'); spotted('gannet', gannets, 3); }
       if(s > 3000 && ahead(3000, s) < 3000){ balls.forEach(b => { b.m.visible = false; }); pk.visible = gannets.visible = false; return false; } }); }
   // the lunge: a Bryde's whale comes up from below with its mouth open and takes the last ball
   // its rise is tied to how far you are from the last ball, so it breaks through the ball as you get there, however fast you are going
@@ -761,7 +799,7 @@ export default function fathom(kit){
       place(bryde, sB + 2 + k * 6, -3 + k * 2, lerp(-34, 6, smooth(0, 1, k)), 1, lerp(-1.2, -0.5, k), 0.25);
       u.uOpen.value = smooth(0.35, 0.7, k) * (1 - smooth(0.92, 1, k + after * 0.05)) * 0.16; ballMats[2].uR.value = r0 * (1 - smooth(0.7, 0.95, k) * 0.75);
       for(let i = 0; i < 4; i++) bubbles.add(bryde.position.x + rr(-3, 3), bryde.position.y + rr(-2, 4), bryde.position.z + rr(-3, 3), 0, rr(1, 3), 0, rr(1, 2.5), 0.2, 0.4, 0.8);
-      if(t > 1.2 && !said.has('bryde')){ said.add('bryde'); spotted('bryde'); }
+      if(t > 1.2 && !said.has('bryde')){ said.add('bryde'); spotted('bryde', bryde); }
       if(after > 6){ bryde.visible = false; ballMats[2].uR.value = r0; return false; } }); }
   // 4 · the kelp: sea lions corkscrew round you; a giant Pacific octopus glides beside you near the floor; garibaldi guard the rocks
   function kelpScene(){ kit.banner('Kelp Cathedral', 'A forest forty metres tall', 'cute'); say('kelp', 3); later(3, () => spotted('kelp'));
@@ -769,15 +807,15 @@ export default function fathom(kit){
     act(dt => { t += dt; const s = riderS(), k = smooth(6, 10, t) * (1 - smooth(34, 40, t));
       for(let i = 0; i < 3; i++){ const a = t * (1.5 + i * 0.2) + i * 2.1, rad = 3.2 + i * 0.8, ss = s + 4 + i * 3 + Math.sin(t * 0.5 + i) * 2 + (1 - k) * 60;
         const p = at3(ss, lineAt(ss) + Math.cos(a) * rad, 1.4 + Math.sin(a) * rad, Qa); frameAt(ss, 0, Qb); eu.set(Math.sin(a) * 0.4, track.yawOf(Qb.tx, Qb.tz), a + Math.PI / 2, 'YXZ'); tq.setFromEuler(eu); herdSet(lions, i, p.x, p.y, p.z, tq); }
-      herdDone(lions); if(k > 0.5 && !said.has('lions')){ said.add('lions'); spotted('seaLion'); say('lions'); spot(lions, 2, 8); }
+      herdDone(lions); if(k > 0.5 && !said.has('lions')){ said.add('lions'); spotted('seaLion', lions); say('lions'); spot(lions, 2, 8); }
       for(let i = 0; i < 14; i++){ const ss = Math.floor(s / 35) * 35 + (i % 7) * 35 - 50, o = (i < 7 ? 1 : -1) * (7 + (i * 3) % 8), pp = at3(ss, o, 0, Qa), y = floorAt(ss, o, pp.x, pp.z); if(y == null) continue;
         eu.set(0, t * 0.3 + i, 0); tq.setFromEuler(eu); herdSet(garis, i, pp.x + Math.sin(t + i) * 0.8, y + 1.2 + Math.sin(t * 1.3 + i) * 0.3, pp.z + Math.cos(t * 0.8 + i) * 0.8, tq); }
-      herdDone(garis); if(t > 12 && !said.has('gari')){ said.add('gari'); spotted('garibaldi'); }
+      herdDone(garis); if(t > 12 && !said.has('gari')){ said.add('gari'); spotted('garibaldi', garis, 2); }
       if(s > 4440){ lions.visible = garis.visible = false; return false; } }); }
   // another day: it sits on the rocks until you are close, then inks and jets off ahead, mantle first
   function octoJet(){ let t = 0, go = -1; octo.visible = true; const s0 = AT.octo + 40, o = 6;
     act(dt => { t += dt; const s = riderS(), p = at3(s0, o, 0, Qa), fl = floorAt(s0, o, p.x, p.z) ?? HEIGHT(s0) - 8;
-      if(go < 0 && ahead(s, s0) < 30){ go = 0; kit.banner('Octopus!', 'Ink, and it’s gone', 'cute'); say('octoJet'); spotted('gpo'); spot(octo, 3, 6); sfx.play('fa-bubble', {vol: 1.6});
+      if(go < 0 && ahead(s, s0) < 30){ go = 0; kit.banner('Octopus!', 'Ink, and it’s gone', 'cute'); say('octoJet'); spotted('gpo', octo); spot(octo, 3, 6); sfx.play('fa-bubble', {vol: 1.6});
         for(let i = 0; i < 110; i++) ink.add(octo.position.x + rr(-1, 1), octo.position.y + rr(-0.5, 1), octo.position.z + rr(-1, 1), rr(-1.5, 1.5), rr(-0.3, 1.2), rr(-1.5, 1.5), rr(2.5, 4), 1, 3.5, 0.9); }
       if(go >= 0) go += dt; const j = go < 0 ? 0 : smooth(0, 2.2, go);
       place(octo, s0 + j * 45, o + j * 5, fl - HEIGHT(s0) + 1 + j * 7 + (go < 0 ? Math.sin(t) * 0.05 : 0), 1, go < 0 ? 0.25 : -0.5, 0, 0);
@@ -786,7 +824,7 @@ export default function fathom(kit){
   // another day: a common octopus on a pinnacle beside the line; as you come up it flashes pale and throws its web over the rock
   function octoHunt(){ let t = 0, go = -1; const s0 = AT.octo + 50, o = lineAt(s0) + 5.5, top = -1.6; octo2.visible = pinnacle.visible = true; const u = octo2.material.userData.u;
     { const p = at3(s0, o, 0, Qa), fl = floorAt(s0, o, p.x, p.z) ?? p.y - 12, h = p.y + top - fl; pinnacle.position.set(p.x, fl + h / 2 - 0.4, p.z); pinnacle.scale.set(2.6, h / 2 + 0.6, 2.6); pinnacle.rotation.y = 1.1; }
-    act(dt => { t += dt; const s = riderS(); if(go < 0 && ahead(s, s0) < 45){ go = 0; kit.banner('Common octopus', 'Hunting: it nets the rock with its arms', 'cute'); say('hunt', 0.6); spotted('commonOcto'); spot(octo2, 2, 6); takes.push({from: clock + 0.2, to: clock + 4.5, kind: 'whale', tgt: octo2}); }
+    act(dt => { t += dt; const s = riderS(); if(go < 0 && ahead(s, s0) < 45){ go = 0; kit.banner('Common octopus', 'Hunting: it nets the rock with its arms', 'cute'); say('hunt', 0.6); spotted('commonOcto', octo2); spot(octo2, 2, 6); takes.push({from: clock + 0.2, to: clock + 4.5, kind: 'whale', tgt: octo2}); }
       if(go >= 0) go += dt; const j = go < 0 ? 0 : smooth(0.6, 1.1, go) * (1 - smooth(2.6, 3.4, go));   // the pounce: up off the rock, arms wide, and down over it
       const p = at3(s0, o, top + 0.25 + Math.sin(clamp((go - 0.3) / 0.8, 0, 1) * Math.PI) * 0.9, Qa), k = VIS(1.1) * 1.8;
       octo2.position.set(p.x, p.y, p.z); octo2.up.set(1, 0, 0); octo2.lookAt(p.x, p.y - 1, p.z); octo2.rotateZ(t * 0.2); octo2.scale.set(k * (1 + j * 0.7), k * (1 + j * 0.7), k * (1 - j * 0.35));
@@ -794,7 +832,7 @@ export default function fathom(kit){
       if(past(s0, s) > 90){ octo2.visible = pinnacle.visible = false; return false; } }); }
   function octoScene(){ if(cast.octo === 'jet') return octoJet(); if(cast.octo === 'hunt') return octoHunt(); let t = 0; octo.visible = true; spot(octo, 3, 20); kit.banner('Giant Pacific octopus', 'Gliding beside you', 'cute');
     act(dt => { t += dt; const s = riderS(), ss = Math.max(AT.octo + t * 4, s + 3 - Math.max(0, t - 10) * 3), o = 7 + Math.sin(t * 0.3) * 0.8, p = at3(ss, o, 0, Qa), y = floorAt(ss, o, p.x, p.z) ?? HEIGHT(ss) - 10;
-      place(octo, ss, o, y - HEIGHT(ss) + 3.5 + Math.sin(t * 0.6), 1, -0.15, Math.sin(t * 0.4) * 0.1, -0.2); if(t > 1.5 && !said.has('octo')){ said.add('octo'); spotted('gpo'); say('octo'); }
+      place(octo, ss, o, y - HEIGHT(ss) + 3.5 + Math.sin(t * 0.6), 1, -0.15, Math.sin(t * 0.4) * 0.1, -0.2); if(t > 1.5 && !said.has('octo')){ said.add('octo'); spotted('gpo', octo); say('octo'); }
       if(t > 22){ octo.visible = false; return false; } }); }
   /* 5 · Cuttlefish Court. Sixty giant cuttlefish, and each stretch of the court shows something else they can do:
      hiders flat on the sand, sand-coloured and spiky, that take colour and rise as you come; the court itself, where a big male flares his arms beside a female and
@@ -843,7 +881,7 @@ export default function fathom(kit){
         c.k = Math.min(1, c.k + dt * 5); eu.set(pitch, yaw, roll, 'YXZ'); tq.setFromEuler(eu); herdSet(cuttles, i, p.x, y ?? p.y, p.z, tq, c.sc);
         mA.setXYZW(i, c.pa, c.pb, c.k, cloud); mB.setXYZW(i, spk, flare, strike, flat); });
       mA.needsUpdate = mB.needsUpdate = true; herdDone(cuttles); herdDone(crabs); cu.uSkinC.value.lerpColors(pale, mats.glow.emissive, 0.5 + 0.5 * Math.sin(t * 0.3));
-      if(t > 3 && !said.has('cuttle')){ said.add('cuttle'); spotted('cuttle'); }
+      if(t > 3 && !said.has('cuttle')){ said.add('cuttle'); spotted('cuttle', cuttles, 2.5); }
       if(s > 5150){ cuttles.visible = false; crabs.visible = false; crabs.count = 110; return false; } }); }
   // 6 · the Wall: hammerheads overhead, silhouettes against the light
   // another day on the Wall: a whale shark cruising along the open side; tuck in behind it and it pulls you along
@@ -852,13 +890,13 @@ export default function fathom(kit){
       // once you reach it, it keeps just ahead of you for a while, then eases off to the side and lets you by
       const sw = met < 0 ? s0 + t * 3 : Math.max(s0 + t * 3, s + 14 - m * 1.6), o = lineAt(sw) - 1.5 - smooth(6, 10, m) * 9 + Math.sin(t * 0.15);
       place(whaleShark, sw, o, -1.6 + Math.sin(t * 0.2) * 0.4, 1, 0.02, Math.sin(t * 0.3) * 0.04, 0); if(met >= 0 && m < 7) leads.push(whaleShark.position);
-      if(met >= 0 && !said.has('wshark')){ said.add('wshark'); spotted('whaleShark'); say('whaleShark'); spot(whaleShark, 5, 14); kit.banner('Whale shark', 'The biggest fish in the sea', 'gold'); takes.push({from: clock + 1, to: clock + 7, kind: 'whale', tgt: whaleShark}); }
+      if(met >= 0 && !said.has('wshark')){ said.add('wshark'); spotted('whaleShark', whaleShark); say('whaleShark'); spot(whaleShark, 5, 14); kit.banner('Whale shark', 'The biggest fish in the sea', 'gold'); takes.push({from: clock + 1, to: clock + 7, kind: 'whale', tgt: whaleShark}); }
       if(s > 6060 && s < 7000){ whaleShark.visible = false; return false; } }); }
   function wallScene(){ kit.banner('The Wall', 'Over the edge of the shelf', 'cute'); say('edge', 1); later(5, () => spotted('seaFan')); if(cast.wall === 'whaleShark') return whaleSharkScene(); hammers.visible = true; let t = 0; const tq = new T.Quaternion(), eu = new T.Euler();
     act(dt => { t += dt; const s = riderS(), base = AT.edge + 300;
       for(let i = 0; i < 46; i++){ const lane_ = (i * 7.3) % 46, ss = base + ((t * 1.2 + i * 9) % 420) - 120, o = -30 + lane_ * 1.2 + Math.sin(t * 0.3 + i) * 2, up = 14 + (i % 6) * 2.2;
         const p = at3(ss, o, up, Qa); frameAt(ss, 0, Qb); eu.set(0, track.yawOf(Qb.tx, Qb.tz) + Math.PI * 0.5, 0, 'YXZ'); tq.setFromEuler(eu); herdSet(hammers, i, p.x, p.y, p.z, tq, 3.2 * (0.85 + (i % 4) * 0.08)); }
-      herdDone(hammers); if(s > base - 100 && !said.has('ham')){ said.add('ham'); spotted('hammerhead'); spot(hammers, 6, 10); }
+      herdDone(hammers); if(s > base - 100 && !said.has('ham')){ said.add('ham'); spotted('hammerhead', hammers, 9); spot(hammers, 6, 10); }
       if(s > 6060){ hammers.visible = false; return false; } }); }
   // 7 · the Slide: the slope lets go behind you
   function slideScene(){ kit.banner('The slope is going!', 'Sprint: get clear', 'scary'); say('slide', 0.4); sfx.play('fa-rumble', {vol: 1.2}); shakeK = 0.8;
@@ -868,9 +906,9 @@ export default function fathom(kit){
     let t = 0; blueWhale.visible = true; salps.visible = true; spot(blueWhale, 14, 30);
     const below = cast.blue === 'below'; if(cast.mola === 'yes') molaScene();
     act(dt => { t += dt; const s = riderS(), sw = AT.whale + t * 9.5, o = below ? -3 + Math.sin(t * 0.1) * 2 : -24 + Math.sin(t * 0.1) * 2;
-      place(blueWhale, sw, o, below ? -17 + Math.sin(t * 0.2) * 1.5 : -4 + Math.sin(t * 0.2) * 1.5, 1, 0.02, below ? 0.15 : 0, 0); if(Math.abs(ahead(s, sw)) < 30 && !said.has('blueW')){ said.add('blueW'); spotted('blueWhale'); say('whale', 3); takes.push({from: clock, to: clock + 7, kind: 'whale'}); }
+      place(blueWhale, sw, o, below ? -17 + Math.sin(t * 0.2) * 1.5 : -4 + Math.sin(t * 0.2) * 1.5, 1, 0.02, below ? 0.15 : 0, 0); if(Math.abs(ahead(s, sw)) < 30 && !said.has('blueW')){ said.add('blueW'); spotted('blueWhale', blueWhale); say('whale', 3); takes.push({from: clock, to: clock + 7, kind: 'whale'}); }
       salps.children.forEach((c, i) => { const p = at3(s + 30 + i * 22, (i % 2 ? 1 : -1) * (6 + i * 2), 3 + i, Qa); c.position.set(p.x + Math.sin(t * 0.2 + c.userData.ph) * 3, p.y + Math.sin(t * 0.3 + i), p.z); c.rotation.set(0, t * 0.1 + i, Math.sin(t * 0.4 + i) * 0.3); });
-      if(t > 6 && !said.has('salp')){ said.add('salp'); spotted('salp'); }
+      if(t > 6 && !said.has('salp')){ said.add('salp'); spotted('salp', salps.children[0], 6); }
       if(s > 7900 && s < 9000){ blueWhale.visible = salps.visible = false; return false; } }); }
   // some laps, a sunfish hangs in the blue, tipped on its side, sculling slowly; it drifts with you a while
   function molaScene(){ let t = 0, met = -1; const sM = AT.whale + 420; mola.visible = true;
@@ -878,7 +916,7 @@ export default function fathom(kit){
       // lying on its side as you find it; then it rights itself and swims over for a look at you, eye to eye
       const m = met < 0 ? 0 : t - met, close = smooth(2, 5, m) * (1 - smooth(10, 13, m));
       place(mola, met < 0 ? ss : lerp(ss, riderS() + 4.5, close), lerp(6, lineAt(riderS()) + 3.2, close), 1.2 + Math.sin(t * 0.4) * 0.3 + close * 0.4, 1, 0, (0.6 + Math.sin(t * 0.3) * 0.1) * (1 - close), lerp(0.3, 0.9, close));
-      if(met >= 0 && m > 1 && !said.has('mola')){ said.add('mola'); spotted('mola'); say('mola'); spot(mola, 1.5, 8); kit.banner('Ocean sunfish', 'It has come over for a look at you', 'cute'); takes.push({from: clock + 3, to: clock + 8, kind: 'whale', tgt: mola}); }
+      if(met >= 0 && m > 1 && !said.has('mola')){ said.add('mola'); spotted('mola', mola); say('mola'); spot(mola, 1.5, 8); kit.banner('Ocean sunfish', 'It has come over for a look at you', 'cute'); takes.push({from: clock + 3, to: clock + 8, kind: 'whale', tgt: mola}); }
       if(met >= 0 && t - met > 14){ mola.visible = false; return false; } if(s > 7900 && s < 9000){ mola.visible = false; return false; } }); }
   // 9 · the dark: lights on; comb jellies, the siphonophore, the anglerfish
   let siphS = 0, angS = 0;
@@ -886,22 +924,22 @@ export default function fathom(kit){
     let t = 0; combs.forEach(c => { c.visible = true; c.userData.s = riderS() + rr(40, 900); c.userData.o = rr(-9, 9); c.userData.up = rr(-3, 5); }); siph.visible = true; angler.visible = true;
     act(dt => { t += dt; const s = riderS();
       combs.forEach(c => { if(ahead(c.userData.s, s) > 20 && ahead(c.userData.s, s) < 600){ c.userData.s = s + rr(120, 300); c.userData.o = rr(-9, 9); } const p = at3(c.userData.s, c.userData.o, c.userData.up + Math.sin(t * 0.5 + c.userData.o), Qa); c.position.set(p.x, p.y, p.z); c.rotation.set(Math.sin(t * 0.3) * 0.3, t * 0.2, 0);
-        if(!said.has('comb') && Math.abs(ahead(s, c.userData.s)) < 18){ said.add('comb'); spotted('combJelly'); } });
+        if(!said.has('comb') && Math.abs(ahead(s, c.userData.s)) < 18){ said.add('comb'); spotted('combJelly', c, 1.6); } });
       // the siphonophore: a rope of light along the line, swaying
       { if(!siphS && ahead(s, AT.siph) < 60) siphS = s + 30; if(siphS) siphS += dt * Math.max(0, uS - 7); const n = siph.userData.n; siph.visible = !!siphS; if(siphS) for(let i = 0; i < n; i++){ const ss = siphS + i * 0.3, p = at3(ss, 6.5 + Math.sin(i * 0.05 + t * 0.4) * 1.2, 1.5 + Math.sin(i * 0.07 - t * 0.5) * 0.8, Qa); D.position.set(p.x, p.y, p.z); D.scale.setScalar(0.7 + 0.5 * (i % 4 === 0) + 0.2 * Math.sin(t * 3 - i * 0.3)); D.updateMatrix(); siph.setMatrixAt(i, D.matrix); } siph.instanceMatrix.needsUpdate = true;
-        if(!said.has('siph') && siphS && past(siphS, s) > -25){ said.add('siph'); spotted('siphonophore'); say('siph'); } }
+        if(!said.has('siph') && siphS && past(siphS, s) > -25){ said.add('siph'); spotted('siphonophore', siph, 9); say('siph'); } }
       // the anglerfish: a light bobbing ahead, and behind it, teeth
       { if(!angS && ahead(s, AT.angler) < 60) angS = s + 26; if(angS) angS += dt * Math.max(0, uS - 5); angler.visible = !!angS && past(angS, s) < 30; if(angS) place(angler, angS, -1.2, 1.4 + Math.sin(t * 0.9) * 0.3, -1, 0.1, 0, 0.35);
-        if(!said.has('angler') && angS && ahead(s, angS) < 22){ said.add('angler'); spotted('angler'); say('angler'); spot(angler, 1.2, 10); kit.banner('A light ahead…', 'Anglerfish', 'scary'); } }
+        if(!said.has('angler') && angS && ahead(s, angS) < 22){ said.add('angler'); spotted('angler', angler); say('angler'); spot(angler, 1.2, 10); kit.banner('A light ahead…', 'Anglerfish', 'scary'); } }
       if((s > 9400 && s < 12000) || (siphS && past(siphS, s) > 80 && angS && past(angS, s) > 40)){ combs.forEach(c => { c.visible = false; }); siph.visible = false; angler.visible = false; return false; } }); }
   // 10 · the vents, and at their end the alarm jelly calls something bigger
   function ventScene(){ kit.banner('Black Smokers', 'Volcanic chimneys on the sea floor', 'gold'); say('vents', 2); later(5, () => spotted('tubeWorm')); sfx.play('fa-hiss'); }
   function alarmScene(){ let t = 0; atolla.visible = true; const u = atolla.userData.mat.userData.u; spot(atolla, 2, 8); sfx.play('fa-alarm'); say('alarm', 0.5); kit.banner('The burglar alarm', 'An atolla jelly is calling for help', 'scary');
     let sj = riderS() + 40; act(dt => { t += dt; sj += dt * Math.max(0, uS - 6); const p = at3(sj, -3, 2 + Math.sin(t) * 0.3, Qa); atolla.position.set(p.x, p.y, p.z); u.uFlash.value = 0.5 + 0.5 * Math.sin(t * 9); u.uSpin.value = 7 + t * 2;
-      if(t > 1.5 && !said.has('atolla')){ said.add('atolla'); spotted('atolla'); } if(t > 14){ atolla.visible = false; return false; } }); }
+      if(t > 1.5 && !said.has('atolla')){ said.add('atolla'); spotted('atolla', atolla, 1.8); } if(t > 14){ atolla.visible = false; return false; } }); }
   // 11 · the Giant: a squid rises from the trench and comes after you; a sperm whale comes for the squid
   function squidScene(){ kit.banner('Something in the trench', 'Sprint: it has seen you', 'scary'); say('squid', 1.2); sfx.play('fa-rumble', {vol: 0.7}); squid.visible = true;
-    chase = {kind: 'squid', name: 'Giant squid', gap: 22, until: AT.sperm + 60, hitT: -9, rise: 0}; takes.push({from: clock + 2.5, to: clock + 6, kind: 'back', tgt: squid, d: 9}); spot(squid, 8, 12); later(1.5, () => spotted('giantSquid')); later(6, () => sfx.play('fa-click', {n: 8, gap: 0.3, vol: 0.5})); later(12, () => sfx.play('fa-click', {n: 10, gap: 0.2, vol: 0.8})); }
+    chase = {kind: 'squid', name: 'Giant squid', gap: 22, until: AT.sperm + 60, hitT: -9, rise: 0}; takes.push({from: clock + 2.5, to: clock + 6, kind: 'back', tgt: squid, d: 9}); spot(squid, 8, 12); later(1.5, () => spotted('giantSquid', squid)); later(6, () => sfx.play('fa-click', {n: 8, gap: 0.3, vol: 0.5})); later(12, () => sfx.play('fa-click', {n: 10, gap: 0.2, vol: 0.8})); }
   function spermScene(){ let t = 0; sperm.visible = true; kit.banner('Sperm whale!', 'It dives this deep for giant squid', 'gold'); say('sperm', 1); sfx.play('fa-click', {n: 14, gap: 0.12, vol: 1.2}); spot(sperm, 9, 12);
     const fromS = riderS(); if(chase && chase.kind === 'squid'){ chase.saved = clock; } takes.push({from: clock + 2.4, to: clock + 6.5, kind: 'back', tgt: sperm, d: 10});
     act(dt => { t += dt; const s = riderS(), sq = chase && chase.kind === 'squid' ? s - chase.gap : fromS - 20 - t * 4;
@@ -909,24 +947,24 @@ export default function fathom(kit){
       const k = smooth(0, 3, t), fight = smooth(3, 4, t);
       if(t < 3) place(sperm, lerp(s + 30, sq + 4, k), lerp(-40, -6, k), lerp(30, 2, k), 1, lerp(0.7, 0.1, k), 0, -0.6 * (1 - k));
       else { const ss = s - 16 - (t - 3) * 9; place(sperm, ss, -10 - (t - 3) * 2, -2 - (t - 3) * 2.5, 1, 0.3, Math.sin(t) * 0.5, 0.3); place(squid, ss + 9, -10 - (t - 3) * 2, -4 - (t - 3) * 2.5, -1, 0.2, Math.sin(t * 1.3) * 0.6, 0); }
-      if(t > 2 && !said.has('sperm')){ said.add('sperm'); spotted('spermWhale'); }
+      if(t > 2 && !said.has('sperm')){ said.add('sperm'); spotted('spermWhale', sperm); }
       if(t > 16){ sperm.visible = false; squid.visible = false; return false; } }); }
   // 12 · the whale fall
   function fallScene(){ kit.banner('Whale fall', 'One whale feeds this place for fifty years', 'cute'); say('fall', 2); skeleton.visible = true; dumbos.visible = true; place(skeleton, AT.fall, 0, -5.2, 1, 0, 0, 0.15);
-    let t = 0; const tq = new T.Quaternion(), eu = new T.Euler(); spot(skeleton, 12, 20); later(6, () => spotted('boneWorm')); const shk = cast.fall === 'sleeper'; sleeper.visible = shk;
+    let t = 0; const tq = new T.Quaternion(), eu = new T.Euler(); spot(skeleton, 12, 20); later(6, () => spotted('boneWorm', skeleton, 9)); const shk = cast.fall === 'sleeper'; sleeper.visible = shk;
     const ring = (a, out) => at3(AT.fall + Math.sin(a) * 13, Math.cos(a) * 11, -3.2 + Math.sin(a * 2) * 0.6, out);
     act(dt => { t += dt; const s = riderS();
       if(shk){ const a = t * 0.22, p = ring(a, Qa); sleeper.position.set(p.x, p.y, p.z); const b = ring(a - 0.05, Qb); sleeper.lookAt(b.x, b.y, b.z);
-        if(ahead(s, AT.fall) < 50 && !said.has('sleeper')){ said.add('sleeper'); spotted('sleeperShark'); say('sleeper', 1.5); spot(sleeper, 3, 10); } }
+        if(ahead(s, AT.fall) < 50 && !said.has('sleeper')){ said.add('sleeper'); spotted('sleeperShark', sleeper); say('sleeper', 1.5); spot(sleeper, 3, 10); } }
       for(let i = 0; i < 3; i++){ const p = at3(Math.max(AT.fall - 80 + i * 40, s + 14 + i * 7 - t * 2), (i % 2 ? 1 : -1) * (3 + i), -0.5 + Math.sin(t * 0.8 + i) * 0.6, Qa); eu.set(0, t * 0.2 + i * 2, 0); tq.setFromEuler(eu); herdSet(dumbos, i, p.x, p.y, p.z, tq, 0.9); }
-      herdDone(dumbos); if(!said.has('dumbo') && t > 2){ said.add('dumbo'); spotted('dumbo'); spot(dumbos, 1, 6); }
+      herdDone(dumbos); if(!said.has('dumbo') && t > 2){ said.add('dumbo'); spotted('dumbo', dumbos, 2); spot(dumbos, 1, 6); }
       if(s > 12560 && s < 13000){ skeleton.visible = false; dumbos.visible = false; sleeper.visible = false; return false; } }); }
   // 13 · the ascent: follow the whale up; dolphins join for each three seconds you hold the pace
   let escort = 0, escortT = 0;
   function ascentScene(){ kit.banner('The Ascent', 'Stay in its wake', 'gold'); say('up', 0.5); sperm.visible = true; spinners.visible = true; escort = 0; escortT = 0; let t = 0; const tq = new T.Quaternion(), eu = new T.Euler();
     act(dt => { t += dt; const s = riderS(); if(s > 13360 || s < 12000){ return false; }
       place(sperm, s + 18 + Math.sin(t * 0.3) * 2, 0.5, 2.5, 1, 0, Math.sin(t * 0.4) * 0.1); leads.push(sperm.position);
-      if(onPace) escortT += dt; const want = Math.min(6, Math.floor(escortT / 3)); if(want > escort){ escort = want; sfx.play('fa-whistle', {pan: rr(-0.6, 0.6)}); pop('DOLPHIN ' + escort + ' OF 6'); if(escort === 1) spotted('spinner'); }
+      if(onPace) escortT += dt; const want = Math.min(6, Math.floor(escortT / 3)); if(want > escort){ escort = want; sfx.play('fa-whistle', {pan: rr(-0.6, 0.6)}); pop('DOLPHIN ' + escort + ' OF 6'); if(escort === 1) spotted('spinner', spinners); }
       for(let i = 0; i < 6; i++){ const on = i < escort, p = at3(s + (on ? 4 + i * 2.2 : -40), (i % 2 ? 1 : -1) * (3 + i * 0.7), 1 + Math.sin(t * 2.5 + i) * 0.8, Qa); frameAt(s, 0, Qb); eu.set(-Math.atan(0.4) + Math.sin(t * 2.5 + i) * 0.2, track.yawOf(Qb.tx, Qb.tz), 0, 'YXZ'); tq.setFromEuler(eu); herdSet(spinners, i, p.x, p.y, p.z, tq, on ? 1.9 : 0.001); }
       herdDone(spinners); }); }
   // 14 · the breach: out into the air beside the whale; dolphins leap; over the reef and down into the lagoon
@@ -947,12 +985,12 @@ export default function fathom(kit){
 
   // the chase: whatever is behind you closes in unless you hold the sprint
   function chaseStep(dt, v){
-    const c = chase; if(!c) return; const s = riderS();
+    const c = chase; if(!c) return; const s = riderS() - (two ? Math.abs(pairD) / 2 : 0), hit = rear().craft.position;   // with two, it is after whoever is behind
     if(ahead(s, c.until) > 2000 || (c.saved && clock - c.saved > 2.5)){ chase = null; threatHide(); heart = 0; boulders.visible = false; if(c.kind === 'slide'){ kit.banner('Clear!', 'Out of the slide', 'gold'); say('escaped'); sfx.play('escape'); } return; }
     const vc = c.kind === 'slide' ? 34 : 30; c.gap += (v - vc) * dt * 0.6; c.gap = clamp(c.gap, 2, 60);
     if(c.gap < 4.5 && clock - c.hitT > 6){ c.hitT = clock; c.gap = 16; boost = 0; kit.flash(0.5); shakeK = 0.6;
-      if(c.kind === 'slide'){ kit.banner('Silted!', 'Keep going', 'scary'); say('silted'); for(let i = 0; i < 160; i++) silt.add(craft.position.x + rr(-6, 6), craft.position.y + rr(-2, 4), craft.position.z + rr(-6, 6), rr(-2, 2), rr(-0.5, 1.5), rr(-2, 2), rr(2, 4), 2, 5, 0.85); }
-      else { kit.banner('Inked!', 'Keep going', 'scary'); say('inked'); for(let i = 0; i < 120; i++) ink.add(craft.position.x + rr(-3, 3), craft.position.y + rr(-1, 3), craft.position.z + rr(-3, 3), rr(-2, 2), rr(-1, 1), rr(-2, 2), rr(2, 3.5), 1.5, 4, 0.9); } }
+      if(c.kind === 'slide'){ kit.banner('Silted!', 'Keep going', 'scary'); say('silted'); for(let i = 0; i < 160; i++) silt.add(hit.x + rr(-6, 6), hit.y + rr(-2, 4), hit.z + rr(-6, 6), rr(-2, 2), rr(-0.5, 1.5), rr(-2, 2), rr(2, 4), 2, 5, 0.85); }
+      else { kit.banner('Inked!', 'Keep going', 'scary'); say('inked'); for(let i = 0; i < 120; i++) ink.add(hit.x + rr(-3, 3), hit.y + rr(-1, 3), hit.z + rr(-3, 3), rr(-2, 2), rr(-1, 1), rr(-2, 2), rr(2, 3.5), 1.5, 4, 0.9); } }
     if(!c.lookAt) c.lookAt = clock + 14; if(clock > c.lookAt){ c.lookAt = clock + 14; takes.push({from: clock, to: clock + 2.8, kind: 'back', tgt: c.kind === 'squid' ? squid : null, d: 9}); }
     heart = smooth(20, 4, c.gap); threatShow(c.name + ' ' + Math.round(c.gap) + ' m behind', c.gap < 8);
     const cs = s - c.gap;
@@ -991,6 +1029,9 @@ export default function fathom(kit){
   #fth .tl{position:absolute;left:2.2vw;top:calc(2.4vh + clamp(70px,13vh,120px))} #fth .tr{position:absolute;right:2.2vw;top:2.4vh;text-align:right}
   #fth .dp{font:italic 900 clamp(1.6rem,4.6vw,3.6rem)/.95 system-ui,sans-serif;letter-spacing:-.02em} #fth .dp i{font-size:.4em;font-style:normal;letter-spacing:.08em;margin-left:.15em}
   #fth .zn2{color:#8ff0ff} #fth .bk{margin-top:.8vh;color:#ffe48a}
+  #fth:has(#fa-inset:not([hidden])) .tl{display:flex;align-items:center;gap:1vw;left:3vw;top:17vh}
+  #fth:has(#fa-inset:not([hidden])) .dp{font-size:6.5vh}
+  #fth:has(#fa-inset:not([hidden])) .bk{display:none}
   #fth .tm{font:italic 800 clamp(1rem,2.6vw,2rem)/1 system-ui,sans-serif}
   #fth .trk{position:relative;height:2px;background:rgba(255,255,255,.45);margin-top:.8vh;width:clamp(170px,26vw,380px);margin-left:auto} #fth .trk u{position:absolute;top:-4px;width:2px;height:10px;background:rgba(255,255,255,.7)} #fth .trk em{position:absolute;top:-6px;width:10px;height:10px;margin-left:-5px;background:#5ff0ff;transform:rotate(45deg)}
   #fth .bl{position:absolute;left:2.4vw;bottom:3vh} #fth .ef{font:italic 800 clamp(.9rem,2.2vw,1.6rem)/1.1 system-ui,sans-serif}
@@ -1007,28 +1048,42 @@ export default function fathom(kit){
     hud = document.createElement('div'); hud.id = 'fth';
     hud.innerHTML = '<div class="tl"><small>DEPTH</small><div class="dp">0<i>M</i></div><small class="zn2">SUNLIT ZONE</small><small class="bk">LOGBOOK 0 / ' + LOGBOOK_TOTAL + '</small></div>'
       + '<div class="tr"><small>LAP TIME</small><div class="tm">0:00</div><small class="bt">BEST LAP —</small><div class="trk">' + SECTORS.map(q => '<u style="left:' + (q.from / L * 100).toFixed(1) + '%"></u>').join('') + '<em></em></div></div>'
-      + '<div class="bl"><small class="who">YOU</small><div class="ef"></div></div><div class="br"><div class="sp">0<i>KM/H</i></div><div class="bar"><b></b></div><small class="bw" style="margin-top:.5vh">BOOST</small></div>'
+      + '<div class="bl"><small class="who">YOU</small><div class="ef"></div><small class="who2" style="margin-top:.7vh;display:none"></small><div class="ef ef2" style="display:none"></div></div><div class="br"><div class="sp">0<i>KM/H</i></div><div class="bar"><b></b></div><small class="bw" style="margin-top:.5vh">BOOST</small></div>'
       + '<div class="card"><small class="lb">SPOTTED</small><b></b><span></span></div><div class="pop"></div>';
     document.body.appendChild(hud);
-    H = {dp: hud.querySelector('.dp'), zn: hud.querySelector('.zn2'), bk: hud.querySelector('.bk'), tm: hud.querySelector('.tm'), bt: hud.querySelector('.bt'), dot: hud.querySelector('.trk em'), who: hud.querySelector('.who'), ef: hud.querySelector('.ef'),
+    H = {dp: hud.querySelector('.dp'), zn: hud.querySelector('.zn2'), bk: hud.querySelector('.bk'), tm: hud.querySelector('.tm'), bt: hud.querySelector('.bt'), dot: hud.querySelector('.trk em'), who: hud.querySelector('.who'), ef: hud.querySelector('.ef'), who2: hud.querySelector('.who2'), ef2: hud.querySelector('.ef2'),
       sp: hud.querySelector('.sp'), bar: hud.querySelector('.bar b'), bw: hud.querySelector('.bw'), br: hud.querySelector('.br'), card: hud.querySelector('.card'), cl: hud.querySelector('.card .lb'), cn: hud.querySelector('.card b'), ct: hud.querySelector('.card span'), pop: hud.querySelector('.pop')};
   }
   function pop(t, sec){ if(!H.pop) return; H.pop.textContent = t; H.pop.style.opacity = '1'; popT = sec || 1.4; }
   const fmtT = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-  function paintHud(dt, s, cad){
+  function paintHud(dt, s, cad, focus){
     if(!hud) return; cardT -= dt;
     if(cardT <= 0 && H.card.classList.contains('show')) H.card.classList.remove('show');
-    if(cardT < -0.6 && cardQ.length){ const c = cardQ.shift(); H.cl.textContent = c.fresh ? 'NEW IN YOUR LOGBOOK' : 'SPOTTED'; H.cl.className = 'lb' + (c.fresh ? ' nw' : ''); H.cn.textContent = SPECIES[c.key][0]; H.ct.textContent = SPECIES[c.key][1]; H.card.classList.add('show'); cardT = 5.2; }
+    // Hold unrelated notices until the featured animal has had its camera pass.
+    const next = focus ? cardQ.findIndex(c => c.key === focus) : 0;
+    if(cardT < -0.6 && cardQ.length && next >= 0){
+      const c = cardQ.splice(next,1)[0];
+      H.cl.textContent = c.field ? 'EXPEDITION' : c.fresh ? (c.who ? 'NEW FOR ' + c.who.toUpperCase() : 'NEW IN YOUR LOGBOOK') : 'SPOTTED';
+      H.cl.className = 'lb' + (c.fresh ? ' nw' : '');
+      H.cn.textContent = SPECIES[c.key][0]; H.ct.textContent = SPECIES[c.key][1];
+      H.card.classList.add('show'); cardT = 5.2;
+      guide.show(c);
+      if(c.fresh && c.tgt) examWant = c;
+    }
     if(popT > 0){ popT -= dt; if(popT <= 0) H.pop.style.opacity = '0'; }
     H.bar.style.width = Math.round(boost * 100) + '%'; H.br.classList.toggle('on', boosting); H.bw.textContent = boosting ? 'BOOSTING' : slipK > 0.3 ? 'SLIPSTREAM' : 'BOOST';
     if(clock - hudAt < 0.1) return; hudAt = clock; const st = laps.st;
     const d = Math.round(DEPTH(s)), air = breach(s) && craft.position.y > 0.2;
     H.dp.firstChild.nodeValue = air ? '0' : String(d); H.zn.textContent = air ? 'IN THE AIR' : d < 200 ? 'SUNLIT ZONE' : d < 1000 ? 'TWILIGHT ZONE' : 'MIDNIGHT ZONE';
-    loadBook(); H.bk.textContent = 'LOGBOOK ' + book.size + ' / ' + LOGBOOK_TOTAL;
+    { const bs = booksNow(); H.bk.textContent = 'LOGBOOK ' + (bs.length > 1 ? bs.map(b => b.name.toUpperCase() + ' ' + b.set.size).join(' · ') : bs[0].set.size) + ' / ' + LOGBOOK_TOTAL; }
     H.tm.textContent = fmtT(st.lapT); H.bt.textContent = st.best ? 'BEST LAP ' + fmtT(st.best) : 'FIRST LAP'; H.dot.style.left = (s / L * 100).toFixed(2) + '%';
     H.sp.firstChild.nodeValue = String(Math.round(uS * 3.6));
-    const c = S.circ, seg = c && c.seg, word = lane === 'bike' ? ' rpm' : ' s/m'; H.who.textContent = String((S[lane] && S[lane].label) || 'You').toUpperCase() + (lane === 'bike' ? ' · BIKE' : ' · ROWER');
-    H.ef.textContent = (seg ? seg.n.toUpperCase() + (lane === 'row' && seg.spm ? ' · ' + seg.spm + word : '') + ' · ' : '') + 'you ' + Math.round(cad) + word;
+    // who is riding: one line for one rider, as it always was; a line each for two
+    const c = S.circ, seg = c && c.seg, rs = ridersNow(), duo = rs.length > 1;
+    const nameOf = l => String((S[l] && S[l].label) || 'You').toUpperCase() + (l === 'bike' ? ' · BIKE' : ' · ROWER');
+    const lineOf = l => { const row = l === 'row', word = row ? ' s/m' : ' rpm'; return (seg ? seg.n.toUpperCase() + (row && seg.spm ? ' · ' + seg.spm + word : '') + ' · ' : '') + (duo ? '' : 'you ') + Math.round((row ? S.row.spm : S.bike.rpm) || 0) + word; };
+    H.who.textContent = nameOf(rs[0]); H.ef.textContent = lineOf(rs[0]);
+    H.who2.style.display = H.ef2.style.display = duo ? '' : 'none'; if(duo){ H.who2.textContent = nameOf(rs[1]); H.ef2.textContent = lineOf(rs[1]); }
   }
 
   /* ---------- the camera ---------- */
@@ -1036,42 +1091,91 @@ export default function fathom(kit){
   const cPos = V(0, 0, 0), cLook = V(0, 0, 0), cUp = V(0, 1, 0), tPos = V(), tLook = V();
   const cineDir = director(T, Math.random);
   let camInit = false, fovNow = 60, latC = 0, hC = 0, shakeK = 0, shakeT = 0;
-  function camStep(dt, s, fp, cine, lat, roll){
+  /* The close look. In the cinematic view, when the card for a species that is new to a logbook comes up and the animal is there to be seen, the camera
+     cuts to it for a few seconds: from your side of it, a little ahead and above, framed by its size, following it. It never starts in a chase, in a
+     scripted take or in the air over the surface, and it gives way at once if a chase begins or the animal goes. */
+  let exam = null, examWant = null; const Tg = V(), En = V(), Ep = V();
+  const shown = o => { for(let q = o; q; q = q.parent) if(!q.visible) return false; return true; };
+  function herdNear(h){ let best = -1, bd = 1e12; for(let i = 0; i < h.count; i++){ h.getMatrixAt(i, M4); const e = M4.elements, d = (e[12] - focus.x) ** 2 + (e[13] - focus.y) ** 2 + (e[14] - focus.z) ** 2; if(e[0] * e[0] + e[1] * e[1] + e[2] * e[2] > 1e-6 && d < bd){ bd = d; best = i; } } return best; }
+  function examAt(x, out){
+    const t = x.tgt; if(!t) return null;
+    if(t.isVector3) return out.copy(t);
+    if(typeof t === 'function'){ const q = t(); return q ? out.set(q.x, q.y, q.z) : null; }
+    if(!shown(t)) return null;
+    if(t.isInstancedMesh){ if(x.i == null) x.i = herdNear(t); if(x.i < 0) return null; t.getMatrixAt(x.i, M4); return out.setFromMatrixPosition(M4); }   // a herd: the one nearest you stands for all of them
+    return t.getWorldPosition(out);
+  }
+  const examSize = x => x.size || (life.B[x.key] ? life.B[x.key].len * VIS(life.B[x.key].len) * (x.tgt && x.tgt.isInstancedMesh ? 2.2 : 1) : 2.5);
+  function examStep(dt, s, tk){
+    if(examWant){ const w = examWant; examWant = null;
+      if(!exam && !chase && !tk && !(breach(s) && focus.y > -1)){ w.r = examSize(w); const q = examAt(w, Tg); if(q && q.distanceTo(focus) < 70 + w.r){ exam = w; w.from = clock; w.to = clock + 4.4; w.n = null; log('Close look: ' + SPECIES[w.key][0]); } } }
+    const x = exam; if(!x) return false;
+    const q = examAt(x, Tg); if(!q || clock > x.to || chase || q.distanceTo(focus) > 150 + x.r){ exam = null; return false; }
+    const k = (clock - x.from) / (x.to - x.from), d = clamp(x.r * 1.1 + 1.6, 2.4, 34) * (1 - 0.12 * k), cut = !x.n;
+    if(cut){ frameAt(s, 0); En.copy(focus).sub(Tg); const dist = En.length() || 1; En.divideScalar(dist);
+      // you are behind the camera; if you are closer to it than the camera wants to be, the camera goes ahead of it instead and you are in the picture beside it
+      if(dist > d + 5) En.multiplyScalar(0.8).addScaledVector(Fv, 0.45).addScaledVector(WUP, 0.22); else En.multiplyScalar(0.35).addScaledVector(Fv, 0.8).addScaledVector(WUP, 0.3);
+      x.n = En.clone().normalize(); }
+    Ep.copy(Tg).addScaledVector(x.n, d);
+    for(const g of gliders()){ const gp = g.craft.position; if(Ep.distanceTo(gp) < 5){ Ep.sub(gp); if(Ep.lengthSq() < 0.01) Ep.set(0, 1, 0); Ep.setLength(5).add(gp); } }   // never inside a glider
+    { const a = track.at(s, Qb), al = (Ep.x - a.x) * a.tx + (Ep.z - a.z) * a.tz, b = track.at(s + al, Qb), o = (Ep.x - b.x) * b.rx + (Ep.z - b.z) * b.rz, fl = floorAt(s + al, o, Ep.x, Ep.z); if(fl != null && Ep.y < fl + 1.3) Ep.y = fl + 1.3; }   // nor under the sea floor
+    if(cut){ cPos.copy(Ep); cLook.copy(Tg); fovNow = 40; } else { cPos.lerp(Ep, Math.min(1, dt * 3)); cLook.lerp(Tg, Math.min(1, dt * 6)); }
+    return true;
+  }
+  function camStep(dt, s, fp, cine, lat, roll, fpG,crew,habitat){
     let fov; shakeK = Math.max(0, shakeK - dt * 0.6);
-    const tk = takes.find(k => clock >= k.from && clock < k.to);
-    if(fp && machine){
-      const eye = lane === 'row' && kit.boatEye ? P1.set(0, kit.boatEye.y + 0.05, lerp(0.05, kit.boatEye.z, 0.7) - 0.1) : P1.copy(MOUNT.bike.eye);
-      machine.updateMatrixWorld(true); machine.localToWorld(eye); tPos.copy(eye); frameAt(s, roll); tLook.copy(tPos).addScaledVector(Fv, 30).addScaledVector(Uv, -2.5);
+    G1.hull.visible=G2.hull.visible=true;
+    const tk = takes.find(k => clock >= k.from && clock < k.to), gap = two ? Math.abs(pairD) : 0;
+    if(!cine && (exam || examWant)) exam = examWant = null;
+    if(fp && fpG && fpG.machine){
+      const eye = fpG.lane === 'row' && kit.boatEye ? P1.set(0, kit.boatEye.y + 0.05, lerp(0.05, kit.boatEye.z, 0.7) - 0.1) : P1.copy(MOUNT.bike.eye);
+      fpG.machine.updateMatrixWorld(true); fpG.machine.localToWorld(eye); tPos.copy(eye); frameAt(fpG.s, fpG.roll); tLook.copy(tPos).addScaledVector(Fv, 30).addScaledVector(Uv, -2.5);
       cPos.copy(tPos); cLook.lerp(tLook, camInit ? Math.min(1, dt * 10) : 1); cUp.copy(Uv); fov = 74 + clamp(uS / 45, 0, 1) * 10;
     } else if(tk && !cine){
       const k = clock - tk.from;
-      if(tk.kind === 'lunge'){ const a = at3(s + 10, -16, -12, Qa); tPos.set(a.x, a.y, a.z); tLook.copy(bryde.position).lerp(craft.position, 0.4); fov = 66; }
-      else if(tk.kind === 'back'){ const tg = tk.tgt && tk.tgt.position ? tk.tgt.position : (chase && chase.pos) || craft.position;
+      if(tk.kind === 'lunge'){ const a = at3(s + 10, -16, -12, Qa); tPos.set(a.x, a.y, a.z); tLook.copy(bryde.position).lerp(focus, 0.4); fov = 66; }
+      else if(tk.kind === 'back'){ const tg = tk.tgt && tk.tgt.position ? tk.tgt.position : (chase && chase.pos) || focus;
         const reveal = tk.tgt===sperm || tk.tgt===squid ? smooth(0,2.5,k) : 0;
         const a = at3(s + (tk.d || 9) + 3*reveal, lineAt(s) + 2.4 + 3*reveal, 3.2 + reveal, Qa);
-        tPos.set(a.x, a.y, a.z); tLook.copy(craft.position).lerp(tg, tk.tgt ? .28+.22*reveal : .5); fov = 64 + 6*reveal; }
-      else if(tk.kind === 'whale'){ const arc=smooth(0,tk.to-tk.from,k), a = at3(s - 9 + arc*5, 7+arc*4, 2+arc*2.5, Qa); tPos.set(a.x, a.y, a.z); tLook.copy((tk.tgt || blueWhale).position).lerp(craft.position, .55-.25*arc); fov = 66-6*arc; }
+        tPos.set(a.x, a.y, a.z); tLook.copy(focus).lerp(tg, tk.tgt ? .28+.22*reveal : .5); fov = 64 + 6*reveal; }
+      else if(tk.kind === 'whale'){ const arc=smooth(0,tk.to-tk.from,k), a = at3(s - 9 + arc*5, 7+arc*4, 2+arc*2.5, Qa); tPos.set(a.x, a.y, a.z); tLook.copy((tk.tgt || blueWhale).position).lerp(focus, .55-.25*arc); fov = 66-6*arc; }
       else if(tk.kind === 'breach'){ // from the side as you burst out; then high, the island below; then down to the splash
         // behind and to the left, so the whale, the dolphins and the island on your right are all in the picture; it rises with you and pulls back
         frameAt(s, 0); const up = smooth(0, 6, k) * (1 - smooth(20, 28, k)), a = at3(s - 7.5 - up * 5, -3 - up * 4, 0, Qa);
         const crest=smooth(0,1.45,k)*(1-smooth(6,12,k));
-        tPos.set(a.x, Math.max(1.2, craft.position.y + 2.2 + up * 4 + crest*3), a.z); tLook.copy(craft.position).addScaledVector(Fv, 22).addScaledVector(Rv, 6 * up + 3.2*crest); tLook.y = Math.max(tLook.y, 0.5); fov = 62 + up * 6 + crest*9; }
+        tPos.set(a.x, Math.max(1.2, focus.y + 2.2 + up * 4 + crest*3), a.z); tLook.copy(focus).addScaledVector(Fv, 22).addScaledVector(Rv, 6 * up + 3.2*crest); tLook.y = Math.max(tLook.y, 0.5); fov = 62 + up * 6 + crest*9; }
       cPos.lerp(tPos, camInit ? Math.min(1, dt * 2.2) : 1); cLook.lerp(tLook, camInit ? Math.min(1, dt * 3) : 1); cUp.set(0, 1, 0);
+    } else if(cine && habitat && !chase){
+      // Keep the macro shot. A simultaneous sighting still has its own inset.
+      exam=examWant=null;
+      G1.hull.visible=G2.hull.visible=tow.visible=false;
+      cPos.copy(habitat.pos);cLook.copy(habitat.aim);cUp.set(0,1,0);fov=43;
+    } else if(cine && examStep(dt, s, tk)){ fov = 40; cUp.set(0, 1, 0);
+    } else if(cine && crew && !chase && !tk){
+      // Drift past the camera housing on the outside of the gliders' path.
+      // A forward wing can cross the lens. Keep the craft lights in the scene.
+      G1.hull.visible=G2.hull.visible=tow.visible=false;
+      const {g,side,phase,paper,diver}=crew;
+      const a=.58+.66*phase,distance=diver?3.1:4.65;
+      cPos.set(side*(paper ? .6 : distance)*Math.sin(a),.18*Math.cos(phase*Math.PI),paper?3.9:distance*Math.cos(a));
+      cLook.set(0,0,diver?-.46:0);
+      g.localToWorld(cPos);g.localToWorld(cLook);
+      cUp.set(0,1,0);fov=43;
     } else if(cine){
-      const o = {clock, dt, s, v: uS / 6, scale: 1.8, narrow: zoneAt(s).id === 'kelp', sprint: boosting || !!chase, lift: 0.5,
-        at: (ss, r, u, out) => { const p = track.at(ss, out || {}); const lt = lineAt(ss) + r; p.x += p.rx * lt; p.z += p.rz * lt; p.y = HEIGHT(ss) + 0.8 + u; return p; },
+      const o = {clock, dt, s, v: uS / 6, scale: 1.8 + (two ? 0.45 + gap * 0.02 : 0), narrow: zoneAt(s).id === 'kelp', sprint: boosting || !!chase, lift: 0.5,
+        at: (ss, r, u, out) => { const p = track.at(ss, out || {}); const lt = lineAt(ss) + r + duoLat; p.x += p.rx * lt; p.z += p.rz * lt; p.y = HEIGHT(ss) + 0.8 + u + duoUp; return p; },   // round the middle of the pair
         chaser: chase && chase.pos ? chase.pos : null, orbit: clock - lapAt < 6, spots};
       const sh = cineDir.step(o); cPos.copy(sh.pos); cLook.copy(sh.look); fov = sh.fov; cUp.set(0, 1, 0);
     } else {
       // the chase: behind and above; closer and lower in slow water, so the animals fill the picture
-      const slow = 1 - smooth(0.5, 1, FLOW(s)); frameAt(s, roll * 0.3); const back = lerp(7.4, 5.6, slow) + clamp(uS / 45, 0, 1) * 1.2 - (boosting ? 0.6 : 0);
-      latC = camInit ? lerp(latC, lineAt(s - back) * 0.7 + lat * 0.3, Math.min(1, dt * 5)) : lat; hC = camInit ? lerp(hC, craft.position.y + lerp(2.2, 1.6, slow), Math.min(1, dt * 5)) : craft.position.y + 2;
-      const fq = track.at(s - back, Qb); tPos.set(fq.x + fq.rx * latC, hC, fq.z + fq.rz * latC); tLook.copy(craft.position).addScaledVector(Fv, 20).addScaledVector(Uv, 0.8);
+      const slow = 1 - smooth(0.5, 1, FLOW(s)); frameAt(s, roll * 0.3); const back = lerp(7.4, 5.6, slow) + clamp(uS / 45, 0, 1) * 1.2 - (boosting ? 0.6 : 0) + (two ? 2.6 + gap * 0.5 : 0);   // further back and higher for two, more as they drift apart
+      const high = two ? 1.1 + gap * 0.05 : 0; latC = camInit ? lerp(latC, lineAt(s - back) * 0.7 + lat * 0.3 + duoLat, Math.min(1, dt * 5)) : lat + duoLat; hC = camInit ? lerp(hC, focus.y + lerp(2.2, 1.6, slow) + high, Math.min(1, dt * 5)) : focus.y + 2 + high;
+      const fq = track.at(s - back, Qb); tPos.set(fq.x + fq.rx * latC, hC, fq.z + fq.rz * latC); tLook.copy(focus).addScaledVector(Fv, 20).addScaledVector(Uv, 0.8);
       cPos.copy(tPos); cLook.copy(tLook); cUp.lerp(Uv, Math.min(1, dt * 4)).normalize(); fov = 60 + clamp(uS / 45, 0, 1) * 12 + (boosting ? 6 : 0);
     }
     fov+=lensPull(cam,uS/36,paused()?0:dt,!camInit||fp||cine||!!tk);
     // keep the camera on its side of the surface: below it unless the craft is in the air
-    const under = !(breach(s) && craft.position.y > -0.5); if(under && cPos.y > -0.45) cPos.y = -0.45;
+    const under = !(breach(s) && focus.y > -0.5); if(under && cPos.y > -0.45) cPos.y = -0.45;
     camInit = true; fovNow = lerp(fovNow, fov, Math.min(1, dt * 3));
     shakeT += dt; const sh = shakeK * 0.16 + (chase ? 0.02 : 0);
     cam.position.copy(cPos).add(P2.set(Math.sin(shakeT * 37) * sh, Math.sin(shakeT * 43 + 1) * sh, 0)); cam.up.copy(cUp); cam.lookAt(cLook); cam.fov = fovNow;
@@ -1097,59 +1201,85 @@ export default function fathom(kit){
   function bedOff(){ if(sfx.loop) for(const k of ['fa-wash', 'fa-press', 'fa-hum', 'fa-hum2', 'fa-vent']) sfx.loop(k, {vol: 0, ease: 0.3}); try{ sfx.rain(0); }catch(e){} }
 
   /* ---------- enter and leave ---------- */
-  function enter(){ camInit = false; makeHud(); document.body.classList.add('fth'); stream(laps.st.s, true); planLap(laps.st.lap); log('Course open'); }
-  function leave(){ bedOff(); unmount(); if(hud){ hud.remove(); hud = null; H = {}; } threatHide(); document.body.classList.remove('fth'); (kit.tags || []).forEach(t => { if(t) t.visible = true; }); S.circ = null; clearScenes(); }
+  function enter(){ camInit = false; duoShown = 0; pairD = 0; exam = examWant = null; makeHud(); document.body.classList.add('fth'); stream(laps.st.s, true); planLap(laps.st.lap); log('Course open'); }
+  function leave(){ bedOff(); unmount(G2); unmount(G1); G2.craft.visible = false; tow.visible = false; if(hud){ hud.remove(); hud = null; H = {}; } threatHide(); document.body.classList.remove('fth'); (kit.tags || []).forEach(t => { if(t) t.visible = true; }); S.circ = null; clearScenes(); }
 
   /* ---------- every frame ---------- */
   let uS = 0, boost = 0.35, boosting = false, vAvg = 0, slipK = 0, onPace = false, lapAt = -99, wingPh = 0, airK = 0, lastSurf = 0;
   const wxNow = Object.assign({}, WX[0]), look = {}, TMP = new T.Color(), Ctop = new T.Color(), Chor = new T.Color(), Cbot = new T.Color();
   const TS = Number(Q0.get('ts')) || 1;
   const paused = () => !!(S.ride && S.ride.pAt);
+  // put a glider on the course at sg: off metres to the right of the line and up above it
+  function fly(g, sg, off, up, t, ph){
+    const lat = lineAt(sg) + off, dl = (lineAt(sg + 6) - lineAt(sg - 6)) / 12, curv = (() => { const a = track.at(sg - 30, Qb), ax = a.tx, az = a.tz, b = track.at(sg + 30, Qb); return ax * b.tz - az * b.tx; })();
+    const roll = clamp(-dl * 2.2 - curv * 2 + Math.sin(t * 0.7 + ph) * 0.05, -0.5, 0.5);
+    const q = frameAt(sg, roll); g.craft.position.set(q.x + q.rx * lat, HEIGHT(sg) + up + Math.sin(t * 1.3 + ph) * 0.12, q.z + q.rz * lat);
+    M4.makeBasis(Rv, Uv, P2.copy(Fv).negate()); g.craft.quaternion.setFromRotationMatrix(M4); g.s = sg; g.lat = lat; g.roll = roll;
+  }
+  const crewStep = expedition({T,scene,life,at3,lineAt,kit});
+  const habitatStep=habitats({T,life,scene,kit,at3,lineAt,floorAt,silt});
   function frame(dt){
     dt *= TS; clock += dt; const t = clock, pdt = paused() ? 0 : dt; U.uT.value = t;
-    const l = S.bike.who ? 'bike' : 'row';
-    if(l !== lane || !machine) mount(l);
-    const Lr = S[l], fp = !!(S.view && S.view[l] === 'fp'), cine = !!(S.view && S.view[l] === 'cine');
-    const st = l === 'bike' ? kit.bikeStep(pdt, fp ? 1 : undefined) : kit.rowStep(pdt, fp ? 1 : undefined);
+    // who is riding: one rider has the first glider; with two the bike has it and the rower has the second
+    const bOn = !!S.bike.who, rOn = !!S.row.who, l = bOn ? 'bike' : 'row'; two = bOn && rOn;
+    if(G1.lane !== l || !G1.machine || G2.lane !== (two ? 'row' : '')){ unmount(G2); unmount(G1); mount(G1, l); if(two) mount(G2, 'row'); G2.craft.visible = two; }
+    { const now = (bOn ? 1 : 0) | (rOn ? 2 : 0), was = duoShown; duoShown = now;   // someone joined, left, or moved to the other machine
+      if(was && now && was !== now){ kit.flash(0.35); sfx.play('fa-bubble', {vol: 1.4}); if(now === 3) pairD = 0;
+        kit.banner(now === 3 ? 'Two riders!' : was === 3 ? 'One glider' : 'Swap!', now === 3 ? 'A glider each · stay together' : now === 2 ? (was === 3 ? 'The rower dives on' : 'You’re on the rower now') : (was === 3 ? 'The bike dives on' : 'You’re on the bike now'), 'gold'); } }
+    const Lr = S[l], inUse = k => k === l || (k === 'bike' ? bOn : rOn), vw = k => (inUse(k) && S.view && S.view[k]) || '';
+    const fpB = vw('bike') === 'fp', fpR = !fpB && vw('row') === 'fp', fp = fpB || fpR, cine = !fp && (vw('bike') === 'cine' || vw('row') === 'cine');
+    const fpG = fpB ? G1 : fpR ? (two ? G2 : G1) : null;
+    const stB = inUse('bike') ? kit.bikeStep(pdt, fpB ? 1 : undefined) : null, stR = inUse('row') ? kit.rowStep(pdt, fpR ? 1 : undefined) : null, st = l === 'bike' ? stB : stR;
     try{ kit.dressTick(t); }catch(e){}
     // the throttle: effort, with a little weight; a surge over your recent pace burns the boost
-    const v = Lr.who ? Math.max(0, Lr.v || 0) : 0, sNow = laps.st.s, flow = FLOW(sNow);
+    const vB = bOn ? Math.max(0, S.bike.v || 0) : 0, vR = rOn ? Math.max(0, S.row.v || 0) : 0, sNow = laps.st.s, flow = FLOW(sNow);
+    const v = two ? (vB + vR) / 2 : Lr.who ? Math.max(0, Lr.v || 0) : 0;   // two riders: the pair's effort drives the glide and the boost
+    // the gap between two: the harder worker pulls ahead, up to DMAX, and then tows the other
+    if(two){ if(!paused() && !(laps.st.count > 0)) pairD += (vB - vR) * 3.4 * flow * dt; towing = Math.abs(pairD) >= DMAX; pairD = clamp(pairD, -DMAX, DMAX);
+      if(towing && S.ride && clock - towSaid > 45){ towSaid = clock; kit.banner('Tow line!', pairD > 0 ? 'The bike is towing the rower · row to catch up' : 'The rower is towing the bike · pedal to catch up', 'cute'); say('tow', 1.2); } }
+    else { towing = false; pairD = lerp(pairD, 0, Math.min(1, dt * 2)); }
     vAvg = vAvg ? lerp(vAvg, v, Math.min(1, dt / 12)) : v;
     const wantBoost = v > Math.max(2, vAvg * 1.16) && boost > 0.06;
     if(wantBoost && !boosting && boost > 0.2){ boosting = true; sfx.play('fa-bubble', {vol: 2}); }
     if(boosting && (!wantBoost || boost <= 0.01)) boosting = false;
     // slipstream: tucked in behind a dolphin or the whale fills the boost
-    slipK = 0; for(const p of leads){ const dx = p.x - craft.position.x, dy = p.y - craft.position.y, dz = p.z - craft.position.z, along = dx * Fv.x + dy * Fv.y + dz * Fv.z, side = Math.hypot(dx - Fv.x * along, dy - Fv.y * along, dz - Fv.z * along); if(along > 2 && along < 16 && side < 4.5) slipK = 1; } leads.length = 0;
+    slipK = 0; for(const g of gliders()) for(const p of leads){ const gp = g.craft.position, dx = p.x - gp.x, dy = p.y - gp.y, dz = p.z - gp.z, along = dx * Fv.x + dy * Fv.y + dz * Fv.z, side = Math.hypot(dx - Fv.x * along, dy - Fv.y * along, dz - Fv.z * along); if(along > 2 && along < 16 && side < 4.5) slipK = 1; } leads.length = 0;
     if(!paused()){ if(boosting) boost = Math.max(0, boost - dt * 0.12); else boost = Math.min(1, boost + dt * (0.01 + 0.01 * clamp(v / 6, 0, 1) + slipK * 0.07)); }
     const base = v > 0.3 ? flow * (10 + 3.4 * v) : v * 20 * flow, target = breach(sNow) && sNow > SECTORS[13].from ? BREACH_V : base * (boosting ? 1.3 : 1);
     uS = paused() ? uS * Math.max(0, 1 - dt * 2) : lerp(uS, target, Math.min(1, dt * (target > uS ? 1.2 : 0.8)));
     onPace = !!(S.circ && S.circ.seg && v >= 6.5 * Math.pow(S.circ.seg.mult, 0.6) * 0.92);
-    let before = prevS; laps.frame(dt, uS, Lr.w || 0); const s = laps.st.s, fresh = started; if(started){ started = false; before = s; }
+    let before = prevS; laps.frame(dt, uS, two ? (S.bike.w || 0) + (S.row.w || 0) : Lr.w || 0); const s = laps.st.s, fresh = started; if(started){ started = false; before = s; }
     const jumped = !!laps.st.jumped || Math.min(track.ahead(prevS, s), track.ahead(s, prevS)) > 300; prevS = s; if(jumped) before = s; if((fresh || jumped) && s > 5){ clearScenes(); seek(s); }   // a jump: a test link, a new ride, or the remote's Next scene
     stream(s, jumped || !camInit);
     for(const c of cues) if(!c.done && passedC(before, s, c.s)){ c.done = true; try{ c.fn(); }catch(e){ log('Cue error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } }
     for(let i = timers.length - 1; i >= 0; i--) if(t >= timers[i].at){ const f = timers[i].fn; timers.splice(i, 1); try{ f(); }catch(e){ log('Timer error: ' + e.message); } }
     for(let i = actors.length - 1; i >= 0; i--){ let keep; try{ keep = actors[i](pdt); }catch(e){ keep = false; log('Scene error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } if(keep === false) actors.splice(i, 1); }
     chaseStep(pdt, uS);
-    // the craft: on the line, banked into the weave, pitched with the slope; it glides with a gentle roll
-    const lat = lineAt(s), dl = (lineAt(s + 6) - lineAt(s - 6)) / 12, curv = (() => { const a = track.at(s - 30, Qb), ax = a.tx, az = a.tz, b = track.at(s + 30, Qb); return ax * b.tz - az * b.tx; })();
-    const roll = clamp(-dl * 2.2 - curv * 2 + Math.sin(t * 0.7) * 0.05, -0.5, 0.5);
-    const q = frameAt(s, roll); craft.position.set(q.x + q.rx * lat, HEIGHT(s) + Math.sin(t * 1.3) * 0.12, q.z + q.rz * lat);
-    M4.makeBasis(Rv, Uv, P2.copy(Fv).negate()); craft.quaternion.setFromRotationMatrix(M4);
+    // the craft: on the line, banked into the weave, pitched with the slope; it glides with a gentle roll. The second goes first here, so the course's frame is left as the first one's
+    if(two){ const sR = s - pairD / 2, up = clamp(-HEIGHT(sR) - 2.4, 0, DUO_UP), off = -lerp(DUO_WIDE, DUO_OFF, up / DUO_UP); fly(G2, sR, off, up, t, 1.7);
+      const gp = G2.craft.position, fl = floorAt(sR, G2.lat, gp.x, gp.z); if(fl != null && gp.y < fl + 1.1) gp.y = fl + 1.1;   // the floor is not flat out to the side
+      duoLat = lerp(duoLat, off / 2, Math.min(1, dt * 3)); duoUp = lerp(duoUp, up / 2, Math.min(1, dt * 3)); }
+    else { duoLat = lerp(duoLat, 0, Math.min(1, dt * 3)); duoUp = lerp(duoUp, 0, Math.min(1, dt * 3)); }
+    fly(G1, s + (two ? pairD / 2 : 0), 0, 0, t, 0); const lat = G1.lat, roll = G1.roll;
+    if(two) focus.copy(craft.position).add(G2.craft.position).multiplyScalar(0.5); else focus.copy(craft.position);
+    // the tow line shows as the gap nears its limit
+    towK = lerp(towK, two ? (towing ? 1 : smooth(DMAX - 4, DMAX, Math.abs(pairD)) * 0.45) : 0, Math.min(1, dt * 4)); tow.visible = towK > 0.02;
+    if(tow.visible){ const lead = pairD > 0 ? G1 : G2, back = pairD > 0 ? G2 : G1; P1.copy(lead.craft.position).addScaledVector(Fv, -2.2); P2.copy(back.craft.position).addScaledVector(Fv, 2.3);
+      tow.position.copy(P1).add(P2).multiplyScalar(0.5); const len = P1.distanceTo(P2) || 1; tow.scale.set(1, len, 1); tow.quaternion.setFromUnitVectors(WUP, P1.sub(P2).divideScalar(len)); tow.material.opacity = towK * 0.85; }
     U.uNear.value.copy(craft.position);
     const surge=clamp(uS/44+(boosting ? .36 : 0),0,1);
     U.uPressure.value=lerp(U.uPressure.value,surge,1-Math.exp(-pdt*5));
     if(pdt>0&&v>.5&&(st.rev||st.caught))U.uPressure.value=Math.min(1,U.uPressure.value+.28);
     // the wings beat with your legs or your strokes; each turn or stroke sends a pulse into the water
-    const cad = l === 'bike' ? Lr.rpm || 0 : Lr.spm || 0; wingPh += pdt * (cad / 60) * TAU * (l === 'bike' ? 0.5 : 1); const wa = Math.sin(wingPh) * clamp(cad / 30, 0, 1) * 0.22 + 0.04;
-    wings[0].rotation.z = -wa; wings[1].rotation.z = wa;
-    const pulse = l === 'bike' ? st.rev : st.caught;
+    for(const g of gliders()){ const row = g.lane === 'row', Lg = S[g.lane] || {}, cd = (row ? Lg.spm : Lg.rpm) || 0; g.ph += pdt * (cd / 60) * TAU * (row ? 1 : 0.5); const wa = Math.sin(g.ph) * clamp(cd / 30, 0, 1) * 0.22 + 0.04; g.wings[0].rotation.z = -wa; g.wings[1].rotation.z = wa; }
+    const cad = l === 'bike' ? Lr.rpm || 0 : Lr.spm || 0;
+    const pulse = (l === 'bike' ? st.rev : st.caught) && (two ? vB : v) > 0.5, pulse2 = two && stR && stR.caught && vR > 0.5;
     const zn = zoneAt(s);
-    if(pulse && pdt && v > 0.5){ cuttles.material.userData.u.uPulse.value += 1.6;
-      if(look.lamp > 0.4 || (tod.glow > 0.3 && DEPTH(s) < 60)){ for(let i = 0; i < 36; i++){ const a = i / 36 * TAU, dx = Math.cos(a), dy = Math.sin(a); P1.copy(Rv).multiplyScalar(dx).addScaledVector(Uv, dy); plankton.add(craft.position.x + P1.x * 1.2, craft.position.y + 0.5 + P1.y * 1.2, craft.position.z + P1.z * 1.2, P1.x * 6 + Fv.x * uS * 0.5, P1.y * 6, P1.z * 6 + Fv.z * uS * 0.5, rr(0.9, 1.4), 0.12, 0.03, 0.9); } }
-      else if(craft.position.y < -0.5){ for(let i = 0; i < 26; i++){ const a = i / 26 * TAU; P1.copy(Rv).multiplyScalar(Math.cos(a)).addScaledVector(Uv, Math.sin(a)); bubbles.add(craft.position.x + P1.x * 1.6, craft.position.y + 0.4 + P1.y * 1.2, craft.position.z + P1.z * 1.6, P1.x * 3, P1.y * 2 + 1, P1.z * 3, rr(1, 1.8), 0.12, 0.22, 0.75); } } }
+    for(const cp of [pulse && craft.position, pulse2 && G2.craft.position]) if(cp && pdt){ cuttles.material.userData.u.uPulse.value += 1.6;
+      if(look.lamp > 0.4 || (tod.glow > 0.3 && DEPTH(s) < 60)){ for(let i = 0; i < 36; i++){ const a = i / 36 * TAU, dx = Math.cos(a), dy = Math.sin(a); P1.copy(Rv).multiplyScalar(dx).addScaledVector(Uv, dy); plankton.add(cp.x + P1.x * 1.2, cp.y + 0.5 + P1.y * 1.2, cp.z + P1.z * 1.2, P1.x * 6 + Fv.x * uS * 0.5, P1.y * 6, P1.z * 6 + Fv.z * uS * 0.5, rr(0.9, 1.4), 0.12, 0.03, 0.9); } }
+      else if(cp.y < -0.5){ for(let i = 0; i < 26; i++){ const a = i / 26 * TAU; P1.copy(Rv).multiplyScalar(Math.cos(a)).addScaledVector(Uv, Math.sin(a)); bubbles.add(cp.x + P1.x * 1.6, cp.y + 0.4 + P1.y * 1.2, cp.z + P1.z * 1.6, P1.x * 3, P1.y * 2 + 1, P1.z * 3, rr(1, 1.8), 0.12, 0.22, 0.75); } } }
     // bubbles from the two jets, more on boost
-    if(pdt && craft.position.y < -0.4) for(let k = 0; k < (boosting ? 5 : 2); k++){ const sd = k % 2 ? 1 : -1; body.localToWorld(P1.set(sd * 2.4, -0.25, 1.9)); bubbles.add(P1.x, P1.y, P1.z, -Fv.x * 3 + rr(-0.5, 0.5), rr(0.6, 1.6), -Fv.z * 3 + rr(-0.5, 0.5), rr(1, 2), 0.08, 0.2, 0.7); }
+    for(const g of gliders()) if(pdt && g.craft.position.y < -0.4) for(let k = 0; k < (boosting ? 5 : 2); k++){ const sd = k % 2 ? 1 : -1; g.body.localToWorld(P1.set(sd * 2.4, -0.25, 1.9)); bubbles.add(P1.x, P1.y, P1.z, -Fv.x * 3 + rr(-0.5, 0.5), rr(0.6, 1.6), -Fv.z * 3 + rr(-0.5, 0.5), rr(1, 2), 0.08, 0.2, 0.7); }
     // the vents' smoke and the plankton glowing round you in the dark
     if(zn.id === 'smokers' && pdt) for(const g of chunks.values()) for(const sp of g.userData.smoke || []){ if(sp.distanceToSquared(craft.position) > 140 * 140) continue; if(Math.random() < 0.6) smoke.add(sp.x + rr(-0.5, 0.5), sp.y, sp.z + rr(-0.5, 0.5), rr(-0.4, 0.4), rr(2, 4), rr(-0.4, 0.4), rr(4, 7), rr(1, 2), rr(5, 9), 0.85); }
     if(tod.glow > 0.3 && zn.id === 'coral' && pdt && Math.random() < 0.7) for(let k = 0; k < 4; k++){ const p = at3(s + rr(-10, 40), rr(-20, 20), rr(-6, -3), Qa); eggs.add(p.x, p.y, p.z, rr(-0.2, 0.2), rr(0.4, 1), rr(-0.2, 0.2), rr(4, 7), 0.06, 0.06, 0.9); }   // at night the coral spawns: pink eggs rising like snow falling upward
@@ -1180,7 +1310,10 @@ export default function fathom(kit){
     // the surface: crossing it, going up and coming down
     const above = craft.position.y > 0; if(above !== (lastSurf > 0) && breach(s)){ if(above) sfx.play('fa-surface'); } lastSurf = craft.position.y;
     pools.forEach(p => p.step(pdt));
-    camStep(dt, s, fp, cine, lat, roll);
+    const crew=crewStep(s,t);
+    guide.visit(s,cine,lapNo);
+    const habitat = habitatStep(s,t,pdt,lapNo);
+    camStep(dt, s, fp, cine, lat, roll, fpG,crew,habitat);
     dome.position.copy(cam.position);
     try{ farStep(pdt, s, zn); schoolStep(s); glowStep(dt, s, pdt); currentStep(dt, pdt, s, zn); }catch(e){ if(!frame.err){ frame.err = 1; log('Ambient life error: ' + e.message); } }
     rainLines.visible = airK > 0.5 && wxNow.rain > 0.05;
@@ -1194,7 +1327,7 @@ export default function fathom(kit){
         D.position.copy(cam.position).addScaledVector(P2, p.s).addScaledVector(P1, Math.cos(p.a) * p.r).addScaledVector(up2, Math.sin(p.a) * p.r * 0.7); D.rotation.set(0, 0, 0); D.lookAt(D.position.x + P2.x, D.position.y + P2.y, D.position.z + P2.z); D.scale.set(1, 1, len); D.updateMatrix(); streaks.setMatrixAt(i, D.matrix); }); streaks.instanceMatrix.needsUpdate = true; }
     sfx.heartbeat(heart, performance.now()); sfx.wind(airK > 0.5 ? 6 : Math.min(5, uS / 12));
     (kit.tags || []).forEach(tg => { if(tg) tg.visible = !S.noTags && !fp && !cine; });
-    paintHud(dt, s, cad);
+    paintHud(pdt, s, cad, cine && habitat?.focus);
     // draw
     const w = R.domElement.clientWidth, h = R.domElement.clientHeight;
     if(R.domElement.width !== Math.round(w * R.getPixelRatio()) || R.domElement.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false);
@@ -1204,12 +1337,13 @@ export default function fathom(kit){
     R.setScissorTest(false); R.setViewport(0, 0, w, h); R.setClearColor(0x000000); R.clear();
     kit.weather?.(scene,cam,laps.st,dt,craft.position,uS,{at:at3,sun,floor:floorAt,boost:boosting,low:kit.quality===0,length:L,edge:S.circ?.sec?.left});
     R.render(scene, cam);
+    guide.draw(hud,cine,exam||examWant,cardT,w,h);
     R.setScissorTest(true);
-    try{ kit.CHAT.tick(dt); kit.CHAT.mark({kind: fp ? 'fp' : 'chase', lane: l}, cam, 0, 0, w, h, h); kit.CHAT.place(); }catch(e){}
+    try{ kit.CHAT.tick(dt); kit.CHAT.mark({kind: fp ? 'fp' : 'chase', lane: fpR ? 'row' : l}, cam, 0, 0, w, h, h); kit.CHAT.place(); }catch(e){}
   }
 
   // a test link can start part-way round: s= and lap= in the address; meet= jumps to a set piece
   stream(0, true);
   log('Built: lap ' + L + ' m, island ' + Math.round(R_ISL) + ' m, reef ' + Math.round(R_REEF) + ' m, start ' + Math.round(R0) + ' m from the middle');
-  return {enter, leave, frame, scene, track, laps, api: {cam, craft, life, chunks, U, AT, ZONES, look, get speed(){ return uS; }, get boost(){ return boost; }, set boost(v){ boost = v; }, get lane(){ return lane; }, get tod(){ return tod.name; }, book: () => [...book], spotted, planLap, zoneAt, HEIGHT, DEPTH, actors, get chase(){ return chase; }}};
+  return {enter, leave, frame, scene, track, laps, api: {cam, craft, life, chunks, U, AT, ZONES, look, get speed(){ return uS; }, get boost(){ return boost; }, set boost(v){ boost = v; }, get lane(){ return lane; }, get tod(){ return tod.name; }, book: l => [...bookOf(l || lane || 'row').set], spotted, gliders: [G1, G2], get two(){ return two; }, get pairD(){ return pairD; }, set pairD(x){ pairD = x; }, get exam(){ return exam; }, cardQ, planLap, zoneAt, HEIGHT, DEPTH, actors, get chase(){ return chase; }}};
 }
