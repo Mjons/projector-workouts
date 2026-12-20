@@ -119,7 +119,8 @@ export function landmarks(T,parent,key,opt){
         const a=4520+21*i;
         if(a-s>145||a-s< -40)continue;
         for(const side of [-1,1]){
-          const x=side*(10+3*Math.sin(i*.66)),p=floor(a,x);
+          // Clear the cuttlefish portrait, courtship and hunting lanes.
+          const x=side*(17+3*Math.sin(i*.66)),p=floor(a,x);
           const h=5.2+Math.sin(i*9+side)*2.1;
           stamp('stone',p,0x306462,3,1.6,3);
           for(let j=0;j<2;j++){

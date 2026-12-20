@@ -2167,6 +2167,47 @@ function world(T){
   function knee(hy, hz, fy, fz, l1, l2, dir){ let dy = fy - hy, dz = fz - hz; const d = Math.hypot(dy, dz) || 0.001, dd = Math.min(d, l1 + l2 - 0.001), a = (l1 * l1 - l2 * l2 + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, l1 * l1 - a * a)); dy /= d; dz /= d; return [hy + dy * a + dz * h * dir, hz + dz * a - dy * h * dir]; }
   const SKIN = 0xf1c7a0, smoothM = (c, o) => M(c, Object.assign({flatShading: false, roughness: 0.55}, o));
   const HELM = new T.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  /* The torso: one smooth shape shared by every rider, stretched from the hips (h = 0) to the top of the spine (h = 1) as the limbs are.
+     Across, it is a soft-cornered oval (SQ), wider than it is deep; down its length it narrows at the waist, fills out at the chest, is
+     broadest across the shoulders, then slopes in to the neckline (h = 1) and domes over a little past it, with the seat rounded off too.
+     The outfits sit on it (onBody, below) and the cape is kept out of it (capeCloth). */
+  const TPROF = [   // h, half the width, half the depth, how far the middle sits back (+) or forward (-); at body size 1
+    [0.00, 0.148, 0.126, 0.004], [0.14, 0.150, 0.128, 0.004], [0.40, 0.134, 0.118, 0.000], [0.64, 0.150, 0.134, -0.010],
+    [0.82, 0.166, 0.132, -0.006], [0.92, 0.162, 0.121, 0.000], [0.97, 0.138, 0.104, 0.003], [1.00, 0.112, 0.092, 0.004],
+    [1.035, 0.088, 0.074, 0.004], [1.06, 0.060, 0.050, 0.004], [1.075, 0.030, 0.025, 0.004]];
+  const SQ = 2.5, TSH = [0, 0, 0], HTOP = 1.075;
+  function tShape(h){   // the cross-section at h, as [half width, half depth, middle]: a smooth curve through TPROF (the array is reused)
+    const P = TPROF, n = P.length; h = clamp(h, 0, HTOP); let i = 0; while(i < n - 2 && h > P[i + 1][0]) i++;
+    const h0 = P[i][0], h1 = P[i + 1][0], d = h1 - h0, u = (h - h0) / d, u2 = u * u, u3 = u2 * u;
+    for(let k = 1; k <= 3; k++){ const p0 = P[i][k], p1 = P[i + 1][k];
+      const m0 = i > 0 ? (p1 - P[i - 1][k]) / (h1 - P[i - 1][0]) : (p1 - p0) / d, m1 = i + 2 < n ? (P[i + 2][k] - p0) / (P[i + 2][0] - h0) : (p1 - p0) / d;
+      TSH[k - 1] = (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * d * m0 + (3 * u2 - 2 * u3) * p1 + (u3 - u2) * d * m1; }
+    return TSH;
+  }
+  const TORSO = (() => {
+    const SEG = 24, e = 2 / SQ, sp = v => Math.sign(v) * Math.pow(Math.abs(v), e), rows = [], W = 1 / 0.3;   // drawn 0.3 wide (its th), so widths are over 0.3
+    const s0 = tShape(0).slice();
+    for(let k = 0; k < 4; k++){ const a = (1 - k / 4) * Math.PI / 2, f = Math.pow(Math.cos(a), e); rows.push([-0.07 * Math.pow(Math.sin(a), e), s0[0] * f, s0[1] * f, s0[2]]); }   // the seat
+    const hs = [];   // down the body every 0.05, and closer over the shoulders and the dome
+    for(let k = 0; k <= 18; k++) hs.push(k * 0.05);
+    for(let k = 1; k <= 10; k++) hs.push(0.9 + k * (HTOP - 0.9) / 10);
+    for(const h of hs){ const s = tShape(h); rows.push([h, s[0], s[1], s[2]]); }
+    rows.push([HTOP + 0.006, 0, 0, tShape(HTOP)[2]]);   // the very top
+    const pos = [], uv = [], idx = [], R = SEG + 1, last = rows.length - 1;
+    // as a cylinder has it: u = 0.5 is the chest (-z), v = 1 the shoulders, so the shirt prints land where they did
+    for(const [h, X, Z, c] of rows) for(let i = 0; i <= SEG; i++){ const a = i / SEG * Math.PI * 2; pos.push(sp(Math.sin(a)) * X * W, h - 0.5, (c + sp(Math.cos(a)) * Z) * W); uv.push(i / SEG, clamp(h, 0, 1)); }
+    for(let j = 0; j < last; j++) for(let i = 0; i < SEG; i++){ const b = j * R + i, a = b + R; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const nr = g.attributes.normal;   // one normal at the seam down the back, and straight up and down at the two poles
+    for(let j = 0; j <= last; j++){ const a = j * R, b = a + SEG;
+      if(j === 0 || j === last){ for(let i = 0; i <= SEG; i++) nr.setXYZ(a + i, 0, j ? 1 : -1, 0); continue; }
+      const x = nr.getX(a) + nr.getX(b), y = nr.getY(a) + nr.getY(b), z = nr.getZ(a) + nr.getZ(b), l = Math.hypot(x, y, z) || 1; nr.setXYZ(a, x / l, y / l, z / l); nr.setXYZ(b, x / l, y / l, z / l); }
+    return g;
+  })();
+  // the torso's surface, for things worn on it, in the neck anchor's frame (y = 0 at the top of the spine, -y down the body, body size 1):
+  // the z of the front (side -1) or the back (side 1) at x across
+  const TLEN = 0.54;   // a torso's length: about 0.55 on the bike, 0.56 rowing, 0.51 in the dressing room
+  const onBody = (x, y, side) => { const s = tShape(1 + y / TLEN), a = Math.min(1, Math.abs(x) / s[0]); return s[2] + side * s[1] * Math.pow(1 - Math.pow(a, SQ), 1 / SQ); };
 
   const bike = new T.Group(); scene.add(bike);
   const tyreM = smoothM(0x15171c, {roughness: 0.7}), frameM = smoothM(0xffc44d, {metalness: 0.4, roughness: 0.35}), chromeM = smoothM(0xc9d1dc, {metalness: 0.85, roughness: 0.25});
@@ -2180,8 +2221,8 @@ function world(T){
   mesh(BOX, smoothM(0x1a1a1a), bike, 0, 0.97, 0.3, 0.12, 0.05, 0.26);
   const ring = new T.Mesh(new T.TorusGeometry(0.11, 0.015, 6, 20), chromeM); ring.rotation.y = Math.PI / 2; ring.position.set(0.06, 0.36, 0.04); bike.add(ring);
   const bJersey = smoothM(0xff6b3d);
-  const bTorso = new T.Mesh(CYL, bJersey); bTorso.userData.th = 0.3; bTorso.castShadow = true; bike.add(bTorso);
-  const bHips = mesh(SPH, smoothM(0x232b3d), bike, 0, 1.0, 0.28, 0.17, 0.13, 0.18);
+  const bTorso = new T.Mesh(TORSO, bJersey); bTorso.userData.th = 0.3; bTorso.castShadow = true; bike.add(bTorso);
+  const bHips = mesh(SPH, smoothM(0x232b3d), bike, 0, 1.0, 0.28, 0.165, 0.13, 0.155);
   const bHead = mesh(SPH, smoothM(SKIN), bike, 0, 0, 0, 0.12);
   const bHelm = mesh(HELM, smoothM(0xffffff, {roughness: 0.3}), bike, 0, 0, 0, 0.145, 0.13, 0.17);
   const bGlass = mesh(BOX, smoothM(0x111111, {metalness: 0.6, roughness: 0.2}), bike, 0, 0, 0, 0.2, 0.045, 0.04);
@@ -2200,7 +2241,7 @@ function world(T){
     const ag = STR.bike.a, rock = Math.sin(ang) * ag, ln = lean + ag * 0.55;
     const hy = 1.0 + (k - 1) * 0.05 + ag * (0.02 + 0.025 * Math.abs(Math.cos(ang))) * k, hz = 0.28 - ag * 0.04 * k, sy = hy + 0.05 * k + (0.43 - ln * 0.07) * k, sz = hz + (-0.34 - ln * 0.12) * k;
     const hx = -rock * 0.022 * k, sx = rock * 0.075 * k;
-    put(bTorso, hx, hy + 0.05 * k, hz, sx, sy, sz); bHips.position.set(hx, hy, hz); bHips.scale.set(0.17 * k, 0.13 * k, 0.18 * k);
+    put(bTorso, hx, hy + 0.05 * k, hz, sx, sy, sz); bHips.position.set(hx, hy, hz); bHips.scale.set(0.165 * k, 0.13 * k, 0.155 * k);
     const hdx = sx * 1.25, hdy = sy + 0.2 * k - ag * 0.03 * k * (0.5 + 0.5 * Math.cos(ang * 2)), hdz = sz - 0.08 * k - ag * 0.02 * k; bHead.position.set(hdx, hdy, hdz); bHead.scale.setScalar(0.12 * k);
     bHelm.position.set(hdx, hdy + 0.03 * k, hdz + 0.01 * k); bHelm.scale.set(0.145 * k, 0.13 * k, 0.17 * k); bGlass.position.set(hdx, hdy + 0.01 * k, hdz - 0.11 * k); bGlass.scale.set(0.2 * k, 0.045 * k, 0.04 * k);
     [-1, 1].forEach((s, i) => {
@@ -2264,13 +2305,13 @@ function world(T){
   const seat = new T.Group(); boat.add(seat); mesh(BOX, ergBlk, seat, 0, 0.5, 0, 0.3, 0.05, 0.26); mesh(BOX, ergDark, seat, 0, 0.468, 0, 0.15, 0.03, 0.2);
   const handle = new T.Group(); boat.add(handle);
   { const bar = mesh(CYL, ergBlk, handle, 0, 0, 0, 0.036, 0.46, 0.036); bar.rotation.z = Math.PI / 2; mesh(BOX, ergDark, handle, 0, 0, -0.02, 0.06, 0.04, 0.06); }
-  const chain = limb(boat, 0x555c68, 0.014, {metalness: 0.8, roughness: 0.35}); chain.castShadow = false;
+  const rowerChain = limb(boat, 0x555c68, 0.014, {metalness: 0.8, roughness: 0.35}); rowerChain.castShadow = false;
   const sternWheel = new T.Group(); sternWheel.position.set(0, 0.25, 1.86); boat.add(sternWheel);
   { for(const s of [-1, 1]){ const o = new T.Mesh(new T.TorusGeometry(0.3, 0.018, 6, 26), ergOra); o.rotation.y = Math.PI / 2; o.position.x = s * 0.3; o.castShadow = true; sternWheel.add(o); mesh(BOX, alu, boat, s * 0.36, 0.26, 1.68, 0.04, 0.05, 0.42); }
     const ax = mesh(CYL, alu, sternWheel, 0, 0, 0, 0.05, 0.76, 0.05); ax.rotation.z = Math.PI / 2;
     for(let i = 0; i < 8; i++){ const pv = new T.Group(); pv.rotation.x = i * Math.PI / 4; sternWheel.add(pv); mesh(BOX, smoothM(0xf3efe6, {roughness: 0.4}), pv, 0, 0.2, 0, 0.58, 0.2, 0.014); } }
   const rJersey = smoothM(0x56d2e2);
-  const rTorso = new T.Mesh(CYL, rJersey); rTorso.userData.th = 0.3; rTorso.castShadow = true; boat.add(rTorso);
+  const rTorso = new T.Mesh(TORSO, rJersey); rTorso.userData.th = 0.3; rTorso.castShadow = true; boat.add(rTorso);
   const rHead = mesh(SPH, smoothM(SKIN), boat, 0, 0, 0, 0.12), rCap = mesh(HELM, smoothM(0x1d2a44), boat, 0, 0, 0, 0.13, 0.1, 0.13);
   const rUp = [-1, 1].map(() => limb(boat, SKIN, 0.075)), rFore = [-1, 1].map(() => limb(boat, SKIN, 0.065)), rArms = rUp.concat(rFore), rLegs = [-1, 1].map(() => [limb(boat, 0x232b3d, 0.11), limb(boat, SKIN, 0.09)]);
   const ease = x => x * x * (3 - 2 * x), boatEye = {y: 1.33, z: -0.1};
@@ -2294,7 +2335,7 @@ function world(T){
     // the handle: at arm's length until the arms draw it in to the ribs
     const A = 0.3 * k, F = 0.29 * k, shY = sy - 0.06 * k, y0 = 0.9, zStraight = Math.max(-0.9, sz - Math.sqrt(Math.max(0.01, Math.pow(0.97 * (A + F), 2) - (shY - y0) * (shY - y0))));
     const hyh = lerp(y0, hy + (0.27 + ag * 0.04) * k, uA), hzh = lerp(zStraight, seatZ + Math.sin(lean) * 0.27 * k - 0.17 * k, uA);
-    handle.position.set(0, hyh, hzh); put(chain, 0, EXIT[0], EXIT[1], 0, hyh, hzh - 0.03);
+    handle.position.set(0, hyh, hzh); put(rowerChain, 0, EXIT[0], EXIT[1], 0, hyh, hzh - 0.03);
     [-1, 1].forEach((s, i) => {
       const kn = knee(hy, seatZ, fy, fz, l1, l2, -1);
       put(rLegs[i][0], s * 0.1 * k, hy, seatZ, s * 0.13, kn[0], kn[1]); put(rLegs[i][1], s * 0.13, kn[0], kn[1], s * 0.15, fy, fz);
@@ -2329,6 +2370,20 @@ function world(T){
   }
   const between = (m, a, b, r) => { va.set(...a); vb.set(...b); vd.subVectors(vb, va); const len = vd.length() || 0.001; m.position.addVectors(va, vb).multiplyScalar(0.5); m.scale.set(r, len, r); m.quaternion.setFromUnitVectors(UP, vd.divideScalar(len)); return m; };
   const stick = (par, c, a, b, r) => { const m = new T.Mesh(G.cy, dmat(c)); m.castShadow = true; par.add(m); return between(m, a, b, r); };
+  // worn on the torso, in the neck anchor's frame (see onBody). A strap lying on the front (side -1) or back (1), w wide, from y0 down to y1:
+  function strap(par, c, x, y0, y1, w, side, out = 0.004){
+    const n = 12, pos = [], idx = [];
+    for(let k = 0; k <= n; k++){ const y = y0 + (y1 - y0) * k / n; for(const dx of [-w / 2, w / 2]) pos.push(x + dx, y, onBody(x + dx, y, side) + side * out); }
+    for(let k = 0; k < n; k++){ const a = k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new T.Mesh(g, dmat(c, {side: T.DoubleSide})); m.castShadow = true; par.add(m); return m;
+  }
+  // a point on a loop round the neck at y0, dipping dip lower at the front (a = 0 the back, PI the front), out off the body
+  function neckPt(a, y0, dip, out){ const ca = Math.cos(a), sa = Math.sin(a), e = 2 / SQ, y = y0 - dip * Math.pow(Math.max(0, -ca), 1.6), s = tShape(1 + y / TLEN);
+    return [Math.sign(sa) * Math.pow(Math.abs(sa), e) * (s[0] + out), y, s[2] + Math.sign(ca) * Math.pow(Math.abs(ca), e) * (s[1] + out)]; }
+  const neckChain = (par, c, y0, dip, r, o) => { const pts = []; for(let i = 0; i < 28; i++) pts.push(new T.Vector3(...neckPt(i / 28 * TW, y0, dip, r)));
+    const m = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, true), 72, r, 5, true), dmat(c, o)); m.castShadow = true; par.add(m); return m; };
+  const collar = (par, c, y, sz, o) => { const s = tShape(1 + y / TLEN); return part(par, 'tor', c, 0, y, s[2], s[0] + 0.006, s[1] + 0.006, sz, Math.PI / 2, 0, 0, o); };   // a ring hugging the neckline
 
   // the shirt, painted around the torso: u = 0.5 is the chest, v = 1 the shoulders
   function shirtTex(cv, t, c, tc, who){
@@ -2422,6 +2477,7 @@ function world(T){
   const RB = makeRig(bike, {jersey: bJersey, torso: bTorso, head: bHead, plain: [bHelm, bGlass], arms: bArms, hands: bHands, legs: bLegs, hips: bHips});
   const rHands = [-1, 1].map(() => mesh(SPH, smoothM(SKIN), boat, 0, 0, 0, 0.045));
   const RW = makeRig(boat, {jersey: rJersey, torso: rTorso, head: rHead, plain: [rCap], arms: rArms, hands: rHands, legs: rLegs, hips: null});
+  RB.floorY = 0.75; RW.floorY = 0.56;   // how low a cape may hang: clear of the bike's back tyre, and on the rower's seat
   [RB.hd, RB.nk, RB.hp, RB.free, RB.tag, RB.coil].forEach(m => bOwn.push(m));
   const rOwn = [rTorso, rHead, rCap, RW.hd, RW.nk, RW.hp, RW.free, RW.tag, RW.coil];   // the same in the boat   // your own first-person view: no head or back in the way, the hands stay
 
@@ -2584,15 +2640,19 @@ function world(T){
   }
   function neckwear(N, n, c, dk, A){
     if(!n) return;
-    if(n === 1){ for(const s of [-1, 1]) stick(N, c, [s * 0.09, 0.03, -0.06], [0, -0.2, -0.17], 0.018); const m = part(N, 'cy', GOLD, 0, -0.24, -0.18, 0.065, 0.015, 0.065, Math.PI / 2 - 0.2, 0, 0, {metalness: 0.7, roughness: 0.25}); part(m, 'cy', '#fff1a8', 0, 0.6, 0, 0.5, 0.4, 0.5); A.push(t => { m.rotation.z = Math.sin(t * 4) * 0.2; }); }
-    else if(n === 2){ part(N, 'tor', '#ffffff', 0, 0.02, 0.01, 0.15, 0.15, 0.55, Math.PI / 2); for(const s of [-1, 1]){ part(N, 'box', '#f4f0e6', s * 0.08, -0.13, -0.15, 0.07, 0.26, 0.025); part(N, 'box', c, s * 0.08, -0.22, -0.152, 0.072, 0.04, 0.026); } }
-    else if(n === 3){ part(N, 'tor', GOLD, 0, -0.04, -0.05, 0.14, 0.14, 0.12, Math.PI / 2 + 0.55, 0, 0, {metalness: 0.8, roughness: 0.2}); part(N, 'cy', GOLD, 0, -0.12, -0.165, 0.028, 0.01, 0.028, Math.PI / 2, 0, 0, {metalness: 0.8, roughness: 0.2}); }
-    else if(n === 4){ for(const s of [-1, 1]) part(N, 'co', c, s * 0.035, 0.0, -0.16, 0.03, 0.06, 0.02, 0, 0, s * Math.PI / 2); part(N, 's', dk, 0, 0, -0.16, 0.018); }
-    else if(n === 5){ part(N, 'tor', c, 0, 0.03, 0, 0.14, 0.14, 0.42, Math.PI / 2); const t2 = new T.Group(); t2.position.set(0.06, 0.02, 0.13); N.add(t2); part(t2, 'box', c, 0, -0.06, 0.12, 0.06, 0.02, 0.26); part(t2, 'box', dk, 0, -0.06, 0.2, 0.065, 0.025, 0.03); A.push((t, v) => { t2.rotation.x = -0.4 + Math.min(0.8, v * 0.05) + Math.sin(t * 9) * 0.15; }); }
-    else if(n === 6){ for(let i = 0; i < 14; i++){ const a = i / 14 * TW; part(N, 's', ['#ff7851', '#ffcf38', '#39f9c2', '#88dbff', '#ff5caa', '#b99aff'][i % 6], Math.sin(a) * 0.16, -0.03 - Math.max(0, -Math.cos(a)) * 0.09, Math.cos(a) * 0.16, 0.036); } }
-    else if(n === 7){ for(const s of [-1, 1]) part(N, 'box', '#ffffff', s * 0.04, -0.005, -0.148, 0.06, 0.04, 0.012, 0, 0, s * 0.5); part(N, 's', dk, 0, -0.02, -0.158, 0.024); part(N, 'box', c, 0, -0.17, -0.165, 0.05, 0.28, 0.015); for(const y of [-0.1, -0.2]) part(N, 'box', dk, 0, y, -0.173, 0.05, 0.012, 0.004, 0, 0, 0.4); part(N, 'co', c, 0, -0.32, -0.165, 0.035, 0.05, 0.01, Math.PI); }
-    else if(n === 8){ part(N, 'tor', '#a8693a', 0, 0.02, 0, 0.14, 0.14, 0.4, Math.PI / 2); const b = new T.Group(); b.position.set(0, -0.06, -0.17); N.add(b); part(b, 'cy', GOLD, 0, -0.06, 0, 0.045, 0.1, 0.035, 0, 0, 0, {metalness: 0.5, roughness: 0.35}); part(b, 's', '#5a4a2a', 0, -0.12, 0, 0.018); A.push((t, v) => { b.rotation.x = Math.sin(t * (4 + v * 0.3)) * 0.35; }); }
-    else if(n === 9) part(N, 'tor', '#ffffff', 0, 0.03, 0, 0.15, 0.15, 0.5, Math.PI / 2);
+    // all of it laid on the torso's own shape (onBody), so nothing floats off the chest or sinks into it
+    const F = (x, y, out) => onBody(x, y, -1) - out;   // the front, out that far
+    if(n === 1){ for(const s of [-1, 1]){ const a = [s * 0.075, 0, F(0.075, 0, 0.008)], b = [s * 0.04, -0.1, F(0.04, -0.1, 0.012)], e = [0, -0.2, F(0, -0.2, 0.014)]; stick(N, c, a, b, 0.018); stick(N, c, b, e, 0.018); }
+      const m = part(N, 'cy', GOLD, 0, -0.24, F(0, -0.24, 0.02), 0.065, 0.015, 0.065, Math.PI / 2 - 0.2, 0, 0, {metalness: 0.7, roughness: 0.25}); part(m, 'cy', '#fff1a8', 0, 0.6, 0, 0.5, 0.4, 0.5); A.push(t => { m.rotation.z = Math.sin(t * 4) * 0.2; }); }
+    else if(n === 2){ collar(N, '#ffffff', 0.012, 0.26); for(const s of [-1, 1]){ strap(N, '#f4f0e6', s * 0.075, -0.01, -0.26, 0.07, -1, 0.005); strap(N, c, s * 0.075, -0.2, -0.24, 0.072, -1, 0.008); } }
+    else if(n === 3){ const au = {metalness: 0.8, roughness: 0.2}; neckChain(N, GOLD, -0.012, 0.11, 0.009, au); part(N, 'cy', GOLD, 0, -0.14, F(0, -0.14, 0.012), 0.028, 0.01, 0.028, Math.PI / 2, 0, 0, au); }
+    else if(n === 4){ const y = -0.02, z = F(0, y, 0.016); for(const s of [-1, 1]) part(N, 'co', c, s * 0.035, y, z, 0.03, 0.06, 0.02, 0.5, 0, s * Math.PI / 2); part(N, 's', dk, 0, y, z, 0.018); }
+    else if(n === 5){ collar(N, c, 0.008, 0.4); const t2 = new T.Group(); t2.position.set(0.06, -0.01, onBody(0.06, -0.01, 1)); N.add(t2); part(t2, 'box', c, 0, -0.06, 0.12, 0.06, 0.02, 0.26); part(t2, 'box', dk, 0, -0.06, 0.2, 0.065, 0.025, 0.03); A.push((t, v) => { t2.rotation.x = -0.4 + Math.min(0.8, v * 0.05) + Math.sin(t * 9) * 0.15; }); }
+    else if(n === 6){ for(let i = 0; i < 14; i++) part(N, 's', ['#ff7851', '#ffcf38', '#39f9c2', '#88dbff', '#ff5caa', '#b99aff'][i % 6], ...neckPt(i / 14 * TW, -0.02, 0.09, 0.022), 0.036); }
+    else if(n === 7){ for(const s of [-1, 1]) part(N, 'box', '#ffffff', s * 0.04, -0.012, F(0.04, -0.012, 0.004), 0.06, 0.04, 0.012, 0.55, 0, s * 0.5); part(N, 's', dk, 0, -0.026, F(0, -0.026, 0.01), 0.024);
+      strap(N, c, 0, -0.035, -0.31, 0.05, -1, 0.007); for(const y of [-0.1, -0.2]) part(N, 'box', dk, 0, y, F(0, y, 0.011), 0.05, 0.012, 0.004, 0, 0, 0.4); part(N, 'co', c, 0, -0.32, F(0, -0.32, 0.009), 0.035, 0.05, 0.01, Math.PI); }
+    else if(n === 8){ collar(N, '#a8693a', 0.01, 0.22); const b = new T.Group(); b.position.set(0, -0.05, F(0, -0.11, 0.036)); N.add(b); part(b, 'cy', GOLD, 0, -0.06, 0, 0.045, 0.1, 0.035, 0, 0, 0, {metalness: 0.5, roughness: 0.35}); part(b, 's', '#5a4a2a', 0, -0.12, 0, 0.018); A.push((t, v) => { b.rotation.x = Math.sin(t * (4 + v * 0.3)) * 0.35; }); }
+    else if(n === 9) collar(N, '#ffffff', 0.012, 0.3);
   }
   function handwear(Hn, w, c, i, A, sc){
     if(w === 2){ part(Hn, 's', '#e63b3b', 0, 0, 0, 0.085, 0.08, 0.1); part(Hn, 'cy', '#ffffff', 0, 0.06, 0.05, 0.06, 0.05, 0.06, 0.6); }
@@ -2601,18 +2661,84 @@ function world(T){
     else if(w === 5){ const top = new T.Group(); Hn.add(top); part(Hn, 's', '#ee4b33', 0, -0.015, -0.03, 0.06, 0.04, 0.12); part(top, 's', '#ee4b33', 0, 0.03, -0.04, 0.055, 0.035, 0.12); A.push(t => { top.rotation.x = -0.15 - 0.25 * (0.5 + 0.5 * Math.sin(t * 5 + i)); }); }
     else { part(Hn, 's', SKINC, 0, 0, 0, 0.045); if(w === 1) part(Hn, 'tor', c, 0, 0.035, 0.03, 0.045, 0.045, 0.12, 0.6); }
   }
+  /* The cape: a little cloth, NX by NY points, pinned across the top of the back. Each frame it falls, streams back in the wind of your speed
+     (and swings out when you twirl in the dressing room), and is pushed out of the torso, the hips and anything below the floor height, so it
+     lies on you and never goes through you. It all happens in the rider's own frame, so it rides along on the circuits, and with no dice in it
+     the mirror's copy moves just as you do. Returns the step to run after each pose. */
+  function capeCloth(r, c){
+    const NX = 5, NY = 10, LEN = 0.72, TOP = 0.3, BOT = 0.46, n = NX * NY, seg = LEN / (NY - 1), H = 1 / 60;
+    const P = new Float32Array(n * 3), O = new Float32Array(n * 3);   // where each point is, and where it was a step ago
+    const rest = (i, j) => [(i / (NX - 1) - 0.5) * (TOP + (BOT - TOP) * j / (NY - 1)), -j * seg];   // laid out flat
+    const L = [], link = (i0, j0, i1, j1) => { if(i1 < 0 || i1 >= NX || j1 >= NY) return; const a = rest(i0, j0), b = rest(i1, j1); L.push(j0 * NX + i0, j1 * NX + i1, Math.hypot(a[0] - b[0], a[1] - b[1])); };
+    for(let j = 0; j < NY; j++) for(let i = 0; i < NX; i++){ link(i, j, i + 1, j); link(i, j, i, j + 1); link(i, j, i + 1, j + 1); link(i, j, i - 1, j + 1); link(i, j, i, j + 2); link(i, j, i + 2, j); }   // across, down, the diagonals, and two along so it bends rather than folds
+    const geo = new T.BufferGeometry(), pa = new T.BufferAttribute(new Float32Array(n * 3), 3), uv = [], idx = [];
+    for(let j = 0; j < NY; j++) for(let i = 0; i < NX; i++) uv.push(i / (NX - 1), 1 - j / (NY - 1));
+    for(let j = 0; j < NY - 1; j++) for(let i = 0; i < NX - 1; i++){ const a = j * NX + i; idx.push(a, a + NX, a + 1, a + 1, a + NX, a + NX + 1); }
+    geo.setAttribute('position', pa); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+    const m = new T.Mesh(geo, new T.MeshStandardMaterial({color: c, roughness: 0.6, side: T.DoubleSide})); m.castShadow = true; m.frustumCulled = false; r.free.add(m);
+    const star = part(r.free, 'star', '#ffd24a', 0, 0, 0, 0.09, 0.09, 0.05);
+    const v0 = new T.Vector3(), v1 = new T.Vector3(), v2 = new T.Vector3(), iq = new T.Quaternion(), mx = new T.Matrix4();
+    let ready = false, tl = 0, acc = 0, ry = 0, spin = 0;
+    const pin = (i, k) => { const x = (i / (NX - 1) - 0.5) * TOP, y = -0.035; return v0.set(x, y, onBody(x, y, 1) + 0.012).multiplyScalar(k).applyQuaternion(r.nk.quaternion).add(r.nk.position); };
+    function out(i, k){   // push point i out of the body: the torso (carried on below its seat, over the saddle or the seat), the hips, the floor
+      const to = r.torso, len = to.scale.y || 1, mg = 0.016 * k; let x = P[i], y = P[i + 1], z = P[i + 2];
+      v1.set(x, y, z).sub(to.position).applyQuaternion(iq); const h = v1.y / len + 0.5;
+      if(h > -0.3 && h < HTOP + 0.02){ const s = tShape(h), X = s[0] * k + mg, Z = s[1] * k + mg, cz = s[2] * k, dz = v1.z - cz, q = Math.pow(Math.abs(v1.x) / X, SQ) + Math.pow(Math.abs(dz) / Z, SQ);
+        if(q < 1){ const f = Math.pow(Math.max(q, 1e-6), -1 / SQ); v1.x *= f; v1.z = cz + dz * f; v1.applyQuaternion(to.quaternion).add(to.position); x = v1.x; y = v1.y; z = v1.z; } }
+      if(r.hips){ const hp = r.hips.position, hs = r.hips.scale, rx = hs.x + mg, rY = hs.y + mg, rz = hs.z + mg, ex = (x - hp.x) / rx, ey = (y - hp.y) / rY, ez = (z - hp.z) / rz, d = Math.hypot(ex, ey, ez);
+        if(d < 1){ const f = 1 / Math.max(d, 1e-4); x = hp.x + ex * f * rx; y = hp.y + ey * f * rY; z = hp.z + ez * f * rz; } }
+      P[i] = x; P[i + 1] = Math.max(y, r.floorY || 0); P[i + 2] = z;
+    }
+    function hold(k, its){   // pin the top to the back, then keep the links and keep it out of the body
+      for(let i = 0; i < NX; i++){ pin(i, k); P[i * 3] = v0.x; P[i * 3 + 1] = v0.y; P[i * 3 + 2] = v0.z; }
+      for(let it = 0; it < its; it++){
+        for(let q = 0; q < L.length; q += 3){ const a = L[q] * 3, b = L[q + 1] * 3, wa = a >= NX * 3 ? 1 : 0, wb = b >= NX * 3 ? 1 : 0; if(!wa && !wb) continue;
+          const dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2], d = Math.hypot(dx, dy, dz) || 1e-6, e = (d - L[q + 2] * k) / d / (wa + wb);
+          P[a] += dx * e * wa; P[a + 1] += dy * e * wa; P[a + 2] += dz * e * wa; P[b] -= dx * e * wb; P[b + 1] -= dy * e * wb; P[b + 2] -= dz * e * wb; }
+        for(let q = NX * 3; q < n * 3; q += 3) out(q, k);
+      }
+    }
+    function step(k, v, t){
+      const g = 9.8, cd = 2.6, w2 = spin * spin;   // the air comes at you at your speed, so in your own frame it blows back (+z)
+      for(let q = NX * 3; q < n * 3; q += 3){ const j = Math.floor(q / 3 / NX), i = (q / 3) % NX, x = P[q], y = P[q + 1], z = P[q + 2];
+        const vx = (x - O[q]) / H, vy = (y - O[q + 1]) / H, vz = (z - O[q + 2]) / H, fl = (0.5 + Math.min(1, v / 8) * 2.5) * j / (NY - 1);   // a flutter, more at the hem and the faster you go
+        let ax = -cd * vx + Math.sin(t * 7.3 + j * 0.8 + i * 1.7) * fl, ay = -g - cd * vy + Math.sin(t * 9.1 + j * 1.1 + i * 0.6) * fl * 1.5, az = cd * (v - vz) + Math.sin(t * 6.1 + j * 0.7 + i) * fl * 1.5;
+        if(spin){ ax += w2 * x - 2 * spin * vz; az += w2 * z + 2 * spin * vx; }   // turning on the spot: flung out, and lagging behind the turn
+        O[q] = x; O[q + 1] = y; O[q + 2] = z; P[q] = x + 0.99 * vx * H + ax * H * H; P[q + 1] = y + 0.99 * vy * H + ay * H * H; P[q + 2] = z + 0.99 * vz * H + az * H * H; }
+      hold(k, 6);
+    }
+    return (t, v) => {
+      if(!r.torso || !r.nk) return;
+      const k = r.nk.scale.x || 1, dt = t - tl; tl = t; iq.copy(r.torso.quaternion).invert();
+      if(r.fig != null){ let d = r.g.rotation.y - ry; d -= Math.round(d / TW) * TW; ry = r.g.rotation.y; spin = ready && dt > 0 ? d / dt : 0; }
+      pin(0, k); if(ready && Math.hypot(v0.x - P[0], v0.y - P[1], v0.z - P[2]) > 0.4) ready = false;   // the rider jumped somewhere else: start again
+      if(!ready){   // hanging straight down the back, then a moment to settle
+        v1.set(0, -1, 0).applyQuaternion(r.torso.quaternion); v2.set(0, 0, 1).applyQuaternion(r.torso.quaternion);
+        for(let j = 0; j < NY; j++) for(let i = 0; i < NX; i++){ const q = (j * NX + i) * 3, rs = rest(i, j); pin(i, k); v0.x += (rs[0] - (i / (NX - 1) - 0.5) * TOP) * k; v0.addScaledVector(v1, j * seg * k).addScaledVector(v2, 0.03 * j * k); P[q] = O[q] = v0.x; P[q + 1] = O[q + 1] = v0.y; P[q + 2] = O[q + 2] = v0.z; }
+        for(let s = 0; s < 40; s++) step(k, v || 0, t); ready = true; acc = 0;
+      }
+      else if(dt > 0){ acc = Math.min(acc + dt, 4 * H); while(acc >= H){ acc -= H; step(k, v || 0, t); } }
+      hold(k, 2);   // the body has moved since the last step: follow it this frame too, so it never swallows the cape
+      pa.array.set(P); pa.needsUpdate = true; geo.computeVertexNormals();
+      // the star, on the cape's back a third of the way down
+      const at = j => (j * NX) * 3, q = at(3) + 2 * 3;
+      v1.set(P[at(3) + 9] - P[at(3) + 3], P[at(3) + 10] - P[at(3) + 4], P[at(3) + 11] - P[at(3) + 5]).normalize();
+      v2.set(P[at(2) + 6] - P[at(4) + 6], P[at(2) + 7] - P[at(4) + 7], P[at(2) + 8] - P[at(4) + 8]).normalize();
+      v0.crossVectors(v1, v2).normalize(); v2.crossVectors(v0, v1).normalize();
+      star.quaternion.setFromRotationMatrix(mx.makeBasis(v1, v2, v0)); star.position.set(P[q], P[q + 1], P[q + 2]).addScaledVector(v0, 0.01 * k); star.scale.set(0.09 * k, 0.09 * k, 0.05 * k);
+    };
+  }
   function backwear(r, b, c, A){
     if(!b) return;
     const N = r.nk;
-    if(b === 1){   // the cape is drawn in the rider's own frame: it trails back in the wind
-      const geo = new T.PlaneGeometry(0.42, 0.95, 6, 10); geo.translate(0, -0.475, 0); const base = Float32Array.from(geo.attributes.position.array);
-      const m = new T.Mesh(geo, new T.MeshStandardMaterial({color: c, roughness: 0.6, side: T.DoubleSide})); m.castShadow = true; r.free.add(m); part(m, 'star', '#ffd24a', 0, -0.4, 0.02, 0.09, 0.09, 0.05); part(N, 's', cmix(c, '#0b1220', 0.22), 0, 0.0, -0.15, 0.03);
-      A.push((t, v) => { m.position.copy(r.shoulder); m.rotation.x = -1.1 + Math.min(0.85, 0.15 + v * 0.06); const p = geo.attributes.position; for(let k = 0; k < p.count; k++){ const y = base[k * 3 + 1], x = base[k * 3]; p.setZ(k, Math.sin(t * (6 + v * 0.4) + y * 7) * 0.05 * -y + Math.abs(x) * 0.08); } p.needsUpdate = true; geo.computeVertexNormals(); });
-    }
-    else if(b === 2){ for(const s of [-1, 1]){ const g = new T.Group(); g.position.set(s * 0.07, -0.08, 0.15); N.add(g); for(let k = 0; k < 3; k++) part(g, 's', '#ffffff', s * (0.18 + k * 0.08), 0.06 - k * 0.07, 0.04, 0.22 - k * 0.04, 0.06, 0.02, 0, 0, s * (0.35 - k * 0.25)); A.push(t => { g.rotation.z = s * (0.15 + Math.sin(t * 7) * 0.3); g.rotation.y = s * 0.35; }); } }
-    else if(b === 3){ part(N, 'box', '#8f9bb5', 0, -0.2, 0.17, 0.16, 0.24, 0.05); part(N, 's', '#ff5a5a', 0, -0.12, 0.2, 0.022); for(const s of [-1, 1]){ part(N, 'box', '#6c7994', s * 0.08, -0.15, -0.155, 0.03, 0.3, 0.012); part(N, 'cy', '#6c7994', s * 0.15, -0.2, 0.2, 0.05, 0.3, 0.05, 0, 0, 0, {metalness: 0.6, roughness: 0.3}); part(N, 'cy', '#ff5a5a', s * 0.15, -0.04, 0.2, 0.052, 0.04, 0.052); const f = part(N, 'co', '#ff8a3d', s * 0.15, -0.43, 0.2, 0.04, 0.14, 0.04, Math.PI, 0, 0, {emissive: '#ff8a3d', emissiveIntensity: 1.2}), f2 = part(N, 'co', '#ffe36e', s * 0.15, -0.4, 0.2, 0.022, 0.08, 0.022, Math.PI, 0, 0, {emissive: '#ffe36e', emissiveIntensity: 1.4}); A.push((t, v) => { const k = 0.1 + Math.random() * 0.08 + v * 0.008; f.scale.y = k; f2.scale.y = k * 0.55; }); } part(N, 's', '#ff5a5a', 0, -0.2, -0.16, 0.018); }
+    if(b === 1){ A.push(capeCloth(r, c)); part(N, 's', cmix(c, '#0b1220', 0.22), 0, -0.012, onBody(0, -0.012, -1) - 0.014, 0.03); }   // and its clasp at the neck
+    else if(b === 2){ for(const s of [-1, 1]){ const g = new T.Group(); g.position.set(s * 0.07, -0.08, onBody(0.07, -0.08, 1) + 0.012); N.add(g); for(let k = 0; k < 3; k++) part(g, 's', '#ffffff', s * (0.18 + k * 0.08), 0.06 - k * 0.07, 0.04, 0.22 - k * 0.04, 0.06, 0.02, 0, 0, s * (0.35 - k * 0.25)); A.push(t => { g.rotation.z = s * (0.15 + Math.sin(t * 7) * 0.3); g.rotation.y = s * 0.35; }); } }
+    else if(b === 3){ const zb = onBody(0, -0.2, 1) + 0.027, zt = zb + 0.03;   // the pack on the back, the tanks either side of it, straps over the shoulders
+      part(N, 'box', '#8f9bb5', 0, -0.2, zb, 0.16, 0.24, 0.05); part(N, 's', '#ff5a5a', 0, -0.12, zt, 0.022);
+      for(const s of [-1, 1]){ strap(N, '#6c7994', s * 0.08, 0.005, -0.3, 0.03, -1); strap(N, '#6c7994', s * 0.08, 0.005, -0.09, 0.03, 1); part(N, 'cy', '#6c7994', s * 0.15, -0.2, zt, 0.05, 0.3, 0.05, 0, 0, 0, {metalness: 0.6, roughness: 0.3}); part(N, 'cy', '#ff5a5a', s * 0.15, -0.04, zt, 0.052, 0.04, 0.052); const f = part(N, 'co', '#ff8a3d', s * 0.15, -0.43, zt, 0.04, 0.14, 0.04, Math.PI, 0, 0, {emissive: '#ff8a3d', emissiveIntensity: 1.2}), f2 = part(N, 'co', '#ffe36e', s * 0.15, -0.4, zt, 0.022, 0.08, 0.022, Math.PI, 0, 0, {emissive: '#ffe36e', emissiveIntensity: 1.4}); A.push((t, v) => { const k = 0.1 + Math.random() * 0.08 + v * 0.008; f.scale.y = k; f2.scale.y = k * 0.55; }); } part(N, 's', '#ff5a5a', 0, -0.2, onBody(0, -0.2, -1) - 0.012, 0.018); }
     else if(b === 4){ const tu = new T.CylinderGeometry(1, 0.55, 1, 22, 1, true); part(r.hp, tu, dmat(cmix(c, '#ffffff', 0.5), {side: T.DoubleSide}), 0, 0.0, 0, 0.25, 0.05, 0.25); part(r.hp, tu, dmat(c, {side: T.DoubleSide}), 0, 0.035, 0, 0.21, 0.045, 0.21); }
-    else if(b === 5){ const p = new T.Group(); p.position.set(0.17, 0.04, 0.02); N.add(p); part(p, 's', '#3ecf5e', 0, 0.06, 0, 0.04, 0.065, 0.045); part(p, 's', '#1f9e57', 0.02, 0.06, 0.01, 0.025, 0.045, 0.03); part(p, 's', '#3ecf5e', 0, 0.13, -0.01, 0.033); part(p, 's', '#ffd43a', 0.025, 0.12, -0.02, 0.012); part(p, 'co', '#ffb92e', 0, 0.125, -0.045, 0.012, 0.03, 0.012, -Math.PI / 2); part(p, 'box', '#e63b3b', 0, 0.0, 0.05, 0.03, 0.09, 0.01, 0.7); part(p, 's', '#ffffff', 0.025, 0.145, -0.022, 0.008); part(p, 's', '#111', 0.03, 0.146, -0.026, 0.004); A.push(t => { p.rotation.y = Math.sin(t * 1.7) * 0.5; p.position.y = 0.04 + Math.abs(Math.sin(t * 3)) * 0.01; }); }
+    else if(b === 5){ const p = new T.Group(); p.position.set(0.15, -0.025, 0.01); N.add(p);   // on the slope of the shoulder
+      part(p, 's', '#3ecf5e', 0, 0.06, 0, 0.04, 0.065, 0.045); part(p, 's', '#1f9e57', 0.02, 0.06, 0.01, 0.025, 0.045, 0.03); part(p, 's', '#3ecf5e', 0, 0.13, -0.01, 0.033); part(p, 's', '#ffd43a', 0.025, 0.12, -0.02, 0.012); part(p, 'co', '#ffb92e', 0, 0.125, -0.045, 0.012, 0.03, 0.012, -Math.PI / 2); part(p, 'box', '#e63b3b', 0, 0.0, 0.05, 0.03, 0.09, 0.01, 0.7); part(p, 's', '#ffffff', 0.025, 0.145, -0.022, 0.008); part(p, 's', '#111', 0.03, 0.146, -0.026, 0.004); A.push(t => { p.rotation.y = Math.sin(t * 1.7) * 0.5; p.position.y = -0.025 + Math.abs(Math.sin(t * 3)) * 0.01; }); }
     else if(b === 6){ const bl = part(r.free, 's', c, 0, 0, 0, 0.24, 0.29, 0.24, 0, 0, 0, {roughness: 0.25}); const kn = part(r.free, 'co', c, 0, 0, 0, 0.035, 0.05, 0.035, Math.PI); const st = new T.Mesh(G.cy, dmat('#e8e8e8')); r.free.add(st);
       A.push((t, v) => { const s = r.hipPt || r.shoulder, bx = s.x + 0.45 + Math.sin(t * 1.3) * 0.08, by = s.y + 1.45 + Math.sin(t * 2.1) * 0.05, bz = s.z + 0.55 + Math.min(0.5, v * 0.04); bl.position.set(bx, by, bz); kn.position.set(bx, by - 0.3, bz); between(st, [s.x + 0.15, s.y, s.z], [bx, by - 0.32, bz], 0.006); }); }   // tied to the shorts, as at home
   }
@@ -2651,8 +2777,8 @@ function world(T){
     const shinBase = pp[1] === 2 ? pc : p === 6 ? '#2f6b45' : p === 7 ? '#e4dcc6' : SKINC;
     legTex(r.tcv, p === 6 || p === 11 ? SKINC : pc, T0); legTex(r.scv, shinBase, pp[1] === 2 || p === 6 || p === 7 ? S0 : {band: p === 11 ? null : S0.band}); r.ttex.needsUpdate = r.stex.needsUpdate = true;
     if(r.hips) r.hips.material.color.set(p === 6 || p === 11 ? '#7a5a2f' : pc);
-    const band = (col, rr) => part(r.hp, 'tor', col, 0, 0.02, 0, rr || 0.17, rr || 0.17, 0.3, Math.PI / 2);
-    const braces = col => { for(const sx of [-1, 1]){ part(r.nk, 'box', col, sx * 0.075, -0.24, -0.15, 0.03, 0.5, 0.012); part(r.nk, 'box', col, sx * 0.075, -0.24, 0.15, 0.03, 0.5, 0.012); } };
+    const band = (col, rr, rz) => part(r.hp, 'tor', col, 0, 0.02, 0, rr || 0.17, rz || rr || 0.155, 0.3, Math.PI / 2);   // a little deeper than the waist is, wider than it is deep
+    const braces = col => { for(const sx of [-1, 1]) for(const side of [-1, 1]) strap(r.nk, col, sx * 0.075, 0.008, -0.5, 0.03, side); };
     if(p === 10){   // clown pants: huge, spotty, held up by braces
       r.legs.forEach(l => { l[0].userData.th = l[0].userData.th0 * 1.9; l[1].userData.th = l[1].userData.th0 * 2.0; });
       band('#e63b3b', 0.22); braces('#e63b3b'); if(r.hips) r.hips.material.color.set(pc);
@@ -2661,12 +2787,12 @@ function world(T){
     else if(p === 6){   // kilt, and a sporran
       const kc = document.createElement('canvas'); kc.width = 128; kc.height = 32; legTex(kc, pc, {tartan: 1}); const kt = new T.CanvasTexture(kc); kt.colorSpace = T.SRGBColorSpace; kt.wrapS = T.RepeatWrapping; kt.repeat.set(3, 1);
       part(r.hp, new T.CylinderGeometry(1, 1.3, 1, 22, 1, true), new T.MeshStandardMaterial({map: kt, roughness: 0.7, side: T.DoubleSide}), 0, -0.04, 0, 0.16, 0.16, 0.17);
-      band('#3a2a22', 0.165); part(r.hp, 'box', '#efe7d4', 0, -0.06, -0.19, 0.07, 0.08, 0.02);
+      band('#3a2a22', 0.165, 0.165); part(r.hp, 'box', '#efe7d4', 0, -0.06, -0.19, 0.07, 0.08, 0.02);
     }
-    else if(p === 7){ braces(pc); part(r.nk, 'box', pc, 0, -0.18, -0.155, 0.16, 0.03, 0.012); part(r.nk, 's', '#ffffff', 0, -0.18, -0.16, 0.018); }   // lederhosen
+    else if(p === 7){ braces(pc); const z = onBody(0, -0.18, -1); part(r.nk, 'box', pc, 0, -0.18, z - 0.002, 0.16, 0.03, 0.024); part(r.nk, 's', '#ffffff', 0, -0.18, z - 0.016, 0.018); }   // lederhosen
     else if(p === 11){ band('#7a5a2f'); for(let i = 0; i < 18; i++){ const a = i / 18 * TW, g = new T.Group(); g.position.set(Math.sin(a) * 0.16, 0.0, Math.cos(a) * 0.16); g.rotation.y = a; r.hp.add(g); part(g, 'box', i % 2 ? '#58b84a' : '#8fd86b', 0, -0.13, 0.02, 0.03, 0.26, 0.008, 0.2); r.anim.push(tt => { g.rotation.x = Math.sin(tt * 3.4 + i * 0.5) * 0.12; }); }
       for(const sx of [-0.09, 0, 0.09]) part(r.hp, 's', '#ff6989', sx, 0.02, -0.17, 0.03); }   // hula skirt, swaying
-    else if(p === 4){ band('#8a5a33'); part(r.hp, 'box', '#ffd24a', 0, 0.02, -0.175, 0.04, 0.035, 0.01); }   // jeans: a belt
+    else if(p === 4){ band('#8a5a33'); part(r.hp, 'box', '#ffd24a', 0, 0.02, -0.18, 0.04, 0.035, 0.01); }   // jeans: a belt
     else if(p === 8) band('#ffffff');
     else if(p === 2){ band(dkp); for(const sx of [-0.02, 0.02]) part(r.hp, 'box', '#ffffff', sx, -0.03, -0.17, 0.006, 0.07, 0.006); }
     else if(p === 1) band(dkp);
@@ -2707,14 +2833,14 @@ function world(T){
     const V3 = (x, y, z) => new T.Vector3(x, y, z);
     function stander(parent, x, who){
       const g = new T.Group(); g.position.set(x, 0, 1.15); parent.add(g);
-      const torso = new T.Mesh(CYL, own('#ffffff')); torso.userData.th = 0.3; torso.castShadow = true; g.add(torso);
-      const hips = mesh(SPH, smoothM(0x232b3d), g, 0, 0, 0, 0.17, 0.13, 0.15);
+      const torso = new T.Mesh(TORSO, own('#ffffff')); torso.userData.th = 0.3; torso.castShadow = true; g.add(torso);
+      const hips = mesh(SPH, smoothM(0x232b3d), g, 0, 0, 0, 0.165, 0.13, 0.15);
       const head = mesh(SPH, smoothM(SKIN), g, 0, 0, 0, 0.12);
       const up = [0, 1].map(() => limb(g, SKIN, 0.075)), fore = [0, 1].map(() => limb(g, SKIN, 0.065));
       const hands = [0, 1].map(() => mesh(SPH, smoothM(0x222222), g, 0, 0, 0, 0.045));
       const legs = [0, 1].map(() => [limb(g, 0x232b3d, 0.12), limb(g, SKIN, 0.095), mesh(BOX, smoothM(0x222222), g, 0, 0, 0, 0.1, 0.07, 0.24)]);
       const r = makeRig(g, {jersey: torso.material, torso, head, plain: [], arms: up.concat(fore), hands, legs, hips});
-      r.P = {torso, hips, head, up, fore, hands, legs}; r.who = -2; r.fig = who; r.sig = ''; r.ht = [V3(-0.2, 1.0, 0), V3(0.2, 1.0, 0)]; r.pose = 'hips'; r.poseAt = 0; r.twirl = -9;
+      r.P = {torso, hips, head, up, fore, hands, legs}; r.who = -2; r.fig = who; r.floorY = 0.02; r.sig = ''; r.ht = [V3(-0.2, 1.0, 0), V3(0.2, 1.0, 0)]; r.pose = 'hips'; r.poseAt = 0; r.twirl = -9;
       return r;
     }
     function build(){
