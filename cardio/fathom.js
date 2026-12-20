@@ -466,7 +466,7 @@ export default function fathom(kit){
   const ridersNow = () => { const a = ['bike', 'row'].filter(k => S[k] && S[k].who); return a.length ? a : [lane || 'row']; };
   const booksNow = () => [...new Set(ridersNow().map(bookOf))];
   const cardQ = [], seenLap = new Set();
-  const guide=fieldGuide({T,life,R,spotted,queue:cardQ,seen:seenLap});
+  const guide=fieldGuide({T,life,R,spotted,queue:cardQ,seen:seenLap,scene,live:(k,t)=>habitatStep.view(k,t)||crewStep.view(k,t)});
   // target: the animal itself, for the close look in the cinematic view: an object, a herd (the one nearest you stands for it), a point, or a function that gives a point.
   // size: about how long it is, in metres (or how big the group is), to frame it by. No target: the card only.
   function spotted(key, tgt, size){

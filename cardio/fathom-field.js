@@ -25,7 +25,7 @@ const sideViews={cuttle:[0,84,'Cuttlefish'],bryde:[0,88,'Rorqual lunge'],mola:[0
 const alternate={flyingSpaghetti:82,blanket:92};
 const plates=Object.entries(archive).sort((a,b)=>a[1][0]-b[1][0]);
 const url=id=>new URL('./fathom-plates/'+(typeof id==='number'?'library-'+id+'.jpg':id+'.png'),import.meta.url).href;
-export function fieldGuide({T,life,R,spotted,queue,seen}){
+export function fieldGuide({T,life,R,spotted,queue,seen,scene,live}){
   const detail=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,.01,20);
   // The translucent jelly shaders read Three's linear fog uniforms even in the insert.
   detail.fog=new T.Fog(0x041a2b,18,20);
@@ -79,16 +79,16 @@ export function fieldGuide({T,life,R,spotted,queue,seen}){
   const inset={left:3,top:33.6,width:25.2,height:30.8};
   let current=null,screen=null,photo=null,lastId='',preload=null,active=null;
   function prepare(plate){
-    const images=new Map();
+    const images=new Map(),failed=new Set();
     for(const id of [plate[1],plate[5]].filter(Boolean)){
       const img=new Image();
       img.alt=plate[2];
       img.style.cssText='display:block;width:100%;height:100%;object-fit:contain;background:#010611';
       img.src=url(id);
       // A late decode can only update its own sighting, never the visible frame.
-      img.decode().then(()=>images.set(id,img)).catch(()=>{ /* Leave the dive unobstructed. */ });
+      img.decode().then(()=>images.set(id,img)).catch(()=>failed.add(id));
     }
-    return {plate,images};
+    return {plate,images,failed};
   }
   function attach(hud){
     if(screen?.parentNode===hud)return;
@@ -126,6 +126,19 @@ export function fieldGuide({T,life,R,spotted,queue,seen}){
     active=plate && (preload?.plate[1]===plate[1] && preload.plate[5]===plate[5] ? preload : prepare(plate));
   }
   function reset(){current=null;screen?.remove();screen=photo=preload=active=null;pivot.clear()}
+  const fcam=new T.PerspectiveCamera(46,1,.1,3200);
+  function liveView(c,time,w,h){
+    let v=null;try{v=scene&&live?.(c.key,time)}catch(e){}
+    if(!v)return false;
+    if(lastId!=='live:'+c.key){lastId='live:'+c.key;photo.style.display='none';screen.lastChild.textContent=c.field?'●  SURVEY CAM':'●  FIELD CAMERA'}
+    const width=Math.round(w*inset.width/100),height=Math.round(h*inset.height/100);
+    const left=Math.round(w*inset.left/100),bottom=Math.round(h*(100-inset.top-inset.height)/100);
+    fcam.aspect=width/height;fcam.updateProjectionMatrix();fcam.position.copy(v.pos);fcam.lookAt(v.aim);
+    R.setScissorTest(true);R.setScissor(left,bottom,width,height);R.setViewport(left,bottom,width,height);
+    R.setClearColor(0x041a2b);R.clear();R.render(scene,fcam);
+    R.setClearColor(0);R.setViewport(0,0,w,h);R.setScissor(0,0,w,h);
+    return true;
+  }
   function draw(hud,cine,exam,time,w,h){
     const c=current,plate=active?.plate;
     if(!cine||!c||time<.35||(!c.fresh&&!plate)||(exam&&(!sideViews[c.key]||time>2.65))||!hud||document.body.matches('.ui-off.hq')||
@@ -136,7 +149,8 @@ export function fieldGuide({T,life,R,spotted,queue,seen}){
       const preferred=time<2.65&&plate[5]?plate[5]:plate[1];
       const id=active.images.has(preferred)?preferred:active.images.has(plate[1])?plate[1]:plate[5];
       const ready=active.images.get(id);
-      if(!ready){screen.hidden=true;return}
+      // no picture to be had (the plates are not published online): film the subject live instead, where the course has it
+      if(!ready){if(![plate[1],plate[5]].filter(Boolean).every(i=>active.failed.has(i))||!liveView(c,time,w,h))screen.hidden=true;return}
       if(photo!==ready||lastId!==id){
         photo.replaceWith(ready);photo=ready;photo.style.display='block';lastId=id;
         screen.lastChild.textContent=c.field?'●  SURVEY CAM':typeof id==='number'?'●  FIELD CAMERA'+(plate[5]?'    '+(id===plate[1]?'01':'02')+' / 02':''):id===plate[5]?'●  MACRO DETAIL':'●  FIELD CAMERA';

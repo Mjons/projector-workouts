@@ -301,7 +301,7 @@ export function habitats({T,life,scene,kit,at3,lineAt,floorAt,silt}){
   ];
   let current=null;
   const cache=new Map(),pos=V(),aim=V();
-  return function step(s,t,dt,lap){
+  function step(s,t,dt,lap){
     const slot=sites.find(a=>s>=a[0]-230&&s<a[0]+105);
     if(current&&current.slot!==slot){current.g.visible=false;current=null}
     if(!slot)return;
@@ -328,5 +328,19 @@ export function habitats({T,life,scene,kit,at3,lineAt,floorAt,silt}){
     if(make===spaghetti){pos.add(current.g.position);aim.add(current.g.position)}
     else {current.g.localToWorld(pos);current.g.localToWorld(aim)}
     return {pos,aim,focus:slot[5]};
+  }
+  // for the field camera, when its picture is missing: the same animals from another side, slowly circling, while their site is in the water
+  const KEYS=new Map([[grazing,'dugong'],[hunters,'mahiHunt'],[bubbleNet,'humpback'],[hatGarden,'hatUrchin'],[gathering,'crabGathering'],[seahorses,'seahorse'],
+    [pod,'orcaPod'],[angels,'seaAngel'],[passenger,'jellyRider'],[spaghetti,'flyingSpaghetti'],[spongeGarden,'glassSponge']]);
+  const view={pos:V(),aim:V()};
+  step.view=(key,t)=>{
+    const slot=sites.find(a=>KEYS.get(a[2])===key),c=slot&&cache.get(slot);
+    if(!c||!c.g.visible)return null;
+    const [,,make,dist,level]=slot,a=1.9+.25*Math.sin(t*.3)+(make===grazing?2.44:make===angels?Math.PI:0),d=dist*.7;
+    view.pos.set(d*Math.sin(a),level+d*.22,d*Math.cos(a));view.aim.set(0,level,0);
+    if(make===spaghetti){view.pos.add(c.g.position);view.aim.add(c.g.position)}
+    else {c.g.localToWorld(view.pos);c.g.localToWorld(view.aim)}
+    return view;
   };
+  return step;
 }

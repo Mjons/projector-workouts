@@ -141,13 +141,57 @@ export function expedition({T,scene,life,at3,lineAt,kit}){
     }
     const head=batch(shell);swimmers.push(head);
     for(let i=1;i<4;i++){const copy=head.clone();copy.scale.setScalar(.58+.1*i);shell.add(copy);swimmers.push(copy)}
+    // A few hitch a ride, as real argonauts do: two on jellyfish, one on a young turtle's shell, and three on rubbish adrift in the open sea,
+    // a sweet wrapper, a yogurt lid and a bottle cap floating upside down like a little boat.
+    const riders=[],C=new T.Color(),foil=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:90,specular:0xffffff,emissive:0x0a0a12});
+    const ride=(host,x,y,z,seat,size,spin=0)=>{
+      const a=head.clone();a.scale.setScalar(size/host.scale.x);a.position.copy(seat);host.add(a);
+      host.position.set(x,y,z);shell.add(host);riders.push({host,a,x,y,z,spin,k:riders.length*1.7});
+    };
+    const jellyHost=(size,col,glow)=>{const h=group();h.add(life.jelly({size,col,glow,k:.5,tent:20,tlen:1.5,spin:1}));return h};
+    ride(jellyHost(.85,0x4a6ad0,0xaee8ff),-3.7,1.25,-.8,V(.02,.62,0),.56);
+    ride(jellyHost(.6,0x8a2ab0,0xff7ad0),3.5,1.7,.9,V(0,.45,0),.44);
+    { const h=group(),turtle=life.make('greenTurtle');turtle.rotation.y=-Math.PI/2;h.add(turtle);h.scale.setScalar(1.25);ride(h,.5,-1.7,-1.7,V(0,.2,0),.5); }
+    { // the sweet wrapper: a shiny pillow in pink and gold stripes with a cream label, its twisted ends fanned out and crinkled
+      const fan=sd=>{const g=new T.CylinderGeometry(.17,.035,.2,18,3,true),p=g.attributes.position;
+        for(let i=0;i<p.count;i++){const y=p.getY(i),k=(y+.1)/.2,a=Math.atan2(p.getZ(i),p.getX(i)),c=1+k*(.32*Math.sin(a*7)+.18*Math.sin(a*13+1));
+          p.setXYZ(i,p.getX(i)*c,y+k*.04*Math.sin(a*5),p.getZ(i)*c*.7)}
+        g.computeVertexNormals();return {g,m:life.mtx(sd*.43,0,0,0,0,-sd*Math.PI/2),col:q=>C.set(Math.sin(Math.atan2(q.z,q.y)*7)>0?0xffd23a:0xff3a6a)}};
+      const h=group();h.add(new T.Mesh(life.merge([
+        {g:sphere,m:life.mtx(0,0,0,0,0,0,.34,.1,.2),col:q=>q.y>0&&q.x*q.x/.036+q.z*q.z/.014<1?C.set(0xfff4d8):Math.sin((q.x*5+q.z*9)*3.1)>.2?C.set(0xff3a6a):C.set(0xffd23a)},
+        ...[-1,1].flatMap(sd=>[{g:sphere,m:life.mtx(sd*.33,0,0,0,0,0,.05,.045,.045),col:0xffc020},fan(sd)])]),foil));
+      h.scale.setScalar(1.6);ride(h,-2.5,-.9,1.5,V(-.02,.12,0),.5,.15);
+    }
+    { // the yogurt lid: foil with a crimped rim, white on top with a pink ring, a berry and lines of print, silver underneath, peeled up at one edge
+      const disc=new T.CylinderGeometry(.3,.3,.012,48,1),rim=new T.TorusGeometry(.3,.011,6,64).rotateX(Math.PI/2);
+      const top=q=>{const r=Math.hypot(q.x,q.z);if(q.y<0)return C.set(0xd4d8de);if(r>.22&&r<.27)return C.set(0xff7aa8);
+        if(Math.hypot(q.x-.03,q.z-.03)<.075)return C.set(0xd8203a);if(Math.hypot(q.x-.07,q.z-.1)<.03)return C.set(0x3aa040);
+        if(q.z<-.08&&q.z>-.18&&Math.abs(q.x)<.15&&Math.sin(q.z*95)>.3)return C.set(0x2a4aa0);return C.set(0xf8f4ee)};
+      const g=life.merge([{g:disc,col:top},{g:rim,col:0xc8ccd2},{g:box,m:life.mtx(.33,.012,0,0,0,.35,.08,.008,.07),col:0xff7aa8}]),p=g.attributes.position;
+      for(let i=0;i<p.count;i++){const x=p.getX(i);p.setY(i,p.getY(i)+.5*Math.max(0,x-.05)**2)}
+      g.computeVertexNormals();const h=group();h.add(new T.Mesh(g,foil));h.scale.setScalar(1.7);h.userData.hi=.8;ride(h,2.6,-.75,-1.3,V(-.06,.06,0),.5,.25);
+    }
+    { // the bottle cap, open side up, ridged round the outside: the argonaut sits in it like a boat
+      const wall=new T.CylinderGeometry(.16,.16,.11,56,1,true),p=wall.attributes.position;
+      for(let i=0;i<p.count;i++){const a=Math.atan2(p.getZ(i),p.getX(i)),k=1+.045*(Math.sin(a*28)>0?1:0);p.setX(i,p.getX(i)*k);p.setZ(i,p.getZ(i)*k)}
+      wall.computeVertexNormals();
+      const h=group();h.add(new T.Mesh(life.merge([{g:wall,col:(q,n)=>C.set(n.x*q.x+n.z*q.z>0?0x2a7ad8:0x7ab8f0)},
+        {g:new T.CircleGeometry(.16,28).rotateX(Math.PI/2),m:life.mtx(0,-.055,0),col:0x9ad0ff}]),foil));
+      h.scale.setScalar(1.8);h.userData.hi=.75;ride(h,-.7,1.95,1.6,V(0,.06,0),.46,.4);
+    }
     shell.name='Paper argonauts';scene.add(shell);shell.visible=false;
-    return {g:shell,move(t){
+    return {g:shell,riders,move(t){
       swimmers.forEach((a,i)=>{
         const phase=t*2+i*3.9;
         a.position.set((i-1.5)*1.28,.5*Math.sin(phase*.52),.55*Math.cos(phase*.6));
         a.rotation.set(.25*Math.cos(phase),.34*Math.sin(phase*.6),.25*Math.sin(phase));
       });
+      // hosts drift and bob; rubbish turns slowly; each rider rocks a little on its seat
+      for(const r of riders){
+        r.host.position.set(r.x+.25*Math.sin(t*.4+r.k),r.y+.3*Math.sin(t*.8+r.k),r.z+.2*Math.cos(t*.5+r.k));
+        r.host.rotation.set(.1*Math.sin(t*.7+r.k)+r.spin*.4*Math.sin(t*.3),r.spin*t*.5,.08*Math.cos(t*.9+r.k));
+        r.a.rotation.set(.12*Math.sin(t*1.7+r.k),.3*Math.sin(t*.6+r.k),.1*Math.cos(t*1.3+r.k));
+      }
     }};
   }
   const film=diver(),sub=argonaut(),paperGroup=paper();
@@ -158,8 +202,8 @@ export function expedition({T,scene,life,at3,lineAt,kit}){
   const sites=[[115,film,-1],[360,paperGroup,1],[810,film,1],[1820,film,-1],[3480,film,1],[4530,film,-1],
     [4810,paperGroup,-1],[7450,paperGroup,1],
     [5550,sub,1],[7140,sub,-1],[7970,sub,1],[8900,sub,-1],[9730,sub,1],[10470,sub,-1],[12060,sub,1],[12820,sub,-1]];
-  const aim=V();
-  return function step(s,t){
+  const aim=V(),view={pos:V(),aim:V()};
+  function step(s,t){
     film.g.visible=sub.g.visible=paperGroup.g.visible=false;
     for(const [start,actor,side] of sites){
       const u=(s-start)/200;
@@ -175,5 +219,19 @@ export function expedition({T,scene,life,at3,lineAt,kit}){
       if(u>.20&&u<.76)return {g:actor.g,side,phase:(u-.20)/.56,paper:actor===paperGroup,diver:actor===film};
       break;
     }
+  }
+  // for the field camera, when its picture is missing: a close look at the argonauts and their rides, or at the survey sub, while they are in the water
+  step.view=(key,t)=>{
+    const a=key==='paperArgonaut'?paperGroup:key==='surveyRig'||key==='subLight'?sub:null;
+    if(!a||!a.g.visible)return null;
+    const o=.6+.25*Math.sin(t*.4);
+    if(a===paperGroup){   // one passenger after another, close up
+      const r=a.riders[[3,0,4,2,5,1][Math.floor(t/2.6)%6]].host,d=1.5+r.scale.x;
+      a.g.localToWorld(view.pos.set(r.position.x+Math.sin(o)*d,r.position.y+(r.userData.hi??.22)*d,r.position.z+Math.cos(o)*d));a.g.localToWorld(view.aim.copy(r.position).setY(r.position.y+.2));
+      return view;
+    }
+    a.g.localToWorld(view.pos.set(Math.sin(o)*10,-1.6,Math.cos(o)*10));a.g.localToWorld(view.aim.set(0,-.3,0));
+    return view;
   };
+  return step;
 }
