@@ -20,7 +20,7 @@ export const SPECIES = {
   seaLion: ['Sea lion', 'The acrobat of the kelp forest.'],
   garibaldi: ['Garibaldi', 'The male tends a garden of red algae for his nest.'],
   gpo: ['Giant Pacific octopus', 'Three hearts, blue blood, and most of its nerve cells are in its arms.'],
-  cuttle: ['Giant cuttlefish', 'Colour-blind, yet it can match almost any colour.'],
+  cuttle: ['Giant cuttlefish', 'Watch the skin ripple. A cuttlefish can change both its colour and its texture.'],
   seaFan: ['Sea fans and sponges', 'A sea fan is a colony of thousands of tiny animals.'],
   hammerhead: ['Scalloped hammerhead', 'Gathers in schools of hundreds by day. Its wide head senses electricity.'],
   blueWhale: ['Blue whale', 'The largest animal that has ever lived.'],
@@ -182,7 +182,9 @@ export function makeLife(T, U){
             else if(a >= 30.0){ transformed.z -= mB.z * t * 0.75; transformed.x *= 1.0 - 0.6 * mB.z * t; }   // a feeding tentacle, shot forward
             else
           #endif
-          if(a >= 20.0){ transformed.y += sin(transformed.z * 46.0 - uT * 9.0 + iph) * 0.014 * t; }   // a cuttlefish's fin, rippling
+          if(a >= 60.0){ transformed.y += (0.5 + 0.5 * sin(uT * uArm.y + iph + (a - 60.0) * 0.6283 - t * 2.0)) * uArm.x * t * t; }   // a sea star's arm, lifting and curling in its own time
+          else if(a >= 50.0){ float ph = uT * uArm.y + iph, pu = (0.75 * sin(ph - t * 1.6) + 0.25 * sin(2.0 * ph - t * 3.2)) * uArm.x * t * t; transformed.xy += normalize(transformed.xy + vec2(0.0001)) * pu; transformed.z += abs(pu) * 0.3; }   // a webbed octopus's umbrella, pulsing
+          else if(a >= 20.0){ transformed.y += sin(transformed.z * 46.0 - uT * 9.0 + iph) * 0.014 * t; }   // a cuttlefish's fin, rippling
           else if(a >= 10.0){ transformed.y -= uOpen * t * 0.5; }   // a jaw: opens downward
           else { float c = sin(uT * uArm.y + iph + a * 1.9 - t * 4.0) * uArm.x * t * t + curl * t * t; transformed.x += c * cos(a * 0.7854); transformed.y += c * sin(a * 0.7854); }
         }
@@ -352,7 +354,7 @@ export function makeLife(T, U){
     const parts = [{g: dome(H, 2.3, 0.62, 20, 96), col: shellCol, glow: t.shellGlow || 0}, ...seams, {g: dome(-0.058, 2.5, 0.5, 8, 48), col: p => C.set(t.under).multiplyScalar(0.86 + 0.2 * fbm(p.x * 9, 3, p.z * 9))},
       {g: body(ho), m: hm, col: scaly(30)},
       ...[-1, 1].flatMap(sd => { const e = onHead(0.27, sd > 0 ? 0.42 : Math.PI - 0.42, -0.004), nn = onHead(0.025, sd > 0 ? 1.0 : Math.PI - 1.0, 0.0005);
-        return [...eyeParts(e.x, e.y, e.z, 0.013 * hs, {d: [sd, 0.12, -0.35], iris: 0x140d08, lid: t.skin}), {g: SPH_LO, m: mtx(nn.x, nn.y, nn.z, 0, 0, 0, 0.0035 * hs), col: 0x0a0806},
+        return [...eyeParts(e.x, e.y, e.z, 0.013 * hs, {d: [sd, 0.12, -0.35], iris: t.rainbow ? 0xd78a31 : 0x140d08, lid: t.skin}), {g: SPH_LO, m: mtx(nn.x, nn.y, nn.z, 0, 0, 0, 0.0035 * hs), col: 0x0a0806},
           lineOn(ho, [[0.004, -0.25], [0.07, -0.36], [0.18, -0.42], [0.3, -0.34]].map(([u, a]) => [u, sd > 0 ? a : Math.PI - a]), 0.0019, 0x17110a, 0.0006, hm)]; }),
       // front flippers: long wings, a narrow arm widening to a blade and curving back to a point
       ...[-1, 1].map(sd => ({g: fin3([[0, 0.055], [0.14, 0.085], [0.3, 0.062], [0.46, -0.02], [0.58, -0.14], [0.62, -0.225]], [[0, -0.05], [0.12, -0.068], [0.26, -0.1], [0.4, -0.142], [0.54, -0.195], [0.62, -0.225]], {th: 0.034, tip: 0.18, n: 34, nc: 18}),
@@ -362,29 +364,56 @@ export function makeLife(T, U){
         m: side(sd, 0.17, -0.015, 0.36, 0.12), col: scaly(28)})),
       {g: CONE, m: mtx(0, -0.014, 0.555, Math.PI / 2, 0, 0, 0.022, 0.13, 0.016), col: t.skin}];
     if(t.extras) parts.push(...t.extras({topY, cz, Rx, Rf, Rr, H}));
-    return merge(parts);
+    const geo=merge(parts);
+    geo.userData.eye=onHead(.27,.42,-.004);
+    return geo;
   }
   def('greenTurtle', 1.1, turtleGeo({shell: [0.085, 0.5, 0.15], ray: 0xb8904a, skin: 0x3a2e1c, seam: 0xd8c690, under: 0xe9dba6}), animalMat({flap: [0.38, 2.2, 0.4, 0], rough: 0.6}));
   /* The island turtle, out of the old sailors' stories: a sea turtle fifty-odd metres long whose shell is a mosaic of every colour, shimmering as it turns,
      with gold between the plates, and on its back a small walled city: houses with bright roofs and lit windows, a stepped temple with a gold dome and a spire
-     in the middle, four slim towers with lanterns round the square, and gardens of coral between the streets. One of a kind: drawn once, far off. */
+     in the middle, four slim towers with lanterns round the square, and gardens of coral between the streets. The camera flies above the rooftops. */
   { const BOX = new T.BoxGeometry(1, 1, 1), ROOF = new T.ConeGeometry(0.75, 1, 4).rotateY(Math.PI / 4), CYL = new T.CylinderGeometry(1, 1, 1, 8), HALF = new T.SphereGeometry(1, 14, 7, 0, TAU, 0, Math.PI / 2);
     const WALLS = [0xf2ead8, 0xe8d2b4, 0xd8e4ea, 0xf0d8d0, 0xe0e8d0], ROOFS = [0xe0503a, 0x2aa8a0, 0xe8b030, 0x4a70d0, 0xd04a8a, 0xf08030], CORAL = [0xff7a8a, 0xffa040, 0xb070ff, 0x40d0c0, 0xffd060];
     const city = ({topY, cz}) => { const parts = [], ex = 0.255, ez = 0.315, gnd = (x, z, w, d) => Math.min(topY(x - w, z - d), topY(x + w, z - d), topY(x - w, z + d), topY(x + w, z + d)) - 0.004;
       const lit = (x, y, z, w, h, yaw) => ({g: BOX, m: mtx(x, y, z, 0, yaw, 0, w, h, 0.0016), col: 0xffe2a0, glow: 1});
       // the houses, on a loose grid; a square in the middle, streets every third row, a garden where a house is missing
       for(let i = -8; i <= 8; i++) for(let j = -10; j <= 10; j++){ const x = i * 0.029 + (hsh(i, j, 1) - 0.5) * 0.008, z = cz + j * 0.029 + (hsh(i, j, 2) - 0.5) * 0.008, e = (x / ex) ** 2 + ((z - cz) / ez) ** 2;
-        if(e > 0.86 || Math.hypot(x, (z - cz) * 0.8) < 0.07 || j % 3 === 0 || i === 0) continue;
+        if(e > 0.86 || Math.hypot(x, (z - cz) * 0.8) < 0.07 || j % 3 === 0 || i === 0 || i === 5) continue;
         const hh = hsh(i, j, 3); if(hh < 0.22){ const k = 1 + Math.floor(hsh(i, j, 4) * 3); for(let c = 0; c < k; c++){ const cx = x + (hsh(i, c, 5) - 0.5) * 0.016, czz = z + (hsh(j, c, 6) - 0.5) * 0.016, r = 0.004 + 0.004 * hsh(c, i, j);
             parts.push({g: SPH_LO, m: mtx(cx, topY(cx, czz) + r * 0.6, czz, 0, 0, 0, r, r * 1.5, r), col: CORAL[Math.floor(hsh(i + c, j, 7) * CORAL.length)]}); } continue; }
         const w = 0.009 + 0.004 * hsh(i, j, 8), d = 0.008 + 0.004 * hsh(i, j, 9), h = (0.016 + 0.014 * hsh(i, j, 10)) * (1 + 1.4 * (1 - e)), yaw = (hsh(i, j, 11) - 0.5) * 0.3, b = gnd(x, z, w, d), top = topY(x, z) + h;
         parts.push({g: BOX, m: mtx(x, (b + top) / 2, z, 0, yaw, 0, w * 2, top - b, d * 2), col: WALLS[Math.floor(hsh(i, j, 12) * WALLS.length)]},
           {g: ROOF, m: mtx(x, top + h * 0.17, z, 0, yaw, 0, w * 2.15, h * 0.34, d * 2.15), col: ROOFS[Math.floor(hsh(i, j, 13) * ROOFS.length)]});
-        for(const sd of [-1, 1]) if(hsh(i, j, 14 + sd) > 0.35){ const fx = Math.sin(yaw) * sd * (d + 0.0008), fz = Math.cos(yaw) * sd * (d + 0.0008); parts.push(lit(x + fx, top - h * 0.45, z + fz, w * 0.5, h * 0.3, yaw)); } }
+        for(const sd of [-1, 1]) if(hsh(i, j, 14 + sd) > 0.35){ const fx = Math.sin(yaw) * sd * (d + 0.0008), fz = Math.cos(yaw) * sd * (d + 0.0008); parts.push(lit(x + fx, top - h * 0.45, z + fz, w * 0.5, h * 0.3, yaw)); }
+        if(i===4||i===6){
+          // Window pairs and gold cornices along the lamp-lit route.
+          const side=i===4?1:-1;
+          parts.push({g:BOX,m:mtx(x,top-.001,z,0,yaw,0,w*2.12,.002,d*2.12),col:0xe5a653,glow:.1});
+          for(const dz of [-.48,.48])for(const level of [.29,.65]){
+            const dx=side*(w+.0007);
+            parts.push(lit(x+dx*Math.cos(yaw)+dz*d*Math.sin(yaw),top-level*h,
+              z-dx*Math.sin(yaw)+dz*d*Math.cos(yaw),d*.36,h*.18,yaw+Math.PI/2));
+          }
+        }
+      }
+      // Lamps mark the newly opened street through the city.
+      for(let i=-8;i<=7;i+=2)for(const side of [-1,1]){
+        const x=.145+side*.013,z=cz+i*.027,b=topY(x,z);
+        parts.push({g:CYL,m:mtx(x,b+.009,z,0,0,0,.0016,.021,.0016),col:0xd6973a},
+          {g:SPH_LO,m:mtx(x,b+.021,z,0,0,0,.0033,.005,.0033),col:0xffec98,glow:.95});
+      }
       // the temple: three tiers, a gold dome, a spire with a light on top
       const g0 = topY(0, cz) - 0.004; let y = g0; [[0.11, 0.034], [0.078, 0.032], [0.052, 0.03]].forEach(([w, h], k) => { parts.push({g: BOX, m: mtx(0, y + h / 2, cz, 0, 0, 0, w, h, w * 1.1), col: k === 1 ? 0xf6f0e0 : 0xe8dcc0});
         for(const a of [0, 1, 2, 3]) parts.push(lit(Math.sin(a * Math.PI / 2) * (w / 2 + 0.0008), y + h * 0.5, cz + Math.cos(a * Math.PI / 2) * (w * 0.55 + 0.0008), w * 0.3, h * 0.35, a * Math.PI / 2)); y += h; });
-      parts.push({g: HALF, m: mtx(0, y, cz, 0, 0, 0, 0.024, 0.034, 0.024), col: 0xf0c040, glow: 0.7}, {g: CONE, m: mtx(0, y + 0.06, cz, 0, 0, 0, 0.005, 0.07, 0.005), col: 0xf0c040, glow: 0.7}, {g: SPH_LO, m: mtx(0, y + 0.097, cz, 0, 0, 0, 0.006), col: 0xfff0c0, glow: 1});
+      parts.push({g: HALF, m: mtx(0, y, cz, 0, 0, 0, 0.024, 0.034, 0.024), col: 0xf0c040, glow: 0.28}, {g: CONE, m: mtx(0, y + 0.06, cz, 0, 0, 0, 0.005, 0.07, 0.005), col: 0xf0c040, glow: 0.7}, {g: SPH_LO, m: mtx(0, y + 0.097, cz, 0, 0, 0, 0.006), col: 0xfff0c0, glow: 1});
+      for(let i=0;i<12;i++){
+        const a=i*TAU/12;
+        const rib=Array.from({length:8},(_,j)=>{
+          const theta=j*Math.PI/14,r=.0242*Math.cos(theta);
+          return V(r*Math.sin(a),y+.0343*Math.sin(theta),cz+r*Math.cos(a));
+        });
+        parts.push({g:tubeAlong(rib,.00085,.0004,{rings:9,n:4}),col:0xffde92,glow:.85});
+      }
       // four towers round the square
       for(let k = 0; k < 4; k++){ const a = Math.PI / 4 + k * Math.PI / 2, x = Math.sin(a) * 0.085, z = cz + Math.cos(a) * 0.1, b = topY(x, z) - 0.004, h = 0.1;
         parts.push({g: CYL, m: mtx(x, b + h / 2, z, 0, 0, 0, 0.006, h, 0.006), col: 0xf4ecdc}, {g: CYL, m: mtx(x, b + h * 0.82, z, 0, 0, 0, 0.0085, 0.006, 0.0085), col: 0xe8b030},
@@ -623,6 +652,50 @@ export function makeLife(T, U){
         {g: fin3([[0, 0.04], [0.06, 0.075], [0.13, 0.085], [0.19, 0.05], [0.215, 0]], [[0, -0.04], [0.06, -0.07], [0.13, -0.08], [0.19, -0.05], [0.215, 0]], {th: 0.016, n: 14, nc: 8, tip: 0.3}),
           m: side(sd, 0.15, 0.17, 0.02, -0.3), col: (p, n) => pink(p, 0.7 - 0.14 * smooth(0.22, 0.36, Math.abs(p.x))), bend: p => [clamp((Math.abs(p.x) - 0.18) / 0.17, 0.001, 1), 2]}])]),
       animalMat({arms: [0.07, 2.2, 0], rough: 0.42})); }
+  /* A deep-sea webbed octopus, the one on the field camera's card: crimson and a little see-through, a bulbous mantle that pales to blue-grey at its tip,
+     small eyes, and eight thick arms joined almost to their tips by a deep web whose edge dips between them. A frill of fine cirri runs down both sides of each arm,
+     with a row of pale suckers inside. It swims like a jellyfish: the whole umbrella closes and opens (bend code 50). Mantle forward, arms trailing. */
+  { const KEYS = [[0, 0.085, 0], [0.18, 0.2, 0.08], [0.36, 0.32, 0.2], [0.56, 0.4, 0.34], [0.76, 0.43, 0.47], [0.9, 0.48, 0.55], [1, 0.56, 0.58]];
+    const rC = curve(KEYS.map(k => [k[0], k[1]])), zC = curve(KEYS.map(k => [k[0], k[2]])), at = (t, th, dr = 0) => V(Math.cos(th) * (rC(t) + dr), Math.sin(th) * (rC(t) + dr), zC(t));
+    const tAt = p => clamp(p.z / 0.58, 0.001, 1), pulse = p => [tAt(p), 50];
+    const red = (p, l) => C.setHSL(0.995, 0.88, l * 0.7).multiplyScalar(0.88 + 0.24 * fbm(p.x * 18, p.y * 18, p.z * 18));
+    // the web: round the arm crown and back, its edge scalloped between the arms
+    const web = (() => { const NA = 96, NT = 16, pos = [], idx = [];
+      for(let i = 0; i <= NT; i++) for(let j = 0; j < NA; j++){ const th = j / NA * TAU, q = th / (Math.PI / 4) % 1, d = Math.abs(q - 0.5) * 2, edge = 0.68 + 0.26 * Math.pow(d, 0.8), P = at(i / NT * edge, th); pos.push(P.x, P.y, P.z); }
+      for(let i = 0; i < NT; i++) for(let j = 0; j < NA; j++){ const a = i * NA + j, b = i * NA + (j + 1) % NA, c = a + NA, d = b + NA; idx.push(a, c, b, b, c, d); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; })();
+    const webC = (p, n) => { const t = tAt(p), out = n.x * p.x + n.y * p.y > 0; return out ? red(p, 0.36 + 0.08 * t) : C.setHSL(0.98, 0.7, 0.26 + 0.1 * t).lerp(C2.set(0x9a6a90), 0.15); };
+    const mant = {r: curve([[0, 0.03], [0.07, 0.1], [0.25, 0.145], [0.5, 0.15], [0.75, 0.13], [0.9, 0.105], [1, 0.09]]), w: () => 0.94, h: () => 1.04, n: 26, rings: 30, cap: true};
+    const noBend = g => { g.deleteAttribute('aBend'); return g; };
+    def('webbedOcto', 1.8, merge([
+      {g: body(mant), m: mtx(0, 0, -0.27, 0, 0, 0, 1, 1, 0.46), col: p => red(p, 0.42 + 0.06 * Math.sin(p.z * 40)).lerp(C2.set(0x7080c0), smooth(-0.3, -0.5, p.z) * 0.9), glow: 0.5},
+      {g: SPH, m: mtx(0, 0, -0.03, 0, 0, 0, 0.1, 0.095, 0.08), col: p => red(p, 0.4), glow: 0.5},
+      ...[-1, 1].flatMap(sd => eyeParts(sd * 0.088, 0.03, -0.05, 0.022, {d: [sd, 0.25, -0.2], iris: 0x1a0c10, lid: 0xb03040})),
+      {g: web, col: webC, bend: pulse, glow: 0.4},
+      ...Array.from({length: 8}, (_, i) => { const th = i / 8 * TAU, pts = Array.from({length: 9}, (_, k) => at(k / 8, th, 0.012)), inn = V(-Math.cos(th), -Math.sin(th), 0), sd = V(-Math.sin(th), Math.cos(th), 0);
+        return [{g: noBend(tubeAlong(pts, 0.05, 0.011, {rings: 24, n: 7})), col: p => red(p, 0.4), bend: pulse, glow: 0.45},
+          // cirri down both edges of the arm, and suckers on the inside
+          ...Array.from({length: 17}, (_, k) => { const t = 0.12 + k * 0.05, P = at(t, th, 0.012), r = 0.03 * (1 - 0.7 * t);
+            return [-1, 1].map(e => { const dir = sd.clone().multiplyScalar(e).addScaledVector(inn, 0.5).normalize();
+              return {g: CONE, m: new T.Matrix4().compose(P.clone().addScaledVector(sd, e * r).addScaledVector(inn, r * 0.4), new T.Quaternion().setFromUnitVectors(V(0, 1, 0), dir), V(0.007, 0.04 * (1 - 0.5 * t), 0.007)), col: 0xe8889a, bend: pulse}; }); }),
+          ...Array.from({length: 12}, (_, k) => { const t = 0.15 + k * 0.065, P = at(t, th, -0.012), r = 0.012 * (1 - 0.6 * t); return {g: SPH_LO, m: mtx(P.x, P.y, P.z, 0, 0, 0, r, r, r * 0.6), col: 0xf4d2d0, bend: pulse}; })]; })]),
+      animalMat({arms: [0.06, 1.1, 0], rough: 0.32, glow: 0.45, glowC: 0xff4058})); }
+  /* The death star (Labidiaster), the field camera's sea star: a small orange disc with forty-odd long, thin arms banded orange and cream, furred with tiny pincers,
+     each ending in a red eyespot. It lies on the floor with many arms raised and curling, waiting to snatch krill; underneath, two rows of tube feet down every arm.
+     Each arm lifts and curls in its own time (bend code 60 to 70: the fraction after 60 is the arm's phase). One unit is its span; it lies in x-z, y up. */
+  { const NARM = 42, disc = 0.075;
+    const band = (t, k) => { const b = smooth(0.25, 0.75, 0.5 + 0.5 * Math.sin(t * 34 + k)); return C.setHSL(0.045 + 0.02 * hsh(k, 3, 1), 0.85, 0.5).lerp(C2.set(0xf6e2c8), b * 0.55 * smooth(0.05, 0.2, t)); };
+    def('deathStar', 1.4, merge([{g: SPH, m: mtx(0, 0.02, 0, 0, 0, 0, disc * 1.2, 0.034, disc * 1.2), col: p => C.setHSL(0.04, 0.8, 0.46 + 0.12 * fbm(p.x * 60, 3, p.z * 60)), glow: 0.05},
+      {g: SPH_LO, m: mtx(0.03, 0.05, 0.02, 0, 0, 0, 0.012, 0.005, 0.012), col: 0xf8d8a0},   // the sieve plate
+      ...Array.from({length: NARM}, (_, k) => { const th = k / NARM * TAU + 0.04 * Math.sin(k * 7), L = 0.4 + 0.06 * hsh(k, 1, 2), lift = hsh(k, 2, 3), code = 60 + (k * 2.39) % 10;
+        const c = Math.cos(th), s = Math.sin(th), at = (r, y) => V(c * r, y, s * r), up = 0.02 + 0.14 * lift, curl = lift > 0.45;
+        const pts = [at(disc * 0.8, 0.02), at(disc + L * 0.25, 0.014), at(disc + L * 0.55, 0.014 + up * 0.25), at(disc + L * 0.8, 0.02 + up * 0.75), curl ? at(disc + L * 0.88, 0.04 + up * 1.15) : at(disc + L, 0.02 + up), ...(curl ? [at(disc + L * 0.8, 0.05 + up * 1.3)] : [])];
+        const bend = p => [clamp((Math.hypot(p.x, p.z) - disc) / L, 0.001, 1), code], arm = tubeAlong(pts, 0.016, 0.004, {rings: 18, n: 5}); arm.deleteAttribute('aBend');
+        const tip = pts[pts.length - 1];
+        return [{g: arm, col: (p, n) => band(clamp((Math.hypot(p.x, p.z) - disc) / L, 0, 1), k), bend, glow: 0.04},
+          {g: SPH_LO, m: mtx(tip.x, tip.y, tip.z, 0, 0, 0, 0.0065), col: 0xff2a20, glow: 1, bend},   // the eyespot
+          ...Array.from({length: 8}, (_, j) => { const r = disc + L * (0.08 + j * 0.085); return [-1, 1].map(e => ({g: CONE, m: mtx(c * r - s * e * 0.005, 0.006, s * r + c * e * 0.005, Math.PI, 0, 0, 0.0025, 0.014, 0.0025), col: 0xffe4c8, bend})); })]; })]),
+      animalMat({arms: [0.06, 0.9, 0], rough: 0.6, glow: 1.6, glowC: 0xff3020})); }
 
   // the guests
   // the spotted eagle ray: swept, pointed wings, dark with white spots above, white below, a snout like a duck's bill and a whip of a tail
