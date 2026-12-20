@@ -1,0 +1,10 @@
+Scanning a QR code in the app: third-party files in this folder
+
+jsQR.js
+  jsQR 1.4.0, a QR code reader in plain JavaScript.
+  https://github.com/cozmo/jsQR
+  Licence: Apache-2.0. Unmodified copy of dist/jsQR.js from the npm package.
+  Loaded only when the phone's browser has no built-in QR reader (BarcodeDetector),
+  the first time Scan the code is opened.
+
+Apache-2.0 licence text: https://www.apache.org/licenses/LICENSE-2.0

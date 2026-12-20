@@ -583,22 +583,25 @@ const ROUTES = {
 
   /* linking a phone to a big screen: the screen shows 6 digits that stand for its pairing code for 10 minutes, and a phone that types
      them gets the code. No account needed. The digits only hand the pairing code over; the pairing code still guards the household.
-     A code lives in pending (id "pair-" + digits), which the nightly copy leaves out. */
+     A code lives in pending (id "pair-" + digits), which the nightly copy leaves out.
+     An empty big screen that isn't signed in also hands over the code of its waiting sign-in request (ap, from ap/start), so a signed-in
+     phone that types or scans its code can sign it in too, with the phone's OK. The digits are seen in the room, the same as a QR code. */
   'POST pair/new': async ({env, body, ip}) => {
     const room = roomOk(body.room); if (!room) return fail(400, 'Bad request.');
     if (!await limit(env, 'pairn:' + ip, 120, 3600)) return slow();
-    const exp = now() + 10 * MIN, had = String(body.code || '').replace(/\D/g, '');
+    const exp = now() + 10 * MIN, had = String(body.code || '').replace(/\D/g, ''), ap = /^\d{6}$/.test(String(body.ap || '')) ? String(body.ap) : '';
+    const data = JSON.stringify(ap ? {t: 'pair', room, ap} : {t: 'pair', room});
     if (had.length === 6) {   // the same screen asking again: its code lives on
       const r = await env.DB.prepare('SELECT data, exp FROM pending WHERE id = ?').bind('pair-' + had).first();
       if (r && r.exp > now() && JSON.parse(r.data).room === room) {
-        await env.DB.prepare('UPDATE pending SET exp = ? WHERE id = ?').bind(exp, 'pair-' + had).run();
+        await env.DB.prepare('UPDATE pending SET exp = ?, data = ? WHERE id = ?').bind(exp, data, 'pair-' + had).run();
         return json({code: had, exp});
       }
     }
     for (let i = 0; i < 6; i++) {
       const code = digits6(), id = 'pair-' + code;
       await env.DB.prepare('DELETE FROM pending WHERE id = ? AND exp < ?').bind(id, now()).run();
-      const r = await env.DB.prepare('INSERT OR IGNORE INTO pending (id, data, exp) VALUES (?, ?, ?)').bind(id, JSON.stringify({t: 'pair', room}), exp).run();
+      const r = await env.DB.prepare('INSERT OR IGNORE INTO pending (id, data, exp) VALUES (?, ?, ?)').bind(id, data, exp).run();
       if (r.meta && r.meta.changes) return json({code, exp});
     }
     return fail(503, 'Couldn’t make a code. Try again.');
@@ -609,7 +612,8 @@ const ROUTES = {
     if (!await limit(env, 'pairf:' + ip, 10, 600)) return slow();
     const r = await env.DB.prepare('SELECT data, exp FROM pending WHERE id = ?').bind('pair-' + code).first();
     if (!r || r.exp < now()) return fail(404, 'That code isn’t right, or it has run out. Check the big screen and try again.');
-    return json({room: JSON.parse(r.data).room});
+    const d = JSON.parse(r.data);
+    return json(d.ap ? {room: d.room, ap: d.ap} : {room: d.room});
   },
 
   'POST feedback': async ({req, env, ctx, body, ip}) => {

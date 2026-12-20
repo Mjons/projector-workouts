@@ -8,8 +8,9 @@
      - another signed-in device: it locks a copy for the new device only (a one-time key pair, matched by a 6-digit code).
    From the vault key a device works out the key that locks the board, and a "vault proof" the server checks before any change to locked data.
 
-   Used by Coach.html (the board, kept the same on every device) and the workout phone (kind 'client': the household's workouts, backed up
-   and brought back on a new phone): BTAccount.mount(sectionElement, hooks). Nothing here runs unless the page asks. */
+   Used by Coach.html (the board, kept the same on every device), the workout phone (kind 'client': the household's workouts, backed up
+   and brought back on a new phone) and the big screen (the same client account, hooks.lite: it signs in only, by a phone's OK or its own
+   lock or password, and backs up just the home's keys): BTAccount.mount(sectionElement, hooks). Nothing here runs unless the page asks. */
 (() => {
   'use strict';
   const HERE = location.hostname === 'burntout.app' || location.hostname === 'localhost';
@@ -104,9 +105,12 @@
       out: 'Not signed in: your workouts are on this phone only', away: 'Open the app there to save your workouts to an account.', saved: 'All set. Your workouts are saved to your account.',
       inLine: 'Sign in to bring your workouts to this phone.', coming: 'Your workouts are coming in.', other: 'On your other phone, open the app, then Menu → Your account → Approve a new device, and type this code:',
       opening: 'Done. The new phone is bringing your workouts in.', del: 'Delete your account? Your workouts stay on this phone, but the copy on the server goes, and every other phone is signed out. This can’t be undone after 30 days.',
-      delDone: 'Account deleted. Your workouts are still on this phone.', outDone: 'Signed out. Your workouts stay on this phone.', ok: 'Backed up to your account'}
+      delDone: 'Account deleted. Your workouts are still on this phone.', outDone: 'Signed out. Your workouts stay on this phone.', ok: 'Backed up to your account'},
+    screen: {out: 'Not signed in', away: 'Open the app there to sign this big screen in.', saved: 'Signed in. This big screen’s workouts are backed up.',
+      inLine: 'Sign this big screen in to your account.', coming: 'Your workouts are coming in.', other: 'On your phone, open the app, then Menu → Your account → Approve a new device, and type this code:',
+      opening: '', del: '', delDone: '', outDone: 'Signed out. The workouts stay on this big screen.', ok: 'Backed up to your account'}
   };
-  let KIND = 'coach', W = WORDS.coach;
+  let KIND = 'coach', W = WORDS.coach, LITE = false;
   let meNow = null;        // what the server says about the account, when signed in
   let vk = null, vp = '', bkey = null;   // the vault key, its proof, the board's key: only while this device holds the key
   let vkAcct = '';
@@ -228,6 +232,18 @@
     return ask;
   }
   function askStop(){ if(ask && ask.t) clearTimeout(ask.t); ask = null; }
+  // waits for the other device's OK, whether or not the page shows it (the big screen keeps a request open while its Connect code shows)
+  function askWatch(){
+    const a = ask; if(!a || a.t) return;
+    const back = () => meNow ? 'unlock' : LITE ? 'home' : 'in';
+    const tick = async () => {
+      if(ask !== a) return;
+      try{ if(await askPoll()){ go('home'); say((LITE ? 'Signed in. ' : 'Approved. ') + W.coming); if(H.onApproved) try{ H.onApproved(); }catch(e){} return; } }
+      catch(e){ if(e.status === 403 || e.status === 410 || e.status === 404){ askStop(); if(ui.step === 'ask' || (LITE && ui.step === 'home')) go(back(), {err: e.message}); return; } }
+      if(ask === a){ if(Date.now() > a.until){ askStop(); if(ui.step === 'ask') go(back(), {err: 'That ran out. Start again.'}); else if(LITE && ui.step === 'home') render(); return; } a.t = setTimeout(tick, 2500); }
+    };
+    a.t = setTimeout(tick, 2500);
+  }
   async function askPoll(){   // resolves true once approved; false while waiting
     if(!ask) throw new Error('Start again.');
     const r = await api('ap/poll', {id: ask.id, secret: ask.secret});
@@ -336,7 +352,10 @@
     return out;
   }
   const Sync = (() => {
-    let hooks = null, st = LSget(SKEY, null), busy = false, last = {}, quietAt = 0, timer = 0, headAt = 0, state = 'idle', stAt = 0, waitMerge = null;
+    let hooks = null, st = LSget(SKEY, null), busy = false, last = {}, quietAt = 0, timer = 0, headAt = 0, state = 'idle', stAt = 0, waitMerge = null, savedAt = 0;
+    // a backup made by a device that holds only some of the keys (the big screen): the rest of what the account holds goes back untouched
+    let foreign = {};
+    const keepForeign = b => { foreign = {}; if(b && b.keys) Object.keys(b.keys).forEach(n => { if(!hooks.keys.includes(n) && typeof b.keys[n] === 'string') foreign[n] = b.keys[n]; }); };
     const tell = (s) => { state = s; stAt = Date.now(); if(hooks && hooks.status) try{ hooks.status(s); }catch(e){} paintStatus(); };
     const read = () => { const o = {}; hooks.keys.forEach(k => { let v = null; try{ v = localStorage.getItem(k); }catch(e){} o[k] = v == null ? undefined : v; }); return o; };
     const save = s => { st = s; LSset(SKEY, s); };
@@ -347,7 +366,7 @@
       if(changed.length && hooks.refresh) try{ hooks.refresh(changed); }catch(e){ console.warn(e); }
       return changed;
     }
-    const pack = vals => { const k = {}; hooks.keys.forEach(n => { if(vals[n] != null) k[n] = vals[n]; }); return {v: 1, t: 'board', at: Date.now(), keys: k}; };
+    const pack = vals => { const k = hooks.mode === 'backup' ? Object.assign({}, foreign) : {}; hooks.keys.forEach(n => { if(vals[n] != null) k[n] = vals[n]; }); return {v: 1, t: 'board', at: Date.now(), keys: k}; };
     const unpack = b => { const o = {}; hooks.keys.forEach(n => { o[n] = b && b.keys && typeof b.keys[n] === 'string' ? b.keys[n] : undefined; }); return o; };
     async function push(vals, base){
       for(let i = 0; i < 4; i++){
@@ -367,13 +386,19 @@
     // except once: the first time it opens the account, it brings the account's copy in (a new phone gets everything back).
     async function pushB(local, base){
       let vals = local;
+      if(hooks.partial){   // read what's there first, so the keys this device doesn't hold go back as they were
+        const r = await api('board'), dec = r.env ? await unseal(r.env, bkey) : null;
+        keepForeign(dec);
+        if((r.ver || 0) !== base){ vals = union(local, unpack(dec), hooks.keys, hooks.spec || {}); base = r.ver || 0; }
+      }
       for(let i = 0; i < 4; i++){
         try{
           const r = await api('board', {base, env: await seal(pack(vals), bkey)}, vp);
-          save({a: vkAcct, ver: r.ver, h: baseOf(local, hooks.spec || {})}); last = local; return true;
+          save({a: vkAcct, ver: r.ver, h: baseOf(local, hooks.spec || {})}); last = local; savedAt = Date.now(); return true;
         }catch(e){
           if(e.status !== 409) throw e;
-          const remote = e.data && e.data.env ? unpack(await unseal(e.data.env, bkey)) : {};
+          const dec = e.data && e.data.env ? await unseal(e.data.env, bkey) : null, remote = unpack(dec);
+          keepForeign(dec);
           vals = union(local, remote, hooks.keys, hooks.spec || {}); base = e.data.ver;
         }
       }
@@ -385,11 +410,13 @@
       if(!st.ver && remoteVer > 0){
         tell('syncing');
         const r = await api('board');
-        const remote = r.env ? unpack(await unseal(r.env, bkey)) : {};
+        const dec = r.env ? await unseal(r.env, bkey) : null, remote = dec ? unpack(dec) : {};
+        keepForeign(dec);
         const mine = hooks.hasData ? !!hooks.hasData() : false;   // this phone has its own workouts: keep them, and add the account's
         const merged = mine ? union(local, remote, hooks.keys, hooks.spec || {}) : merge(local, remote, null, hooks.keys, hooks.spec || {});
         const after0 = {}; hooks.keys.forEach(k => { after0[k] = merged[k]; });
         save({a: vkAcct, ver: r.ver, h: baseOf(after0, hooks.spec || {})});
+        savedAt = r.at || Date.now();
         write(merged); const after = read(); last = after;
         if(!hooks.keys.every(k => after[k] === remote[k])) await pushB(after, r.ver);
         tell('saved'); return;
@@ -444,13 +471,13 @@
     return {
       attach(h){ hooks = h; last = {}; loop(); },
       kick(force){ headAt = 0; return run(!!force); },
-      reset(){ st = null; last = {}; LSset(SKEY, null); tell('idle'); },
-      get state(){ return state; }, get at(){ return stAt; }, get ver(){ return st ? st.ver : 0; }
+      reset(){ st = null; last = {}; foreign = {}; savedAt = 0; LSset(SKEY, null); tell('idle'); },
+      get state(){ return state; }, get at(){ return stAt; }, get ver(){ return st ? st.ver : 0; }, get savedAt(){ return savedAt; }
     };
   })();
 
   /* ---------- the "Your account" page ---------- */
-  let root = null, H = {}, ui = {step: 'home'}, tsId = null, tsTok = '';
+  let root = null, H = {}, ui = {step: 'home'}, tsId = null, tsTok = '', started = false;
   const el = (t, a, ...kids) => { const e = document.createElement(t); if(a) Object.keys(a).forEach(k => { if(k === 'on') Object.keys(a.on).forEach(ev => e.addEventListener(ev, a.on[ev])); else if(k === 'text') e.textContent = a.text; else if(a[k] != null && a[k] !== false) e.setAttribute(k, a[k] === true ? '' : a[k]); }); kids.flat().forEach(c => { if(c != null && c !== false) e.append(c.nodeType ? c : String(c)); }); return e; };
   const btn = (text, on, pri, id) => el('button', {type: 'button', class: pri ? 'pri' : null, id, on: {click: on}}, text);
   const say = (m) => { if(H.toast) H.toast(m); };
@@ -461,6 +488,7 @@
     if(!meNow) return W.out;
     if(!vk) return 'Signed in, but this device can’t open your data yet';
     const s = Sync.state;
+    if(LITE && !(s === 'saving' || s === 'syncing' || s === 'offline' || s === 'error')){ const t = Sync.savedAt || (meNow.board && meNow.board.at) || 0; return W.ok + (t ? ' · saved ' + ago(t) : ''); }
     return s === 'saving' || s === 'syncing' ? 'Saving…' : s === 'offline' ? 'Offline: saves when you’re back online' : s === 'error' ? 'Couldn’t save just now; trying again' : W.ok + (meNow.email ? ' · ' + meNow.email : '');
   }
   function paintStatus(){ const s = statusText(); document.querySelectorAll('[data-acct-status]').forEach(n => { if(n.textContent !== s) n.textContent = s; }); if(H.onStatus) try{ H.onStatus(!!meNow, !!vk); }catch(e){} }
@@ -495,6 +523,27 @@
     const S = ui.step;
     if(!HERE){
       out.push(el('p', null, 'Accounts work on burntout.app. ' + W.away));
+    } else if(LITE && S === 'home' && !meNow){
+      // the big screen, not signed in: a signed-in phone lets it in (the QR or the code), or it signs in itself. Accounts are made on a phone.
+      const a = ask && Date.now() < ask.until ? ask : null;
+      out.push(el('p', null, 'Sign this big screen in to your home’s account. It then backs up the workouts it holds, and a new big screen gets them back.'),
+        el('h3', null, 'With your phone'),
+        el('div', {class: 'ac-scan'}, a ? el('div', {class: 'ac-qr', id: 'ac-qr'}) : null,
+          el('div', null,
+            el('p', null, a ? 'On a phone that’s signed in, point its camera at the code, or open Menu → Your account → Approve a new device and type:' : 'Your phone lets this big screen in. It needs to be signed in to your account.'),
+            a ? el('p', {class: 'ac-code', id: 'ac-askcode'}, a.code.slice(0, 3) + ' ' + a.code.slice(3)) : null,
+            a ? el('p', {class: 'ac-fine'}, 'The phone shows this screen as “' + deviceLabel() + '” with the check letters ' + a.fp + '. Waiting…')
+              : el('div', {class: 'row'}, btn('Show the code', e => busyRun(e.target, async () => { await askStart(); askWatch(); render(); }), true, 'ac-scan-go')))),
+        el('h3', null, 'Or on this screen'),
+        el('div', {class: 'row'}, btn('Use this screen’s lock or a password', () => go('in'), false, 'ac-in')),
+        el('p', {class: 'ac-fine'}, 'No account yet? Make one on your phone: Menu → Your account. Accounts are made on a phone.'));
+      if(a) askWatch();
+    } else if(LITE && S === 'home' && meNow && vk){
+      // the big screen, signed in: who, when it last saved, and Sign out. The rest of the account is looked after on a phone.
+      out.push(el('p', {class: 'ac-who'}, el('b', null, meNow.name || 'Your account')),
+        el('p', {class: 'ac-st', 'data-acct-status': ''}, statusText()),
+        el('p', {class: 'ac-fine'}, 'This big screen backs up its workouts, plan and settings to the account. Approving phones, recovery codes and passwords are on your phone: Menu → Your account.'),
+        el('div', {class: 'row'}, btn('Sign out', e => busyRun(e.target, async () => { await signOut(); go('home'); say(W.outDone); }), false, 'ac-out')));
     } else if((S === 'home' || S === 'join') && !meNow && KIND === 'client'){
       // a client: the phone's lock alone (no email, nothing to type), or a password with an email
       if(S === 'join') out.push(el('p', null, el('b', null, 'One more step, if you like: keep your workouts safe.')));
@@ -601,17 +650,10 @@
         el('p', {class: 'ac-code', id: 'ac-askcode'}, a ? a.code.slice(0, 3) + ' ' + a.code.slice(3) : '…'),
         el('p', {class: 'ac-fine'}, a ? 'It will show this device as “' + deviceLabel() + '” with the check letters ' + a.fp + '. Waiting…' : ''),
         el('div', {class: 'row'}, btn('Cancel', () => { askStop(); go(meNow ? 'unlock' : 'in'); })));
-      if(a && !a.t){
-        const tick = async () => {
-          if(ask !== a) return;
-          try{ if(await askPoll()){ go('home'); say('Approved. ' + W.coming); return; } }
-          catch(e){ if(e.status === 403 || e.status === 410 || e.status === 404){ askStop(); go(meNow ? 'unlock' : 'in', {err: e.message}); return; } }
-          if(ask === a){ if(Date.now() > a.until){ askStop(); go(meNow ? 'unlock' : 'in', {err: 'That ran out. Start again.'}); return; } a.t = setTimeout(tick, 2500); }
-        };
-        a.t = setTimeout(tick, 2500);
-      }
+      if(LITE && a) out.splice(1, 0, el('div', {class: 'ac-qr', id: 'ac-qr'}));
+      askWatch();
     } else if(S === 'unlock'){
-      out.push(el('p', null, 'You’re signed in' + (meNow && meNow.email ? ' as ' + meNow.email : '') + ', but this device can’t open your data yet. Use one of these:'),
+      out.push(el('p', null, 'You’re signed in' + (meNow && meNow.email && !LITE ? ' as ' + meNow.email : '') + ', but this device can’t open your data yet. Use one of these:'),
         rcLocked ? el('div', {class: 'ac-opt'}, field('ac-rcin', 'Your recovery code', {autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false', maxlength: 40, placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX'}),
           btn('Open my data', e => busyRun(e.target, async () => { await unlockRecovery(val('ac-rcin')); go('home'); say('Unlocked. ' + W.coming); }), true, 'ac-rcgo')) : null,
         el('div', {class: 'ac-opt'}, btn('Approve from my other device', e => busyRun(e.target, async () => { await askStart(); go('ask'); }), !rcLocked, 'ac-unask')),
@@ -678,6 +720,7 @@
     }
     const e2 = err ? el('p', {class: 'ac-err', role: 'alert'}, err) : null;
     root.replaceChildren(...[e2].concat(out).filter(Boolean));
+    { const q = root.querySelector('#ac-qr'); if(q && ask && H.qr && H.apLink){ if(!H.qr(q, H.apLink(ask.code))) q.remove(); } else if(q) q.remove(); }
     const f = root.querySelector('input:not([type=hidden])'); if(f && ui.focus !== false && document.activeElement === document.body) setTimeout(() => { try{ f.focus({preventScroll: true}); }catch(x){} }, 30);
     paintStatus();
   }
@@ -687,34 +730,51 @@
     + ' #acct .ac-rc,#acct .ac-code{font:700 1.35rem/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;word-break:break-all;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);user-select:all}'
     + ' #acct .ac-code{font-size:2rem;text-align:center} #acct h3{font-size:1rem;margin:18px 0 6px} #acct .ac-list{list-style:none;padding:0;margin:0;display:grid;gap:6px}'
     + ' #acct .ac-list li{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04)}'
-    + ' #acct .ac-st{font-weight:600} #acct .ac-ts{min-height:0} #acct .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px} #acct a{color:inherit;text-decoration:underline}';
+    + ' #acct .ac-st{font-weight:600} #acct .ac-ts{min-height:0} #acct .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px} #acct a{color:inherit;text-decoration:underline}'
+    + ' #acct .ac-scan{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:center} #acct .ac-qr{width:min(240px,60vw);aspect-ratio:1;padding:10px;border-radius:14px;background:#fff;justify-self:center}'
+    + ' #acct .ac-qr svg{display:block;width:100%;height:100%} #acct .ac-qr path{fill:#0b1220}'
+    + ' @media(min-width:700px){#acct .ac-scan{grid-template-columns:auto minmax(0,1fr)} #acct .ac-qr{width:clamp(160px,30vh,280px)}}';
 
   async function start(){
-    if(!HERE) return;
+    if(!HERE){ started = true; return; }
     await loadVault();
     try{ meNow = (await api('me')).me; }catch(e){ meNow = null; }
     if(meNow && vkAcct && vkAcct !== meNow.id) dropVault();
     if(!meNow && vk){ /* signed out elsewhere (removed device): keep nothing */ dropVault(); }
+    started = true;
     render(); paintStatus();
+    if(H.ready) try{ H.ready(); }catch(e){}
     if(meNow && vk) Sync.kick(true);
   }
 
   window.BTAccount = {
     // hooks: {keys, spec, refresh(changedKeys), busy(), name(), toast(msg), onStatus(signedIn, unlocked)}
     mount(section, hooks){
-      root = section; H = hooks || {}; KIND = H.kind === 'client' ? 'client' : 'coach'; W = WORDS[KIND];
+      root = section; H = hooks || {}; KIND = H.kind === 'client' ? 'client' : 'coach'; LITE = KIND === 'client' && !!H.lite; W = LITE ? WORDS.screen : WORDS[KIND];
       if(!document.getElementById('bt-acct-css')){ const s = document.createElement('style'); s.id = 'bt-acct-css'; s.textContent = css; document.head.appendChild(s); }
-      if(HERE) Sync.attach({keys: H.keys, spec: H.spec, refresh: H.refresh, busy: H.busy, mode: H.mode, hasData: H.hasData, status: () => {}});
+      if(HERE) Sync.attach({keys: H.keys, spec: H.spec, refresh: H.refresh, busy: H.busy, mode: H.mode, partial: !!H.partial, hasData: H.hasData, status: () => {}});
       start();
     },
     open(step, extra){
+      if(LITE && HERE && !meNow && (step || 'home') === 'home' && !(ask && Date.now() < ask.until - 120e3)){ askStart().then(() => { askWatch(); if(ui.step === 'home') render(); }, e => { if(ui.step === 'home'){ ui.err = e.message; render(); } }); }
       go(step || 'home', extra);
       if((step || 'home') === 'home' && meNow) api('me').then(r => { if(r.me && ui.step === 'home'){ const was = JSON.stringify(meNow); meNow = r.me; if(JSON.stringify(r.me) !== was) render(); } }, () => {});   // fresh devices list (drawn again only if it changed)
     },
     get signedIn(){ return !!meNow; }, get unlocked(){ return !!vk; }, get here(){ return HERE; },
+    get name(){ return meNow ? meNow.name || '' : ''; }, get ready(){ return started; },
     status: statusText,
     sync: () => Sync.kick(true),
+    // the big screen: a sign-in request that a phone okays (its 6 digits go in the Connect code and the QR code)
+    ask: {
+      async start(){ if(!(ask && Date.now() < ask.until - 120e3)){ await askStart(); askWatch(); if(LITE && ui.step === 'home') render(); } return {code: ask.code, fp: ask.fp, until: ask.until}; },
+      stop(){ askStop(); if(LITE && ui.step === 'home') render(); },
+      get now(){ return ask && Date.now() < ask.until ? {code: ask.code, fp: ask.fp, until: ask.until} : null; }
+    },
+    // a signed-in phone: find the device waiting behind a code, then let it in (after a save, so it gets this phone's latest)
+    find: approveFind,
+    async allow(req){ try{ await Sync.kick(true); }catch(e){} await approveOk(req); try{ meNow = (await api('me')).me; }catch(e){} },
     // for tests
-    _t: {merge, baseOf, hash, wrap, unwrap, rcNorm, get me(){ return meNow; }, get ver(){ return Sync.ver; }, get state(){ return Sync.state; }}
+    _t: {merge, baseOf, hash, wrap, unwrap, rcNorm, get me(){ return meNow; }, get ver(){ return Sync.ver; }, get state(){ return Sync.state; },
+      async server(){ const r = await api('board'); return {ver: r.ver || 0, keys: r.env && bkey ? Object.keys((await unseal(r.env, bkey)).keys || {}) : []}; }}
   };
 })();
