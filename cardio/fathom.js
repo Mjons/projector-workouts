@@ -15,6 +15,7 @@ import {clamp, lerp, smooth, monotone, linear, makeTrack, particles, makeLaps, m
 import {makeLife, SPECIES as animals} from './fathom-life.js';
 import {expedition} from './fathom-expedition.js';
 import {archive, fieldGuide} from './fathom-field.js';
+import {bloom} from './fathom-plankton.js';
 import {habitats} from './fathom-habitats.js';
 const SPECIES = {...animals};
 for(const [key,plate] of Object.entries(archive)) SPECIES[key]=plate.slice(2,4);
@@ -446,6 +447,7 @@ export default function fathom(kit){
         }`});
     const pts = new T.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 2; scene.add(pts); return {pts, u};
   }
+  const bloomStep=bloom(T,scene,U,kit.quality===0);
   const snow = drift({n: 2600, box: 70, size: 0.05, col: 0xe8f0ff});
   const lanterns = drift({n: 2000, box: 110, size: 0.12, col: 0x7ff8ff, add: true, rise: 1.6, tw: 1});
   const deepStars = drift({n: 600, box: 120, size: 0.22, col: 0x6a8cff, add: true, tw: 1});
@@ -641,7 +643,7 @@ export default function fathom(kit){
   const PC = new T.Color(0x5ad8ff), PQ = new T.Quaternion(), PE = new T.Euler();
   function glowStep(dt, s, pdt){
     const dark = look.lamp > 0.5 && airK < 0.5;
-    if(dark && pdt && craft.position.y < -1){ for(let k = 0; k < 4 + (boosting ? 4 : 0); k++){ const sd = k % 2 ? 1 : -1; body.localToWorld(P1.set(sd * 2.4, -0.25, 2.2)); plankton.add(P1.x + rr(-0.3, 0.3), P1.y + rr(-0.3, 0.3), P1.z + rr(-0.3, 0.3), rr(-0.4, 0.4), rr(-0.2, 0.3), rr(-0.4, 0.4), rr(1.8, 3.2), 0.22, 0.05, 0.9); } }
+    if(dark && pdt)for(const g of gliders())if(g.craft.position.y < -1){ for(let k = 0; k < (boosting ? 6 : 4); k++){ const sd = k % 2 ? 1 : -1; g.body.localToWorld(P1.set(sd * 2.4, -0.25, 2.2)); plankton.add(P1.x + rr(-0.3, 0.3), P1.y + rr(-0.3, 0.3), P1.z + rr(-0.3, 0.3), rr(-0.4, 0.4), rr(-0.2, 0.3), rr(-0.4, 0.4), rr(1.8, 3.2), 0.22, 0.05, 0.9); } }
     pyro.visible = dark && pyroAt.length > 0; if(!pyro.visible) return;
     const near = pyroAt.filter(q => past(q.s, s) > -220 && past(q.s, s) < 40).slice(0, PN); let n = 0;
     for(const q of near){ const p = at3(q.s, q.o, q.up, Qa), dx = p.x - craft.position.x, dy = p.y - craft.position.y, dz = p.z - craft.position.z;
@@ -691,7 +693,7 @@ export default function fathom(kit){
   }
 
   // the cast's hiding: a new ride or a new lap starts with an empty sea
-  function clearScenes(){ actors.length = 0; timers.length = 0; takes.length = 0; spots.length = 0; chase = null; heart = 0; threatHide();
+  function clearScenes(){ sharkPhase=-1; actors.length = 0; timers.length = 0; takes.length = 0; spots.length = 0; chase = null; heart = 0; threatHide();
     guide.reset();cardQ.length=0;cardT=0;exam=examWant=null;H.card?.classList.remove('show');
     [turtle, manta, bryde, octo, blueWhale, angler, squid, sperm, dolphins, gannets, lions, parrots, cuttles, hammers, dumbos, spinners, garis, clowns, tangs, chromis, atolla, salps, siph, skeleton, boulders, whaleShark, mola, sleeper, rays, whitetips, whalers, octo2, crabs, loggers, pinnacle, myth].forEach(o => { o.visible = false; });
     combs.forEach(c => { c.visible = false; }); balls.forEach(b => { b.m.visible = false; }); pools.forEach(p => p.clear()); cineDir.reset(); farHide(); farNext = clock + 4; }
@@ -887,14 +889,52 @@ export default function fathom(kit){
       if(s > 5150){ cuttles.visible = false; crabs.visible = false; crabs.count = 110; return false; } }); }
   // 6 · the Wall: hammerheads overhead, silhouettes against the light
   // another day on the Wall: a whale shark cruising along the open side; tuck in behind it and it pulls you along
-  function whaleSharkScene(){ let t = 0, met = -1; const s0 = AT.edge + 320; whaleShark.visible = true;
-    act(dt => { t += dt; const s = riderS(); if(met < 0 && ahead(s, s0 + t * 3) < 30) met = t; const m = met < 0 ? 0 : t - met;
-      // once you reach it, it keeps just ahead of you for a while, then eases off to the side and lets you by
-      const sw = met < 0 ? s0 + t * 3 : Math.max(s0 + t * 3, s + 14 - m * 1.6), o = lineAt(sw) - 1.5 - smooth(6, 10, m) * 9 + Math.sin(t * 0.15);
-      place(whaleShark, sw, o, -1.6 + Math.sin(t * 0.2) * 0.4, 1, 0.02, Math.sin(t * 0.3) * 0.04, 0); if(met >= 0 && m < 7) leads.push(whaleShark.position);
-      if(met >= 0 && !said.has('wshark')){ said.add('wshark'); spotted('whaleShark', whaleShark); say('whaleShark'); spot(whaleShark, 5, 14); kit.banner('Whale shark', 'The biggest fish in the sea', 'gold'); takes.push({from: clock + 1, to: clock + 7, kind: 'whale', tgt: whaleShark}); }
-      if(s > 6060 && s < 7000){ whaleShark.visible = false; return false; } }); }
-  function wallScene(){ kit.banner('The Wall', 'Over the edge of the shelf', 'cute'); say('edge', 1); later(5, () => spotted('seaFan')); if(cast.wall === 'whaleShark') return whaleSharkScene(); hammers.visible = true; let t = 0; const tq = new T.Quaternion(), eu = new T.Euler();
+  // Distance locks the pass to the Wall even when the riders have very different cadences.
+  const passAt=5570,passLength=250;
+  let sharkPhase=-1;
+  function whaleSharkScene(){
+    whaleShark.scale.setScalar(14);
+    act(()=>{
+      const s=riderS(),u=(s-passAt)/passLength;
+      sharkPhase=u;
+      if(u>1.46){whaleShark.visible=false;sharkPhase=-1;return false}
+      whaleShark.visible=u>-.55;
+      if(!whaleShark.visible)return;
+      const arrival=smooth(-.55,.31,u),depart=smooth(.68,1.46,u);
+      const sw=s+66*(1-arrival)+3-53*depart;
+      const offset=10+8*(1-arrival)+18*depart;
+      place(whaleShark,sw,lineAt(sw)-offset,2.6+4*(1-arrival)+7*depart+.43*Math.sin(clock*.53),
+        1,.03+.09*depart,.08*Math.sin(clock*.46),.1*(1-arrival)+.31*depart);
+      if(u>=0&&u<1&&!said.has('wshark')){
+        said.add('wshark');spotted('whaleShark',whaleShark);say('whaleShark');
+        kit.banner('Whale shark','Through a bloom of plankton','gold');
+      }
+    });
+  }
+  // Three cuts in shark-local metres. Keep the open-water side of the axis.
+  function sharkShot(u){
+    const q=whaleShark.quaternion,p=whaleShark.position;
+    let fov;
+    if(u<.33){
+      const k=smooth(0,.33,u);
+      cPos.set(-9+4*k,-4+4*k,-14+4*k);
+      cLook.set(0,0,-1-3*k);fov=45;
+    }else if(u<.64){
+      const k=smooth(.33,.64,u);
+      cPos.set(-5.4-.9*k,1.4+1.5*k,-8+6*k);
+      cLook.set(0,.12,-6.1+3.7*k);fov=42;
+    }else{
+      const k=smooth(.64,1,u);
+      cPos.set(-13-5*k,14+6*k,1+12*k);
+      cLook.set(0,0,0);fov=47;
+    }
+    cPos.applyQuaternion(q).add(p);
+    cLook.applyQuaternion(q).add(p);
+    if(u>=.64)cLook.lerp(focus,.38);
+    cUp.set(0,1,0);
+    return fov;
+  }
+  function wallScene(){ kit.banner('The Wall', 'Over the edge of the shelf', 'cute'); say('edge', 1); later(5, () => spotted('seaFan')); whaleSharkScene(); if(cast.wall === 'whaleShark') return; hammers.visible = true; let t = 0; const tq = new T.Quaternion(), eu = new T.Euler();
     act(dt => { t += dt; const s = riderS(), base = AT.edge + 300;
       for(let i = 0; i < 46; i++){ const lane_ = (i * 7.3) % 46, ss = base + ((t * 1.2 + i * 9) % 420) - 120, o = -30 + lane_ * 1.2 + Math.sin(t * 0.3 + i) * 2, up = 14 + (i % 6) * 2.2;
         const p = at3(ss, o, up, Qa); frameAt(ss, 0, Qb); eu.set(0, track.yawOf(Qb.tx, Qb.tz) + Math.PI * 0.5, 0, 'YXZ'); tq.setFromEuler(eu); herdSet(hammers, i, p.x, p.y, p.z, tq, 3.2 * (0.85 + (i % 4) * 0.08)); }
@@ -1056,7 +1096,7 @@ export default function fathom(kit){
   #fth .pop{position:absolute;left:50%;bottom:16vh;transform:translateX(-50%);font:italic 800 clamp(.8rem,1.8vw,1.3rem)/1 system-ui,sans-serif;letter-spacing:.16em;opacity:0;transition:opacity .25s;white-space:nowrap}
   body.fth .col{display:none!important}
   body.ui-min #fth .tl small.bk,body.ui-min #fth .bl{display:none} body.ui-off.hq #fth{visibility:hidden}`;
-  let hud = null, H = {}, popT = 0, cardT = 0, hudAt = 0;
+  let cardKey=null, hud = null, H = {}, popT = 0, cardT = 0, hudAt = 0;
   function makeHud(){
     if(!$('fth-css')){ const st = document.createElement('style'); st.id = 'fth-css'; st.textContent = css; document.head.appendChild(st); }
     hud = document.createElement('div'); hud.id = 'fth';
@@ -1081,7 +1121,7 @@ export default function fathom(kit){
       H.cl.className = 'lb' + (c.fresh ? ' nw' : '');
       H.cn.textContent = SPECIES[c.key][0]; H.ct.textContent = SPECIES[c.key][1];
       H.card.classList.add('show'); cardT = 5.2;
-      guide.show(c);
+      cardKey=c.key;guide.show(c);
       if(c.fresh && c.tgt) examWant = c;
     }
     if(popT > 0){ popT -= dt; if(popT <= 0) H.pop.style.opacity = '0'; }
@@ -1130,7 +1170,8 @@ export default function fathom(kit){
       // you are behind the camera; if you are closer to it than the camera wants to be, the camera goes ahead of it instead and you are in the picture beside it
       if(dist > d + 5) En.multiplyScalar(0.8).addScaledVector(Fv, 0.45).addScaledVector(WUP, 0.22); else En.multiplyScalar(0.35).addScaledVector(Fv, 0.8).addScaledVector(WUP, 0.3);
       x.n = En.clone().normalize(); }
-    Ep.copy(Tg).addScaledVector(x.n, d);
+    // A short arc gives the live specimen depth as the camera closes in.
+    Ep.copy(x.n).applyAxisAngle(WUP,.44*smooth(0,1,k)).multiplyScalar(d).add(Tg);
     for(const g of gliders()){ const gp = g.craft.position; if(Ep.distanceTo(gp) < 5){ Ep.sub(gp); if(Ep.lengthSq() < 0.01) Ep.set(0, 1, 0); Ep.setLength(5).add(gp); } }   // never inside a glider
     { const a = track.at(s, Qb), al = (Ep.x - a.x) * a.tx + (Ep.z - a.z) * a.tz, b = track.at(s + al, Qb), o = (Ep.x - b.x) * b.rx + (Ep.z - b.z) * b.rz, fl = floorAt(s + al, o, Ep.x, Ep.z); if(fl != null && Ep.y < fl + 1.3) Ep.y = fl + 1.3; }   // nor under the sea floor
     if(cut){ cPos.copy(Ep); cLook.copy(Tg); fovNow = 40; } else { cPos.lerp(Ep, Math.min(1, dt * 3)); cLook.lerp(Tg, Math.min(1, dt * 6)); }
@@ -1159,6 +1200,10 @@ export default function fathom(kit){
         const crest=smooth(0,1.45,k)*(1-smooth(6,12,k));
         tPos.set(a.x, Math.max(1.2, focus.y + 2.2 + up * 4 + crest*3), a.z); tLook.copy(focus).addScaledVector(Fv, 22).addScaledVector(Rv, 6 * up + 3.2*crest); tLook.y = Math.max(tLook.y, 0.5); fov = 62 + up * 6 + crest*9; }
       cPos.lerp(tPos, camInit ? Math.min(1, dt * 2.2) : 1); cLook.lerp(tLook, camInit ? Math.min(1, dt * 3) : 1); cUp.set(0, 1, 0);
+    } else if(cine && sharkPhase>=0 && sharkPhase<1 && !chase){
+      exam=examWant=null;
+      if(sharkPhase>=.33&&sharkPhase<.64)G1.hull.visible=G2.hull.visible=tow.visible=false;
+      fov=sharkShot(sharkPhase);
     } else if(cine && habitat && !chase){
       // Keep the macro shot. A simultaneous sighting still has its own inset.
       exam=examWant=null;
@@ -1186,6 +1231,15 @@ export default function fathom(kit){
       const high = two ? 1.1 + gap * 0.05 : 0; latC = camInit ? lerp(latC, lineAt(s - back) * 0.7 + lat * 0.3 + duoLat, Math.min(1, dt * 5)) : lat + duoLat; hC = camInit ? lerp(hC, focus.y + lerp(2.2, 1.6, slow) + high, Math.min(1, dt * 5)) : focus.y + 2 + high;
       const fq = track.at(s - back, Qb); tPos.set(fq.x + fq.rx * latC, hC, fq.z + fq.rz * latC); tLook.copy(focus).addScaledVector(Fv, 20).addScaledVector(Uv, 0.8);
       cPos.copy(tPos); cLook.copy(tLook); cUp.lerp(Uv, Math.min(1, dt * 4)).normalize(); fov = 60 + clamp(uS / 45, 0, 1) * 12 + (boosting ? 6 : 0);
+    }
+    if(!cine&&!fp&&!tk&&sharkPhase>=-.35&&sharkPhase<1.1){
+      // Ease out over the open water so the gliders and shark share the frame.
+      const weight=smooth(-.35,.25,sharkPhase)*(1-smooth(.69,1.1,sharkPhase));
+      frameAt(s,0);
+      tPos.copy(focus).addScaledVector(Fv,-17-gap*.4).addScaledVector(Rv,-3).addScaledVector(Uv,5);
+      cPos.lerp(tPos,weight);
+      tLook.copy(whaleShark.position).lerp(focus,.46);
+      cLook.lerp(tLook,weight);
     }
     fov+=lensPull(cam,uS/36,paused()?0:dt,!camInit||fp||cine||!!tk);
     // keep the camera on its side of the surface: below it unless the craft is in the air
@@ -1341,17 +1395,20 @@ export default function fathom(kit){
         D.position.copy(cam.position).addScaledVector(P2, p.s).addScaledVector(P1, Math.cos(p.a) * p.r).addScaledVector(up2, Math.sin(p.a) * p.r * 0.7); D.rotation.set(0, 0, 0); D.lookAt(D.position.x + P2.x, D.position.y + P2.y, D.position.z + P2.z); D.scale.set(1, 1, len); D.updateMatrix(); streaks.setMatrixAt(i, D.matrix); }); streaks.instanceMatrix.needsUpdate = true; }
     sfx.heartbeat(heart, performance.now()); sfx.wind(airK > 0.5 ? 6 : Math.min(5, uS / 12));
     (kit.tags || []).forEach(tg => { if(tg) tg.visible = !S.noTags && !fp && !cine; });
-    paintHud(pdt, s, cad, cine && habitat?.focus);
+    paintHud(pdt, s, cad, cine && (sharkPhase>=0 && sharkPhase<1 ? 'whaleShark' : habitat?.focus));
     // draw
     const w = R.domElement.clientWidth, h = R.domElement.clientHeight;
     if(R.domElement.width !== Math.round(w * R.getPixelRatio()) || R.domElement.height !== Math.round(h * R.getPixelRatio())) R.setSize(w, h, false);
     cam.aspect = w / h; cam.updateProjectionMatrix();
     const scale = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); pools.forEach(p => { p.mat.uniforms.uScale.value = scale; }); [snow, lanterns, deepStars].forEach(d => { d.u.uScale.value = scale; });
+    const feeding=smooth(-.48,.08,sharkPhase)*(1-smooth(.91,1.38,sharkPhase));
+    bloomStep(pdt,craft.position,two?G2.craft.position:null,pulse,pulse2,
+      Math.min(1,Math.max(look.glow,look.lamp*.93,tod.glow*.82)),feeding,scale,airK);
     map.draw(s, t);
     R.setScissorTest(false); R.setViewport(0, 0, w, h); R.setClearColor(0x000000); R.clear();
     kit.weather?.(scene,cam,laps.st,dt,craft.position,uS,{at:at3,sun,floor:floorAt,boost:boosting,low:kit.quality===0,length:L,edge:S.circ?.sec?.left});
     R.render(scene, cam);
-    guide.draw(hud,cine,exam||examWant,cardT,w,h);
+    guide.draw(hud,cine,exam||examWant||(sharkPhase>=0&&sharkPhase<1&&cardKey==='whaleShark'),cardT,w,h);
     R.setScissorTest(true);
     try{ kit.CHAT.tick(dt); kit.CHAT.mark({kind: fp ? 'fp' : 'chase', lane: fpR ? 'row' : l}, cam, 0, 0, w, h, h); kit.CHAT.place(); }catch(e){}
   }

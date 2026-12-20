@@ -323,7 +323,9 @@ export function habitats({T,life,scene,kit,at3,lineAt,floorAt,silt}){
     if(u<0||u>1)return;
     const a=(lap%2?1:-1)*(u-.5)*.84+(make===grazing?2.44:0);
     const high=make===bubbleNet?.47:make===gathering?.41:make===hatGarden?.43:.12;
-    pos.set(dist*Math.sin(a),level+dist*high,dist*Math.cos(a));
+    // Ease from a wide establishing shot to eye level, then let the subject recede.
+    const approach=Math.sin(pi*u),range=dist*(1.16-.21*approach);
+    pos.set(range*Math.sin(a),level+range*(high+.16*(1-u)-.06*approach),range*Math.cos(a));
     aim.set(0,level,0);
     if(make===spaghetti){pos.add(current.g.position);aim.add(current.g.position)}
     else {current.g.localToWorld(pos);current.g.localToWorld(aim)}

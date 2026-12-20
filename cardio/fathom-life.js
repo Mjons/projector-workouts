@@ -209,6 +209,19 @@ export function makeLife(T, U){
           vec3 cuttlePat(float id, vec3 L){ return pow(cuttleRaw(id, L), vec3(2.2)); }
         #endif`)
         .replace('#include <color_fragment>', `#include <color_fragment>
+        ${o.whaleShark ? `        // Wrap the pattern around the flank before deformation. Filter thin bars at distance.
+        float axial=vL.z+.5;
+        float angle=atan(abs(vL.x)+.0001,vL.y*1.35);
+        vec2 tile=vec2(axial*32.+sin(angle*3.)*.13,angle*3.65);
+        tile.x+=min(axial-.18,0.)*18.;
+        vec2 cell=floor(tile), local=fract(tile)-.5;
+        vec2 jitter=fract(sin(vec2(dot(cell,vec2(17.7,89.4)),dot(cell,vec2(75.8,29.2))))*4375.);
+        float aa=min(.4,max(fwidth(tile.x),fwidth(tile.y))*.48);
+        float radius=.12+.079*jitter.y;
+        float spot=1.-smoothstep(radius-aa,radius+aa+.018,length(local+(jitter-.5)*.43));
+        float stripe=(1.-smoothstep(.017,.052+aa,.5-abs(local.x)))*smoothstep(.15,.32,axial)*.43;
+        float mask=smoothstep(.035,.1,vColor.b)*(1.-smoothstep(.35,.64,vColor.b))*(1.-smoothstep(1.49,1.89,angle));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.93,.86),mask*max(spot,stripe)*.91);` : ''}
         float skinM = 0.0;
         #ifdef CUTTLE
         if(vGlow > 0.01){
@@ -235,7 +248,7 @@ export function makeLife(T, U){
           totalEmissiveRadiance += uGlowC * gW * uGlow + uSkinC * skinM * uSkin.w + irE;
         #endif`);
     };
-    m.customProgramCacheKey = () => 'fathom-animal' + (o.opacity ? 't' : '') + (o.cuttle ? 'c' : '') + (o.irid ? 'i' : '');
+    m.customProgramCacheKey = () => 'fathom-animal' + (o.whaleShark ? 'w' : '') + (o.opacity ? 't' : '') + (o.cuttle ? 'c' : '') + (o.irid ? 'i' : '');
     return m;
   }
   const mesh = (geo, mat, len) => { const me = new T.Mesh(geo, mat); me.scale.setScalar(len); me.frustumCulled = false; return me; };
@@ -689,13 +702,7 @@ export function makeLife(T, U){
      and a big crescent tail. Dark blue-grey above with a "starry chessboard" of pale spots between thin pale stripes, smaller and closer spots on the head; white below. */
   { const R = 0.085, ridge = (u, a) => { let k = 0; for(const r0 of [0.5, 0.95, 1.38]) for(const sd of [-1, 1]) k += Math.exp(-Math.pow((a - Math.PI / 2 - sd * r0) / 0.055, 2)) * (r0 > 1.3 ? 0.7 : 1);
         return k * smooth(0.14, 0.24, u) * (1 - smooth(0.62, 0.86, u)); };
-    const dots = (p, s) => { const x = p.x / s, y = p.y / s, z = p.z / s, xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z); let d = 9;
-      for(let a = -1; a < 2; a++) for(let b = -1; b < 2; b++) for(let c = -1; c < 2; c++){ const X = xi + a, Y = yi + b, Z = zi + c, dx = X + 0.25 + 0.5 * hsh(X, Y, Z) - x, dy = Y + 0.25 + 0.5 * hsh(Y, Z, X + 7) - y, dz = Z + 0.25 + 0.5 * hsh(Z, X, Y + 13) - z; d = Math.min(d, dx * dx + dy * dy + dz * dz); }
-      return Math.sqrt(d); };
-    const skin = (p, n) => { const top = smooth(-0.42, -0.1, n.y), head = 1 - smooth(-0.36, -0.22, p.z), st = Math.abs((p.z + 0.3) / 0.034 % 1 - 0.5);
-      const stripe = p.z > -0.3 && p.z < 0.36 ? smooth(0.455, 0.475, st) * (hsh(Math.floor((p.z + 0.3) / 0.034), Math.floor(p.y / 0.05 + (p.x > 0 ? 50 : 0)), 3) > 0.12 ? 1 : 0) : 0;
-      const spot = smooth(0.3, 0.2, dots(p, head > 0.5 ? 0.012 : 0.02)), pale = Math.max(stripe * (1 - head), spot) * top;
-      return C.set(0xe8ecea).lerp(C2.set(0x34495c).multiplyScalar(0.85 + 0.25 * fbm(p.x * 30, p.y * 30, p.z * 30)), top).lerp(C2.set(0xe2e8ea), pale * 0.85); };
+    const skin = (p,n) => C.set(0xe8ecea).lerp(C2.set(0x385870).multiplyScalar(.88+.26*fbm(p.x*30,p.y*30,p.z*30)),smooth(-.42,-.1,n.y));
     def('whaleShark', 10, sharkGeo({R, w: 1, d1: [0.46, 0.08], d2: [0.7, 0.028], anal: [0.73, 0.024], pel: [0.58, 0.045], pec: [0.25, 0.16, 0.7], tail: [0.22, 0.62],
       eye: [0.045, -0.12, 0.0042], iris: 0x2a2420, gill: [0.155, -1.0, 0.7, 1.3], skin, back: 0x34495c, belly: 0xe8ecea,
       body: {r: curve([[0, R * 0.5], [0.02, R * 0.72], [0.07, R * 0.86], [0.16, R * 0.97], [0.3, R], [0.46, R * 0.9], [0.6, R * 0.72], [0.75, R * 0.46], [0.88, R * 0.26], [1, R * 0.15]]),
@@ -703,7 +710,7 @@ export function makeLife(T, U){
         mod: (p, u, a, sa, ca) => { const k = ridge(u, a) * R * 0.05; p[0] += ca * k; p[1] += sa * k; }, n: 72, rings: 120},
       extras: b => [{g: SPH, m: mtx(0, -R * 0.12, -0.5 + 0.012, 0, 0, 0, b.r(0.02) * b.w(0.02) * 0.92, R * 0.075, R * 0.3), col: 0x14181e},   // the mouth, right across the front
         {g: SPH_LO, m: mtx(0, -R * 0.12, -0.5 + 0.006, 0, 0, 0, b.r(0.02) * b.w(0.02) * 0.98, R * 0.11, R * 0.2), col: 0xc8d0d4}]}),   // its pale lips
-      animalMat({swim: [0.035, 0.8, 1.6, 0], rough: 0.55})); }
+      animalMat({whaleShark:true, swim: [0.045, 0.8, 1.6, 0], rough: 0.46})); }
   // the ocean sunfish: all head and no tail, a tall fin above and below that it sculls side to side
   def('mola', 2.7, fishGeo({r: prof([[0, 0.1], [0.08, 0.27], [0.45, 0.34], [0.8, 0.27], [1, 0.14]]), w: () => 0.3, h: () => 1.15, tail: 'round', tailSize: 0.1, dorsal: [0.72, 0.55, 0.2], anal: [0.72, 0.55, 0.2], pecs: [0.34, 0.09], eyes: [0.13, 0.042, 0.3], rings: 40, n: 22,
     col: (p, n) => { const blot = hsh(Math.floor(p.y * 7 + p.z * 3), 2, Math.floor(p.z * 8)) > 0.62 ? 1 : 0, speck = hsh(Math.floor(p.y * 40), 5, Math.floor(p.z * 40)) > 0.9 ? 1 : 0, rib = 0.5 + 0.5 * Math.sin(p.y * 90 + p.z * 20);

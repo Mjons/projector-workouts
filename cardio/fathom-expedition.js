@@ -201,7 +201,7 @@ export function expedition({T,scene,life,at3,lineAt,kit}){
   // Move alongside briefly, then let the rider overtake. Stay clear of both wings.
   const sites=[[115,film,-1],[360,paperGroup,1],[810,film,1],[1820,film,-1],[3480,film,1],[4530,film,-1],
     [4810,paperGroup,-1],[7450,paperGroup,1],
-    [5550,sub,1],[7140,sub,-1],[7970,sub,1],[8900,sub,-1],[9730,sub,1],[10470,sub,-1],[12060,sub,1],[12820,sub,-1]];
+    [5410,sub,1],[7140,sub,-1],[7970,sub,1],[8900,sub,-1],[9730,sub,1],[10470,sub,-1],[12060,sub,1],[12820,sub,-1]];
   const aim=V(),view={pos:V(),aim:V()};
   function step(s,t){
     film.g.visible=sub.g.visible=paperGroup.g.visible=false;
