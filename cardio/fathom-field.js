@@ -75,15 +75,28 @@ export function fieldGuide({T,life,R,spotted,queue,seen}){
     const holder=new T.Group();holder.add(model);holder.userData.size=size;
     models.set(key,holder);return holder;
   }
-  let current=null,screen=null,photo=null,lastId='',preload=null;
+  // Keep the DOM frame and the WebGL specimen viewport aligned.
+  const inset={left:3,top:33.6,width:25.2,height:30.8};
+  let current=null,screen=null,photo=null,lastId='',preload=null,active=null;
+  function prepare(plate){
+    const images=new Map();
+    for(const id of [plate[1],plate[5]].filter(Boolean)){
+      const img=new Image();
+      img.alt=plate[2];
+      img.style.cssText='display:block;width:100%;height:100%;object-fit:contain;background:#010611';
+      img.src=url(id);
+      // A late decode can only update its own sighting, never the visible frame.
+      img.decode().then(()=>images.set(id,img)).catch(()=>{ /* Leave the dive unobstructed. */ });
+    }
+    return {plate,images};
+  }
   function attach(hud){
     if(screen?.parentNode===hud)return;
     screen=document.createElement('div');screen.id='fa-inset';
-    screen.style.cssText='position:absolute;left:3vw;top:27vh;width:36vw;height:44vh;box-sizing:border-box;border:1px solid #a1f8ffae;border-radius:10px;box-shadow:0 6px 22px #0006;overflow:hidden;pointer-events:none';
+    screen.style.cssText=`position:absolute;left:${inset.left}vw;top:${inset.top}vh;width:${inset.width}vw;height:${inset.height}vh;box-sizing:border-box;border:1px solid #a1f8ffae;border-radius:8px;box-shadow:0 6px 22px #0006;overflow:hidden;pointer-events:none`;
     photo=document.createElement('img');
-    photo.style.cssText='width:100%;height:100%;object-fit:contain;background:#010611;';
     const title=document.createElement('b');
-    title.style.cssText='position:absolute;top:0;left:0;right:0;padding:1.2vh 1vw 3vh;font:800 clamp(9px,2.5vh,16px) system-ui;color:#91fced;letter-spacing:.16em;background:linear-gradient(#001321cc,transparent)';
+    title.style.cssText='position:absolute;top:0;left:0;right:0;padding:.85vh .7vw 2vh;font:800 clamp(8px,2vh,14px) system-ui;color:#91fced;letter-spacing:.12em;background:linear-gradient(#001321cc,transparent)';
     screen.append(photo,title);hud.append(screen);lastId='';
   }
   let dive=1;
@@ -99,11 +112,8 @@ export function fieldGuide({T,life,R,spotted,queue,seen}){
     for(const [key,[at,,,,,,turn,count]] of plates){
       if(count&&(lap-1)%count!==turn)continue;
       if(seen.has(key)||s<at-175||s>at+135)continue;
-      const [,id,,,,second]=view(key);
-      if(preload?.id!==id){
-        const images=[id,second].filter(Boolean).map(n=>{const im=new Image();im.src=url(n);return im});
-        preload={id,images};
-      }
+      const plate=view(key);
+      if(preload?.plate[1]!==plate[1]||preload.plate[5]!==plate[5])preload=prepare(plate);
       if(s<at)break;
       if(archive[key][4]){seen.add(key);queue.push({key,field:true})}
       else spotted(key);
@@ -112,20 +122,24 @@ export function fieldGuide({T,life,R,spotted,queue,seen}){
   }
   function show(card){
     current=card;
-    if(sideViews[card.key])new Image().src=url(sideViews[card.key][1]);
+    const plate=view(card.key);
+    active=plate && (preload?.plate[1]===plate[1] && preload.plate[5]===plate[5] ? preload : prepare(plate));
   }
-  function reset(){current=null;screen?.remove();screen=photo=preload=null;pivot.clear()}
+  function reset(){current=null;screen?.remove();screen=photo=preload=active=null;pivot.clear()}
   function draw(hud,cine,exam,time,w,h){
-    const c=current,plate=view(c?.key);
+    const c=current,plate=active?.plate;
     if(!cine||!c||time<.35||(!c.fresh&&!plate)||(exam&&(!sideViews[c.key]||time>2.65))||!hud||document.body.matches('.ui-off.hq')||
        (!plate&&c.from!=null&&time<1.4)){if(screen)screen.hidden=true;return}
     attach(hud);
     screen.hidden=false;
     if(plate){
-      const id=time<2.65&&plate[5]?plate[5]:plate[1];
-      if(lastId!==id){
-        photo.src=url(id);photo.alt=plate[2];photo.style.display='block';lastId=id;
-        screen.lastChild.textContent=c.field?'●  SURVEY CAM':typeof id==='number'?'●  FIELD CAMERA'+(plate[5]?'    '+(id===plate[1]?'01':'02')+' / 02':''):plate[5]&&time<2.65?'●  MACRO DETAIL':'●  FIELD CAMERA';
+      const preferred=time<2.65&&plate[5]?plate[5]:plate[1];
+      const id=active.images.has(preferred)?preferred:active.images.has(plate[1])?plate[1]:plate[5];
+      const ready=active.images.get(id);
+      if(!ready){screen.hidden=true;return}
+      if(photo!==ready||lastId!==id){
+        photo.replaceWith(ready);photo=ready;photo.style.display='block';lastId=id;
+        screen.lastChild.textContent=c.field?'●  SURVEY CAM':typeof id==='number'?'●  FIELD CAMERA'+(plate[5]?'    '+(id===plate[1]?'01':'02')+' / 02':''):id===plate[5]?'●  MACRO DETAIL':'●  FIELD CAMERA';
       }
       return;
     }
@@ -133,13 +147,14 @@ export function fieldGuide({T,life,R,spotted,queue,seen}){
     if(!model){screen.hidden=true;return}
     if(pivot.children[0]!==model)pivot.clear().add(model);
     if(lastId!==c.key){lastId=c.key;photo.style.display='none';screen.lastChild.textContent='●  LOGBOOK VIEW'}
-    const width=Math.round(w*.36),height=Math.round(h*.44),aspect=width/height;
+    const width=Math.round(w*inset.width/100),height=Math.round(h*inset.height/100),aspect=width/height;
+    const left=Math.round(w*inset.left/100),bottom=Math.round(h*(100-inset.top-inset.height)/100);
     const size=model.userData.size;
     pivot.scale.setScalar(1.52/Math.max(size.x/aspect,size.y,size.z*.52,.001));
     pivot.rotation.set(.08*Math.sin(time),.29*Math.sin(time*1.1),-.04);
     camera.left=-aspect;camera.right=aspect;camera.updateProjectionMatrix();
-    R.setScissorTest(true);R.setScissor(Math.round(w*.03),Math.round(h*.29),width,height);
-    R.setViewport(Math.round(w*.03),Math.round(h*.29),width,height);
+    R.setScissorTest(true);R.setScissor(left,bottom,width,height);
+    R.setViewport(left,bottom,width,height);
     R.setClearColor(0x041a2b);R.clear();R.render(detail,camera);
     R.setClearColor(0);R.setViewport(0,0,w,h);R.setScissor(0,0,w,h);
   }

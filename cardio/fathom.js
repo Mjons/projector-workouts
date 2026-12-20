@@ -187,7 +187,7 @@ export default function fathom(kit){
   let wx = WX[0];
   function pickWx(n){ const q = WX.find(w => w.id === Q0.get('wx')); if(q) return q; if(n === 1) return WX[0]; let w; do w = WX[Math.floor(Math.random() * WX.length)]; while(w === wx && Math.random() < 0.6); return w; }
   // the cast: lap 1 meets the first cast; later laps draw each section's from a pool, so no two dives are the same. ?cast=coral:sharks,wall:whaleShark forces some
-  const POOL = {lagoon: ['turtle', 'rays'], crabs: ['yes', 'no'], coral: ['manta', 'sharks', 'turtles'], sardine: ['dolphins', 'whalers'], octo: ['glide', 'jet', 'hunt'], wall: ['hammers', 'whaleShark'], blue: ['beside', 'below'], mola: ['yes', 'no'], fall: ['dumbos', 'sleeper']};
+  const POOL = {lagoon: ['turtle', 'rays'], crabs: ['yes', 'no'], coral: ['manta', 'sharks', 'turtles'], sardine: ['dolphins', 'whalers'], octo: ['glide', 'jet', 'hunt'], wall: ['hammers', 'whaleShark'], blue: ['beside', 'below'], mola: ['yes', 'no'], fall: ['dumbos', 'sleeper'], myth: ['turtle', 'no', 'no']};
   const CAST_Q = Object.fromEntries(String(Q0.get('cast') || '').split(',').filter(Boolean).map(x => x.split(':')));
   let cast = {}, planned = 0;
   function pickCast(n){ const c = {}; for(const k in POOL){ const p = POOL[k]; let v = n === 1 ? p[0] : p[Math.floor(Math.random() * p.length)]; if(n > 1 && v === cast[k] && Math.random() < 0.25) v = p[(p.indexOf(v) + 1) % p.length]; if(CAST_Q[k] && p.includes(CAST_Q[k])) v = CAST_Q[k]; c[k] = v; } return c; }
@@ -492,6 +492,7 @@ export default function fathom(kit){
   sfx.add('fa-snap', (p, tone, hiss) => { hiss({type: 'highpass', f: 3000 + Math.random() * 3500, dur: 0.012, vol: 0.05 * p.vol, a: 0.001, pan: p.pan}); });
   sfx.add('fa-groan', (p, tone) => { const f = 120 + Math.random() * 60; tone({f, f2: f * 0.62, type: 'sawtooth', lp: 380, dur: 3.2, vol: 0.045 * p.vol, a: 1, vib: 2.5, vibAmt: 0.03, pan: p.pan}); });
   sfx.add('fa-twinkle', (p, tone) => { const f = 1800 + Math.random() * 1600; tone({f, dur: 1.4, vol: 0.012 * p.vol, a: 0.02, pan: p.pan}); tone({f: f * 1.5, dur: 1, vol: 0.006 * p.vol, at: 0.12, pan: p.pan}); });
+  sfx.add('fa-bells', (p, tone) => { [196, 247, 294, 392, 294].forEach((f, i) => { tone({f, dur: 3.4, vol: 0.03 * p.vol, a: 0.006, at: i * 0.6, lp: 1400, pan: p.pan}); tone({f: f * 2.76, dur: 1.4, vol: 0.008 * p.vol, a: 0.004, at: i * 0.6, pan: p.pan}); }); });
   sfx.add('fa-creak', (p, tone, hiss) => { hiss({f: 500 + Math.random() * 300, f2: 380, q: 14, dur: 0.8, vol: 0.05 * p.vol, a: 0.2, pan: p.pan}); });
 
   /* ---------- speech lines ---------- */
@@ -533,6 +534,7 @@ export default function fathom(kit){
     octoJet: ['It jetted off!', 'Ink! Where did it go?'],
     whaleShark: ['A whale shark! Biggest fish in the sea.', 'Look at all those spots.'],
     mola: ['What IS that?', 'A sunfish. It’s all head!'],
+    myth: ['Is that… a city? On a turtle?', 'Lights. There are lights on its back!', 'Nobody is going to believe this.'],
     sleeper: ['Something big and slow down here.', 'A shark, at the bones.'],
     crabs: ['Crabs! Swimming!', 'A whole swarm of little crabs.'],
     turtles: ['Two turtles, dancing.', 'Loggerheads. Look at the heads on them.'],
@@ -564,7 +566,7 @@ export default function fathom(kit){
   // the cast, built once
   const turtle = make('greenTurtle'), manta = make('manta'), bryde = make('bryde'), octo = make('gpo'), blueWhale = make('blueWhale'), angler = make('angler'), squid = make('giantSquid'), sperm = make('spermWhale');
   const dolphins = life.herd('dolphin', 8), gannets = life.herd('gannet', 10), lions = life.herd('seaLion', 3), parrots = life.herd('parrotfish', 10), cuttles = life.herd('cuttle', 60), hammers = life.herd('hammerhead', 46), dumbos = life.herd('dumbo', 3), spinners = life.herd('spinner', 6), garis = life.herd('garibaldi', 14), clowns = life.herd('clownfish', 30), tangs = life.herd('tang', 60), chromis = life.herd('chromis', 120);
-  const whaleShark = make('whaleShark'), mola = make('mola'), sleeper = make('sleeperShark'), octo2 = make('commonOcto');
+  const whaleShark = make('whaleShark'), mola = make('mola'), sleeper = make('sleeperShark'), octo2 = make('commonOcto'), myth = make('mythTurtle');
   const crabs = life.herd('swimCrab', 110), loggers = life.herd('loggerhead', 2);
   const pinnacle = new T.Mesh(life.F.rock, new T.MeshStandardMaterial({color: 0x6a4a52, roughness: 1, flatShading: true})); pinnacle.visible = false; scene.add(pinnacle);
   const rays = life.herd('eagleRay', 3), whitetips = life.herd('whitetip', 4), whalers = life.herd('copperShark', 8);
@@ -691,7 +693,7 @@ export default function fathom(kit){
   // the cast's hiding: a new ride or a new lap starts with an empty sea
   function clearScenes(){ actors.length = 0; timers.length = 0; takes.length = 0; spots.length = 0; chase = null; heart = 0; threatHide();
     guide.reset();cardQ.length=0;cardT=0;exam=examWant=null;H.card?.classList.remove('show');
-    [turtle, manta, bryde, octo, blueWhale, angler, squid, sperm, dolphins, gannets, lions, parrots, cuttles, hammers, dumbos, spinners, garis, clowns, tangs, chromis, atolla, salps, siph, skeleton, boulders, whaleShark, mola, sleeper, rays, whitetips, whalers, octo2, crabs, loggers, pinnacle].forEach(o => { o.visible = false; });
+    [turtle, manta, bryde, octo, blueWhale, angler, squid, sperm, dolphins, gannets, lions, parrots, cuttles, hammers, dumbos, spinners, garis, clowns, tangs, chromis, atolla, salps, siph, skeleton, boulders, whaleShark, mola, sleeper, rays, whitetips, whalers, octo2, crabs, loggers, pinnacle, myth].forEach(o => { o.visible = false; });
     combs.forEach(c => { c.visible = false; }); balls.forEach(b => { b.m.visible = false; }); pools.forEach(p => p.clear()); cineDir.reset(); farHide(); farNext = clock + 4; }
   const threat = $('threat');
   const threatHide = () => { if(threat) threat.hidden = true; };
@@ -904,7 +906,7 @@ export default function fathom(kit){
   // 8 · the Blue: a blue whale passes, and takes its time
   function blueScene(){ kit.banner('The Blue', 'Listen…', 'cute'); say('blue', 4); sfx.play('fa-song', {vol: 1.2}); later(9, () => sfx.play('fa-song', {vol: 1})); later(19, () => sfx.play('fa-song'));
     let t = 0; blueWhale.visible = true; salps.visible = true; spot(blueWhale, 14, 30);
-    const below = cast.blue === 'below'; if(cast.mola === 'yes') molaScene();
+    const below = cast.blue === 'below'; if(cast.mola === 'yes') molaScene(); if(cast.myth === 'turtle') mythScene();
     act(dt => { t += dt; const s = riderS(), sw = AT.whale + t * 9.5, o = below ? -3 + Math.sin(t * 0.1) * 2 : -24 + Math.sin(t * 0.1) * 2;
       place(blueWhale, sw, o, below ? -17 + Math.sin(t * 0.2) * 1.5 : -4 + Math.sin(t * 0.2) * 1.5, 1, 0.02, below ? 0.15 : 0, 0); if(Math.abs(ahead(s, sw)) < 30 && !said.has('blueW')){ said.add('blueW'); spotted('blueWhale', blueWhale); say('whale', 3); takes.push({from: clock, to: clock + 7, kind: 'whale'}); }
       salps.children.forEach((c, i) => { const p = at3(s + 30 + i * 22, (i % 2 ? 1 : -1) * (6 + i * 2), 3 + i, Qa); c.position.set(p.x + Math.sin(t * 0.2 + c.userData.ph) * 3, p.y + Math.sin(t * 0.3 + i), p.z); c.rotation.set(0, t * 0.1 + i, Math.sin(t * 0.4 + i) * 0.3); });
@@ -918,6 +920,18 @@ export default function fathom(kit){
       place(mola, met < 0 ? ss : lerp(ss, riderS() + 4.5, close), lerp(6, lineAt(riderS()) + 3.2, close), 1.2 + Math.sin(t * 0.4) * 0.3 + close * 0.4, 1, 0, (0.6 + Math.sin(t * 0.3) * 0.1) * (1 - close), lerp(0.3, 0.9, close));
       if(met >= 0 && m > 1 && !said.has('mola')){ said.add('mola'); spotted('mola', mola); say('mola'); spot(mola, 1.5, 8); kit.banner('Ocean sunfish', 'It has come over for a look at you', 'cute'); takes.push({from: clock + 3, to: clock + 8, kind: 'whale', tgt: mola}); }
       if(met >= 0 && t - met > 14){ mola.visible = false; return false; } if(s > 7900 && s < 9000){ mola.visible = false; return false; } }); }
+  /* Some dives (always the first lap's), the island turtle of the old sailors' stories comes out of the haze on your right and goes by: fifty-odd metres of it,
+     its shell shimmering every colour, a walled city on its back with its windows lit and bells ringing. It keeps well off the line and a little below you, so you
+     look across at the city; it is never logged, because nobody would believe you. ?cast=myth:turtle brings it on any lap. */
+  function mythScene(){ let t = 0, sm = -1, rang = 0;
+    act(dt => { t += dt; const s = riderS();
+      if(sm < 0){ if(past(7130, s) < 0 || past(7130, s) > 500) return; sm = s + 210; myth.visible = true; }
+      sm -= dt * 2.4; const near = past(s, sm), o = 64 + Math.sin(t * 0.07) * 4;
+      place(myth, sm, o, -15 + 3 * smooth(120, 0, near) + Math.sin(t * 0.15) * 0.8, -1, 0.03, Math.sin(t * 0.2) * 0.03, -0.18);
+      if(!said.has('myth') && near < 125){ said.add('myth'); kit.banner('The island turtle', 'Sailors swore it was real', 'gold'); say('myth', 2.5); spot(myth, 30, 16);
+        takes.push({from: clock + 2, to: clock + 9, kind: 'whale', tgt: myth}); }
+      if(said.has('myth') && t > rang && near > -40){ rang = t + 9; sfx.play('fa-bells', {vol: 1, pan: 0.6}); }
+      if(past(sm, s) > 90 || (s > 7900 && s < 9000)){ myth.visible = false; return false; } }); }
   // 9 · the dark: lights on; comb jellies, the siphonophore, the anglerfish
   let siphS = 0, angS = 0;
   function darkScene(){ siphS = 0; angS = 0; kit.banner('Lantern Drift', 'From here down, everything makes its own light', 'cute'); say('dark', 1); later(6, () => spotted('lanternfish'));

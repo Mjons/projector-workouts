@@ -141,7 +141,7 @@ export function makeLife(T, U){
       uSkin: {value: new T.Vector4(...(o.skin || [0, 0, 0, 0]))}, uSkinC: {value: new T.Color(o.skinC ?? 0xffffff)}, uPulse: {value: 0}, uOpen: {value: 0}};
     if(o.cuttle){ u.uMoodA = {value: new T.Vector4(1, 3, 1, 0.7)}; u.uMoodB = {value: new T.Vector4(0, 0.3, 0, 0)}; }
     const m = new T.MeshStandardMaterial({vertexColors: true, roughness: o.rough ?? 0.55, metalness: o.metal ?? 0.05, side: T.DoubleSide, transparent: !!o.opacity, opacity: o.opacity ?? 1, depthWrite: !o.opacity});
-    m.userData.u = u; if(o.cuttle) m.defines = Object.assign(m.defines || {}, {CUTTLE: 1});
+    m.userData.u = u; if(o.cuttle) m.defines = Object.assign(m.defines || {}, {CUTTLE: 1}); if(o.irid) m.defines = Object.assign(m.defines || {}, {IRID: 1});
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -220,12 +220,22 @@ export function makeLife(T, U){
           diffuseColor.rgb = vGlow > 0.9 ? mix(pc, vec3(0.93, 0.88, 0.82), vColor.r) : vGlow > 0.4 ? mix(vColor.rgb, pc, vGlow) : mix(vColor.rgb, vec3(0.02), startled);   // skin; the fin; the fin's edge, a dark outline when startled
         }
         #else
+        float gW = vGlow; vec3 irE = vec3(0.0);
+        #ifdef IRID
+        if(vGlow > 0.2 && vGlow < 0.6){ gW = 0.0; float fr = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.0);
+          vec3 ir = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + fr * 1.2 + vL.x * 4.0 + vL.z * 3.0 - uT * 0.12)); float sw = 0.5 + 0.5 * sin(vL.z * 16.0 + vL.x * 9.0 - uT * 1.1);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ir * 0.85, 0.08 + 0.35 * fr); irE = (diffuseColor.rgb * 0.25 + ir * 0.12) * (0.3 + 1.2 * fr + 0.8 * sw * sw * sw); }
+        #endif
         if(uSkin.x > 0.0){ float b = sin(vL.z * uSkin.z * 6.2832 + vL.x * 3.0 - uT * uSkin.y - uPulse); skinM = smoothstep(0.25, 0.95, b) * uSkin.x * (1.0 - step(0.05, vGlow)); diffuseColor.rgb = mix(diffuseColor.rgb, uSkinC, skinM); }
         #endif`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += uGlowC * vGlow * uGlow + uSkinC * skinM * uSkin.w;`);
+        #ifdef CUTTLE
+          totalEmissiveRadiance += uGlowC * vGlow * uGlow + uSkinC * skinM * uSkin.w;
+        #else
+          totalEmissiveRadiance += uGlowC * gW * uGlow + uSkinC * skinM * uSkin.w + irE;
+        #endif`);
     };
-    m.customProgramCacheKey = () => 'fathom-animal' + (o.opacity ? 't' : '') + (o.cuttle ? 'c' : '');
+    m.customProgramCacheKey = () => 'fathom-animal' + (o.opacity ? 't' : '') + (o.cuttle ? 'c' : '') + (o.irid ? 'i' : '');
     return m;
   }
   const mesh = (geo, mat, len) => { const me = new T.Mesh(geo, mat); me.scale.setScalar(len); me.frustumCulled = false; return me; };
@@ -310,8 +320,9 @@ export function makeLife(T, U){
       return ax < vw(z) ? [0, clamp(Math.floor(k), 0, 4)] : [1, clamp(Math.floor(k - 0.5 - (ax - 0.115) * 0.3 / L5), 0, 3)]; };
     const shellCol = p => { const [kind, id] = plate(p.x, p.z), h = hsh(kind * 7 + id, kind && p.x > 0 ? 3 : 1, 5); let cx = 0, c2 = zf + (id + 0.5) * L5; if(kind === 1){ cx = Math.sign(p.x) * 0.23; c2 = zf + (id + 1) * L5 + 0.03; }
       const ang = Math.atan2(p.x - cx, p.z - c2), dist = Math.hypot(p.x - cx, p.z - c2), ray = kind === 2 ? fbm(p.x * 26, 1, p.z * 26) : fbm(Math.cos(ang) * 2.4 + id * 9, Math.sin(ang) * 2.4 + kind * 5, dist * 5);
+      if(t.rainbow) return C.setHSL((t.shell[0] + id * 0.137 + kind * 0.31 + (kind && p.x > 0 ? 0.5 : 0) + h * 0.06) % 1, t.shell[1], t.shell[2] * (0.8 + h * 0.4)).lerp(C2.set(t.ray), smooth(0.5, 0.72, ray) * 0.5);
       return C.setHSL(t.shell[0] + h * 0.025, t.shell[1], t.shell[2] * (0.7 + h * 0.55)).lerp(C2.set(t.ray), smooth(0.5, 0.72, ray) * 0.6); };
-    const seam = (pts, r = 0.0042) => ({g: tubeAlong(pts.map(([x, z]) => V(x, topY(x, z) + 0.001, z)), r, r, {rings: Math.max(5, pts.length * 3), n: 4}), col: 0x130e08});
+    const seam = (pts, r = 0.0042) => ({g: tubeAlong(pts.map(([x, z]) => V(x, topY(x, z) + 0.001, z)), r, r, {rings: Math.max(5, pts.length * 3), n: 4}), col: t.seamC ?? 0x130e08});
     const seams = [];
     for(const sd of [-1, 1]){ seams.push(seam(Array.from({length: 11}, (_, j) => [sd * (0.07 + (j % 2 ? 0.045 : 0)), zf + j * L5 / 2])));   // the edge of the middle row: a zigzag
       for(let k = 0; k < 5; k++){ const zm = zf + (k + 0.5) * L5, pts = []; for(let s = 0; s < 60; s++){ const ax = 0.115 + s * 0.006, z = zm + (ax - 0.115) * 0.3; pts.push([sd * ax, z]); if(rhoAt(ax, z) >= IN) break; }
@@ -325,7 +336,7 @@ export function makeLife(T, U){
     const ho = {r: curve([[0, 0.022], [0.05, 0.043], [0.18, 0.064], [0.36, 0.073], [0.52, 0.068], [0.68, 0.058], [1, 0.056]]), w: u => 0.98 - 0.06 * smooth(0.5, 0.75, u), h: u => 0.86 + 0.1 * smooth(0.1, 0.4, u), hb: () => 0.8,
       dy: u => 0.016 * (1 - smooth(0, 0.7, u)), us: v => Math.pow(v, 1.15), n: 30, rings: 40, cap: true}, hm = mtx(0, 0.008, -0.56, 0.04, 0, 0, hs, hs, 0.32 * (0.75 + 0.25 * hs));
     const onHead = (u, a, lift) => onBody(ho, u, a, lift).applyMatrix4(hm);
-    const parts = [{g: dome(H, 2.3, 0.62, 20, 96), col: shellCol}, ...seams, {g: dome(-0.058, 2.5, 0.5, 8, 48), col: p => C.set(t.under).multiplyScalar(0.86 + 0.2 * fbm(p.x * 9, 3, p.z * 9))},
+    const parts = [{g: dome(H, 2.3, 0.62, 20, 96), col: shellCol, glow: t.shellGlow || 0}, ...seams, {g: dome(-0.058, 2.5, 0.5, 8, 48), col: p => C.set(t.under).multiplyScalar(0.86 + 0.2 * fbm(p.x * 9, 3, p.z * 9))},
       {g: body(ho), m: hm, col: scaly(30)},
       ...[-1, 1].flatMap(sd => { const e = onHead(0.27, sd > 0 ? 0.42 : Math.PI - 0.42, -0.004), nn = onHead(0.025, sd > 0 ? 1.0 : Math.PI - 1.0, 0.0005);
         return [...eyeParts(e.x, e.y, e.z, 0.013 * hs, {d: [sd, 0.12, -0.35], iris: 0x140d08, lid: t.skin}), {g: SPH_LO, m: mtx(nn.x, nn.y, nn.z, 0, 0, 0, 0.0035 * hs), col: 0x0a0806},
@@ -337,9 +348,41 @@ export function makeLife(T, U){
       ...[-1, 1].map(sd => ({g: fin3([[0, 0.04], [0.09, 0.02], [0.17, -0.06], [0.2, -0.17], [0.19, -0.235]], [[0, -0.045], [0.05, -0.1], [0.1, -0.17], [0.15, -0.22], [0.19, -0.235]], {th: 0.024, tip: 0.2, n: 18, nc: 12}),
         m: side(sd, 0.17, -0.015, 0.36, 0.12), col: scaly(28)})),
       {g: CONE, m: mtx(0, -0.014, 0.555, Math.PI / 2, 0, 0, 0.022, 0.13, 0.016), col: t.skin}];
+    if(t.extras) parts.push(...t.extras({topY, cz, Rx, Rf, Rr, H}));
     return merge(parts);
   }
   def('greenTurtle', 1.1, turtleGeo({shell: [0.085, 0.5, 0.15], ray: 0xb8904a, skin: 0x3a2e1c, seam: 0xd8c690, under: 0xe9dba6}), animalMat({flap: [0.38, 2.2, 0.4, 0], rough: 0.6}));
+  /* The island turtle, out of the old sailors' stories: a sea turtle fifty-odd metres long whose shell is a mosaic of every colour, shimmering as it turns,
+     with gold between the plates, and on its back a small walled city: houses with bright roofs and lit windows, a stepped temple with a gold dome and a spire
+     in the middle, four slim towers with lanterns round the square, and gardens of coral between the streets. One of a kind: drawn once, far off. */
+  { const BOX = new T.BoxGeometry(1, 1, 1), ROOF = new T.ConeGeometry(0.75, 1, 4).rotateY(Math.PI / 4), CYL = new T.CylinderGeometry(1, 1, 1, 8), HALF = new T.SphereGeometry(1, 14, 7, 0, TAU, 0, Math.PI / 2);
+    const WALLS = [0xf2ead8, 0xe8d2b4, 0xd8e4ea, 0xf0d8d0, 0xe0e8d0], ROOFS = [0xe0503a, 0x2aa8a0, 0xe8b030, 0x4a70d0, 0xd04a8a, 0xf08030], CORAL = [0xff7a8a, 0xffa040, 0xb070ff, 0x40d0c0, 0xffd060];
+    const city = ({topY, cz}) => { const parts = [], ex = 0.255, ez = 0.315, gnd = (x, z, w, d) => Math.min(topY(x - w, z - d), topY(x + w, z - d), topY(x - w, z + d), topY(x + w, z + d)) - 0.004;
+      const lit = (x, y, z, w, h, yaw) => ({g: BOX, m: mtx(x, y, z, 0, yaw, 0, w, h, 0.0016), col: 0xffe2a0, glow: 1});
+      // the houses, on a loose grid; a square in the middle, streets every third row, a garden where a house is missing
+      for(let i = -8; i <= 8; i++) for(let j = -10; j <= 10; j++){ const x = i * 0.029 + (hsh(i, j, 1) - 0.5) * 0.008, z = cz + j * 0.029 + (hsh(i, j, 2) - 0.5) * 0.008, e = (x / ex) ** 2 + ((z - cz) / ez) ** 2;
+        if(e > 0.86 || Math.hypot(x, (z - cz) * 0.8) < 0.07 || j % 3 === 0 || i === 0) continue;
+        const hh = hsh(i, j, 3); if(hh < 0.22){ const k = 1 + Math.floor(hsh(i, j, 4) * 3); for(let c = 0; c < k; c++){ const cx = x + (hsh(i, c, 5) - 0.5) * 0.016, czz = z + (hsh(j, c, 6) - 0.5) * 0.016, r = 0.004 + 0.004 * hsh(c, i, j);
+            parts.push({g: SPH_LO, m: mtx(cx, topY(cx, czz) + r * 0.6, czz, 0, 0, 0, r, r * 1.5, r), col: CORAL[Math.floor(hsh(i + c, j, 7) * CORAL.length)]}); } continue; }
+        const w = 0.009 + 0.004 * hsh(i, j, 8), d = 0.008 + 0.004 * hsh(i, j, 9), h = (0.016 + 0.014 * hsh(i, j, 10)) * (1 + 1.4 * (1 - e)), yaw = (hsh(i, j, 11) - 0.5) * 0.3, b = gnd(x, z, w, d), top = topY(x, z) + h;
+        parts.push({g: BOX, m: mtx(x, (b + top) / 2, z, 0, yaw, 0, w * 2, top - b, d * 2), col: WALLS[Math.floor(hsh(i, j, 12) * WALLS.length)]},
+          {g: ROOF, m: mtx(x, top + h * 0.17, z, 0, yaw, 0, w * 2.15, h * 0.34, d * 2.15), col: ROOFS[Math.floor(hsh(i, j, 13) * ROOFS.length)]});
+        for(const sd of [-1, 1]) if(hsh(i, j, 14 + sd) > 0.35){ const fx = Math.sin(yaw) * sd * (d + 0.0008), fz = Math.cos(yaw) * sd * (d + 0.0008); parts.push(lit(x + fx, top - h * 0.45, z + fz, w * 0.5, h * 0.3, yaw)); } }
+      // the temple: three tiers, a gold dome, a spire with a light on top
+      const g0 = topY(0, cz) - 0.004; let y = g0; [[0.11, 0.034], [0.078, 0.032], [0.052, 0.03]].forEach(([w, h], k) => { parts.push({g: BOX, m: mtx(0, y + h / 2, cz, 0, 0, 0, w, h, w * 1.1), col: k === 1 ? 0xf6f0e0 : 0xe8dcc0});
+        for(const a of [0, 1, 2, 3]) parts.push(lit(Math.sin(a * Math.PI / 2) * (w / 2 + 0.0008), y + h * 0.5, cz + Math.cos(a * Math.PI / 2) * (w * 0.55 + 0.0008), w * 0.3, h * 0.35, a * Math.PI / 2)); y += h; });
+      parts.push({g: HALF, m: mtx(0, y, cz, 0, 0, 0, 0.024, 0.034, 0.024), col: 0xf0c040, glow: 0.7}, {g: CONE, m: mtx(0, y + 0.06, cz, 0, 0, 0, 0.005, 0.07, 0.005), col: 0xf0c040, glow: 0.7}, {g: SPH_LO, m: mtx(0, y + 0.097, cz, 0, 0, 0, 0.006), col: 0xfff0c0, glow: 1});
+      // four towers round the square
+      for(let k = 0; k < 4; k++){ const a = Math.PI / 4 + k * Math.PI / 2, x = Math.sin(a) * 0.085, z = cz + Math.cos(a) * 0.1, b = topY(x, z) - 0.004, h = 0.1;
+        parts.push({g: CYL, m: mtx(x, b + h / 2, z, 0, 0, 0, 0.006, h, 0.006), col: 0xf4ecdc}, {g: CYL, m: mtx(x, b + h * 0.82, z, 0, 0, 0, 0.0085, 0.006, 0.0085), col: 0xe8b030},
+          {g: SPH_LO, m: mtx(x, b + h + 0.005, z, 0, 0, 0, 0.0055), col: 0xffe6a8, glow: 1}, {g: CONE, m: mtx(x, b + h + 0.016, z, 0, 0, 0, 0.005, 0.014, 0.005), col: 0x2aa8a0}); }
+      // the city wall, with a tower at every turn
+      const ring = Array.from({length: 49}, (_, k) => { const a = k / 48 * TAU, x = Math.sin(a) * ex * 0.97, z = cz + Math.cos(a) * ez * 0.97; return V(x, topY(x, z) + 0.004, z); });
+      parts.push({g: tubeAlong(ring, 0.004, 0.004, {rings: 96, n: 5}), col: 0xd8ccb0});
+      for(let k = 0; k < 10; k++){ const p = ring[Math.round(k * 4.8)]; parts.push({g: CYL, m: mtx(p.x, p.y + 0.004, p.z, 0, 0, 0, 0.007, 0.02, 0.007), col: 0xe0d4b8}, {g: ROOF, m: mtx(p.x, p.y + 0.019, p.z, 0, 0, 0, 0.016, 0.012, 0.016), col: 0xe0503a}); }
+      return parts; };
+    def('mythTurtle', 55, turtleGeo({shell: [0.55, 0.85, 0.5], rainbow: true, ray: 0xfff2d0, seamC: 0xe8c060, shellGlow: 0.4, skin: 0x1e4a5a, seam: 0x9ee0d0, under: 0xe8dcc0, extras: city}),
+      animalMat({flap: [0.3, 0.55, 0.4, 0], irid: true, glow: 2.4, glowC: 0xffc870, rough: 0.35, metal: 0.25})); }
   /* A manta: a real wing with thickness, thick over the body and thin at the tips. The mouth is a wide slot at the very front between two paddles (the head fins it
      funnels plankton with); the back is near black with pale shoulder bars, the belly white with dark spots and five gill slits each side. One unit is the wingspan. */
   def('manta', 5.5, (() => {
@@ -498,11 +541,34 @@ export function makeLife(T, U){
         {g: fin3([[0, 0.04], [0.035, 0.034], [0.075, 0.012], [0.105, -0.018], [0.118, -0.04]], [[0, -0.022], [0.02, -0.032], [0.06, -0.036], [0.1, -0.038], [0.118, -0.04]], {th: 0.008, n: 12}), m: side(sd, 0, 0, 0.47), col: finC}]),
       {g: fin3([[-0.016, -0.002], [-0.004, 0.008], [0.012, 0.013]], [[0.014, -0.002], [0.012, 0.005], [0.012, 0.013]], {th: 0.004, n: 6, nc: 6}), m: mtx(0, topY(0.755), 0.255, 0, -Math.PI / 2, 0), col: finC}]),
       animalMat({swim: [0.02, 0.6, 1.5, 1], rough: 0.5})); }
-  // the sperm whale: a huge square head, a narrow jaw underneath, wrinkled skin; scars from squid suckers
-  def('spermWhale', 16, fishGeo({r: prof([[0, 0.06], [0.04, 0.09], [0.3, 0.095], [0.5, 0.08], [0.8, 0.035], [1, 0.012]]), w: u => u < 0.33 ? 0.8 : 1, h: u => u < 0.33 ? 1.15 : 1, dy: u => u < 0.3 ? 0.01 : 0, tail: 'fluke', tailSize: 0.1, dorsal: [0.62, 0.02, 0.08], pecs: [0.34, 0.05, 0.5, 0.3], eyes: [0.3, 0.006, -0.1],
-    col: (p, n) => { const wr = 0.88 + 0.12 * Math.sin(p.z * 300 + Math.sin(p.y * 80) * 2); const scar = p.z < -0.15 && hsh(Math.floor(p.x * 70), Math.floor(p.y * 70), Math.floor(p.z * 70)) > 0.93 ? 1 : 0; return C.set(0x3a3a40).multiplyScalar(wr).lerp(C2.set(0xd8d8d0), scar * 0.7); }, finCol: 0x34343a,
-    extras: [{g: body({r: prof([[0, 0.008], [0.4, 0.02], [1, 0.02]]), n: 8, rings: 8}), m: mtx(0, -0.085, -0.33, 0, 0, 0, 1, 1, 0.3), col: 0xd8d8d0, bend: (p) => [smooth(-0.2, -0.48, p.z), 10]}]}),
-    animalMat({swim: [0.022, 0.6, 2.2, 1], rough: 0.65}));
+  /* The sperm whale: a box of a head a third of its length, blunt in front, with a narrow rod of a lower jaw underneath lined with teeth. The blowhole is an S-shaped
+     slit at the front of the head, on the left. Behind the head the skin is wrinkled like a prune; a low hump and a row of knuckles run down the back to wide,
+     straight-edged flukes. Short paddle flippers. Dark grey-brown, white about the mouth, pale rings and scratches on the head from squid suckers and beaks. */
+  { const R = 0.09, wrinkle = (u, a) => 0.0065 * Math.sin(u * 430 + 2.6 * vn(a * 2.2, u * 18, 1.7)) * smooth(0.34, 0.42, u) * (1 - smooth(0.82, 0.94, u));
+    const o = {r: curve([[0, R * 0.6], [0.012, R * 0.85], [0.05, R * 0.97], [0.18, R], [0.3, R * 0.98], [0.37, R * 0.88], [0.5, R * 0.78], [0.64, R * 0.6], [0.78, R * 0.37], [0.9, R * 0.19], [1, R * 0.1]]),
+      w: u => 0.8 + 0.1 * smooth(0.3, 0.45, u) - 0.26 * smooth(0.7, 0.95, u), h: u => 1.18 - 0.18 * smooth(0.28, 0.42, u) + 0.2 * smooth(0.75, 0.95, u), hb: u => 1.04 - 0.12 * smooth(0.28, 0.42, u) + 0.3 * smooth(0.75, 0.95, u),
+      e: u => 0.6 + 0.4 * smooth(0.2, 0.38, u),   // the head is squared off
+      mod: (p, u, a, sa, ca) => { const s = 1 + wrinkle(u, a) / R * 0.5; p[0] *= s; p[1] *= s;
+        if(sa > 0){ const top = Math.exp(-Math.pow(ca / 0.3, 2)); let k = 0.32 * Math.exp(-Math.pow((u - 0.6) / 0.03, 2)); for(let i = 0; i < 6; i++) k += 0.1 * (1 - i * 0.12) * Math.exp(-Math.pow((u - 0.67 - i * 0.034) / 0.008, 2)); p[1] += R * k * top; } },
+      us: t => Math.pow(t, 1.05), n: 40, rings: 170, cap: true};
+    const E = onBody(o, 0.31, -0.42), PF = onBody(o, 0.37, -0.7), dark = 0x45424a;
+    const ring = p => { if(p.z > -0.16) return 0; const s = 0.022, x = p.x / s, y = p.y / s, z = p.z / s, xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z); if(hsh(xi, yi, zi + 5) < 0.55) return 0;
+      const dx = x - xi - 0.5, dy = y - yi - 0.5, dz = z - zi - 0.5, d = Math.sqrt(dx * dx + dy * dy + dz * dz); return smooth(0.06, 0.0, Math.abs(d - 0.22)); };
+    const skin = (p, n) => { const u = p.z + 0.5, a = Math.atan2(p.y, p.x), wr = wrinkle(u, a) / 0.0065;
+      C.set(dark).lerp(C2.set(0x6c6872), smooth(0.1, -0.7, n.y) * 0.45).multiplyScalar((0.9 + 0.16 * fbm(p.x * 30, p.y * 30, p.z * 30)) * (1 - 0.13 * Math.max(0, -wr)));
+      if(p.y < -0.06 && p.z < -0.1 && Math.abs(p.x) < 0.034) C.lerp(C2.set(0xdcd8d0), smooth(0.034, 0.02, Math.abs(p.x)) * smooth(-0.1, -0.16, p.z));   // white about the mouth
+      return C.lerp(C2.set(0xc8c6c2), ring(p) * 0.75); };
+    const jaw = {r: curve([[0, 0.0045], [0.08, 0.009], [0.5, 0.0115], [1, 0.015]]), w: () => 1.25, h: () => 0.6, n: 12, rings: 18, cap: true}, jawB = p => [smooth(-0.14, -0.47, p.z), 10];
+    const scratch = Array.from({length: 9}, (_, i) => { const sd = i % 2 ? 1 : -1, u0 = 0.04 + 0.22 * hsh(i, 2, 9), a0 = 0.2 + 1.1 * hsh(i, 5, 1), du = 0.02 + 0.03 * hsh(i, 7, 3);
+      return lineOn(o, [0, 1, 2, 3].map(j => [u0 + du * j / 3, sd > 0 ? a0 + 0.12 * j * (hsh(i, 1, 1) - 0.5) : Math.PI - a0 - 0.12 * j * (hsh(i, 1, 1) - 0.5)]), 0.0011, 0xbcb8b2, 0.0004, null, true); });
+    def('spermWhale', 16, merge([{g: body(o), col: skin}, ...scratch,
+      {g: body(jaw), m: mtx(0, -0.088, -0.31, 0, 0, 0, 1, 1, 0.32), col: 0xd6d2ca, bend: jawB},
+      ...[-1, 1].flatMap(sd => Array.from({length: 11}, (_, i) => ({g: CONE, m: mtx(sd * 0.0075, -0.0835, -0.455 + i * 0.019, 0, 0, 0, 0.0018, 0.005, 0.0018), col: 0xf2eee4, bend: jawB}))),
+      lineOn(o, [[0.006, Math.PI / 2 + 0.4], [0.012, Math.PI / 2 + 0.3], [0.017, Math.PI / 2 + 0.38], [0.023, Math.PI / 2 + 0.28]], 0.0014, 0x16161a),   // the blowhole, on the left
+      ...[-1, 1].flatMap(sd => [...eyeParts(sd * E.x, E.y, E.z, 0.0042, {d: [sd, 0, -0.1], iris: 0x241c16, lo: true}),
+        {g: fin3([[0, 0.022], [0.03, 0.02], [0.055, 0.006], [0.066, -0.014]], [[0, -0.02], [0.03, -0.025], [0.055, -0.024], [0.066, -0.014]], {th: 0.009, n: 10, cap: true}), m: side(sd, PF.x - 0.004, PF.y, PF.z, 0.55), col: dark},
+        {g: fin3([[0, 0.034], [0.04, 0.03], [0.085, 0.012], [0.12, -0.016], [0.13, -0.036]], [[0, -0.018], [0.03, -0.026], [0.07, -0.03], [0.11, -0.033], [0.13, -0.036]], {th: 0.009, n: 12}), m: side(sd, 0, 0, 0.475), col: (p, n) => C.set(dark).multiplyScalar(0.85 + 0.2 * fbm(p.x * 40, p.y * 40, p.z * 40))}])]),
+      animalMat({swim: [0.022, 0.6, 2.2, 1], rough: 0.65})); }
   // the deep
   def('angler', 0.9, fishGeo({r: prof([[0, 0.2], [0.12, 0.3], [0.4, 0.28], [0.8, 0.1], [1, 0.05]]), w: () => 0.85, tail: 'round', tailSize: 0.2, dorsal: [0.7, 0.06, 0.2], pecs: [0.45, 0.1], eyes: [0.18, 0.02, 0.45], eyeCol: 0x223040,
     col: (p) => C.setHSL(0.03, 0.25, 0.08 + 0.06 * hsh(Math.floor(p.x * 50), Math.floor(p.y * 50), 0)), finCol: 0x1a1210,
@@ -517,11 +583,33 @@ export function makeLife(T, U){
     ...Array.from({length: 8}, (_, i) => { const a = i / 8 * TAU, sx = Math.cos(a) * 0.016, sy = Math.sin(a) * 0.016; return {g: tubeAlong([V(sx, sy, 0.24), V(sx * 1.8, sy * 1.8, 0.32), V(sx * 1.4, sy * 1.4, 0.42), V(sx, sy, 0.5)], 0.007, 0.0012, {arm: i, rings: 14, n: 5}), col: 0xb04034}; }),
     ...[-1, 1].map((sd, i) => ({g: tubeAlong([V(sd * 0.008, 0, 0.24), V(sd * 0.02, 0.01, 0.5), V(sd * 0.03, 0, 0.8), V(sd * 0.015, -0.01, 1.05)], 0.003, 0.004, {arm: i * 4 + 1, rings: 24, n: 5, pw: 2}), col: 0xb04034}))]),
     animalMat({arms: [0.05, 1.6, 0.01], rough: 0.45, metal: 0.1}));
-  def('dumbo', 0.6, merge([{g: SPH, m: mtx(0, 0.05, 0, 0, 0, 0, 0.22, 0.26, 0.22), col: (p) => C.setHSL(0.96, 0.4, 0.62 + 0.1 * (p.y))},
-    ...[-1, 1].map(sd => ({g: fin([[0, -0.07], [0.2, -0.12], [0.24, 0.05], [0, 0.08]]), m: side(sd, 0.17, 0.18, 0, -0.3), col: 0xf2a8b8})),
-    ...[-1, 1].map(sd => ({g: SPH_LO, m: mtx(sd * 0.13, 0.06, -0.16, 0, 0, 0, 0.035), col: 0x101010})),
-    {g: (() => { const g = new T.ConeGeometry(0.32, 0.36, 16, 4, true); g.translate(0, -0.18, 0); return g; })(), m: mtx(0, -0.1, 0, 0, 0, 0), col: 0xf0a0b0, bend: (p) => [smooth(-0.1, -0.45, p.y), 5]}]),
-    animalMat({flap: [0.6, 3, 0.15, 0], arms: [0.04, 2, 0], rough: 0.5}));
+  /* The dumbo octopus: a soft bell of a body with a fin like an ear on each side, big dark eyes, and eight arms joined almost to their tips by a web,
+     so it opens like an umbrella; between the arms the web's edge dips in. A row of suckers runs down the inside of each arm, with fine cirri beside them.
+     Pale pink and see-through-looking, deeper rose towards the web's edge and inside it. The ears flap and the web's edge breathes (arm codes 2 and 6). */
+  { const top = 0.31, mb = -0.1, R0 = 0.222, drop = 0.34, reach = th => 0.84 + 0.16 * Math.pow(Math.abs(Math.cos(th * 4)), 3);
+    const wR = v => R0 - 0.006 + 0.16 * Math.pow(v, 1.25) - 0.02 * v * v, wY = v => mb + 0.03 - drop * v, tAt = y => Math.max(0.001, Math.pow(clamp((mb + 0.03 - y) / drop, 0, 1), 1.6) * 0.75);
+    const webB = p => [tAt(p.y), 6], bell = {r: curve([[0, 0.002], [0.05, 0.11], [0.18, 0.19], [0.4, 0.225], [0.62, 0.23], [0.82, 0.228], [1, R0]]), h: () => 0.92, n: 28, rings: 22};
+    const web = (() => { const NA = 64, NV = 12, pos = [], idx = [];
+      for(let i = 0; i <= NV; i++) for(let j = 0; j < NA; j++){ const th = j / NA * TAU, v = i / NV * reach(th); pos.push(Math.cos(th) * wR(v), wY(v), Math.sin(th) * wR(v)); }
+      for(let i = 0; i < NV; i++) for(let j = 0; j < NA; j++){ const a = i * NA + j, b = i * NA + (j + 1) % NA, c = a + NA, d = b + NA; idx.push(a, b, c, b, d, c); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; })();
+    const pink = (p, l) => C.setHSL(0.975, 0.58, l).multiplyScalar(0.92 + 0.16 * fbm(p.x * 14, p.y * 14, p.z * 14));
+    const webC = (p, n) => { const v = clamp((mb + 0.03 - p.y) / drop, 0, 1), out = (n.x * p.x + n.z * p.z) > 0; return out ? pink(p, 0.72 - 0.2 * v) : C.setHSL(0.97, 0.5, 0.5 - 0.12 * v); };
+    const arm = th => [0, 0.15, 0.32, 0.5, 0.68, 0.84, 1].map(v => V(Math.cos(th) * (wR(v) - 0.028), wY(v) + 0.004, Math.sin(th) * (wR(v) - 0.028)));
+    const noBend = g => { g.deleteAttribute('aBend'); return g; };
+    def('dumbo', 0.6, merge([{g: body(bell), m: mtx(0, (top + mb) / 2, 0, Math.PI / 2, 0, 0, 1, 1, top - mb), col: (p, n) => pink(p, 0.66 + 0.1 * p.y - 0.06 * smooth(0.2, -0.6, n.y))},
+      {g: web, col: webC, bend: webB},
+      {g: SPH, m: mtx(0, mb + 0.03, 0, 0, 0, 0, R0 * 0.94, 0.03, R0 * 0.94), col: (p, n) => pink(p, 0.6)}, {g: SPH_LO, m: mtx(0, mb - 0.008, 0, 0, 0, 0, 0.018, 0.006, 0.018), col: 0x5a2030},   // the underside, and the mouth in the middle of it
+      ...Array.from({length: 8}, (_, i) => { const th = i / 8 * TAU, A = arm(th), inward = V(-Math.cos(th), 0, -Math.sin(th));
+        return [{g: noBend(tubeAlong(A, 0.02, 0.006, {rings: 14, n: 6})), col: p => pink(p, 0.56), bend: webB},
+          ...[0.24, 0.38, 0.52, 0.66, 0.8].flatMap((v, j) => { const P0 = V(Math.cos(th) * (wR(v) - 0.046), wY(v) + 0.004, Math.sin(th) * (wR(v) - 0.046)), s = 0.011 - j * 0.0012;
+            return [{g: SPH_LO, m: mtx(P0.x, P0.y, P0.z, 0, 0, 0, s, s * 0.8, s), col: 0xf8e4e0, bend: webB},
+              ...[-1, 1].map(sd => { const Q0 = P0.clone().add(V(-Math.sin(th) * sd * 0.014, -0.004, Math.cos(th) * sd * 0.014)).addScaledVector(inward, 0.006);
+                return {g: CONE, m: new T.Matrix4().compose(Q0, new T.Quaternion().setFromUnitVectors(V(0, 1, 0), inward.clone().add(V(0, -0.3, 0)).normalize()), V(0.0022, 0.016, 0.0022)), col: 0xeec4c8, bend: webB}; })]; })]; }),
+      ...[-1, 1].flatMap(sd => [...eyeParts(sd * 0.19, 0.0, -0.095, 0.046, {d: [sd * 0.75, 0.05, -0.62], iris: 0x2a1018, lid: 0xd88c98}),
+        {g: fin3([[0, 0.04], [0.06, 0.075], [0.13, 0.085], [0.19, 0.05], [0.215, 0]], [[0, -0.04], [0.06, -0.07], [0.13, -0.08], [0.19, -0.05], [0.215, 0]], {th: 0.016, n: 14, nc: 8, tip: 0.3}),
+          m: side(sd, 0.15, 0.17, 0.02, -0.3), col: (p, n) => pink(p, 0.7 - 0.14 * smooth(0.22, 0.36, Math.abs(p.x))), bend: p => [clamp((Math.abs(p.x) - 0.18) / 0.17, 0.001, 1), 2]}])]),
+      animalMat({arms: [0.07, 2.2, 0], rough: 0.42})); }
 
   // the guests
   // the spotted eagle ray: swept, pointed wings, dark with white spots above, white below, a snout like a duck's bill and a whip of a tail
@@ -534,27 +622,94 @@ export function makeLife(T, U){
       {g: SPH, m: mtx(0, 0.0, -0.3, 0, 0, 0, 0.07, 0.045, 0.1), col: 0x1c2430}, ...[-1, 1].map(sd => ({g: SPH_LO, m: mtx(sd * 0.06, 0.02, -0.25, 0, 0, 0, 0.016), col: 0x0a0a0a})),
       {g: tubeAlong([V(0, 0, 0.12), V(0, 0, 0.6), V(0, 0.01, 1.1), V(0, 0.02, 1.5)], 0.012, 0.002), col: 0x141820}]); })(),
     animalMat({flap: [0.32, 1.8, 0.1, 0], rough: 0.5}));
-  const sharkCol = (back, belly, tip) => ({col: (p, n) => C.set(belly).lerp(C2.set(back), smooth(-0.3, 0.15, n.y)), finCol: tip ? p => (p.y > 0.1 || p.z > 0.62) ? C.set(tip) : C.set(back) : back});
-  def('whitetip', 1.6, fishGeo({r: prof([[0, 0.02], [0.08, 0.055], [0.3, 0.075], [0.6, 0.05], [0.9, 0.018], [1, 0.012]]), w: () => 0.85, tail: 'shark', tailSize: 0.2, dorsal: [0.36, 0.11, 0.12], anal: [0.72, 0.03, 0.05], pecs: [0.28, 0.12, 0.35, 0.6], eyes: [0.07, 0.01],
-    ...sharkCol(0x6a6a66, 0xe8e6e0, 0xf6f6f2)}), animalMat({swim: [0.06, 0.9, 4, 0], rough: 0.5}));
-  def('copperShark', 2.8, fishGeo({r: prof([[0, 0.025], [0.08, 0.06], [0.3, 0.085], [0.6, 0.06], [0.9, 0.02], [1, 0.012]]), w: () => 0.88, tail: 'shark', tailSize: 0.21, dorsal: [0.34, 0.12, 0.12], anal: [0.72, 0.03, 0.05], pecs: [0.27, 0.15, 0.4, 0.6], eyes: [0.07, 0.009],
-    ...sharkCol(0x8a6a3e, 0xeae4d8)}), animalMat({swim: [0.05, 0.9, 5, 0], rough: 0.4, metal: 0.15}));
-  // the whale shark: a broad flat head with the mouth right at the front, a pattern of white spots and stripes like a starry chessboard
-  def('whaleShark', 10, fishGeo({r: prof([[0, 0.045], [0.06, 0.07], [0.3, 0.085], [0.6, 0.06], [0.88, 0.022], [1, 0.012]]), w: u => u < 0.3 ? 1.35 - u : 1.05, h: u => u < 0.3 ? 0.7 + u : 1, tail: 'shark', tailSize: 0.2, dorsal: [0.42, 0.09, 0.1], anal: [0.74, 0.025, 0.04], pecs: [0.26, 0.14, 0.3, 0.6], eyes: [0.06, 0.006, 0.1],
-    col: (p, n) => { const top = smooth(-0.35, 0.1, n.y), cx = Math.floor(p.z * 70), cy = Math.floor(Math.atan2(p.y, p.x) * 9), fz = p.z * 70 - cx - 0.5, fy = Math.atan2(p.y, p.x) * 9 - cy - 0.5, stripe = Math.abs(fz) < 0.09 && cx % 3 === 0, dot = fz * fz + fy * fy < 0.09;
-      return C.set(0xd8dcd8).lerp(C2.set(0x34485a), top).lerp(C2.set(0xe8ecee), top * (stripe || dot ? 0.85 : 0)); },
-    finCol: p => C.set(0x34485a).lerp(C2.set(0xe8ecee), hsh(Math.floor(p.x * 120), Math.floor(p.y * 120), Math.floor(p.z * 120)) > 0.7 ? 0.7 : 0),
-    extras: [{g: SPH, m: mtx(0, -0.01, -0.5, 0, 0, 0, 0.075, 0.012, 0.012), col: 0x1a1e24}]}),
-    animalMat({swim: [0.035, 0.8, 1.6, 0], rough: 0.55}));
+  /* The sharks of the reef, the sardine run, the Wall and the whale fall (whitetip, copper, whale shark, sleeper): one plan with settings, built like the hammerhead.
+     A torpedo body whose snout runs from blunt (snout 0) to pointed (1), five gill slits, eyes, nostrils and a curved mouth underneath, two back fins, pelvic and
+     anal fins, swept pectorals, and a tail whose top lobe is the longer one. All sizes are shares of the body's length.
+     o: R (girth), snout, w (width against height), d1 and d2 [u, height] (the back fins), anal [u, height] or none, pel [u, size], pec [u, length, sweep],
+     tail [height of the top lobe, the bottom lobe's share of it], eye [u, angle round the body, size], gill [u, from angle, to angle, width], mouth (u, or none),
+     body (overrides for the body: r, w, h, mod...), back, belly, tip (a colour) and tips {d1, d2, cu, cl, pec: how much of each fin's tip}, band (the pale flank band
+     of a copper shark), spots (dark freckles), skin (a colour function that replaces the plain back-over-belly), extras (more parts). */
+  const DORS = [[[-0.36, -0.07], [-0.16, 0.36], [0.07, 0.72], [0.29, 1]], [[0.33, -0.07], [0.25, 0.22], [0.22, 0.54], [0.25, 0.83], [0.29, 1]]];
+  const SMALL = [[[-0.73, -0.13], [-0.17, 0.67], [0.6, 1], [1.5, 0.4]], [[0.67, -0.13], [0.8, 0.13], [1.13, 0.2], [1.5, 0.4]]];
+  const PEC = [[[0, 0.27], [0.38, 0.15], [0.77, -0.19], [1, -0.58]], [[0, -0.31], [0.35, -0.38], [0.73, -0.46], [1, -0.58]]];
+  const PEL = [[[0, 0.44], [0.67, 0.11], [1, -0.56]], [[0, -0.44], [0.44, -0.62], [1, -0.56]]];
+  const UPL = [[[-0.16, 0.03], [0.12, 0.29], [0.41, 0.65], [0.67, 1]], [[0.08, -0.03], [0.24, 0.2], [0.41, 0.5], [0.51, 0.76], [0.61, 0.82], [0.67, 1]]];
+  const LOL = [[[-0.3, -0.04], [0.12, -0.4], [0.4, -0.8], [0.52, -1]], [[0.3, 0], [0.38, -0.3], [0.48, -0.7], [0.52, -1]]];
+  const sc = (pts, kx, ky = kx) => pts.map(([x, y]) => [x * kx, y * ky]);
+  function sharkGeo(o){
+    const R = o.R ?? 0.072, sn = o.snout ?? 0.5, wd = o.w ?? 0.9, k = R / 0.078;
+    const b = Object.assign({r: curve([[0, R * (0.12 + 0.2 * (1 - sn))], [0.025, R * (0.56 - 0.2 * sn)], [0.07, R * (0.8 - 0.14 * sn)], [0.14, R * 0.92], [0.24, R * 0.99], [0.34, R], [0.48, R * 0.88], [0.62, R * 0.66], [0.76, R * 0.42], [0.88, R * 0.25], [1, R * 0.15]]),
+      w: u => wd + 0.14 * (1 - smooth(0, 0.16, u)) - 0.14 * smooth(0.7, 0.95, u), h: u => 0.84 + 0.12 * smooth(0.05, 0.3, u) + 0.18 * smooth(0.72, 0.96, u), hb: u => 0.72 + 0.14 * smooth(0.05, 0.3, u) + 0.22 * smooth(0.72, 0.96, u),
+      dy: u => R * 0.14 * Math.pow(smooth(0.8, 1, u), 1.5), us: t => Math.pow(t, 1.1), n: 20, rings: 46, cap: true}, o.body || {});
+    const topY = u => b.r(u) * (b.h ? b.h(u) : 1) + (b.dy ? b.dy(u) : 0), botY = u => -b.r(u) * (b.hb ? b.hb(u) : b.h ? b.h(u) : 1) + (b.dy ? b.dy(u) : 0);
+    const back = o.back, belly = o.belly ?? 0xeeece4, tips = o.tips || {}, band = o.band ? z => 0.3 * Math.exp(-Math.pow((z - 0.1) / 0.13, 2)) : () => 0;
+    const freckle = p => { if(!o.spots) return 0; const s = 1 / 0.016, x = p.x * s, y = p.y * s, z = p.z * s, xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+      if(hsh(xi, yi + 3, zi) < 0.72) return 0; const dx = x - xi - 0.5, dy = y - yi - 0.5, dz = z - zi - 0.5; return smooth(0.2, 0.12, Math.sqrt(dx * dx + dy * dy + dz * dz)); };
+    const skin = o.skin || ((p, n) => { const m = fbm(p.x * 16 / k, p.y * 16 / k, p.z * 16);
+      C.set(belly).lerp(C2.set(back), smooth(-0.34, 0.02, n.y - band(p.z) + (m - 0.5) * 0.22));
+      if(n.y > -0.25) C.multiplyScalar(1 - 0.45 * freckle(p));
+      return C.multiplyScalar(0.9 + 0.2 * fbm(p.x * 40 / k, p.y * 40 / k, p.z * 40)); });
+    // a fin's colour: the back's, darker or lighter at its tip; under a pectoral the belly's
+    const finC = (tipK, tipAt) => (p, n) => { C.set(back).multiplyScalar(0.8 + 0.2 * fbm(p.x * 30 / k, p.y * 30 / k, p.z * 30)); if(o.tip && tipK) C.lerp(C2.set(o.tip), tipK * tipAt(p)); return C; };
+    const [u1, h1] = o.d1, [u2, h2] = o.d2, PF = onBody(b, o.pec[0], -0.62), pl = o.pec[1], sw = o.pec[2] ?? 1, [th, lr] = o.tail, t0 = topY(u1) - 0.12 * h1, ty = b.dy ? b.dy(0.97) : 0;
+    const E = onBody(b, o.eye[0], o.eye[1]), G = o.gill || [0.19, -0.8, 0.1, 1];
+    const parts = [{g: body(b), col: skin},
+      // the first back fin, the second, and the anal fin underneath
+      {g: fin3(sc(DORS[0], h1), sc(DORS[1], h1), {th: 0.11 * h1, n: 12}), m: mtx(0, t0, u1 - 0.5, 0, -Math.PI / 2, 0), col: finC(tips.d1, p => smooth(t0 + 0.5 * h1, t0 + 0.72 * h1, p.y))},
+      {g: fin3(sc(SMALL[0], h2), sc(SMALL[1], h2), {th: 0.12 * h2, n: 8, nc: 6}), m: mtx(0, topY(u2) - 0.15 * h2, u2 - 0.5, 0, -Math.PI / 2, 0), col: finC(tips.d2, p => smooth(topY(u2) + 0.35 * h2, topY(u2) + 0.6 * h2, p.y))},
+      o.anal ? {g: fin3(sc(SMALL[0], o.anal[1]), sc(SMALL[1], o.anal[1]), {th: 0.12 * o.anal[1], n: 8, nc: 6}), m: mtx(0, botY(o.anal[0]) + 0.15 * o.anal[1], o.anal[0] - 0.5, 0, -Math.PI / 2, 0, 1, -1, 1), col: finC(0, () => 0)} : null,
+      // pelvic fins, and the long pectorals: the back's colour above, the belly's beneath, tips as asked
+      ...[-1, 1].map(sd => { const PP = onBody(b, o.pel[0], -0.9); return {g: fin3(sc(PEL[0], o.pel[1]), sc(PEL[1], o.pel[1]), {th: 0.14 * o.pel[1], n: 6, nc: 6}), m: side(sd, PP.x - 0.004, PP.y, PP.z, 0.7), col: (p, n) => n.y > 0 ? finC(0, () => 0)(p, n) : C.set(belly)}; }),
+      ...[-1, 1].map(sd => ({g: fin3(sc(PEC[0], pl, pl * (o.pec[3] ?? 1)), sc(PEC[1], pl, pl * (o.pec[3] ?? 1)).map(([x, y], i, a) => [x, y]), {th: 0.11 * pl, n: 12, curl: 0}), m: side(sd, PF.x - 0.012 * k, PF.y, PF.z, 0.3 + 0.15 * (1 - sw)),
+        col: (p, n) => { const tk = smooth(PF.x + 0.6 * pl, PF.x + 0.92 * pl, Math.abs(p.x)); if(n.y > -0.2) return finC(tips.pec, () => tk)(p, n); return C.set(belly).lerp(C2.set(o.tip && tips.pec ? o.tip : back), tk * 0.8); }})),
+      // the tail: the top lobe, then the bottom one
+      {g: fin3(sc(UPL[0], th), sc(UPL[1], th), {th: 0.06 * th, n: 14}), m: mtx(0, ty, 0.47, 0, -Math.PI / 2, 0), col: finC(tips.cu, p => smooth(ty + 0.62 * th, ty + 0.85 * th, p.y))},
+      {g: fin3(sc(LOL[0], th * lr), sc(LOL[1], th * lr), {th: 0.06 * th * lr, n: 9}), m: mtx(0, ty, 0.47, 0, -Math.PI / 2, 0), col: finC(tips.cl, p => smooth(ty - 0.6 * th * lr, ty - 0.9 * th * lr, p.y))},
+      // eyes, nostrils, gill slits and the mouth
+      ...[-1, 1].flatMap(sd => eyeParts(sd * E.x, E.y, E.z, o.eye[2], {d: [sd, 0.1, -0.3], iris: o.iris ?? 0x9a9466, lo: true})),
+      ...[-1, 1].map(sd => { const Nn = onBody(b, 0.03, -0.75); return {g: SPH_LO, m: mtx(sd * Nn.x * 0.8, Nn.y - 0.001, Nn.z, 0, sd * 0.4, 0, 0.0055 * k, 0.0022 * k, 0.003 * k), col: 0x141618}; }),
+      ...[-1, 1].flatMap(sd => [0, 1, 2, 3, 4].map(i => lineOn(b, Array.from({length: 4}, (_, j) => { const a = G[1] + (G[2] - G[1]) * j / 3; return [G[0] + i * 0.014 * (G[3] ?? 1) + j * 0.003 * (G[3] ?? 1), sd > 0 ? a : Math.PI - a]; }), 0.0012 * k * (G[3] ?? 1), 0x202428, 0.0006, null, true))),
+      o.mouth ? {g: tubeAlong([-1, -0.6, -0.2, 0.2, 0.6, 1].map(q => { const u = o.mouth + 0.032 * q * q, x = q * b.r(o.mouth) * (b.w ? b.w(o.mouth) : 1) * 0.62; return onBody(b, u, -Math.acos(clamp(x / (b.r(u) * (b.w ? b.w(u) : 1)), -1, 1)), 0.0008); }), 0.0024 * k, 0.0024 * k, {rings: 14, n: 4}), col: 0x1a1c20} : null,
+      ...(o.extras ? o.extras(b) : [])];
+    return merge(parts);
+  }
+  // the whitetip reef shark: slim, with a short, broad, blunt snout; grey-brown with a few dark freckles, and bright white tips on the first back fin and the top of the tail
+  def('whitetip', 1.6, sharkGeo({R: 0.066, snout: 0.12, w: 0.94, d1: [0.4, 0.1], d2: [0.68, 0.038], anal: [0.71, 0.03], pel: [0.57, 0.045], pec: [0.25, 0.11, 0.8], tail: [0.19, 0.42],
+    eye: [0.075, 0.22, 0.0075], back: 0x6d6a62, belly: 0xece9e2, tip: 0xf8f8f4, tips: {d1: 1, d2: 0.5, cu: 1}, spots: true, mouth: 0.075}), animalMat({swim: [0.06, 0.9, 4, 0], rough: 0.5}));
+  // the copper shark (bronze whaler): a long pointed snout, bronze above with a metallic sheen, a pale band running forward along the flank, dusky fin tips
+  def('copperShark', 2.8, sharkGeo({R: 0.072, snout: 0.75, d1: [0.34, 0.1], d2: [0.69, 0.024], anal: [0.71, 0.026], pel: [0.56, 0.05], pec: [0.25, 0.155, 1], tail: [0.22, 0.44],
+    eye: [0.085, 0.2, 0.0068], back: 0x8c6c40, belly: 0xf0ebe0, tip: 0x2c2a28, tips: {pec: 0.7, cl: 0.6, d1: 0.3}, band: true, mouth: 0.095}), animalMat({swim: [0.05, 0.9, 5, 0], rough: 0.38, metal: 0.18}));
+  // the Pacific sleeper shark: heavy and round, a short rounded snout, tiny eyes, two small low back fins of the same size, no anal fin, and a short tail
+  // whose bottom lobe is nearly as big as the top one. Dark grey-brown all over, faintly mottled.
+  def('sleeperShark', 4.5, sharkGeo({R: 0.1, snout: 0.02, w: 0.96, d1: [0.5, 0.03], d2: [0.68, 0.03], pel: [0.6, 0.04], pec: [0.23, 0.065, 0.4, 0.6], tail: [0.12, 0.78],
+    eye: [0.07, 0.18, 0.004], iris: 0x6a7a7c, back: 0x3a3632, belly: 0x55504a, mouth: 0.07, gill: [0.19, -0.5, 0.2, 0.8],
+    skin: (p, n) => C.set(0x57514b).lerp(C2.set(0x34302c), smooth(-0.5, 0.1, n.y)).multiplyScalar(0.78 + 0.34 * fbm(p.x * 22, p.y * 22, p.z * 22) * (0.8 + 0.4 * fbm(p.x * 70, p.y * 70, p.z * 70)))}),
+    animalMat({swim: [0.03, 0.9, 1.2, 0], rough: 0.8}));
+  /* The whale shark: a wide, flat head with the mouth right across the front, tiny eyes behind its corners, long gill slits, three ridges along each side of the back,
+     and a big crescent tail. Dark blue-grey above with a "starry chessboard" of pale spots between thin pale stripes, smaller and closer spots on the head; white below. */
+  { const R = 0.085, ridge = (u, a) => { let k = 0; for(const r0 of [0.5, 0.95, 1.38]) for(const sd of [-1, 1]) k += Math.exp(-Math.pow((a - Math.PI / 2 - sd * r0) / 0.055, 2)) * (r0 > 1.3 ? 0.7 : 1);
+        return k * smooth(0.14, 0.24, u) * (1 - smooth(0.62, 0.86, u)); };
+    const dots = (p, s) => { const x = p.x / s, y = p.y / s, z = p.z / s, xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z); let d = 9;
+      for(let a = -1; a < 2; a++) for(let b = -1; b < 2; b++) for(let c = -1; c < 2; c++){ const X = xi + a, Y = yi + b, Z = zi + c, dx = X + 0.25 + 0.5 * hsh(X, Y, Z) - x, dy = Y + 0.25 + 0.5 * hsh(Y, Z, X + 7) - y, dz = Z + 0.25 + 0.5 * hsh(Z, X, Y + 13) - z; d = Math.min(d, dx * dx + dy * dy + dz * dz); }
+      return Math.sqrt(d); };
+    const skin = (p, n) => { const top = smooth(-0.42, -0.1, n.y), head = 1 - smooth(-0.36, -0.22, p.z), st = Math.abs((p.z + 0.3) / 0.034 % 1 - 0.5);
+      const stripe = p.z > -0.3 && p.z < 0.36 ? smooth(0.455, 0.475, st) * (hsh(Math.floor((p.z + 0.3) / 0.034), Math.floor(p.y / 0.05 + (p.x > 0 ? 50 : 0)), 3) > 0.12 ? 1 : 0) : 0;
+      const spot = smooth(0.3, 0.2, dots(p, head > 0.5 ? 0.012 : 0.02)), pale = Math.max(stripe * (1 - head), spot) * top;
+      return C.set(0xe8ecea).lerp(C2.set(0x34495c).multiplyScalar(0.85 + 0.25 * fbm(p.x * 30, p.y * 30, p.z * 30)), top).lerp(C2.set(0xe2e8ea), pale * 0.85); };
+    def('whaleShark', 10, sharkGeo({R, w: 1, d1: [0.46, 0.08], d2: [0.7, 0.028], anal: [0.73, 0.024], pel: [0.58, 0.045], pec: [0.25, 0.16, 0.7], tail: [0.22, 0.62],
+      eye: [0.045, -0.12, 0.0042], iris: 0x2a2420, gill: [0.155, -1.0, 0.7, 1.3], skin, back: 0x34495c, belly: 0xe8ecea,
+      body: {r: curve([[0, R * 0.5], [0.02, R * 0.72], [0.07, R * 0.86], [0.16, R * 0.97], [0.3, R], [0.46, R * 0.9], [0.6, R * 0.72], [0.75, R * 0.46], [0.88, R * 0.26], [1, R * 0.15]]),
+        w: u => 1.05 + 0.5 * (1 - smooth(0, 0.22, u)) - 0.16 * smooth(0.7, 0.95, u), h: u => 0.6 + 0.36 * smooth(0, 0.28, u) + 0.2 * smooth(0.72, 0.96, u), hb: u => 0.56 + 0.3 * smooth(0, 0.28, u) + 0.24 * smooth(0.72, 0.96, u),
+        mod: (p, u, a, sa, ca) => { const k = ridge(u, a) * R * 0.05; p[0] += ca * k; p[1] += sa * k; }, n: 72, rings: 120},
+      extras: b => [{g: SPH, m: mtx(0, -R * 0.12, -0.5 + 0.012, 0, 0, 0, b.r(0.02) * b.w(0.02) * 0.92, R * 0.075, R * 0.3), col: 0x14181e},   // the mouth, right across the front
+        {g: SPH_LO, m: mtx(0, -R * 0.12, -0.5 + 0.006, 0, 0, 0, b.r(0.02) * b.w(0.02) * 0.98, R * 0.11, R * 0.2), col: 0xc8d0d4}]}),   // its pale lips
+      animalMat({swim: [0.035, 0.8, 1.6, 0], rough: 0.55})); }
   // the ocean sunfish: all head and no tail, a tall fin above and below that it sculls side to side
   def('mola', 2.7, fishGeo({r: prof([[0, 0.1], [0.08, 0.27], [0.45, 0.34], [0.8, 0.27], [1, 0.14]]), w: () => 0.3, h: () => 1.15, tail: 'round', tailSize: 0.1, dorsal: [0.72, 0.55, 0.2], anal: [0.72, 0.55, 0.2], pecs: [0.34, 0.09], eyes: [0.13, 0.042, 0.3], rings: 40, n: 22,
     col: (p, n) => { const blot = hsh(Math.floor(p.y * 7 + p.z * 3), 2, Math.floor(p.z * 8)) > 0.62 ? 1 : 0, speck = hsh(Math.floor(p.y * 40), 5, Math.floor(p.z * 40)) > 0.9 ? 1 : 0, rib = 0.5 + 0.5 * Math.sin(p.y * 90 + p.z * 20);
       return C.setHSL(0.6, 0.22, 0.42 - smooth(0, 0.6, n.y) * 0.1 + rib * 0.04 * smooth(0, 0.3, p.z)).lerp(C2.set(0xc8d4dc), Math.min(1, blot * 0.6 + speck * 0.7)).lerp(C2.set(0xe8eef2), smooth(-0.1, -0.38, p.y) * 0.6); }, finCol: 0x5a6a7c,
     extras: [{g: SPH, m: mtx(0, -0.045, -0.5, 0, 0, 0, 0.02, 0.028, 0.03), col: 0xe8c8c0}, {g: SPH_LO, m: mtx(0, -0.045, -0.515, 0, 0, 0, 0.012, 0.016, 0.02), col: 0x3a2a2a}]}),
     animalMat({swim: [0.03, 1, 1.6, 0], rough: 0.6}));
-  def('sleeperShark', 4.5, fishGeo({r: prof([[0, 0.04], [0.1, 0.08], [0.35, 0.1], [0.65, 0.075], [0.9, 0.025], [1, 0.015]]), w: () => 0.92, tail: 'shark', tailSize: 0.15, dorsal: [0.45, 0.04, 0.08], anal: [0.75, 0.02, 0.04], pecs: [0.24, 0.08, 0.3, 0.5], eyes: [0.06, 0.008],
-    col: (p, n) => C.setHSL(0.08, 0.15, 0.16 + 0.05 * hsh(Math.floor(p.x * 60), Math.floor(p.y * 60), Math.floor(p.z * 60))).lerp(C2.set(0x6a6460), smooth(0.1, -0.5, n.y) * 0.4), finCol: 0x2e2a26}),
-    animalMat({swim: [0.03, 0.9, 1.2, 0], rough: 0.8}));
 
   // a swimming crab: a wide flat shell, claws held up, and hind legs that end in paddles
   def('swimCrab', 0.14, merge([{g: SPH, m: mtx(0, 0, 0, 0, 0, 0, 0.5, 0.13, 0.32), col: (p, n) => n.y > -0.2 ? C.setHSL(0.06 + 0.02 * hsh(Math.floor(p.x * 30), 0, Math.floor(p.z * 30)), 0.95, 0.52) : C.set(0xf6ead2)},
