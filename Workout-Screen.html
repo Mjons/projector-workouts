@@ -1727,15 +1727,19 @@ const SESS = {
     ['Easy walk', 'Flat ground, standing tall. Build up to 30 minutes. Skip ahead when you are back.', 0, 'Walk', {d:1200}]
   ]},
   // Sciatica where flared ribs are part of the picture: ribs down, deep core, nerve, hips. Fixed times like the back care sessions.
-  SC: {type:'s', fixed:1, unit:'Move', title:'Sciatica · Ribs and hips', sub:'Ribs down, glide the nerve, wake the hips', tag:'Back care', gear:'A mat, a couch seat, the lightest loop band, a cushion for the knee', notes:[
-    'Once a day. Short walks through the day beat resting.',
+  SC: {type:'s', fixed:1, unit:'Move', title:'Sciatica · Ribs and hips', sub:'Ribs down, glide the nerve, wake the hips', tag:'Back care', gear:'A mat, a couch seat, a cushion for the knee', notes:[
+    'Once a day, once a doctor or physio has cleared you. Start at the amounts shown. Short walks through the day beat resting.',
     'Why these moves: flared ribs can leave the deep belly muscles switched off. The back arches, the hips grip, and the nerve gets squeezed. So: ribs down first.',
     'Stretches and the nerve glide: go to the first light pull, no further. A tingle that fades within a minute is OK. Pain that spreads further down the leg means do less.',
     'Through the day: ribs stacked over hips, not pushed forward. Breathe out before you lift.',
     'See a doctor soon for: numbness between the legs, bladder or bowel changes, a weak or dropping foot, pain down both legs, or leg pain that comes with your period.'], poses: [
+    ['Warm-up walk', 'Flat ground, an easy pace, standing tall. Let the arms swing loose.', 0, 'Walk', {d:180}],
+    ['Relaxed abdominal breathing', 'On your back, knees bent, a hand on your belly. Breathe in slowly and let the belly rise, then let it fall. No effort.', 0, 'Breathe', {d:60}],
     ['90/90 rib breathing', 'On your back, calves up on the couch seat, hands on your lower ribs. In through the nose, into your sides and back. A long sigh out until the ribs sink down and in. Pause for two.', 0, '8 breaths', {d:120}],
-    ['Pelvic tilts', 'Knees bent. Flatten your low back into the floor, then release. Slowly.', 0, '10 slow', {d:60}],
-    ['Heel slides', 'Lower belly drawn in. Slide one heel out along the floor and back. The pelvis stays still.', 1, '8 reps', {d:45}],
+    ['Pelvic tilts', 'Knees bent. Gently tighten your stomach, flatten your low back toward the floor and hold for 3. Relax back to the start.', 0, '8 reps, 3 s hold', {d:60}],
+    ['Abdominal bracing', 'Knees bent. Gently tighten your belly as if you were about to cough. Spine comfortable, keep breathing. Hold for 5, then relax completely.', 0, '6 reps, 5 s hold', {d:50}],
+    ['Heel slides', 'Belly lightly on. Slowly slide one heel away along the floor, then back. Come back before any pulling or pain down the leg.', 1, '5 reps', {d:35}],
+    ['Glute squeezes', 'On your back, comfortable. Gently squeeze your buttocks together, hips stay on the floor. Hold for 5, then release slowly.', 0, '10 reps, 5 s hold', {d:80}],
     ['Knee rocks', 'Knees bent and together. Let both drop a little to one side, then the other.', 0, '10 each way', {d:60}],
     ['Lying nerve glide', 'On your back. Hold behind one thigh, knee over the hip. Slowly straighten the knee to the first light pull, then bend it again. Smooth and easy, never into pain.', 1, '10 reps', {d:45}],
     ['Figure-4 on your back', 'Ankle over knee, pull both legs toward your chest.', 1, '', {d:40}],
@@ -1743,8 +1747,45 @@ const SESS = {
     ["Child's pose side reach", 'Walk both hands to one side and breathe into your ribs.', 1, '', {d:30}],
     ['Half-kneeling hip flexor stretch', 'Back knee down on a cushion. Tuck your tail under, squeeze that glute, ribs down. Feel the front of the back hip. No leaning into an arch.', 1, '', {d:40}],
     ['Mini bridge', 'Lift your hips about 5 cm. Hold for 3 seconds, then lower slowly.', 0, '8 reps', {d:45, sets:2}],
-    ['Banded clamshell', 'On your side, lightest band above the knees, heels together. Open the top knee a little, then close.', 1, '10 reps', {d:40, sets:2}],
-    ['Easy walk', 'Flat ground, standing tall. 10 to 20 minutes. Skip ahead when you are back.', 0, 'Walk', {d:600}]
+    ['Side-lying clamshells', 'On your side, knees bent, feet together. Lift the top knee a few inches without the pelvis rolling back, then lower gently. Skip it if the knee or leg complains.', 1, '6 reps', {d:30}],
+    ['Supported standing hip abduction', 'Stand side-on to a wall or chair, one hand on it. Stand tall, toes forward. Lift the outside leg a little out to the side, then lower slowly. No leaning.', 1, '6 reps', {d:30}],
+    ['Cool-down walk', 'Slow and easy, only if it feels comfortable. Skip ahead when you are back.', 0, 'Walk', {d:120}],
+    ['Diaphragm breathing', 'Lie back, knees bent, a hand on your belly. Breathe in through the nose and let the belly rise, a long slow breath out. Ribs stay soft.', 0, '2 minutes', {d:120}]
+  ]},
+  // Sciatica A and B: two light plans to alternate once cleared, with a longer rest between moves (nr).
+  SA: {type:'s', fixed:1, nr:45, unit:'Move', title:'Sciatica A · Core and glutes', sub:'Light: breathing, gentle core and hip work on the floor', tag:'Back care', gear:'A mat, a pillow, a wall', notes:[
+    'Only once a doctor or physio has checked you. Tingling in a foot needs that check first.',
+    'The week: A on Monday and Friday, B on Wednesday, easy walks on Tuesday and Saturday, rest on Thursday and Sunday. The next week: B, A, B.',
+    'First few sessions: one set of each. Skip the second sets until it feels easy.',
+    'Light effort, about a fifth of your strength. Keep breathing. Don’t force the low back flat or arch it.',
+    'No weights yet. Leave out for now: deadlifts, squats with a bar, loaded hip thrusts, good mornings, back extensions, supermans, floor planks, Russian twists, hanging leg raises, deep hamstring stretches, kettlebell swings.',
+    'Stop and see a doctor for: pain spreading down the leg, tingling or numbness, a weak foot, or bladder or bowel changes.'], poses: [
+    ['Warm-up walk', 'Flat ground, an easy pace, standing tall. Let the arms swing loose.', 0, 'Walk', {d:180}],
+    ['Diaphragm breathing', 'On your back, knees bent, a pillow under your head. Breathe into the belly and lower ribs, then out slowly. Don’t force the back flat.', 0, '8 breaths', {d:80}],
+    ['Abdominal bracing', 'Knees bent. Gently tighten your belly, about a fifth of your effort. Keep breathing normally. Hold for 5, then relax.', 0, '6 reps, 5 s hold', {d:50, sets:2}],
+    ['Heel slides', 'Slowly slide one heel away and back, then the other. The pelvis stays comfortable and still. Only as far as your symptoms allow.', 0, '6 each side', {d:60, sets:2}],
+    ['Bent-knee fallouts', 'Both knees bent. Let one knee slowly open out a short way, then bring it back. The other hip stays still, no rolling.', 1, '6 reps', {d:35, sets:2}],
+    ['Glute squeezes', 'Gently squeeze both glutes, hips resting on the floor. Hold for 3, then let go.', 0, '10 reps, 3 s hold', {d:45, sets:2}],
+    ['Side-lying clamshells', 'On your side, knees bent, feet together. Lift the top knee, then lower. Keep your body from rolling back.', 1, '8 reps', {d:35, sets:2}],
+    ['Standing wall plank', 'Forearms on the wall, step your feet back a little. Stand long and upright, no arching. Keep breathing.', 0, '10 seconds', {d:10, sets:2}],
+    ['Cool-down walk', 'Comfortable walking, an easy pace.', 0, 'Walk', {d:180}]
+  ]},
+  SB: {type:'s', fixed:1, nr:45, unit:'Move', title:'Sciatica B · Standing strength', sub:'Light: standing balance, legs and a wall push-up', tag:'Back care', gear:'A sturdy high chair with arms, a countertop, a wall', notes:[
+    'Only once a doctor or physio has checked you. Tingling in a foot needs that check first.',
+    'The week: A on Monday and Friday, B on Wednesday, easy walks on Tuesday and Saturday, rest on Thursday and Sunday. The next week: B, A, B.',
+    'First few sessions: one set of each. Skip the second sets until it feels easy.',
+    'Slow and controlled, no twisting. Skip any move that brings the symptoms back. No weights yet.',
+    'Assault bike only once cleared: 3 to 5 minutes, sitting tall, very easy, no rocking, no sprints. Stop for leg pain, tingling or numbness.',
+    'Stop and see a doctor for: pain spreading down the leg, tingling or numbness, a weak foot, or bladder or bowel changes.'], poses: [
+    ['Warm-up walk', 'Flat ground, an easy pace, standing tall. Let the arms swing loose.', 0, 'Walk', {d:180}],
+    ['Standing abdominal engagement', 'Stand comfortably, knees soft. Gently tighten your belly and hold for 5. No tucking the tail, no leaning back.', 0, '6 reps, 5 s hold', {d:50, sets:2}],
+    ['Supported lateral weight shifts', 'Hands on the countertop, feet hip-width. Slowly move your weight onto one foot, then the other. Small and controlled.', 0, '8 each side', {d:50, sets:2}],
+    ['Supported standing hip abduction', 'Hold a steady support. Move one leg a little out to the side and back. Toes forward, body upright.', 1, '8 reps', {d:35, sets:2}],
+    ['Supported standing knee raises', 'Hands on the countertop. Slowly lift one foot a few inches, then lower. Hips stay level, no leaning back.', 1, '6 reps', {d:30, sets:2}],
+    ['High-chair sit-to-stands', 'A sturdy high chair with arms. Push on the armrests to stand, then lower slowly. Skip it if the knee or leaning forward hurts.', 0, '6 reps', {d:45, sets:2}],
+    ['Wall push-ups', 'Hands on the wall at shoulder height. Lower toward the wall in one piece, then push away. No arching the low back.', 0, '8 reps', {d:40, sets:2}],
+    ['Supported calf raises', 'Hands on the countertop. Slowly rise onto your toes, then lower under control.', 0, '10 reps', {d:40, sets:2}],
+    ['Cool-down walk', 'Comfortable walking, an easy pace.', 0, 'Walk', {d:180}]
   ]},
   // Hands: trigger finger and tired hands. Fixed times like the back care sessions; the figures are close-ups of the hand.
   HD: {type:'s', fixed:1, unit:'Move', title:'Hands · Trigger finger', sub:'Forearms, hands and thumbs: ease the catch, rest tired hands', tag:'Hand care', gear:'A table, a bowl of warm water or a warm mug, a rubber band, a tennis or massage ball', notes:[
@@ -1769,7 +1810,7 @@ const SESS = {
   ]}
 };
 const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
-const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','SS','AB','FR','CY','N4','S1','S2','S3','Y','MF','MF2','BK1','BK2','BK3','SC','HD'];
+const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','SS','AB','FR','CY','N4','S1','S2','S3','Y','MF','MF2','BK1','BK2','BK3','SC','SA','SB','HD'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
 const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', pl:'2', p1:'', p2:'', k1:'0.2.0.0.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0.0.0', rk:'0', l1:'', l2:'', look:'0'};
@@ -1909,7 +1950,7 @@ function build(key, c){
         add('hold', H, lab + ' · right side', pm(p), ctx, '', [PH.R], {side:'R'});
       } else add('hold', H, lab, pm(p), ctx, '', first ? [nm(p[0]), {c:p[1]}] : [PH.go]);
       }
-      if(i < P.length-1){ const nx = P[i+1]; add('rest', 10, 'Next ' + U.toLowerCase(), pm(nx), U + ' ' + (i+2) + ' of ' + P.length, '', [nextUp(nx[0])], nx[2] === 1 ? {side:'L'} : null); }
+      if(i < P.length-1){ const nx = P[i+1]; add('rest', (S.fixed && S.nr) || 10, 'Next ' + U.toLowerCase(), pm(nx), U + ' ' + (i+2) + ' of ' + P.length, '', [nextUp(nx[0])], nx[2] === 1 ? {side:'L'} : null); }
     });
   }
   const act = s => s.k === 'work' || s.k === 'hold';
@@ -3149,6 +3190,20 @@ const LIB = {
   '90/90 rib breathing': Object.assign({hot:'core', props:[['box',12,92,49]]}, two(sup({laf:[2,90], fa:0, aa:[-27,20], ea:1}), sup({laf:[2,90], fa:0, aa:[-27,23.5], ea:1}), [4,.2,6,.2])),
   'Lying nerve glide': Object.assign({hot:'thigh'}, two(sup({laf:[350,98], fa:30, lb:[50,8], fb:105, aa:[-4,38]}), sup({laf:[350,22], fa:-58, lb:[50,8], fb:105, aa:[-4,38]}), [1.6,.5,1.6,.4])),
   'Round-back breathing': Object.assign({hot:'back core'}, two(QD({}), QD({bd:9, hd:40}), [2.4,1.2,2.4,.6])),
+  'Relaxed abdominal breathing': Object.assign({hot:'core'}, two(sup({la:[50,8], aa:[-16,25], ea:1, abw:[95,91]}), sup({la:[50,8], aa:[-16,28], ea:1, abw:[95,91]}), [4,.2,6,.2])),
+  'Abdominal bracing': Object.assign({hot:'core'}, two(sup({la:[50,8], aa:[-22,26], ea:1}), sup({la:[50,8], aa:[-22,24.5], ea:1}), [.8,5,.8,2.4])),
+  'Glute squeezes': Object.assign({hot:'glute'}, two(sup({la:[50,8], aaw:[95,91]}), sup({la:[50,8], aaw:[95,91], t:271}), [.8,5,.8,2.4])),
+  'Supported standing hip abduction': Object.assign({v:'f', hot:'glute', props:[['wall',-56]]}, two(fstand({aa:[-52,106], ea:1, ab:[24,97]}), fstand({aa:[-52,106], ea:1, ab:[24,97], lb:[34,17], t:-3}), [1.2,.6,1.2,.5])),
+  // sciatica A and B
+  'Bent-knee fallouts': Object.assign({v:'f', top:1, hot:'glute thigh'}, two({hip:[0,60], t:0, aaf:[250,250], abf:[110,110], laf:[176,184], lbf:[184,176], tha:.62, sha:.62, thb:.62, shb:.62}, {hip:[0,60], t:0, aaf:[250,250], abf:[110,110], laf:[224,178], lbf:[184,176], tha:.9, sha:.62, thb:.62, shb:.62}, [1.4,.4,1.4,.4])),
+  'Standing wall plank': {hot:'core', props:[['wall',37]], keys:[{hip:[-10,90], t:16, la:[-26,8], aaw:[88,4], abw:[88,4]}]},
+  'Standing abdominal engagement': Object.assign({hot:'core'}, two(st({aa:[13,110], ea:1, ab:[15,112], eb:1}), st({aa:[12,110], ea:1, ab:[14,112], eb:1, t:1}), [.8,5,.8,2.4])),
+  'Supported lateral weight shifts': Object.assign({v:'f', hot:'glute thigh', props:[['box',-42,42,92]]}, two(fstand({hip:[-7,94.6], la:[-13,9], lb:[13,9], aa:[-24,97], ab:[24,97]}), fstand({hip:[7,94.6], la:[-13,9], lb:[13,9], aa:[-24,97], ab:[24,97]}), [1.3,.6,1.3,.6])),
+  'Supported standing knee raises': Object.assign({hot:'thigh core', props:[['box',22,70,100]]}, two(st({aa:[24,106], ab:[28,106]}), st({aa:[24,106], ab:[28,106], la:[14,24], lb:[0,8], fa:120}), [1.1,.6,1.1,.4])),
+  'High-chair sit-to-stands': {hot:'thigh glute', props:[['chair',-46,-8,54]], keys:[{hip:[-22,62], t:12, la:[18,8], aa:[-6,70]}, {hip:[-12,70], t:40, hd:-10, la:[18,8], aa:[0,72]}, st({hip:[4,93], la:[18,8], aaw:[178,174]})], seq:[[1,.8,.1],[2,.9,.7],[1,.9,.1],[0,.8,.8]]},
+  'Wall push-ups': Object.assign({hot:'chest arm', props:[['wall',52]]}, two({hip:[-16,89], t:20, la:[-34,8], aa:[50,136], ab:[50,136]}, {hip:[-10,86], t:32, hd:-10, la:[-34,8], aa:[50,136], ab:[50,136]}, [1.1,.2,1.1,.4])),
+  'Supported calf raises': Object.assign({hot:'shin', props:[['box',22,70,100]]}, two(st({aa:[24,106], ab:[28,106]}), {hip:[0,104], t:1, la:[0,18], fa:150, aa:[24,106], ab:[28,106]}, [.8,.6,1.0,.3])),
+  'Side-lying clamshells': Object.assign({v:'f', hot:'glute'}, two({hip:[0,14], t:-90, hd:8, laf:[112,118], lbf:[112,118], fa:118, fb:118, aa:[-30,22], abw:[272,268]}, {hip:[0,14], t:-90, hd:8, laf:[86,136], lbf:[112,118], fa:136, fb:118, aa:[-30,22], abw:[272,268]}, [1.3,.5,1.3,.4])),
   '__done': {v:'f', hot:'', keys:[fstand({aaf:[328,340]})]}
 };
 /* Anatomy marks for the myofascial sessions: tp = trigger points (pulsing targets), ch = the fascial chain (dotted line).
@@ -3218,7 +3273,7 @@ function paintAnat(ctx, an, J, time){
     });
   }
 }
-const ALIAS = {'Air squats':['Squats','L'], 'Hard interval':['Row or bike','L'], 'Easy pace':['Row or bike','L'], 'Easy build-up':['Row or bike','L'], '90/90 breathing, ribs down':['90/90 breathing','L'], 'Half-kneeling hip flexor stretch':['Low lunge','L'], 'Banded bridge':['Glute bridges','L'], 'Low lunge, left leg forward':['Low lunge','L'], 'Low lunge, right leg forward':['Low lunge','R'], 'Box breathing':['Seated breathing','L'], 'Arch grind':['Foot roll','L'], 'Psoas tool and shin bar':['Psoas tool','L'], 'Trap cane and forearm scrape':['Trap cane','L']};
+const ALIAS = {'Air squats':['Squats','L'], 'Warm-up walk':['Easy walk','L'], 'Diaphragm breathing':['Relaxed abdominal breathing','L'], 'Cool-down walk':['Easy walk','L'], 'Hard interval':['Row or bike','L'], 'Easy pace':['Row or bike','L'], 'Easy build-up':['Row or bike','L'], '90/90 breathing, ribs down':['90/90 breathing','L'], 'Half-kneeling hip flexor stretch':['Low lunge','L'], 'Banded bridge':['Glute bridges','L'], 'Low lunge, left leg forward':['Low lunge','L'], 'Low lunge, right leg forward':['Low lunge','R'], 'Box breathing':['Seated breathing','L'], 'Arch grind':['Foot roll','L'], 'Psoas tool and shin bar':['Psoas tool','L'], 'Trap cane and forearm scrape':['Trap cane','L']};
 
 // prepare: normalise poses, sequence length, extents for the camera
 Object.keys(LIB).forEach(name => {
