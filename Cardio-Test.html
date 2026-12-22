@@ -1064,7 +1064,7 @@ const CARDIO = (() => {
     const key = 'c:' + (circ ? ti : 'duo').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
     const ent = {at: Date.now(), key, type: 'c', min: Math.max(1, Math.round(R0.real / 60)), full: why === 'finished' || circ, ti: ti.slice(0, 40), tg};
     try{ let a = JSON.parse(localStorage.getItem('pw.logs') || '[]'); if(!Array.isArray(a)) a = [];
-      localStorage.setItem('pw.logs', JSON.stringify([ent].concat(a).slice(0, 60))); localStorage.setItem('pw.dataT', JSON.stringify(Date.now())); log('Saved to history: ' + ti + ' · ' + tg + ' · ' + ent.min + ' min'); }catch(e){}   // newest wins: the workout app passes it on to its remote and the coach
+      const t61 = Date.now() - 61 * 864e5; localStorage.setItem('pw.logs', JSON.stringify([ent].concat(a).filter((l, i) => i < 60 || (l && l.at >= t61)).slice(0, 240))); localStorage.setItem('pw.dataT', JSON.stringify(Date.now())); log('Saved to history: ' + ti + ' · ' + tg + ' · ' + ent.min + ' min'); }catch(e){}   // newest wins: the workout app passes it on to its remote and the coach; kept for 61 days, as the workout app keeps them
   }
   addEventListener('pagehide', () => logRide('closed'));
   function stopRide(why){

@@ -843,6 +843,38 @@ body[data-pg]:not([data-pg="home"]) #v-home>.hd{display:none}
 .lk-x.mu-pp{background:var(--text);color:var(--ink);border-color:transparent}
 .lk:active{filter:brightness(1.12)}
 .lk>i{font-style:normal;font-size:1.7rem;line-height:1;color:var(--muted)}
+/* Stats: the last 60 days */
+.st6-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(min-width:620px){.st6-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.st6-t{display:grid;gap:3px;align-content:start;padding:12px 14px;border-radius:14px;background:var(--raise);border:1px solid var(--line)}
+.st6-t b{font:800 1.75rem/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.st6-t span{font-weight:600;line-height:1.2} .st6-t small{color:var(--muted);font-size:.85rem}
+.st6-vs{margin:0;max-width:65ch} .st6-vs b{color:var(--ok);font-weight:600} .st6-vs b.dn{color:var(--amber)}
+.st6-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.st6-cal>b{font:700 .7rem var(--display);letter-spacing:.1em;text-align:center;color:var(--muted)}
+.st6-dd{min-width:0;min-height:0;height:44px;padding:4px 0 0;border-radius:9px;display:grid;grid-template-rows:auto 1fr;justify-items:center;font:600 .8rem var(--body);background:var(--panel);border:1px solid transparent;color:var(--muted)}
+.st6-dd:disabled{cursor:default} .st6-dd.old{opacity:.28} .st6-dd.has{color:var(--text)} .st6-dd.td{border-color:var(--amber)} .st6-dd.on{background:var(--raise);border-color:var(--text)}
+.st6-dd.pm{border:1px dashed var(--line)} .st6-dd.m1 span{color:var(--text);font-weight:800}
+.st6-dd u{display:flex;gap:2px;align-items:center;text-decoration:none}
+.st6 i.d,.st6-lg i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ember)} .st6 i.d.t-s,.st6-lg i.t-s{background:var(--ok)} .st6 i.d.t-c,.st6-lg i.t-c{background:var(--ice)}
+.st6 i.d.no,.st6-lg i.no{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ember)} .st6 i.d.t-s.no{box-shadow:inset 0 0 0 1.5px var(--ok)} .st6-lg i.no{box-shadow:inset 0 0 0 1.5px var(--muted)}
+.st6-lg{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:.85rem} .st6-lg span{display:inline-flex;align-items:center;gap:5px}
+.st6-lg i.pm{border-radius:3px;width:10px;height:10px;background:transparent;border:1px dashed var(--muted)}
+.st6-day{margin:0;padding:0;list-style:none;display:grid;gap:6px} .st6-day li{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:8px}
+.st6-day li>span:first-child{color:var(--muted);font-variant-numeric:tabular-nums} .st6-day i{font-style:normal;color:var(--muted)} .st6-day i.ok{color:var(--ok)}
+.st6-dh{margin:4px 0 0;font-weight:700}
+.st6-wk{display:grid;gap:7px}
+.st6-wr{display:grid;grid-template-columns:5.2em minmax(0,1fr) 7.2em;gap:10px;align-items:center;font-size:.9rem}
+.st6-wr>span{color:var(--muted);white-space:nowrap} .st6-wr>small{color:var(--muted);font-size:.85rem;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.st6-wr.now>span{color:var(--text);font-weight:700}
+.st6-bar{display:flex;height:14px;border-radius:7px;background:var(--panel);overflow:hidden} .st6-bar i{display:block;height:100%;background:var(--ember)} .st6-bar i.t-s{background:var(--ok)} .st6-bar i.t-c{background:var(--ice)}
+.st6-d>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;font:700 1rem var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);min-height:28px}
+.st6-d>summary::-webkit-details-marker{display:none} .st6-d>summary::after{content:"+";font:400 1.5rem/1 var(--body);letter-spacing:0} .st6-d[open]>summary::after{content:"−"}
+.st6-d>summary small{flex:1;font:500 .88rem var(--body);letter-spacing:0;text-transform:none;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st6-d[open]>summary small{visibility:hidden}
+.st6-ls{margin:0;padding:0;list-style:none;display:grid;gap:6px} .st6-ls li{display:flex;justify-content:space-between;gap:12px} .st6-ls li>span:last-child{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.st6-ls li>span:first-child{min-width:0} .st6-ls small{color:var(--muted)}
+.st6 .lst-sp{--card:var(--ink)}
 .pv-quick{display:flex;flex-wrap:wrap;gap:8px}
 .pv-quick .seg button{padding:0 12px}
 .prev[data-phase="hold"] .pv-quick [data-k="wLen"],.prev[data-phase="hold"] .pv-quick [data-k="equip"],.prev:not([data-phase="hold"]) .pv-quick [data-k="sLen"]{display:none}
@@ -928,6 +960,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
   <p class="note" id="hm-note"></p>
   <nav class="hm-links" id="hm-links" aria-label="Pages">
     <div class="lk"><button class="lk-a" type="button" data-pg="plan"><b>Plan</b><span id="lk-plan"></span></button><button class="lk-x" id="lk-pick" type="button" hidden>Pick</button><i aria-hidden="true">›</i></div>
+    <div class="lk"><button class="lk-a" type="button" data-pg="stats"><b>Stats</b><span id="lk-stats"></span></button><i aria-hidden="true">›</i></div>
     <div class="lk"><button class="lk-a" type="button" data-pg="music"><b>Music</b><span id="lk-music"></span></button><button class="lk-x mu-pp" type="button" data-mu="pp" aria-label="Play or pause music"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5v15L19.5 12z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg></button><button class="lk-x" type="button" data-mu="nx" aria-label="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5H18v14h-2.6zM4.5 5v14l9.9-7z"/></svg></button><i aria-hidden="true">›</i></div>
     <div class="lk"><button class="lk-a" type="button" data-pg="coach"><b>Coach</b><span id="lk-coach"></span></button><button class="lk-x" id="lk-snap" type="button" hidden>📷 Snap</button><i aria-hidden="true">›</i></div>
     <div class="lk" data-only="phone"><button class="lk-a" type="button" data-pg="build"><b>Build</b><span id="lk-build"></span></button><button class="lk-x" id="lk-moves" type="button">Moves</button><i aria-hidden="true">›</i></div>
@@ -1004,6 +1037,29 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
       <p class="note" id="cal-note"></p>
     </div>
   </section>
+  </div>
+  <div class="pg st6" id="pg-stats" data-pg="stats" hidden>
+  <section class="sets" aria-labelledby="st6-h">
+    <h3 id="st6-h">Your last 60 days</h3>
+    <p class="note" id="st6-none" hidden>Nothing here yet. Every workout, stretch and ride you do shows up on this page, for the last 60 days.</p>
+    <div class="st6-tiles" id="st6-tiles"></div>
+    <p class="st6-vs" id="st6-vs"></p>
+  </section>
+  <section class="sets" aria-label="Calendar">
+    <h3>Calendar</h3>
+    <div class="st6-cal" id="st6-cal"></div>
+    <div class="st6-lg"><span><i class="t-w"></i>workout</span><span><i class="t-s"></i>stretch</span><span><i class="t-c"></i>ride</span><span><i class="no"></i>ended early</span><span><i class="pm"></i>planned, missed</span></div>
+    <p class="note" id="st6-tap">Tap a day to see what you did.</p>
+    <div id="st6-day" hidden></div>
+  </section>
+  <section class="sets" aria-label="Week by week">
+    <h3>Week by week</h3>
+    <div class="st6-wk" id="st6-wk"></div>
+  </section>
+  <details class="sets st6-d" id="st6-mix" hidden><summary>What you did<small id="st6-mix-s"></small></summary><div id="st6-mix-b"></div></details>
+  <details class="sets st6-d" id="st6-bm" hidden><summary>Benchmarks<small id="st6-bm-s"></small></summary><div id="st6-bm-b"></div></details>
+  <details class="sets st6-d" id="st6-str" hidden><summary>Strength<small id="st6-str-s"></small></summary><div class="lst-box" id="st6-str-b"></div></details>
+  <details class="sets st6-d" id="st6-fm" hidden><summary>Form check<small id="st6-fm-s"></small></summary><div id="st6-fm-b"></div></details>
   </div>
   <div class="pg" id="pg-form" data-pg="form" hidden>
   <section class="sets fc-home" id="fc-home" aria-label="Form check">
@@ -4970,8 +5026,12 @@ function cleanCfg(o){
   ['l1','l2'].forEach(k => { if(typeof o[k] === 'string' && /^(\d{1,2}(\.\d{1,2})*)?$/.test(o[k])) c[k] = [...new Set(o[k].split('.').filter(Boolean).map(Number))].filter(n => n < FIGURE.wear.length).sort((a, b) => a - b).join('.'); });
   return c;
 }
+// History is kept by time: every session from the last 61 days (Stats and the coach's calendar show 60), never fewer than the last 60, and 240 at most.
+// The cardio page trims the same way when it saves a ride.
+const LOG_DAYS = 61, LOG_MAX = 240;
+const trimLogs = a => { const t = Date.now() - LOG_DAYS * 864e5; return a.slice().sort((x, y) => y.at - x.at).filter((l, i) => i < 60 || l.at >= t).slice(0, LOG_MAX); };
 // A session from the list ('w' workout, 's' stretch), or a cardio ride ('c', saved by the cardio page with its own title and kind).
-const cleanLogs = a => (Array.isArray(a) ? a : []).filter(l => l && typeof l.at === 'number' && typeof l.key === 'string' && (own(SESS, l.key) && (l.type === 'w' || l.type === 's') || l.type === 'c' && /^c:[a-z0-9-]{1,30}$/.test(l.key))).slice(0, 60);
+const cleanLogs = a => trimLogs((Array.isArray(a) ? a : []).filter(l => l && typeof l.at === 'number' && typeof l.key === 'string' && (own(SESS, l.key) && (l.type === 'w' || l.type === 's') || l.type === 'c' && /^c:[a-z0-9-]{1,30}$/.test(l.key))));
 let cfg = Object.assign({}, DEF, cleanCfg(LS.get('pw.cfg', {})));
 if(Number(LS.get('pw.cfgv', 0)) < 2){ cfg.equip = 'db'; LS.set('pw.cfgv', 2); LS.set('pw.cfg', cfg); }  // dumbbells are the default now
 // Custom workouts, yours and your coach's: registered before history and the plan are read, or their entries would be dropped.
@@ -6029,9 +6089,9 @@ function saveData(publish){
   LS.set('pw.cfg', cfg); LS.set('pw.logs', logs); LS.set('pw.music', Music.lib()); LS.set('pw.pls', Music.pls()); LS.set('pw.plan', plan); LS.set('pw.formlog', forms); LS.set('pw.fst', fst); LS.set('pw.lift', lift);
   if(publish && ROLE === 'screen'){ dataT = Date.now(); LS.set('pw.dataT', dataT); pubData(); }
 }
-// For the coach board: every session kept (up to 60) by name, category and kind, so the board needs no copy of the session list.
-const histOut = () => logs.slice(0, 60).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null; return {at: l.at, ty: l.type === 's' || l.type === 'c' ? l.type : 'w', ti: S ? S.title : str(l.ti), tg: S ? S.tag : str(l.tg), min: l.min || 0, full: l.full ? 1 : 0, ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : undefined, pc: typeof l.pc === 'number' ? l.pc : undefined, w: typeof l.w === 'string' && l.w ? str(l.w).slice(0, 40) : undefined}; });
-const pubData = () => Link.pub('data', {t: dataT, cv: 2, cw: cws, mn: MENU.map(k => [k, SESS[k].title, SESS[k].type === 's' ? 's' : 'w']), cfg, logs: logs.slice(0, 40), hist: histOut(), stk: stkSave(), music: Music.lib(), pls: Music.pls(), plan, forms: forms.slice(0, 60), fst, lf: lift}, true);
+// For the coach board: every session kept (the last 60 days) by name, category and kind, so the board needs no copy of the session list.
+const histOut = () => logs.map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null; return {at: l.at, ty: l.type === 's' || l.type === 'c' ? l.type : 'w', ti: S ? S.title : str(l.ti), tg: S ? S.tag : str(l.tg), min: l.min || 0, full: l.full ? 1 : 0, ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : undefined, pc: typeof l.pc === 'number' ? l.pc : undefined, w: typeof l.w === 'string' && l.w ? str(l.w).slice(0, 40) : undefined}; });
+const pubData = () => Link.pub('data', {t: dataT, cv: 2, cw: cws, mn: MENU.map(k => [k, SESS[k].title, SESS[k].type === 's' ? 's' : 'w']), cfg, logs, hist: histOut(), stk: stkSave(), music: Music.lib(), pls: Music.pls(), plan, forms: forms.slice(0, 60), fst, lf: lift}, true);
 // The big screen sends its saved settings and history every time it connects. One that has none of its own waits first, so whatever the room
 // already holds reaches it before it speaks, and then speaks with the lowest stamp there is, so real data always wins over its blank slate.
 let helloT = 0;
@@ -8848,7 +8908,7 @@ function pickSession(k){
    without Build and Form check (those are on the phone). A visiting coach and the coach board's builder keep the whole page as before. */
 const NAV_ON = (ROLE === 'remote' || ROLE === 'screen') && !COACH && !BUILDER;
 const PHONE_PG = ['build', 'form'];
-const PAGES = [['home', 'Home'], ['plan', 'Plan'], ['music', 'Music'], ['coach', 'Coach'], ['build', 'Build'], ['form', 'Form check'], ['chars', 'Characters'], ['set', 'Settings'], ['acct', 'Your account']].filter(x => ROLE !== 'screen' || !PHONE_PG.includes(x[0]));
+const PAGES = [['home', 'Home'], ['plan', 'Plan'], ['stats', 'Stats'], ['music', 'Music'], ['coach', 'Coach'], ['build', 'Build'], ['form', 'Form check'], ['chars', 'Characters'], ['set', 'Settings'], ['acct', 'Your account']].filter(x => ROLE !== 'screen' || !PHONE_PG.includes(x[0]));
 let navPg = 'home', navY = 0, navAfter = null;
 /* ---------- Your account around the app: the phone's first card ("Used it before? Sign in"), a reminder on Home once a workout is done,
    a signed-in phone's offer to sign the big screen in too, and the Settings row. The account itself is account.js. ---------- */
@@ -8887,6 +8947,123 @@ const AcctUI = (() => {
   }
   return {paint};
 })();
+/* ---------- Stats: the person's own last 60 days (the coach board shows the same calendar). The numbers on top, the 30 days against the 30 before,
+   the calendar (tap a day for its sessions), week by week, then folds for what they did, benchmark scores, strength and form. Workouts,
+   stretches and rides all count; two people doing one session together count once, as on the streak. ---------- */
+const Stats = (() => {
+  const $s = id => document.getElementById(id), DAY = 864e5, WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[ch]);
+  const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+  const hm = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+  const sum = L => L.reduce((a, k) => a + (k.min || 0), 0);
+  const day0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const at = k => { const p = k.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+  const early = k => k.ty !== 'c' && (k.ok === 0 || (k.ok == null && !k.full));
+  let sel = '', sig = '';
+  // every session kept, as the coach board names them
+  function rows(){
+    return household(logs).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null;
+      return {at: l.at, key: l.key, ty: l.type === 's' || l.type === 'c' ? l.type : 'w', ti: S ? S.title : str(l.ti) || 'Session', tg: S ? S.tag : str(l.tg), min: Number(l.min) || 0, full: !!l.full,
+        ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : null, pc: typeof l.pc === 'number' ? l.pc : null, w: typeof l.w === 'string' ? str(l.w).slice(0, 40) : '', sc: Array.isArray(l.sc) && l.sc[1] > 0 ? l.sc : null}; });
+  }
+  function win(){ const t = day0(), f = new Date(t); f.setDate(t.getDate() - 59); const all = rows(); return {t, f, all, R: all.filter(k => k.at >= f.getTime())}; }
+  // the line under Stats on Home
+  function line(){
+    const {t, R} = win(), c = new Date(t); c.setDate(t.getDate() - 29); const n = R.filter(k => k.at >= c.getTime()).length, st = Streak.now(stk, logs, plan);
+    if(!R.length) return 'Your last 60 days, once you’ve done a session';
+    return pl(n, 'session', 'sessions') + ' in the last 30 days' + (st.n ? ' · 🔥 ' + Streak.say(st) : '');
+  }
+  const item = (k, lab) => '<li><span>' + esc(lab) + '</span><span><b>' + esc(k.ti) + '</b>' + (k.tg && k.tg !== k.ti ? ' · ' + esc(k.tg) : '') + (k.min ? ' · ' + k.min + ' min' : '')
+    + (k.w ? ' · with ' + esc(k.w) : '') + (k.sc && k.full ? ' · ' + esc(scoreT(k.sc)) : '')
+    + (k.ty === 'c' ? '' : k.ok === 1 ? ' · <i class="ok">✓ finished</i>' : k.ok === 0 ? ' · <i>' + (k.full ? 'skipped a lot' : 'ended early') + (k.pc != null ? ' (' + k.pc + '%)' : '') + '</i>' : k.full ? '' : ' · <i>cut short</i>') + '</span></li>';
+  function paint(force){
+    if(!NAV_ON || navPg !== 'stats') return;
+    const {t, f, all, R} = win(), today = dayKey(t);
+    const s = JSON.stringify([today, sel, logs.length, logs[0] && logs[0].at, stk, forms.length, forms[0] && forms[0].at, cfg.pl, cfg.p1, cfg.p2, JSON.stringify(lift).length, JSON.stringify(plan).length]);
+    if(!force && s === sig) return; sig = s;
+    const per = {}; all.forEach(k => { const d = dayKey(new Date(k.at)); (per[d] = per[d] || []).push(k); });
+    $s('st6-none').hidden = R.length > 0;
+    // the numbers
+    const days = new Set(R.map(k => dayKey(new Date(k.at)))).size, mins = sum(R), st = Streak.now(stk, logs, plan);
+    const tiles = [[R.length, R.length === 1 ? 'session' : 'sessions', R.length ? (Math.round(R.length / 60 * 7 * 10) / 10) + ' a week' : ''],
+      [days, days === 1 ? 'day you moved' : 'days you moved', 'of 60'],
+      [mins < 60 ? mins + ' min' : Math.round(mins / 6) / 10 + ' h', 'moving', R.length ? 'about ' + Math.round(mins / R.length) + ' min a session' : ''],
+      [(st.n ? '🔥 ' : '') + st.n, (st.unit === 'days' ? (st.n === 1 ? 'day' : 'days') : (st.n === 1 ? 'week' : 'weeks')) + ' in a row', st.best ? 'best ' + st.best : st.unit === 'weeks' ? '3 sessions make a week' : '']];
+    $s('st6-tiles').innerHTML = tiles.map(x => '<div class="st6-t"><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span>' + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</div>').join('');
+    // the last 30 days against the 30 before (only once there's history from before)
+    const c = new Date(t); c.setDate(t.getDate() - 29); const A = R.filter(k => k.at >= c.getTime()), B = R.filter(k => k.at < c.getTime());
+    let vs = '';
+    if(R.length){
+      vs = 'Last 30 days: ' + esc(pl(A.length, 'session', 'sessions')) + ', ' + esc(hm(sum(A))) + '.';
+      if(all.some(k => k.at < c.getTime())){ const d = A.length - B.length;
+        vs += ' ' + (d > 0 ? '<b>' + d + ' more than the 30 days before.</b>' : d < 0 ? '<b class="dn">' + (-d) + ' fewer than the 30 days before.</b>' : 'The same as the 30 days before.'); }
+    }
+    $s('st6-vs').innerHTML = vs; $s('st6-vs').hidden = !vs;
+    // the calendar, Monday first, as on the coach board, plus planned days that went by with nothing
+    const s0 = new Date(f); s0.setDate(s0.getDate() - (s0.getDay() + 6) % 7);
+    let g = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => '<b>' + x + '</b>').join('');
+    for(const d = new Date(s0); d <= t; d.setDate(d.getDate() + 1)){
+      const k = dayKey(d), L = per[k] || [], old = d < f, pm = !L.length && !old && k < today && Array.isArray(plan[k]) && plan[k].some(Boolean);
+      const dots = L.slice(0, 3).map(x => '<i class="d t-' + x.ty + (early(x) ? ' no' : '') + '"></i>').join('');
+      g += '<button type="button" class="st6-dd' + (old ? ' old' : '') + (L.length ? ' has' : '') + (pm ? ' pm' : '') + (k === today ? ' td' : '') + (k === sel ? ' on' : '') + (d.getDate() === 1 ? ' m1' : '') + '" data-k="' + k + '"' + (L.length ? ' aria-pressed="' + (k === sel) + '"' : ' disabled')
+        + ' aria-label="' + d.getDate() + ' ' + MON[d.getMonth()] + ': ' + (L.length ? pl(L.length, 'session', 'sessions') : pm ? 'planned, nothing done' : 'nothing') + '"><span>' + (d.getDate() === 1 ? MON[d.getMonth()] : d.getDate()) + '</span><u>' + dots + '</u></button>';
+    }
+    $s('st6-cal').innerHTML = g;
+    if(sel && !per[sel]) sel = '';
+    { const box = $s('st6-day'); box.hidden = !sel; $s('st6-tap').hidden = !!sel || !R.length;
+      if(sel){ const dt = at(sel); box.innerHTML = '<p class="st6-dh">' + WD[dt.getDay()] + ' ' + dt.getDate() + ' ' + MON[dt.getMonth()] + '</p><ol class="st6-day">'
+        + per[sel].slice().reverse().map(k => { const h = new Date(k.at); return item(k, String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0')); }).join('') + '</ol>'; } }
+    // week by week: minutes, a colour for each kind, the newest at the bottom
+    const wk = [], top = {v: 1};
+    for(const m = new Date(s0); m <= t; m.setDate(m.getDate() + 7)){
+      const e = new Date(m); e.setDate(m.getDate() + 7); const L = all.filter(k => k.at >= m.getTime() && k.at < e.getTime());
+      const by = {w: 0, s: 0, c: 0}; L.forEach(k => { by[k.ty] += k.min || 0; });
+      wk.push({m: new Date(m), n: L.length, by, tot: sum(L), now: t < e}); top.v = Math.max(top.v, sum(L));
+    }
+    $s('st6-wk').innerHTML = wk.map(w => '<div class="st6-wr' + (w.now ? ' now' : '') + '"><span>' + (w.now ? 'This week' : w.m.getDate() + ' ' + MON[w.m.getMonth()]) + '</span><div class="st6-bar" role="img" aria-label="'
+      + esc(pl(w.n, 'session', 'sessions') + ', ' + hm(w.tot)) + '">' + ['w', 's', 'c'].filter(y => w.by[y]).map(y => '<i class="t-' + y + '" style="width:' + (100 * w.by[y] / top.v).toFixed(1) + '%"></i>').join('')
+      + '</div><small>' + (w.n ? w.n + ' · ' + (w.tot < 60 ? w.tot + 'm' : Math.floor(w.tot / 60) + 'h ' + String(w.tot % 60).padStart(2, '0') + 'm') : '–') + '</small></div>').join('');
+    // What you did: the mix, how often they finished, planned days kept, who with, and what they did most
+    { const n = y => R.filter(k => k.ty === y).length, ws = R.filter(k => k.ty !== 'c'), fin = ws.filter(k => k.ok === 1 || (k.ok == null && k.full)).length;
+      let pd = 0, pk = 0; for(const d = new Date(f); d <= t; d.setDate(d.getDate() + 1)){ const k = dayKey(d); if(Array.isArray(plan[k]) && plan[k].some(Boolean) && (k < today || per[k])){ pd++; if(per[k]) pk++; } }
+      const mix = [n('w') ? pl(n('w'), 'workout', 'workouts') : '', n('s') ? pl(n('s'), 'stretch', 'stretches') : '', n('c') ? pl(n('c'), 'ride', 'rides') : ''].filter(Boolean).join(' · ');
+      const wh = {}; R.forEach(k => { if(k.w) wh[k.w] = (wh[k.w] || 0) + 1; }); const whs = Object.keys(wh).sort((a, b) => wh[b] - wh[a]);
+      const most = {}; R.forEach(k => { const id = k.key + '|' + k.ti; (most[id] = most[id] || {ti: k.ti, tg: k.tg, n: 0, min: 0}); most[id].n++; most[id].min += k.min; });
+      const mo = Object.values(most).sort((a, b) => b.n - a.n || b.min - a.min).slice(0, 5);
+      const ls = [[mix, '']];
+      if(ws.length) ls.push(['Done to the end', fin + ' of ' + ws.length]);
+      if(pd) ls.push(['Planned days kept, last 5 weeks', pk + ' of ' + pd]);   // the plan keeps five weeks back
+      if(whs.length) ls.push(['Together with', whs.slice(0, 3).map(x => x + ' ×' + wh[x]).join(', ')]);
+      $s('st6-mix').hidden = !R.length; setT($s('st6-mix-s'), mix);
+      $s('st6-mix-b').innerHTML = '<ul class="st6-ls">' + ls.map(x => '<li><span>' + esc(x[0]) + '</span><span>' + esc(x[1]) + '</span></li>').join('') + '</ul>'
+        + (mo.length ? '<h5 class="lst-h">Most done</h5><ol class="st6-ls">' + mo.map(x => '<li><span>' + esc(x.ti) + (x.tg && x.tg !== x.ti ? ' <small>' + esc(x.tg) + '</small>' : '') + '</span><span>×' + x.n + ' · ' + esc(hm(x.min)) + '</span></li>').join('') + '</ol>' : ''); }
+    // Benchmarks: each scored routine done to the end, its best and its last (from all the history kept)
+    { const by = {}; all.forEach(k => { if(k.sc && k.full && (k.sc[0] === 'r' || k.sc[0] === 't')) (by[k.key] = by[k.key] || []).push(k); });
+      const ks = Object.keys(by).sort((a, b) => by[b][0].at - by[a][0].at);
+      $s('st6-bm').hidden = !ks.length; setT($s('st6-bm-s'), ks.length ? pl(ks.length, 'scored', 'scored') : '');
+      $s('st6-bm-b').innerHTML = '<ul class="st6-ls">' + ks.map(key => { const L = by[key], b = L.reduce((a, x) => (x.sc[0] === 'r' ? x.sc[1] > a.sc[1] : x.sc[1] < a.sc[1]) ? x : a);
+        return '<li><span><b>' + esc(L[0].ti) + '</b><br><small>' + esc(pl(L.length, 'time', 'times')) + ' · last ' + esc(scoreT(L[0].sc)) + ', ' + esc(dShort(new Date(L[0].at))) + '</small></span><span>best ' + esc(scoreT(b.sc)) + '</span></li>'; }).join('') + '</ul>'; }
+    // Strength: the same lines the Coach page shows, for each person
+    { const who = cfg.pl === '1' ? [1] : [1, 2], parts = [];
+      who.forEach(i => { let v = []; try{ v = Lift.view(lift, i, true, n => { const e = MOVES.has(n) && MOVES.get(n); return (e && e.mv && e.mv.hard) || ''; }); }catch(e){} if(!v.length) return;
+        if(who.length > 1){ const h = document.createElement('h4'); h.textContent = pNm(cfg, i); parts.push(h); } parts.push(...v); });
+      if(parts.length){ const p = document.createElement('p'); p.className = 'note'; p.textContent = 'A pattern’s level is the weight of its anchor move, worked out from every move you did in it. The last point is today.'; parts.unshift(p); }
+      $s('st6-str-b').replaceChildren(...parts); $s('st6-str').hidden = !parts.length;
+      let lv = 0; try{ who.forEach(i => { lv += Lift.levels(lift, i).length; }); }catch(e){} setT($s('st6-str-s'), lv ? pl(lv, 'pattern', 'patterns') : ''); }
+    // Form check: sets scored in the 60 days, the average, and the best move, for each person
+    { const F = forms.filter(x => x.at >= f.getTime()), who = cfg.pl === '1' ? [1] : [1, 2], out = [];
+      who.forEach(i => { const L = F.filter(x => x.w === i); if(!L.length) return; const avg = Math.round(L.reduce((a, x) => a + x.sc, 0) / L.length), mv = {};
+        L.forEach(x => { (mv[x.nm] = mv[x.nm] || []).push(x.sc); }); const best = Object.keys(mv).map(k => [k, Math.round(mv[k].reduce((a, b) => a + b, 0) / mv[k].length), mv[k].length]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        out.push('<li><span><b>' + esc(who.length > 1 ? pNm(cfg, i) : 'You') + '</b><br><small>' + esc(pl(L.length, 'set', 'sets')) + ' · best: ' + esc(best.map(b => b[0] + ' ' + b[1]).join(', ')) + '</small></span><span>average ' + avg + '</span></li>'); });
+      $s('st6-fm').hidden = !out.length; setT($s('st6-fm-s'), F.length ? pl(F.length, 'set', 'sets') : '');
+      $s('st6-fm-b').innerHTML = '<ul class="st6-ls">' + out.join('') + '</ul>'; }
+  }
+  if(NAV_ON){
+    document.getElementById('st6-cal').addEventListener('click', e => { const b = e.target.closest && e.target.closest('.st6-dd'); if(!b || b.disabled) return; sel = sel === b.dataset.k ? '' : b.dataset.k; buzz(); paint(true); });
+    setInterval(() => { if(navPg === 'stats' && !document.hidden) paint(); }, 2000);   // a new session, or the big screen's history arriving
+  }
+  return {paint, line};
+})();
 const navEl = id => document.getElementById(id);
 function planLine(){
   const tp = todayPlan().filter(k => own(SESS, k));
@@ -8903,6 +9080,7 @@ function segTxt(k){ const b = document.querySelector('#pg-set .seg[data-k="' + k
 function navLine(p){
   if(p === 'home') return 'Sessions and Start';
   if(p === 'plan') return planLine().t;
+  if(p === 'stats') return Stats.line();
   if(p === 'music') return E['mu-now'].textContent;
   if(p === 'coach'){
     let cs = null; try{ cs = CoachJoin.state(); }catch(e){}
@@ -8919,7 +9097,7 @@ function navLine(p){
 }
 function paintLinks(){
   if(!NAV_ON) return;
-  ['plan', 'music', 'coach', 'build', 'form', 'chars', 'set'].forEach(p => setT(navEl('lk-' + p), navLine(p)));
+  ['plan', 'stats', 'music', 'coach', 'build', 'form', 'chars', 'set'].forEach(p => setT(navEl('lk-' + p), navLine(p)));
   const pl = planLine(), pk = navEl('lk-pick'); pk.hidden = !pl.k || pl.k === curKey(); pk.dataset.k = pl.k;
   navEl('lk-snap').hidden = navEl('meals').hidden;
 }
@@ -8948,7 +9126,7 @@ function navShow(p, quiet){
   if(p === 'plan' && calMin){ calMin = false; foldCal(); }
   if(p === 'chars' && kitMin){ kitMin = false; foldKit(); }
   if(quiet) return;
-  if(p === 'home') renderHome(); else if(p === 'plan') renderCal(); else if(p === 'music') Music.paint();
+  if(p === 'home') renderHome(); else if(p === 'plan') renderCal(); else if(p === 'music') Music.paint(); else if(p === 'stats') Stats.paint(true);
   else if(p === 'acct' && ROLE === 'screen' && window.BTAccount) window.BTAccount.open('home');   // the code a phone okays comes up
   try{ Music.place(); }catch(e){}
   const after = navAfter; navAfter = null;
@@ -9022,7 +9200,7 @@ if(NAV_ON){
   // Snap a meal from Home: the meal form opens on the Coach page, so go there first, then the camera (still inside the tap).
   navEl('lk-snap').addEventListener('click', () => { navTo('coach'); navEl('meal-snap').click(); });
   setInterval(() => { if(curView === 'home' && navPg === 'home' && !document.hidden) paintLinks(); }, 2000);
-} else document.querySelectorAll('#v-home>.pg[hidden]:not(#pg-acct)').forEach(el => { el.hidden = false; });   // a visiting coach and the builder show every page but the account
+} else document.querySelectorAll('#v-home>.pg[hidden]:not(#pg-acct):not(#pg-stats)').forEach(el => { el.hidden = false; });   // a visiting coach and the builder show every page but the account and Stats
 /* ---------- Tours: a guided walk over the real app, for someone who has never seen it. Each step lights up one thing and says what it
    does; on some steps you tap it yourself and the tour goes on when you do. Skip ends it at any step. Steps: {t: the words (or a function),
    at: what to light up (a selector or a function; none: the words in the middle), tap: go on when it's tapped, use: it can be used (typed in) but the tour waits for done or Next, hint: a line under the words, go: run first (open a page),
@@ -9121,7 +9299,7 @@ const Tours = (() => {
     {at: '#pv-quick', t: 'Change it here: bodyweight or dumbbells, how long it runs, and one player or two. Your choice stays for next time.'},
     {at: '#pv-go', t: () => screenLinked() ? 'Start puts it on the big screen, and this phone becomes the remote: pause, skip, back and more. Start whenever you’re ready, after the tour.'
       : 'Start plays it. With a big screen linked it plays there and this phone becomes the remote; without one it plays right here. Start whenever you’re ready, after the tour.'},
-    {at: '#hm-links', t: 'Your pages: plan your week, music, your coach, building your own workouts, settings and more.'},
+    {at: '#hm-links', t: 'Your pages: plan your week, your last 60 days, music, your coach, building your own workouts, settings and more.'},
     {at: () => el('lk-acct').closest('.lk'), skip: () => !(window.BTAccount && window.BTAccount.here), t: () => window.BTAccount && window.BTAccount.signedIn ? 'Your account: your workouts are backed up there, so a new phone or big screen gets them back.'
       : 'Your account: save your workouts to it, and a new phone or big screen gets them back. Your phone’s lock is enough, with no email.'},
     {at: '#nav-open', tap: true, t: 'The same pages are in this menu, from anywhere in the app. Tap it.'},
@@ -9164,7 +9342,7 @@ const Tours = (() => {
     {at: '#pv-blocks', t: 'Here’s what’s in it, in order: each part of the workout with its moves.'},
     {at: '#hm-prev .pv-view', skip: () => !upq('#hm-prev .pv-view'), t: 'Show the moves as a short list, or as cards with each move drawn.'},
     {at: '#pv-go', t: 'Start plays it here. During a workout, Space or OK pauses and the arrow keys skip and go back. The phone remote does the same, and more. Start whenever you’re ready, after the tour.'},
-    {at: '#hm-links', t: 'Your pages: plan your week, music, your coach, the characters and settings.'},
+    {at: '#hm-links', t: 'Your pages: plan your week, your last 60 days, music, your coach, the characters and settings.'},
     {at: () => el('lk-acct').closest('.lk'), skip: () => !(window.BTAccount && window.BTAccount.here), t: () => window.BTAccount && window.BTAccount.signedIn ? 'Your account: this big screen is signed in, and backs up its workouts.'
       : 'Your account: sign this big screen in with your phone, and it backs up its workouts. A new big screen then gets them back.'},
     {at: '#nav-open', tap: true, t: 'The same pages are in this menu, from anywhere. Open it.'},
@@ -9832,7 +10010,7 @@ function finish(natural){
   const r = run, el = elapsed(), counted = natural || el / (r.total * 1000) >= 0.6, pc = Math.round(100 * workDone(r)), proper = natural && pc >= DONE_OK * 100;
   const min = Math.max(1, Math.round((natural ? r.total * 1000 : el) / 60000)), sc = scoreOf(r);
   run = null; saveRun(); clearTimeout(phaseFlash);
-  if(counted){ logs = [{at: Date.now(), key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0, w: Together.withName() || undefined, sc: sc ? [sc.k, sc.v] : undefined}].concat(logs).slice(0, 60); saveData(true); }
+  if(counted){ logs = trimLogs([{at: Date.now(), key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0, w: Together.withName() || undefined, sc: sc ? [sc.k, sc.v] : undefined}].concat(logs)); saveData(true); }
   const cheer = proper ? nextCheer(r.type) : null;
   // With surprise outfits on, both of them turn up to the celebration in a new look, and it stays on until the next one.
   if(cheer && cfg.rk === '1' && applyCfg({k1: randKit(cfg.k1, cfg.l1), k2: randKit(cfg.k2, cfg.l2)})) saveData(true);
@@ -10720,7 +10898,7 @@ if(ROLE === 'remote' && !COACH && !BUILDER && window.BTAccount) window.BTAccount
   keys: ['pw.cfg', 'pw.cfgv', 'pw.logs', 'pw.dataT', 'pw.plan', 'pw.planAt', 'pw.lift', 'pw.formlog', 'pw.fst', 'pw.stk', 'pw.cw', 'pw.music', 'pw.pls',
     'pw.room', 'pw.paired', 'pw.myName', 'pw.coach', 'pw.coachT', 'pw.mkey', 'pw.mkeyShared', 'pw.notes', 'pw.form', 'pw.terms', 'pw.cpd', 'pw.cpk',
     'pw.wunit', 'pw.cheer', 'pw.calm', 'pw.fcwho', 'pw.fcpick', 'pw.fcturns', 'pw.tut'],
-  spec: {'pw.logs': {arr: 'at', max: 60}, 'pw.formlog': {arr: 'at', max: 80}, 'pw.cw': {list: 'id'}},
+  spec: {'pw.logs': {arr: 'at', max: 240}, 'pw.formlog': {arr: 'at', max: 80}, 'pw.cw': {list: 'id'}},
   hasData: () => logs.length > 0 || cws.length > 0 || Object.keys(plan).length > 0 || !!LS.get('pw.coach', null),
   busy: () => !!run,
   name: () => String(LS.get('pw.myName', '') || cfg.p1 || '').trim(),
@@ -10736,7 +10914,7 @@ if(ROLE === 'remote' && !COACH && !BUILDER && window.BTAccount) window.BTAccount
 if(ROLE === 'screen' && !COACH && !BUILDER && window.BTAccount) window.BTAccount.mount(document.getElementById('acct'), {
   kind: 'client', mode: 'backup', lite: true, partial: true,
   keys: ['pw.cfg', 'pw.cfgv', 'pw.logs', 'pw.plan', 'pw.planAt', 'pw.lift', 'pw.formlog', 'pw.fst', 'pw.stk', 'pw.cw', 'pw.music', 'pw.pls', 'pw.room'],
-  spec: {'pw.logs': {arr: 'at', max: 60}, 'pw.formlog': {arr: 'at', max: 80}, 'pw.cw': {list: 'id'}},
+  spec: {'pw.logs': {arr: 'at', max: 240}, 'pw.formlog': {arr: 'at', max: 80}, 'pw.cw': {list: 'id'}},
   hasData: () => logs.length > 0 || cws.length > 0 || Object.keys(plan).length > 0,
   busy: () => !!run,
   toast,
