@@ -810,6 +810,8 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
 .jf .lab{margin:4px 0 -4px;font:700 .8rem var(--body,system-ui);color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
 .jf textarea{width:100%;box-sizing:border-box;min-height:64px;padding:10px 12px;border-radius:12px;background:var(--ink,#0b1220);border:1px solid var(--line);color:var(--text);font:500 1rem var(--body,system-ui);resize:vertical}
 .jf input.age{width:6em}
+.jf .jf-3{display:flex;gap:6px} .jf .jf-3 input{flex:1 1 0;width:0;min-width:0} .jf input.jf-n{width:100%;box-sizing:border-box}
+.jf .jf-wb{display:grid;gap:10px} .jf .jf-wb:empty{display:none}
 .jf .warn{margin:0;color:var(--amber,#ffc44d);font-weight:700}
 .jf .tk{display:flex;gap:12px;align-items:flex-start;margin:0;font:500 1rem/1.35 var(--body,system-ui)} .jf .tk input{width:26px;height:26px;min-height:0;padding:0;flex:0 0 auto;margin:0;accent-color:var(--amber,#ffc44d)}
 .jf .terms{white-space:pre-wrap;max-height:46vh;overflow:auto;padding:10px 12px;border-radius:12px;background:var(--ink,#0b1220);border:1px solid var(--line);font:500 .95rem/1.45 var(--body,system-ui)}
@@ -7828,7 +7830,10 @@ const Form = (() => {
       const cn = o.cn || coachName(), mode = o.mode;
       const nm = (o.names && o.names.length ? o.names : fm ? fm.ps.map(p => p.nm) : Intake.names(LS.get('pw.myName', '') || cfg.p1)).slice(0, 2);
       const base = fm || {ps: [], kt: [], tm: null}, fresh = mode !== 'edit';
-      const d = {kt: (base.kt || []).slice(), tm: base.tm || null, ps: (nm.length ? nm : ['']).map((n, i) => {
+      const k0 = Lift.kit(lift), n1s = a => a.map(Lift.n1).join(', ');   // the weights they listed already, under Your weights
+      const w = {u: k0.u, p: n1s(k0.p), k: n1s(k0.k), a: k0.a ? k0.a.map(Lift.n1) : ['', '', ''], r: k0.r ? k0.r.map(Lift.n1) : ['', '', ''], b: k0.b.slice(), skip: false};
+      const kt0 = (base.kt || []).concat([['db', k0.p.length], ['ad', k0.a], ['kb', k0.k.length], ['bd', k0.b.length], ['bar', k0.r]].filter(x => x[1]).map(x => x[0])).filter((x, i, s) => s.indexOf(x) === i);
+      const d = {kt: kt0.slice(), tm: base.tm || null, ps: (nm.length ? nm : ['']).map((n, i) => {
         const old = base.ps.find(p => p.nm && p.nm === n) || base.ps[i] || {};
         return {nm: n, hq0: old.hq || null, ha: old.ha || 0, hq: old.hq && !fresh ? old.hq.slice() : Array(Intake.HQ.length).fill(-1),
           ab: Object.assign({g: [], gt: '', ex: -1, dw: 0, mn: 0, inj: '', age: 0, any: ''}, old.ab || {}), aa: old.aa || 0, ag: old.ag || 0, av: old.av || 0, tk: [0, 0, 0]}; })};
@@ -7838,6 +7843,7 @@ const Form = (() => {
       else d.ps.forEach((p, i) => {
         if(mode === 'year' || mode === 'edit' || o.hq) steps.push({k: 'h', i});
         if(mode !== 'year') steps.push({k: 'a', i});
+        if(mode !== 'year' && i === 0) steps.push({k: 'k'});
         if(mode === 'join' || mode === 'ask' || (mode === 'edit' && !(p.ag && p.av === Intake.AV))) steps.push({k: 'g', i});
       });
       const done = mode === 'join' ? 'Join' : mode === 'edit' ? 'Save and send' : mode === 'privacy' ? 'Close' : mode === 'terms' ? (agreed() && o.view ? 'Close' : 'I agree') : 'Send to ' + cn;
@@ -7875,9 +7881,32 @@ const Form = (() => {
           cs.push(mk('p', 'lab', 'Days a week you can train'), seg([1, 2, 3, 4, 5, 6, 7].map(n => [n, String(n)]), v => a.dw === v, v => { a.dw = a.dw === v ? 0 : v; }, 'chips num', 'Days a week'));
           cs.push(mk('p', 'lab', 'Minutes a session'), seg(Intake.MINS.map(n => [n, n === 60 ? '60+' : String(n)]), v => a.mn === v, v => { a.mn = a.mn === v ? 0 : v; }, 'chips num', 'Minutes a session'));
           cs.push(...field('textarea', 'Injuries or limits right now', a.inj, 300, 'A sore knee, a stiff back… It’s pinned to your notes with ' + cn + '.', v => { a.inj = v; }));
-          if(s.i === 0) cs.push(mk('p', 'lab', d.ps.length > 1 ? 'Kit at home, for both of you' : 'Kit at home'), seg(Intake.KIT, v => d.kt.includes(v), v => { d.kt = d.kt.includes(v) ? d.kt.filter(x => x !== v) : d.kt.concat([v]); }, '', 'Kit at home'));
           { const [l, x] = field('input', 'Age', a.age ? String(a.age) : '', 3, '', v => { const n = parseInt(v, 10); a.age = n >= 10 && n <= 100 ? n : 0; }); x.inputMode = 'numeric'; x.className = 'age'; cs.push(l, x); }
           cs.push(...field('textarea', 'Anything else ' + cn + ' should know', a.any, 300, '', v => { a.any = v; }));
+        } else if(s.k === 'k'){
+          h = d.ps.length > 1 ? 'Kit at home, for both of you' : 'Your kit and weights';
+          cs.push(mk('p', 'note', 'Optional. Tick what you have at home and add the weights, so ' + cn + ' gives you moves and weights you can do. Not sure yet? Skip it. It’s under Your weights on the Coach page any time.'));
+          const wb = mk('div', 'jf-wb');
+          cs.push(mk('p', 'lab', 'What you have'), seg(Intake.KIT, v => d.kt.includes(v), v => { d.kt = d.kt.includes(v) ? d.kt.filter(x => x !== v) : d.kt.concat([v]); paintW(); }, '', 'Kit at home'), wb);
+          const num = (label, key, ph) => { const [l, x] = field('input', label, w[key], 60, ph, v => { w[key] = v; }); x.inputMode = 'decimal'; x.className = 'jf-n'; return [l, x]; };
+          const three = (label, key, phs, say) => { const g = mk('div', 'jf-3'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', label);
+            phs.forEach((ph, j) => { const x = mk('input'); x.inputMode = 'decimal'; x.autocomplete = 'off'; x.placeholder = ph; x.value = w[key][j]; x.setAttribute('aria-label', label + ': ' + ph);
+              x.addEventListener('input', () => { w[key][j] = x.value; }); g.appendChild(x); }); return [mk('p', 'lab', label + ' · ' + say), g]; };
+          // a box for the weights of each kind of kit ticked, in the unit picked
+          function paintW(){
+            const t = d.kt, any = ['db', 'ad', 'kb', 'bar', 'bd'].some(x => t.includes(x)), out = [];
+            if(['db', 'ad', 'kb', 'bar'].some(x => t.includes(x))) out.push(mk('p', 'lab', 'Unit'), seg([['kg', 'kg'], ['lb', 'lb']], v => w.u === v, v => { w.u = v; }, 'chips num', 'Unit for your weights'));
+            if(t.includes('db')) out.push(...num('Dumbbell pairs', 'p', 'e.g. 4, 6, 8, 10'));
+            if(t.includes('ad')) out.push(...three('Adjustable dumbbells', 'a', ['From', 'To', 'Step'], 'lightest, heaviest, step'));
+            if(t.includes('kb')) out.push(...num('Kettlebells', 'k', 'Each one, e.g. 8, 12, 12'));
+            if(t.includes('bar')) out.push(...three('Barbell', 'r', ['The bar', 'Loads to', 'Jump'], 'the bar, loads to, jump'));
+            if(t.includes('bd')) out.push(mk('p', 'lab', 'Bands'), seg(Lift.BANDS.map((x, j) => [j, x]), v => w.b.includes(v), v => { w.b = w.b.includes(v) ? w.b.filter(x => x !== v) : w.b.concat([v]).sort(); }, '', 'Bands you own'));
+            if(!any && t.length) out.push(mk('p', 'note', 'Nothing to weigh there. Tick dumbbells, kettlebells, a barbell or bands if you have them.'));
+            wb.replaceChildren(...out);
+          }
+          paintW();
+          const sk = mk('button', 'lnk', 'Skip for now'); sk.type = 'button'; sk.addEventListener('click', () => { w.skip = true; d.kt = kt0.slice(); me.next(); }); cs.push(sk);
+          check = () => { w.skip = false; const v = kitOf(); return v.badA ? 'Adjustable dumbbells: the lightest, the heaviest and the step, like 2.5, 24 and 2.5.' : v.badR ? 'Barbell: the bar, the most it loads to and the smallest jump, like 20, 100 and 5.' : ''; };
         } else if(s.k === 'g'){ const p = d.ps[s.i];
           h = head('Before you start', s.i);
           Intake.AGREE(cn).forEach((t, j) => { const l = mk('label', 'tk'), c = mk('input'); c.type = 'checkbox'; c.checked = !!p.tk[j]; c.addEventListener('change', () => { p.tk[j] = c.checked ? 1 : 0; }); l.append(c, mk('span', '', t)); cs.push(l); });
@@ -7904,9 +7933,17 @@ const Form = (() => {
         setT(el('jf-back'), k ? 'Back' : mode === 'join' ? 'Cancel' : 'Later'); setT(el('jf-go'), k === steps.length - 1 ? done : 'Next');
         el('jf').hidden = false; el('jf').querySelector('.cj-box').scrollTop = 0;
       }
+      function kitOf(){
+        const t = d.kt, nums = s => String(s || '').split(/[^0-9.]+/).map(Number).filter(x => x > 0), three = a => a.map(x => Number(String(x).replace(',', '.')) || 0);
+        const a = three(w.a), r = three(w.r), anyA = t.includes('ad') && a.some(Boolean), anyR = t.includes('bar') && r.some(Boolean);
+        const v = Lift.cleanKit({u: w.u, p: t.includes('db') ? nums(w.p) : [], k: t.includes('kb') ? nums(w.k) : [], b: t.includes('bd') ? w.b : [], bn: k0.bn || [], a: anyA ? a : null, r: anyR ? r : null});
+        return {v, badA: anyA && !v.a, badR: anyR && !v.r};
+      }
       function finish(){
         const now = Date.now();
         if(mode === 'privacy'){ close(null); return; }
+        if(steps.some(s => s.k === 'k') && !w.skip){ const v = kitOf().v;
+          if(JSON.stringify(v) !== JSON.stringify(Lift.kit(lift))){ const lf = Lift.convert(lift, v.u, now); lf.kt = {t: now, v}; takeLift(lf); } }
         if(mode === 'terms'){
           if(o.view && agreed()){ close(null); return; }
           const f = fm || {at: now, kt: [], ps: d.ps.map(p => ({nm: p.nm}))};
@@ -7924,7 +7961,8 @@ const Form = (() => {
       }
       function close(v){ if(cur !== me) return; cur = null; el('jf').hidden = true; if(v === null && (mode === 'ask' || mode === 'year' || mode === 'terms') && !o.view) later = true; paint(); res(v); }
       const me = {close,
-        go(){ const m = check(); if(m){ toast(m); return; } if(k < steps.length - 1){ k++; draw(); } else finish(); },
+        go(){ const m = check(); if(m){ toast(m); return; } me.next(); },
+        next(){ if(k < steps.length - 1){ k++; draw(); } else finish(); },
         back(){ if(k){ k--; draw(); } else close(null); }};
       cur = me; draw();
     });
@@ -7951,6 +7989,7 @@ const Form = (() => {
     if(!fm) bits.push('Not filled in yet. Tap About me and health.');
     else { const ha = Intake.healthAt(fm), aa = Math.max(0, ...fm.ps.map(p => p.aa));
       if(ha) bits.push('Health answers sent ' + day(ha)); if(aa) bits.push('About you sent ' + day(aa)); if(agreed()) bits.push('Agreed to ' + cn + '’s terms ' + day(fm.tm.at)); }
+    { const k = Lift.kit(lift); if(!(k.p.length || k.a || k.k.length || k.b.length || k.r)) bits.push('Weights not listed yet'); }
     if(tms && !agreed()) bits.push(cn + ' sent terms to read');
     setT(el('ab-sum'), bits.join(' · ')); el('ab-terms').hidden = !tms;
   }
