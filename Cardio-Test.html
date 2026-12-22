@@ -5,6 +5,7 @@
 <script src="move.js"></script>
 <script src="cardio/connect-guide.js"></script>
 <script src="cardio/heart-rate.js"></script>
+<script src="cardio/course-music.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
 <meta name="robots" content="noindex">
@@ -522,9 +523,16 @@ const MUSIC = (() => {
   let intent = false, pend = null, pendOn = false, lastPos = 0, lastIdx = 0, stalls = 0, wdPos = -1, wdMove = 0, loadAt = 0, blocked = false, filesReady = false, offl = false, everOn = false, big = false, bigTill = 0, smallTill = 0, vsz = 0, cur = 0;
   try{ vsz = localStorage.getItem('pw.mu.vid') === '1' ? 1 : 0; }catch(e){}   // the size the video rests at: 0 small, 1 medium (kept on this phone)
   let yt = null, ytReady = false, ytAsked = false, ytThen = null, audio = null, url = '', db = null; const files = new Map();
-  const item = id => lib.find(x => x.id === id) || null, list = id => pls.find(p => p.id === id) || null;
+  /* Course music (cardio/course-music.js): tracks made for a circuit, kind 'c', streamed from music/<course>/<code>.webm. The course you are on adds its
+     own playlist at the front; within it the next track is picked to suit the effort of the part of the course you are on (tier g). */
+  const CM = window.COURSE_MUSIC && window.COURSE_MUSIC.lists ? window.COURSE_MUSIC : null;
+  const OPUS = (() => { try{ return !!new Audio().canPlayType('audio/webm; codecs="opus"'); }catch(e){ return false; } })();
+  const cLib = [], recent = []; let ckey = '', savedPl = '';
+  if(CM) for(const k in CM.lists) CM.lists[k].t.forEach(([c, t, g]) => cLib.push({id: 'c:' + k + '/' + c, k: 'c', r: 'music/' + k + '/' + c + '.webm', t, g, ck: k}));
+  const cList = k => CM && CM.lists[k] ? {id: 'c-' + k, n: CM.lists[k].n + ' music', it: cLib.filter(x => x.ck === k).map(x => x.id), c: 1} : null;
+  const item = id => lib.find(x => x.id === id) || cLib.find(x => x.id === id) || null, list = id => pls.find(p => p.id === id) || null;
   const label = x => x.t || (x.k === 'l' ? 'YouTube playlist' : x.k === 'v' ? 'YouTube video' : 'Audio file');
-  const playable = x => !!x && (x.k === 'f' ? files.has(x.id) : HTTP);
+  const playable = x => !!x && (x.k === 'f' ? files.has(x.id) : x.k === 'c' ? OPUS : HTTP);
   function load(){
     const L = get('pw.music', []), P = get('pw.pls', []), sv = get('pw.mu', {}) || {};
     lib = (Array.isArray(L) ? L : []).filter(o => o && typeof o.id === 'string' && (o.k === 'v' && /^[\w-]{11}$/.test(o.r) || o.k === 'l' && /^[\w-]{12,64}$/.test(o.r) || o.k === 'f')).slice(0, 100).map(o => ({id: o.id, k: o.k, r: o.k === 'f' ? '' : o.r, t: typeof o.t === 'string' ? o.t.slice(0, 70) : ''}));
@@ -534,7 +542,28 @@ const MUSIC = (() => {
     pls = (Array.isArray(P) && own ? P : []).filter(o => o && typeof o.id === 'string' && Array.isArray(o.it)).map(o => ({id: o.id, n: String(o.n || 'Playlist').slice(0, 24), it: o.it.filter(id => have.has(id))})).filter(p => p.it.length);
     if(!pls.length) pls = [{id: own ? 'all' : 'pmix', n: own ? 'My music' : 'Workout mixes', it: lib.map(x => x.id)}];
     vol = typeof sv.vol === 'number' ? Math.max(0, Math.min(100, Math.round(sv.vol))) : 60; shuf = !!sv.sh;
-    curId = typeof sv.id === 'string' && have.has(sv.id) ? sv.id : ''; curPl = list(sv.pl) ? sv.pl : (pls.find(p => p.it.includes(curId)) || pls[0]).id; viewPl = curPl;
+    curId = typeof sv.id === 'string' && (have.has(sv.id) || cLib.some(x => x.id === sv.id)) ? sv.id : ''; savedPl = typeof sv.pl === 'string' ? sv.pl : '';
+    curPl = list(sv.pl) ? sv.pl : (pls.find(p => p.it.includes(curId)) || pls[0]).id; viewPl = curPl;
+  }
+  /* The course tab changed (CARDIO setMode). A course with music puts its playlist first. It becomes the one Play starts when nothing of your own was
+     chosen, or when course music was already the choice; course music that is playing moves on to the new course's. A course without music changes nothing. */
+  function course(m){
+    const k = CM && OPUS && CM.modes[m] && CM.lists[CM.modes[m]] ? CM.modes[m] : '';
+    if(!k || k === ckey) return; ckey = k;
+    const P = cList(k), was = list(curPl), wasC = !!(was && was.c) || savedPl === P.id, it = item(curId), on = mode === 'f' && !!it && it.k === 'c' && intent;
+    pls = pls.filter(p => !p.c); pls.unshift(P);
+    if(!(intent && !on) && (wasC || !curId || !own)){ curPl = P.id; if(!P.it.includes(curId) && !on) curId = ''; }   // never while something else is playing
+    viewPl = P.id; savedPl = ''; sig = '';
+    if(on && !P.it.includes(curId)){ fails = 0; play(pick(P, ''), P.id); } else paint();
+  }
+  /* the effort the course wants now: W before the ride starts, C after it ends, else the sector's effort (S for anything that is not Easy, Push or Sprint) */
+  function want(){ try{ const S = CARDIO.state, c = S.circ; if(S.ride && c && c.sec) return {Easy: 'W', Steady: 'S', Push: 'P', Sprint: 'X'}[c.sec.effort] || 'S'; return S.result ? 'C' : 'W'; }catch(e){ return 'S'; } }
+  const NEAR = {W: 'WCS', S: 'SWP', P: 'PSX', X: 'XPS', C: 'CWS'};
+  function pick(P, not){   // a track from course playlist P for the effort now, not played lately
+    const pool = P.it.map(item).filter(playable).filter(x => x.id !== not); if(!pool.length) return not || P.it[0];
+    const fresh = pool.filter(x => !recent.includes(x.id)), from = fresh.length ? fresh : pool;
+    for(const g of NEAR[want()] || 'S'){ const a = from.filter(x => x.g === g); if(a.length) return a[Math.floor(Math.random() * a.length)].id; }
+    return from[Math.floor(Math.random() * from.length)].id;
   }
   const keep = () => { try{ localStorage.setItem('pw.mu', JSON.stringify({id: curId, pl: curPl, vol, sh: shuf ? 1 : 0})); }catch(e){} };
   function fail(msg){ mode = ''; playing = false; intent = false; blocked = false; offl = false; err = msg; note(); paint(); }
@@ -652,15 +681,17 @@ const MUSIC = (() => {
     audio.addEventListener('playing', () => { if(mode === 'f'){ intent = true; blocked = false; setPlaying(true); } });
     audio.addEventListener('pause', () => { if(mode === 'f' && !audio.ended){ intent = false; setPlaying(false); note(); } });
     audio.addEventListener('ended', () => { if(mode === 'f') advance(1); });
-    audio.addEventListener('error', () => { if(mode === 'f' && url && audio.src === url) fail('That file wouldn’t play on this phone.'); });
+    audio.addEventListener('error', () => { if(mode !== 'f' || !url || audio.src !== url) return; const it = item(curId);
+      if(it && it.k === 'c'){ if(navigator.onLine === false){ fail('This phone is offline. Press play when it reconnects.'); return; } if(++fails < 3){ advance(1); return; } fail('The course music didn’t load. Press play to try again.'); return; }
+      fail('That file wouldn’t play on this phone.'); });
     return audio;
   }
-  function playFile(it, from){
-    const f = files.get(it.id); if(!f){ fail('That file isn’t on this phone.'); return; }
+  function playFile(it, from){   // a saved file, or a course track (k 'c') from the site
+    const f = it.k === 'c' ? null : files.get(it.id); if(it.k !== 'c' && !f){ fail('That file isn’t on this phone.'); return; }
     if(ytReady){ try{ yt.stopVideo(); }catch(e){} }
     tile(false); mode = 'f'; title = label(it);
-    const a = player(); if(url) URL.revokeObjectURL(url);
-    const my = url = URL.createObjectURL(f); a.src = my; applyVol(); intent = true;
+    const a = player(); if(url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+    const my = url = f ? URL.createObjectURL(f) : new URL(it.r, location.href).href; a.src = my; applyVol(); intent = true;
     if(from && from.pos > 2){ const p0 = from.pos; a.addEventListener('loadedmetadata', () => { if(url === my && p0 < (a.duration || 0) - 3){ try{ a.currentTime = p0; }catch(e){} } }, {once: true}); }
     const p = a.play(); if(p && p.catch) p.catch(() => { if(mode === 'f' && url === my && a.paused){ if(tapped()) fail('The phone blocked the sound. Press play again.'); else block(); } });
   }
@@ -671,16 +702,19 @@ const MUSIC = (() => {
   }
   /* transport */
   function play(id, pl){
+    { const C = list(pl || curPl); if(C && C.c && !item(id) && !item(curId)) id = pick(C, ''); }   // nothing chosen yet in a course playlist: a track for the effort now
     const it = item(id) || item(curId) || item((list(curPl) || pls[0]).it[0]) || lib[0];
     if(!it){ fail('No music yet.'); return; }
     curId = it.id; curPl = list(pl) && list(pl).it.includes(it.id) ? pl : list(curPl) && list(curPl).it.includes(it.id) ? curPl : (pls.find(p => p.it.includes(it.id)) || pls[0]).id; keep();
     err = ''; playing = false; fails = fails || 0; blocked = false; offl = false;
     const from = pend && pend.id === it.id ? pend : null; pend = null; pendOn = false;
     lastPos = from ? from.pos : 0; lastIdx = from ? from.idx || 0 : 0; wdPos = -1; loadAt = wdMove = Date.now(); stalls = 0;
-    if(it.k === 'f') playFile(it, from); else playYt(it, from);
+    if(it.k === 'c'){ const r = recent.indexOf(it.id); if(r >= 0) recent.splice(r, 1); recent.push(it.id); if(recent.length > 12) recent.shift(); }
+    if(it.k === 'f' || it.k === 'c') playFile(it, from); else playYt(it, from);
     paint();
   }
   function advance(dir){
+    { const C = list(curPl); if(C && C.c && dir > 0){ play(pick(C, curId), C.id); return; } }   // course music: the next track suits the effort of the part you are on
     const pool = (list(curPl) || pls[0]).it.map(item).filter(playable); if(!pool.length){ setPlaying(false); return; }
     const j = pool.findIndex(x => x.id === curId); let nx;
     if(shuf && pool.length > 2){ do { nx = pool[Math.floor(Math.random() * pool.length)]; } while(nx.id === curId); }
@@ -710,7 +744,7 @@ const MUSIC = (() => {
     if(mode === 'y' && ytReady){ try{ const s = yt.getPlayerState(); if(s === 1 || s === 3){ intent = false; if(offl){ offl = false; err = ''; paint(); } yt.pauseVideo(); note(); } else { intent = true; loadAt = wdMove = Date.now(); stalls = 0; yt.playVideo(); } return; }catch(e){} }
     play(curId);   // nothing loaded yet: the last thing played (from where it stopped, if this page took it over), or the top of the list
   }
-  function plPlay(pid){ const L = list(pid); if(!L) return; const pool = L.it.map(item).filter(playable); if(!pool.length){ err = 'Nothing in ' + L.n + ' can play here.'; paint(); return; } fails = 0; play(pool[shuf ? Math.floor(Math.random() * pool.length) : 0].id, L.id); }
+  function plPlay(pid){ const L = list(pid); if(!L) return; const pool = L.it.map(item).filter(playable); if(!pool.length){ err = 'Nothing in ' + L.n + ' can play here.'; paint(); return; } fails = 0; play(L.c ? pick(L, '') : pool[shuf ? Math.floor(Math.random() * pool.length) : 0].id, L.id); }
   function setVol(d){ vol = Math.max(0, Math.min(100, Math.round((vol + d) / 10) * 10)); applyVol(); keep(); paint(); }
   function setShuf(v){ shuf = !!v; keep(); if(mode === 'y' && ytReady && (item(curId) || {}).k === 'l'){ try{ yt.setShuffle(shuf); }catch(e){} } paint(); }
   /* the panel */
@@ -720,7 +754,7 @@ const MUSIC = (() => {
     setT($('mu-line'), err || (title ? (playing ? 'Playing: ' : 'Paused: ') + title : 'Nothing playing'));
     $('mu-line').dataset.bad = err ? '1' : '0';
     setT($('mu-play'), playing ? 'Pause' : 'Play'); $('mu-shuf').setAttribute('aria-pressed', String(shuf)); setT($('mu-vol'), vol + '%');
-    setT($('mu-hint'), own ? 'This is the music library from your workout app. Add or sort tracks in its Music panel.' : 'No saved music on this phone yet, so these are the workout app’s starter mixes. Add your own in the workout app’s Music panel.');
+    const VC = list(viewPl); setT($('mu-hint'), VC && VC.c ? 'Music made for this course. Each new track suits the effort of the part you’re on; your own music is in the other lists.' : own ? 'This is the music library from your workout app. Add or sort tracks in its Music panel.' : 'No saved music on this phone yet, so these are the workout app’s starter mixes. Add your own in the workout app’s Music panel.');
     const V = list(viewPl) || pls[0], s = JSON.stringify([pls.map(p => [p.id, p.n, p.it.length]), V && V.id, V && V.it, curId, curPl, files.size]);
     if(s === sig) return; sig = s;
     const chips = $('mu-pls'); chips.replaceChildren();
@@ -742,7 +776,7 @@ const MUSIC = (() => {
     document.addEventListener('pointerdown', e => { if(bigTill && e.target.id !== 'mu-big'){ bigTill = 0; size(Date.now()); } }, {passive: true});   // a tap beside the big video puts it back
     paint();
   }
-  return {init, play, toggle, step, seekBy, plPlay, setVol, setShuf, setBig, get playing(){ return playing; }, get title(){ return title; }, get blocked(){ return blocked; },
+  return {init, course, play, toggle, step, seekBy, plPlay, setVol, setShuf, setBig, get playing(){ return playing; }, get title(){ return title; }, get blocked(){ return blocked; },
     get info(){ return {t: title, p: playing, v: vol, sh: shuf, e: err, pl: curPl, own, b: big ? 1 : 0, vs: cur, yt: mode === 'y' ? 1 : 0, pls: pls.map(o => [o.id, o.n, o.it.length])}; },
     // for a video recording: the audio file's player (its sound can be recorded), and whether YouTube is playing (its sound cannot)
     get el(){ return mode === 'f' ? audio : null; }, get vol(){ return vol; }, get tube(){ return mode === 'y' && playing; }};
@@ -1300,7 +1334,7 @@ const CARDIO = (() => {
   }
   function setMode(m){
     if(!['duo', 'row', 'bike', 'prismduo', 'daywheel', 'painted', 'emberduo', 'hyper', 'duohd', 'fathom'].includes(m) || m === state.mode) return;
-    if(state.ride) stopRide(); state.mode = m; state.circ = null; state.result = null; state.seg = null;
+    if(state.ride) stopRide(); state.mode = m; state.circ = null; state.result = null; state.seg = null; MUSIC.course(m);
     document.body.classList.toggle('circ', m !== 'duo'); document.body.classList.toggle('circ-row', m === 'row'); document.body.classList.toggle('circ-bike', m === 'bike');
     // the bike circuit: the bike's card moves to the right, where the rower's sits, since the lap card takes the left
     const bc = $('bk-card'); if(m === 'bike' || PAIR(m) || HD(m)) $('rw-card').before(bc); else document.querySelector('.col.l').appendChild(bc);

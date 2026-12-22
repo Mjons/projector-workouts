@@ -12,3 +12,6 @@ Claude outputs/
 
 # Fathom field-camera pictures: kept local, not published (rights not cleared)
 cardio/fathom-plates/
+
+# the circuits' music (cardio/course-music.js): the audio lives in R2, a local copy here plays on the dev server
+/music/

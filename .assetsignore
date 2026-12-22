@@ -22,3 +22,5 @@ FEEDBACK_ALTHETRAINER.md
 *.zip
 package.json
 package-lock.json
+# the circuits' music: served from R2 by worker/site.js
+music

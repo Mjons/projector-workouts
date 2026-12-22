@@ -2,6 +2,7 @@
 // This code runs only when no asset matches the address:
 //   - "/" and folder addresses get their index.html (html_handling is "none" so every .html address stays as it was on GitHub Pages);
 //   - the two files over Cloudflare's 25 MiB asset limit come from the R2 bucket burntout-files, with byte ranges so video can seek;
+//   - so does the circuits' music, /music/<course>/<code>.webm (listed in cardio/course-music.js), kept out of the repo;
 //   - /api/ is the server (worker/api.js): accounts, sign-in, the coach board's locked copy, and the move from github.io.
 
 import {api, nightly} from './api.js';
@@ -17,6 +18,7 @@ export default {
     if (url.pathname.startsWith('/api/')) return api(req, env, ctx);
     const type = BIG[url.pathname];
     if (type) return big(req, env, url.pathname.slice(1), type);
+    if (/^\/music\/[a-z]+\/[0-9a-z]+\.webm$/.test(url.pathname)) return big(req, env, url.pathname.slice(1), 'audio/webm');
     if (url.pathname.endsWith('/')) {
       const idx = new URL(url.pathname + 'index.html', url);
       const res = await env.ASSETS.fetch(new Request(idx, req));
