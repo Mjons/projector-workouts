@@ -810,6 +810,11 @@ body.bld-only{background:var(--ink)} body.bld-only>main,body.bld-only>section,bo
 .jf .lab{margin:4px 0 -4px;font:700 .8rem var(--body,system-ui);color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
 .jf textarea{width:100%;box-sizing:border-box;min-height:64px;padding:10px 12px;border-radius:12px;background:var(--ink,#0b1220);border:1px solid var(--line);color:var(--text);font:500 1rem var(--body,system-ui);resize:vertical}
 .jf input.age{width:6em}
+.wl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.wl>button{min-width:50px;min-height:44px;padding:0 12px;border-radius:12px;background:var(--ink);border:1px solid var(--line);font:600 1rem var(--body);font-variant-numeric:tabular-nums;color:var(--muted)}
+.wl>button[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--ink)}
+.wl>button.wl-ob{border-style:dashed;color:var(--text)} .wl>button.wl-add{background:var(--text);color:var(--ink);border-color:transparent}
+.wl input.wl-o{width:5.5em;min-height:44px;box-sizing:border-box} .wl-h{flex-basis:100%;color:var(--muted);font-size:.85rem}
 .jf .jf-3{display:flex;gap:6px} .jf .jf-3 input{flex:1 1 0;width:0;min-width:0} .jf input.jf-n{width:100%;box-sizing:border-box}
 .jf .jf-wb{display:grid;gap:10px} .jf .jf-wb:empty{display:none}
 .jf .warn{margin:0;color:var(--amber,#ffc44d);font-weight:700}
@@ -7759,11 +7764,57 @@ const CoachJoin = (() => {
   setTimeout(wire, 0);
   return {state: () => st, has: () => !!st && st.st !== 'no'};
 })();
+/* A list of weights by taps, for dumbbell pairs and kettlebells: the usual weights as buttons, lit when you have them, and Other for any more.
+   A phone's number pad has no comma, so a list like "4, 6, 8" can't be typed there; Other takes one number at a time, which the pad can do.
+   The box it replaces stays (hidden) and keeps the list as text, so whatever reads or fills that box works as before.
+   kind 'p': pairs, each weight once. kind 'k': kettlebells, where two of a weight count: tap once for one, again for two, again for none. */
+const WList = (() => {
+  const COMMON = {p: {kg: [2, 4, 5, 6, 8, 10, 12, 15, 20, 25], lb: [5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 50]}, k: {kg: [4, 6, 8, 10, 12, 16, 20, 24, 28, 32], lb: [10, 15, 20, 25, 30, 35, 40, 45, 53, 62, 70]}};
+  const VD = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const n1 = x => String(Math.round(x * 100) / 100);
+  const read = s => String(s || '').split(/[^0-9.]+/).map(Number).filter(x => x > 0 && x < 1000);
+  function wrap(inp, kind, unit, nm){
+    if(inp._wl) return inp._wl;
+    const box = document.createElement('div'), name = nm || (inp.labels && inp.labels[0] ? inp.labels[0].textContent : '') || inp.getAttribute('aria-label') || 'Weights';
+    box.className = 'wl'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', name);
+    inp.hidden = true; inp.tabIndex = -1; inp.after(box);
+    let typing = false;
+    const get = () => read(VD.get.call(inp));
+    const put = a => { VD.set.call(inp, a.slice().sort((x, y) => x - y).map(n1).join(', ')); inp.dispatchEvent(new Event('input', {bubbles: true})); paint(); };
+    const btn = (t, c) => { const b = document.createElement('button'); b.type = 'button'; b.className = c || ''; b.textContent = t; return b; };
+    function paint(){
+      const have = get(), u = unit() === 'lb' ? 'lb' : 'kg', cnt = {}; have.forEach(x => { cnt[x] = (cnt[x] || 0) + 1; });
+      const all = [...new Set(COMMON[kind][u].concat(have))].sort((a, b) => a - b), out = [];
+      all.forEach(x => { const c = cnt[x] || 0, b = btn(n1(x) + (c > 1 ? ' ×' + c : ''));
+        b.setAttribute('aria-pressed', String(c > 0)); b.setAttribute('aria-label', n1(x) + ' ' + u + (c > 1 ? ', ' + c + ' of them' : ''));
+        b.addEventListener('click', () => { const h = get(), n = h.filter(y => y === x).length, r = h.filter(y => y !== x); put(kind === 'k' ? (n < 2 ? r.concat(Array(n + 1).fill(x)) : r) : (n ? r : r.concat([x]))); buzz(); });
+        out.push(b); });
+      if(typing){
+        const o = document.createElement('input'), add = btn('Add', 'wl-add'); let done = false;
+        o.className = 'wl-o'; o.inputMode = 'decimal'; o.autocomplete = 'off'; o.placeholder = u; o.setAttribute('aria-label', 'Another weight, in ' + u);
+        const take = () => { if(done) return; done = true; typing = false; const x = Number(String(o.value).replace(',', '.'));
+          if(x > 0 && x < 1000){ const h = get(); put(kind === 'p' && h.includes(x) ? h : h.concat([x])); } else paint(); };
+        o.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); take(); } });
+        o.addEventListener('blur', () => setTimeout(take, 150));   // the keyboard's Done (or a tap anywhere) adds it too
+        add.addEventListener('pointerdown', e => e.preventDefault()); add.addEventListener('click', take);
+        out.push(o, add); setTimeout(() => { try{ o.focus(); }catch(e){} }, 0);
+      } else { const b = btn('+ Other', 'wl-ob'); b.addEventListener('click', () => { typing = true; paint(); }); out.push(b); }
+      if(kind === 'k') { const h = document.createElement('small'); h.className = 'wl-h'; h.textContent = 'Have two of one? Tap it again.'; out.push(h); }
+      box.replaceChildren(...out);
+    }
+    // the code that fills the box (a coach's change, a new unit) repaints the buttons
+    Object.defineProperty(inp, 'value', {configurable: true, get(){ return VD.get.call(this); }, set(v){ VD.set.call(this, v); if(!typing) paint(); }});
+    paint();
+    return (inp._wl = {paint});
+  }
+  return {wrap};
+})();
 /* ---------- Your weights: what the household owns, typed on a phone, and what the coach set for each of you. Only with a coach. ---------- */
 const Weights = (() => {
   const el = id => document.getElementById(id), off = {paint(){}};
   if(ROLE !== 'remote' || COACH || BUILDER || !el('lw')) return off;
   let u = 'kg', bands = [], bn = ['', '', '', ''], sig = null;
+  const wls = [WList.wrap(el('lw-p'), 'p', () => u), WList.wrap(el('lw-k'), 'k', () => u)];
   const nums = s => String(s || '').split(/[^0-9.]+/).map(Number).filter(x => x > 0), show = a => a.map(Lift.n1).join(', ');
   function fill(){
     const k = Lift.kit(lift); u = k.u; bands = k.b.slice(); bn = [0, 1, 2, 3].map(i => (k.bn && k.bn[i]) || ''); el('lw-bn').dataset.s = '';
@@ -7776,7 +7827,7 @@ const Weights = (() => {
   function paint(){
     const on = withCoach(); el('lw').hidden = !on; if(!on) return;
     const s = JSON.stringify(lift.kt || null); if(s !== sig && !el('lw').contains(document.activeElement)){ sig = s; fill(); }
-    seg('lw-u', [['kg', 'kg'], ['lb', 'lb']], v => v === u, v => { u = v; });
+    seg('lw-u', [['kg', 'kg'], ['lb', 'lb']], v => v === u, v => { u = v; wls.forEach(x => x.paint()); });
     seg('lw-b', Lift.BANDS.map((t, i) => [i, t]), v => bands.includes(v), v => { bands = bands.includes(v) ? bands.filter(x => x !== v) : bands.concat([v]).sort(); });
     names();
     let cn = 'Your coach'; try{ const st = CoachJoin.state(); if(st && st.cn) cn = st.cn; }catch(e){}
@@ -7948,14 +7999,14 @@ const Form = (() => {
           cs.push(mk('p', 'note', 'Optional. Tick what you have at home and add the weights, so ' + cn + ' gives you moves and weights you can do. Not sure yet? Skip it. It’s under Your weights on the Coach page any time.'));
           const wb = mk('div', 'jf-wb');
           cs.push(mk('p', 'lab', 'What you have'), seg(Intake.KIT, v => d.kt.includes(v), v => { d.kt = d.kt.includes(v) ? d.kt.filter(x => x !== v) : d.kt.concat([v]); paintW(); }, '', 'Kit at home'), wb);
-          const num = (label, key, ph) => { const [l, x] = field('input', label, w[key], 60, ph, v => { w[key] = v; }); x.inputMode = 'decimal'; x.className = 'jf-n'; return [l, x]; };
+          const wls = [], num = (label, key, ph) => { const [l, x] = field('input', label, w[key], 60, ph, v => { w[key] = v; }); x.inputMode = 'decimal'; x.className = 'jf-n'; const g = mk('div'); g.appendChild(x); wls.push(WList.wrap(x, key, () => w.u, label)); return [l, g]; };
           const three = (label, key, phs, say) => { const g = mk('div', 'jf-3'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', label);
             phs.forEach((ph, j) => { const x = mk('input'); x.inputMode = 'decimal'; x.autocomplete = 'off'; x.placeholder = ph; x.value = w[key][j]; x.setAttribute('aria-label', label + ': ' + ph);
               x.addEventListener('input', () => { w[key][j] = x.value; }); g.appendChild(x); }); return [mk('p', 'lab', label + ' · ' + say), g]; };
           // a box for the weights of each kind of kit ticked, in the unit picked
           function paintW(){
-            const t = d.kt, any = ['db', 'ad', 'kb', 'bar', 'bd'].some(x => t.includes(x)), out = [];
-            if(['db', 'ad', 'kb', 'bar'].some(x => t.includes(x))) out.push(mk('p', 'lab', 'Unit'), seg([['kg', 'kg'], ['lb', 'lb']], v => w.u === v, v => { w.u = v; }, 'chips num', 'Unit for your weights'));
+            wls.length = 0; const t = d.kt, any = ['db', 'ad', 'kb', 'bar', 'bd'].some(x => t.includes(x)), out = [];
+            if(['db', 'ad', 'kb', 'bar'].some(x => t.includes(x))) out.push(mk('p', 'lab', 'Unit'), seg([['kg', 'kg'], ['lb', 'lb']], v => w.u === v, v => { w.u = v; wls.forEach(x => x.paint()); }, 'chips num', 'Unit for your weights'));
             if(t.includes('db')) out.push(...num('Dumbbell pairs', 'p', 'e.g. 4, 6, 8, 10'));
             if(t.includes('ad')) out.push(...three('Adjustable dumbbells', 'a', ['From', 'To', 'Step'], 'lightest, heaviest, step'));
             if(t.includes('kb')) out.push(...num('Kettlebells', 'k', 'Each one, e.g. 8, 12, 12'));

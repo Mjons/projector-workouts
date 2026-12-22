@@ -58,6 +58,11 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .hist li{display:grid;grid-template-columns:5.6em 1fr;gap:8px} .hist li b{color:var(--text);font-weight:600} .hist li i{font-style:normal;color:var(--amber)} .hist li i.ok{color:var(--ok)}
 #mv-big{margin:6px 0;text-align:center;font:800 3.6rem/1 var(--display);font-variant-numeric:tabular-nums;color:var(--text)}
 .hist .row2{display:flex;gap:6px;flex-wrap:wrap}
+.wl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.wl>button{min-width:50px;min-height:44px;padding:0 12px;border-radius:12px;background:var(--ink);border:1px solid var(--line);font:600 1rem var(--body);font-variant-numeric:tabular-nums;color:var(--muted)}
+.wl>button[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--ink)}
+.wl>button.wl-ob{border-style:dashed;color:var(--text)} .wl>button.wl-add{background:var(--text);color:var(--ink);border-color:transparent}
+.wl input.wl-o{width:5.5em;min-height:44px;box-sizing:border-box} .wl-h{flex-basis:100%;color:var(--muted);font-size:.85rem}
 .d60{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:4px}
 .d60 b{font:700 .66rem var(--display);letter-spacing:.1em;text-align:center;color:var(--muted)}
 .d60 .dd{min-height:0;height:36px;padding:2px 0 0;border-radius:8px;display:grid;grid-template-rows:auto 1fr;justify-items:center;font:600 .72rem var(--body);letter-spacing:0;text-transform:none;background:var(--ink);color:var(--muted)}
@@ -1795,6 +1800,53 @@ body[data-v="menu"] #bd-col{display:none}
   /* ---- weights: for each person, the weight for about 12 to 15 good lifts on one anchor move per pattern, and the coach's own number for any single
      move. Their phone lists the household's kit; the coach can correct it. Sent locked like plans; the newest copy of each part wins on both sides. ---- */
   let lwRoom = '', lwBase = {}, lwWork = {}, lwWho = 1, lwU = 'kg', lwB = [], lwBn = ['', '', '', ''];
+  /* A list of weights by taps, for dumbbell pairs and kettlebells: the usual weights as buttons, lit when you have them, and Other for any more.
+     A phone's number pad has no comma, so a list like "4, 6, 8" can't be typed there; Other takes one number at a time, which the pad can do.
+     The box it replaces stays (hidden) and keeps the list as text, so whatever reads or fills that box works as before.
+     kind 'p': pairs, each weight once. kind 'k': kettlebells, where two of a weight count: tap once for one, again for two, again for none. */
+  const WList = (() => {
+    const COMMON = {p: {kg: [2, 4, 5, 6, 8, 10, 12, 15, 20, 25], lb: [5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 50]}, k: {kg: [4, 6, 8, 10, 12, 16, 20, 24, 28, 32], lb: [10, 15, 20, 25, 30, 35, 40, 45, 53, 62, 70]}};
+    const VD = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    const n1 = x => String(Math.round(x * 100) / 100);
+    const read = s => String(s || '').split(/[^0-9.]+/).map(Number).filter(x => x > 0 && x < 1000);
+    function wrap(inp, kind, unit, nm){
+      if(inp._wl) return inp._wl;
+      const box = document.createElement('div'), name = nm || (inp.labels && inp.labels[0] ? inp.labels[0].textContent : '') || inp.getAttribute('aria-label') || 'Weights';
+      box.className = 'wl'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', name);
+      inp.hidden = true; inp.tabIndex = -1; inp.after(box);
+      let typing = false;
+      const get = () => read(VD.get.call(inp));
+      const put = a => { VD.set.call(inp, a.slice().sort((x, y) => x - y).map(n1).join(', ')); inp.dispatchEvent(new Event('input', {bubbles: true})); paint(); };
+      const btn = (t, c) => { const b = document.createElement('button'); b.type = 'button'; b.className = c || ''; b.textContent = t; return b; };
+      function paint(){
+        const have = get(), u = unit() === 'lb' ? 'lb' : 'kg', cnt = {}; have.forEach(x => { cnt[x] = (cnt[x] || 0) + 1; });
+        const all = [...new Set(COMMON[kind][u].concat(have))].sort((a, b) => a - b), out = [];
+        all.forEach(x => { const c = cnt[x] || 0, b = btn(n1(x) + (c > 1 ? ' ×' + c : ''));
+          b.setAttribute('aria-pressed', String(c > 0)); b.setAttribute('aria-label', n1(x) + ' ' + u + (c > 1 ? ', ' + c + ' of them' : ''));
+          b.addEventListener('click', () => { const h = get(), n = h.filter(y => y === x).length, r = h.filter(y => y !== x); put(kind === 'k' ? (n < 2 ? r.concat(Array(n + 1).fill(x)) : r) : (n ? r : r.concat([x]))); });
+          out.push(b); });
+        if(typing){
+          const o = document.createElement('input'), add = btn('Add', 'wl-add'); let done = false;
+          o.className = 'wl-o'; o.inputMode = 'decimal'; o.autocomplete = 'off'; o.placeholder = u; o.setAttribute('aria-label', 'Another weight, in ' + u);
+          const take = () => { if(done) return; done = true; typing = false; const x = Number(String(o.value).replace(',', '.'));
+            if(x > 0 && x < 1000){ const h = get(); put(kind === 'p' && h.includes(x) ? h : h.concat([x])); } else paint(); };
+          o.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); take(); } });
+          o.addEventListener('blur', () => setTimeout(take, 150));   // the keyboard's Done (or a tap anywhere) adds it too
+          add.addEventListener('pointerdown', e => e.preventDefault()); add.addEventListener('click', take);
+          out.push(o, add); setTimeout(() => { try{ o.focus(); }catch(e){} }, 0);
+        } else { const b = btn('+ Other', 'wl-ob'); b.addEventListener('click', () => { typing = true; paint(); }); out.push(b); }
+        if(kind === 'k') { const h = document.createElement('small'); h.className = 'wl-h'; h.textContent = 'Have two of one? Tap it again.'; out.push(h); }
+        box.replaceChildren(...out);
+      }
+      // the code that fills the box (a coach's change, a new unit) repaints the buttons
+      Object.defineProperty(inp, 'value', {configurable: true, get(){ return VD.get.call(this); }, set(v){ VD.set.call(this, v); if(!typing) paint(); }});
+      paint();
+      return (inp._wl = {paint});
+    }
+    return {wrap};
+  })();
+
+  WList.wrap($('lw-p'), 'p', () => lwU); WList.wrap($('lw-k'), 'k', () => lwU);
   const lwNums = s => String(s || '').split(/[^0-9.]+/).map(Number).filter(x => x > 0), lwShow = a => a.map(Lift.n1).join(', ');
   const lwNum = v => { const x = Number(String(v).replace(',', '.')); return x > 0 && x <= 500 ? x : 0; };
   const liftBase = c => { const d = L(c.room).data; return Lift.merge((d && d.lf) || {}, c.lf || {}); };   // what their screen last sent, with what this board sent since
