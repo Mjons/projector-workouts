@@ -760,6 +760,7 @@
       go(step || 'home', extra);
       if((step || 'home') === 'home' && meNow) api('me').then(r => { if(r.me && ui.step === 'home'){ const was = JSON.stringify(meNow); meNow = r.me; if(JSON.stringify(r.me) !== was) render(); } }, () => {});   // fresh devices list (drawn again only if it changed)
     },
+    get starter(){ return !!(meNow && meNow.starter); },   // the owner put this account on the starter set (the app switches Home once)
     get signedIn(){ return !!meNow; }, get unlocked(){ return !!vk; }, get here(){ return HERE; },
     get name(){ return meNow ? meNow.name || '' : ''; }, get ready(){ return started; },
     status: statusText,

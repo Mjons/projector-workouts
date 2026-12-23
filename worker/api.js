@@ -131,13 +131,13 @@ async function vaultOk(req, env, account) {
   return !!a && same(await sha(vp), a.vp_hash);
 }
 async function me(env, account, sid) {
-  const a = await env.DB.prepare('SELECT id, kind, name, email, pw_hash, rc_wrap, created FROM accounts WHERE id = ?').bind(account).first();
+  const a = await env.DB.prepare('SELECT id, kind, name, email, pw_hash, rc_wrap, created, starter FROM accounts WHERE id = ?').bind(account).first();
   if (!a) return null;
   const pk = (await env.DB.prepare('SELECT id, label, created, last, prf_wrap FROM passkeys WHERE account = ? ORDER BY created').bind(account).all()).results;
   const ss = (await env.DB.prepare('SELECT id, label, created, last FROM sessions WHERE account = ? AND exp > ? ORDER BY last DESC').bind(account, now()).all()).results;
   const b = await env.DB.prepare('SELECT ver, at FROM boards WHERE account = ?').bind(account).first();
   return {
-    id: a.id, kind: a.kind, name: a.name, email: a.email, created: a.created, hasPw: !!a.pw_hash, hasRc: !!a.rc_wrap,
+    id: a.id, kind: a.kind, name: a.name, email: a.email, created: a.created, hasPw: !!a.pw_hash, hasRc: !!a.rc_wrap, starter: a.starter ? 1 : 0,
     passkeys: pk.map(p => ({id: p.id, label: p.label, created: p.created, last: p.last, prf: !!p.prf_wrap})),
     devices: ss.map(s => ({id: s.id.slice(0, 16), label: s.label, created: s.created, last: s.last, here: s.id === sid})),
     board: b ? {ver: b.ver, at: b.at} : null

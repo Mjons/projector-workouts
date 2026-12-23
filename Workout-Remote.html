@@ -54,6 +54,9 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .tile span{color:var(--muted);font-size:.86rem;line-height:1.25}
 .tile em{position:absolute;top:9px;right:9px;font:700 .66rem/1 var(--display);font-style:normal;letter-spacing:.12em;text-transform:uppercase;padding:4px 7px;border-radius:99px;background:var(--ph);color:var(--ink)}
 .tile[aria-pressed="true"]{background:var(--raise);box-shadow:0 0 0 2px var(--ph) inset}
+.gen-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:2px 2px 0}
+.gen-foot p{margin:0;flex:1 1 220px;color:var(--muted);font-size:.86rem;line-height:1.35}
+.gen-foot button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font:600 .92rem var(--body)}
 .prev{display:grid;gap:8px;padding:18px;border-radius:20px;background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--ph)}
 .prev h2{margin:0;font:800 clamp(2rem,6vw,2.8rem)/.95 var(--display);text-transform:uppercase}
 .prev .sub{margin:0;color:var(--muted)}
@@ -81,6 +84,8 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
   body[data-role="screen"] .tile{padding:6px 8px 7px;border-left-width:4px;border-radius:12px;gap:3px}
   body[data-role="screen"] .tile i{display:none} body[data-role="screen"] .tile{container-type:inline-size} body[data-role="screen"] .tile b{font-size:min(1.25rem,22cqi);line-height:1.04} body[data-role="screen"] .tile span{font-size:clamp(.66rem,1.05vw,.86rem)}
   body[data-role="screen"] .tile span u{display:none}
+  body[data-role="screen"] .tile[data-gen] i{display:block;font-size:.6rem}   /* GENERAL stays on the big screen */
+  body[data-role="screen"] .gen-foot{grid-row:2;padding:4px 2px 0} body[data-role="screen"] .gen-foot p{font-size:.8rem}
   body[data-role="screen"] .tile em{position:static;order:-1;justify-self:start;font-size:.56rem;padding:3px 6px}   /* NEXT / TODAY sits above the name */
   body[data-role="screen"] .prev{grid-template-columns:minmax(0,1fr) auto auto;gap:1px 16px;padding:9px 14px 10px;border-radius:16px}
   body[data-role="screen"] .prev>*{grid-column:1} body[data-role="screen"] .prev h2{font-size:1.5rem}
@@ -1113,6 +1118,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <div class="set"><span>Stretch length</span><div class="seg" role="group" aria-label="Stretch length" data-k="sLen"><button id="set-slen-45" data-v="45">45 min</button><button id="set-slen-52" data-v="52">52 min</button><button id="set-slen-60" data-v="60">60 min</button></div></div>
     <div class="set"><span>Voice</span><div class="seg" role="group" aria-label="Voice" data-k="voice"><button id="set-voice-2" data-v="2">Coach</button><button id="set-voice-1" data-v="1">Names only</button><button id="set-voice-0" data-v="0">Off</button></div></div>
     <div class="set"><span>Big screen preview</span><div class="seg" role="group" aria-label="Big screen preview" data-k="view"><button id="set-view-list" data-v="list">List</button><button id="set-view-cards" data-v="cards">Cards</button></div></div>
+    <div class="set"><span>Routines on Home</span><div class="seg" role="group" aria-label="Routines on Home" data-k="lib"><button id="set-lib-g" data-v="g">General three</button><button id="set-lib-a" data-v="a">All</button></div></div>
     <div class="set"><span>Players</span><div class="seg" role="group" aria-label="Players" data-k="pl"><button id="set-pl-2" data-v="2">Two</button><button id="set-pl-1" data-v="1">One</button></div></div>
     <div class="set"><span>Voice commands</span><div class="hseg" id="hear-seg" role="group" aria-label="Voice commands"><button data-h="0">Off</button><button data-h="1">On</button></div></div>
     <p class="note" id="hear-note" role="status"></p>
@@ -1596,6 +1602,61 @@ const SESS = {
     cw: {wu:1, cd:1, wb:{n:[M('Easy build-up', 'Rower or air bike. Start light and build: by the last minute you are breathing harder.', '', '', MACHINE)], on:300, off:0}, cb:{n:['Standing forward fold', 'Low lunge', "Child's pose"], on:40, off:6}, cs:[
       {ti:'4 x 4', n:[M('Hard interval', 'Rower or air bike. Hard but steady: about 90% of your top heart rate. Heavy breathing, a few words at most.', 'Ease off a little and hold it for the full 4 minutes', 'The same pace on the last one as on the first', MACHINE),
         M('Easy pace', 'Keep moving, very light. Get your breath back for the next one.', '', '', MACHINE)], r:4, md:[240,180], ml:['Hard', 'Easy'], go:[1,0], st:1, on:240, off:0, rb:0, br:0, su:0, nt:'4 rounds: 4 minutes hard, 3 minutes easy'}]}},
+  // The starter set (GEN): what a new household sees on Home. General, for anyone: no coach and no plan behind them, and they say so.
+  GP: {type:'w', gen:1, title:'Push Basics', sub:'Chest, shoulders and triceps', tag:'General · Push', gear:{bw:'A mat, a sturdy chair', db:'Dumbbells, a mat, a sturdy chair'}, notes:['A general workout for anyone. It isn’t made for you, and it isn’t from your coach.'],
+    b1: [
+      M('Push-ups', 'Body in one line. Elbows about 45 degrees from your ribs.', 'Hands on the couch, or knees down', 'Feet up on the couch', {db:{n:'Floor press', cue:'On your back, elbows at 45 degrees. Press up and squeeze.', easy:'Lighter weight', hard:'Slow 3-second lower'}}),
+      M('Pike push-ups', 'Hips high. Lower the top of your head between your hands.', 'Shorter range', 'Feet on a chair', {db:{n:'Overhead press', cue:'Brace your core. Press straight up, biceps by your ears.', easy:'Lighter weight', hard:'Slow 3-second lower'}}),
+      M('Chair dips', 'Hands on the chair edge. Shoulders down, bend elbows to 90.', 'Feet closer, knees bent', 'Legs straight'),
+      M('Plank shoulder taps', 'Feet wide. Keep hips still as you tap.', 'Knees down', 'Feet closer together')
+    ],
+    b2: [
+      M('Tempo push-ups', 'Three seconds down, one second up.', 'Knees down', 'Pause at the bottom', {db:{n:'Dumbbell chest flys', cue:'On your back, soft elbows. Open your arms wide, then hug the weights back together.', easy:'Lighter weight', hard:'Slow 3-second lower'}}),
+      M('Plank up-downs', 'Forearms to hands and back. Hips steady.', 'Knees down', 'Faster', {db:{n:'Overhead triceps extensions', cue:'One dumbbell in both hands. Elbows point up, lower it behind your head.', easy:'Lighter weight', hard:'Slow 3-second lower'}}),
+      M('Bear plank', 'Hands and toes, knees one inch off the floor. Flat back.', 'Drop your knees for a breath', 'Add shoulder taps'),
+      M('Mountain climbers', 'Hands under shoulders, hips level, quick knees.', 'Slow step-ins', 'Knee to opposite elbow')
+    ],
+    fin: [
+      M('Burpees', 'Chest to floor, jump up, reach overhead.', 'Step back, no jump'),
+      M('Plank jacks', 'Plank position. Jump feet wide and back together.', 'Step feet out one at a time'),
+      M('High knees', 'Stay tall, pump your arms.', 'Fast march')
+    ]},
+  GL: {type:'w', gen:1, title:'Pull Basics', sub:'Back, rear shoulders and biceps', tag:'General · Pull', gear:{bw:'A mat', db:'Dumbbells, a mat, a sturdy chair'}, notes:['A general workout for anyone. It isn’t made for you, and it isn’t from your coach.'],
+    b1: [
+      M('Superman pulls', 'Chest just off the floor. Pull elbows to your back pockets.', 'Keep your feet down', 'Hold each squeeze 2 seconds', {db:{n:'Bent-over rows', cue:'Flat back, hips hinged. Pull to your hips, squeeze shoulder blades.', easy:'Lighter weight', hard:'Pause 1 second at the top'}}),
+      M('Good mornings', 'Hands behind your head. Soft knees, hips back, flat back.', 'Hands on hips', 'Slow 3-second lower', {db:{n:'Romanian deadlifts', cue:'Soft knees, hips back. Weights slide down your thighs, flat back.', easy:'Stop at the knees'}}),
+      M('Reverse snow angels', 'Face down. Sweep straight arms from hips to overhead, thumbs up.', 'Smaller sweep', 'Hold water bottles', {db:{n:'Single-arm rows', cue:'Hand on a chair, flat back. Pull to your hip. Switch arms halfway.', easy:'Lighter weight', hard:'Pause at the top', sw:true}}),
+      M('Bird dogs', 'Opposite arm and leg reach long. Hips stay square.', 'Arms only, then legs only', 'Elbow to knee under your body')
+    ],
+    b2: [
+      M('Prone Y raises', 'Face down, thumbs up. Lift arms into a Y and squeeze.', 'One arm at a time', 'Hold each rep 2 seconds', {db:{n:'Reverse flys', cue:'Hinged over, soft elbows. Open arms wide, squeeze shoulder blades.', easy:'Lighter weight', hard:'Pause at the top'}}),
+      M('Swimmers', 'Face down, arms forward. Flutter opposite arm and leg.', 'Arms only', 'Faster flutter', {db:{n:'Biceps curls', cue:'Elbows pinned to your ribs. Curl up, lower slowly.', easy:'Lighter weight', hard:'Slow 3-second lower'}}),
+      M('Glute bridges', 'Ribs down. Squeeze at the top and hold for a second.', 'Smaller range', 'One leg at a time', {db:{n:'Weighted glute bridges', cue:'Dumbbell on your hips. Squeeze at the top and hold for a second.'}}),
+      M('Forearm plank', 'Elbows under shoulders. Squeeze glutes, no sagging.', 'Knees down', 'Lift one foot')
+    ],
+    fin: [
+      M('Skaters', 'Leap side to side, land soft, reach toward the floor.', 'Step instead of leap'),
+      M('Mountain climbers', 'Hands under shoulders, hips level, quick knees.', 'Slow step-ins'),
+      M('Fast feet', 'Stay low, quick small steps on the spot.', 'Slower shuffle')
+    ]},
+  GC: {type:'w', gen:1, title:'Core Basics', sub:'Abs, obliques and low back', tag:'General · Core', gear:'A mat', notes:['A general workout for anyone. It isn’t made for you, and it isn’t from your coach.'],
+    b1: [
+      M('Dead bugs', 'Low back glued to the floor. Opposite arm and leg reach slowly.', 'Move legs only', 'Straighten the legs fully'),
+      M('Forearm plank', 'Elbows under shoulders. Squeeze glutes, no sagging.', 'Knees down', 'Lift one foot'),
+      M('Glute bridges', 'Ribs down. Squeeze at the top and hold for a second.', 'Smaller range', 'One leg at a time'),
+      M('Bird dogs', 'Opposite arm and leg reach long. Hips stay square.', 'Arms only, then legs only', 'Elbow to knee under your body')
+    ],
+    b2: [
+      M('Bicycle crunches', 'Slow and controlled. Elbow to opposite knee.', 'Feet stay on the floor', 'Pause on each side'),
+      M('Side plank', 'Elbow under shoulder, hips high. Switch sides halfway.', 'Bottom knee down', 'Lift the top leg', {sw:true}),
+      M('Reverse crunches', 'Knees to chest, curl hips off the floor, lower slowly.', 'Smaller range', 'Straight legs'),
+      M('Superman pulls', 'Chest just off the floor. Pull elbows to your back pockets.', 'Keep your feet down', 'Hold each squeeze 2 seconds')
+    ],
+    fin: [
+      M('Mountain climbers', 'Hands under shoulders, hips level, quick knees.', 'Slow step-ins'),
+      M('Russian twists', 'Lean back, rotate from the ribs, touch the floor each side.', 'Heels down'),
+      M('Plank jacks', 'Plank position. Jump feet wide and back together.', 'Step feet out one at a time')
+    ]},
   S1: {type:'s', title:'Stretch 1', sub:'Hips, hamstrings and low back', tag:'Stretch', gear:'A mat, a wall, a towel', poses: [
     ['Seated breathing', 'Cross-legged, tall spine. Breathe in for 4, out for 6.'],
     ['Cat-cow', 'Hands and knees. Arch on the inhale, round on the exhale.'],
@@ -1875,10 +1936,11 @@ const SESS = {
   ]}
 };
 const ORDER = {w:['A','B','C','D'], s:['S1','S2','MF','MF2']};
-const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','SS','AB','FR','CY','N4','S1','S2','S3','Y','MF','MF2','BK1','BK2','BK3','SC','SA','SB','HD'];
+const GEN = ['GP','GL','GC'];   // the starter set, and its rotation: push, pull, core
+const MENU = ['A','B','C','D','U','L','PS','PL','G','X','X2','SS','AB','FR','CY','N4','GP','GL','GC','S1','S2','S3','Y','MF','MF2','BK1','BK2','BK3','SC','SA','SB','HD'];
 const LEN_W = {short:[2,2], std:[3,2], long:[3,3]};
 const LEN_S = {'45':45, '52':52, '60':60};
-const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', pl:'2', p1:'', p2:'', k1:'0.2.0.0.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0.0.0', rk:'0', l1:'', l2:'', look:'0'};
+const DEF = {equip:'db', wLen:'std', sLen:'45', voice:2, view:'cards', pl:'2', p1:'', p2:'', k1:'0.2.0.0.0.0.0.0.0.0.0.0', k2:'1.2.0.0.0.0.0.0.0.0.0.0', rk:'0', l1:'', l2:'', look:'0', lib:'a'};
 const pNm = (c, i) => (c && c['p' + i]) || 'Player ' + i;   // a name left blank shows as Player 1 or Player 2
 
 /* Spoken lines. Every string here exists as a recorded clip; {c:...} is a form cue, read only in coach mode. */
@@ -5019,7 +5081,8 @@ function cleanCfg(o){
   if(o.view === 'list' || o.view === 'cards') c.view = o.view;
   if(o.pl === '1' || o.pl === '2') c.pl = o.pl;   // how many of you are working out
   if(o.rk === '0' || o.rk === '1') c.rk = o.rk;
-  if(o.look === '0' || o.look === '1') c.look = o.look;   // the coach may ask to look in during a session (off unless they turn it on)
+  if(o.look === '0' || o.look === '1') c.look = o.look;
+  if(o.lib === 'g' || o.lib === 'a') c.lib = o.lib;   // Home shows the three general workouts ('g', a new household) or every routine ('a')   // the coach may ask to look in during a session (off unless they turn it on)
   if(o.fh === '0' || o.fh === '1') c.fh = o.fh;   // form duel: raw scores, or beat your own average   // a surprise outfit at every finish, or not
   ['p1','p2'].forEach(k => { if(typeof o[k] === 'string'){ const v = o[k].replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 14); c[k] = /^Player [12]$/.test(v) ? '' : v; } });   // blank is a name too: it shows as Player 1 or 2
   ['k1','k2'].forEach(k => { const v = typeof o[k] === 'string' ? FIGURE.kit(o[k]) : ''; if(v) c[k] = v; });   // an outfit, filled out to every slot
@@ -5038,6 +5101,7 @@ const trimLogs = a => { const t = Date.now() - LOG_DAYS * 864e5; return a.slice(
 // A session from the list ('w' workout, 's' stretch), or a cardio ride ('c', saved by the cardio page with its own title and kind).
 const cleanLogs = a => trimLogs((Array.isArray(a) ? a : []).filter(l => l && typeof l.at === 'number' && typeof l.key === 'string' && (own(SESS, l.key) && (l.type === 'w' || l.type === 's') || l.type === 'c' && /^c:[a-z0-9-]{1,30}$/.test(l.key))));
 let cfg = Object.assign({}, DEF, cleanCfg(LS.get('pw.cfg', {})));
+const cfgv0 = Number(LS.get('pw.cfgv', 0)) || 0;   // 0 only where the app has never run
 if(Number(LS.get('pw.cfgv', 0)) < 2){ cfg.equip = 'db'; LS.set('pw.cfgv', 2); LS.set('pw.cfg', cfg); }  // dumbbells are the default now
 // Custom workouts, yours and your coach's: registered before history and the plan are read, or their entries would be dropped.
 let cws = cleanCW(LS.get('pw.cw', [])); regCW(cws);
@@ -5060,6 +5124,7 @@ const cleanFst = o => {
 let fst = cleanFst(LS.get('pw.fst', null));
 if(cfg.fh !== '1') cfg.fh = '0';   // the duel on raw scores, or on how far each set beats your own average for the move
 if(Number(LS.get('pw.cfgv', 0)) < 3){ cfg.view = 'cards'; LS.set('pw.cfgv', 3); LS.set('pw.cfg', cfg); if(ROLE === 'screen' && dataT){ dataT = Date.now(); LS.set('pw.dataT', dataT); } }  // cards are the default preview now; the Screen passes it on
+if(Number(LS.get('pw.cfgv', 0)) < 4){ if(!cfgv0 && !logs.length) cfg.lib = 'g'; LS.set('pw.cfgv', 4); LS.set('pw.cfg', cfg); }   // new here: the three general workouts first, the rest one tap away
 /* The pairing code names the room the two phones meet in. Every household gets its own: made up on first run, then handed over by the QR code or typed in. */
 const roomOf = s => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
 function newRoom(){
@@ -6072,8 +6137,10 @@ let toastTimer = 0;
 function toast(msg){ E.toast.textContent = msg; E.toast.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => E.toast.classList.remove('on'), 3800); }
 
 /* ---------- history, rotation, settings ---------- */
+// On the starter set: the three general workouts, your own and your coach's, and whatever is planned for today. A visiting coach and the builder see everything.
+function onHome(k){ return cfg.lib !== 'g' || COACH || BUILDER || GEN.includes(k) || CW_KEY.test(k) || todayPlan().includes(k); }
 function nextKey(t){
-  const order = ORDER[t], last = logs.find(l => l && l.type === t && order.includes(l.key));
+  const order = t === 'w' && cfg.lib === 'g' && !COACH && !BUILDER ? GEN : ORDER[t], last = logs.find(l => l && l.type === t && order.includes(l.key));
   return last ? order[(order.indexOf(last.key) + 1) % order.length] : order[0];
 }
 function household(entries){
@@ -8944,9 +9011,9 @@ const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.
 const TILE_MQ = matchMedia('(orientation:landscape) and (min-width:700px)');
 function fitTiles(force){
   const host = E['hm-tiles']; if(!host || ROLE !== 'screen') return;
-  const sig = TILE_MQ.matches + '|' + host.clientWidth + '|' + MENU.join(); if(!force && host.dataset.fit === sig) return; host.dataset.fit = sig;
+  const sig = TILE_MQ.matches + '|' + host.clientWidth + '|' + MENU.join() + '|' + cfg.lib; if(!force && host.dataset.fit === sig) return; host.dataset.fit = sig;
   host.querySelectorAll('.tile b').forEach(b => { b.style.fontSize = ''; if(!TILE_MQ.matches) return; const t = b.parentElement, cs = getComputedStyle(t), room = t.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    if(b.scrollWidth > room + .5) b.style.fontSize = (parseFloat(getComputedStyle(b).fontSize) * room / b.scrollWidth * .98).toFixed(2) + 'px'; });
+    if(t.hidden) return; if(b.scrollWidth > room + .5) b.style.fontSize = (parseFloat(getComputedStyle(b).fontSize) * room / b.scrollWidth * .98).toFixed(2) + 'px'; });
 }
 window.addEventListener('resize', () => fitTiles()); if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitTiles(true));
 function pickSession(k){
@@ -9337,7 +9404,8 @@ const Tours = (() => {
   const home = async () => { await shut(); if(navPg !== 'home'){ navHome(); await pause(400); } };
   const page = async p => { await shut(); if(navPg !== p){ navTo(p); await pause(350); } };
   const up = id => { const e = el(id); return !!e && e.getClientRects().length > 0; };
-  const tile = () => Array.from(el('hm-tiles').querySelectorAll('.tile')).find(b => b.id !== 'tile-cardio' && b.getAttribute('aria-pressed') !== 'true') || null;
+  const tile = () => Array.from(el('hm-tiles').querySelectorAll('.tile')).find(b => b.id !== 'tile-cardio' && !b.hidden && b.getAttribute('aria-pressed') !== 'true') || null;
+  const gen = () => cfg.lib === 'g';
   const builder = async tab => { await page('home'); if(el('bd').hidden){ el(tab === 'build' ? 'bd-open-b' : 'bd-open-m').click(); await pause(350); } el('bd-t-' + tab).click(); await pause(250); };
   const newBtn = () => Array.from(document.querySelectorAll('#bd-list button')).find(b => /New workout/.test(b.textContent)) || null;
   const coach = () => withCoach();
@@ -9345,7 +9413,7 @@ const Tours = (() => {
     {go: home, t: 'Welcome! This phone is your remote. Workouts play on a big screen, like a TV, a laptop or a projector, and you run them from here. This takes about a minute.'},
     {at: () => up('pr') ? el('pr') : el('hm-link'), t: () => screenLinked() ? 'Your big screen is linked, and this says so. Whatever you start here plays there.'
       : 'To link a big screen, open ' + Connect.site + ' on the TV or laptop and choose Screen. Then tap Connect a big screen here and type the 6 digits it shows, or scan its code. No big screen? Workouts play right here on the phone.'},
-    {at: tile, tap: true, t: 'These are your workouts. Tap this one to see what’s in it.'},
+    {at: tile, tap: true, t: () => gen() ? 'Three general workouts to start with: push, pull and core. They aren’t made for you, and they aren’t from a coach. Tap this one to see what’s in it.' : 'These are your workouts. Tap this one to see what’s in it.'},
     {at: '#pv-blocks', t: 'Here’s what’s in it, in order: each part of the workout with its moves.'},
     {at: '#pv-quick', t: 'Change it here: bodyweight or dumbbells, how long it runs, and one player or two. Your choice stays for next time.'},
     {at: '#pv-go', t: () => screenLinked() ? 'Start puts it on the big screen, and this phone becomes the remote: pause, skip, back and more. Start whenever you’re ready, after the tour.'
@@ -9358,7 +9426,7 @@ const Tours = (() => {
   ];
   const ADV = [
     {go: home, t: 'The advanced tour goes through every page and what it does. Skip any time; it’s in Settings → Tours whenever you want it again.'},
-    {go: home, at: '#tile-cardio', t: 'Cardio: ride a bike or row through 3D courses, racing the AI or each other. It needs a Bluetooth bike sensor or a Concept2 rower.'},
+    {go: home, at: '#tile-cardio', skip: gen, t: 'Cardio: ride a bike or row through 3D courses, racing the AI or each other. It needs a Bluetooth bike sensor or a Concept2 rower.'},
     {go: home, at: '#duo-open', t: 'Each your own: two people, each on their own routine at the same time. The big screen splits in two, each half with its own clock, and the remote pauses or skips either person.'},
     {go: () => page('plan'), at: '#cal-lib', t: 'Plan: your routines. Drag one onto a day, or tap it and then tap the days. Two a day at most.'},
     {at: '#cal-grid', t: 'Your days. Home shows what’s on today and what’s next. If you have a coach, the days they plan for you land here too, and you can still move them.'},
@@ -9389,7 +9457,7 @@ const Tours = (() => {
     {go: home, t: 'Welcome! This is the big screen. Workouts play here, big enough to follow from across the room. You run them from your phone, or from here with a mouse, keyboard or clicker. This takes about a minute.'},
     {at: () => up('pr') ? el('pr') : el('hm-link'), t: () => remoteLinked() ? 'A phone is linked as your remote, and this says so. Whatever you start on it plays here.'
       : 'Make your phone the remote: point its camera at this code, or tap ＋ Add a remote at the top for 6 digits to type on the phone. Either way it’s linked to this screen.'},
-    {at: tile, tap: true, t: 'These are your workouts. Pick this one to see what’s in it.'},
+    {at: tile, tap: true, t: () => gen() ? 'Three general workouts to start with: push, pull and core. They aren’t made for anyone in particular, and they aren’t from a coach. Pick this one to see what’s in it.' : 'These are your workouts. Pick this one to see what’s in it.'},
     {at: '#pv-blocks', t: 'Here’s what’s in it, in order: each part of the workout with its moves.'},
     {at: '#hm-prev .pv-view', skip: () => !upq('#hm-prev .pv-view'), t: 'Show the moves as a short list, or as cards with each move drawn.'},
     {at: '#pv-go', t: 'Start plays it here. During a workout, Space or OK pauses and the arrow keys skip and go back. The phone remote does the same, and more. Start whenever you’re ready, after the tour.'},
@@ -9401,7 +9469,7 @@ const Tours = (() => {
   ];
   const SADV = [
     {go: home, t: 'The advanced tour goes through every page on the big screen. Skip any time; it’s in Settings → Tours whenever you want it again.'},
-    {go: home, at: '#tile-cardio', t: 'Cardio: ride a bike or row through 3D courses, racing the AI or each other. It needs a Bluetooth bike sensor or a Concept2 rower.'},
+    {go: home, at: '#tile-cardio', skip: gen, t: 'Cardio: ride a bike or row through 3D courses, racing the AI or each other. It needs a Bluetooth bike sensor or a Concept2 rower.'},
     {go: home, at: '#duo-open', t: 'Each your own: two people, each on their own routine at the same time. The big screen splits in two, each half with its own clock, and the remote pauses or skips either person.'},
     {go: () => page('plan'), at: '#cal-lib', t: 'Plan: your routines. Drag one onto a day, or pick it and then pick the days. Two a day at most.'},
     {at: '#cal-grid', t: 'Your days. Home marks what’s planned for today and what comes next.'},
@@ -9443,6 +9511,7 @@ function renderHome(){
   const host = E['hm-tiles'];
   if(host.dataset.sig !== MENU.join()){ host.dataset.sig = MENU.join(); host.replaceChildren(); } if(!host.firstChild) MENU.forEach(k => {
     const b = document.createElement('button'); b.className = 'tile'; b.id = 'tile-' + k; b.dataset.phase = SESS[k].type === 's' ? 'hold' : 'work'; b.dataset.row = SESS[k].type === 's' ? '2' : '1';
+    if(SESS[k].gen) b.dataset.gen = '1';
     b.append(document.createElement('i'), document.createElement('b'), document.createElement('span'));
     b.addEventListener('click', () => pickSession(k)); host.appendChild(b);
   });
@@ -9451,11 +9520,21 @@ function renderHome(){
     b.className = 'tile'; b.id = 'tile-cardio'; b.dataset.phase = 'ready'; b.dataset.row = '2'; i.textContent = 'Cardio'; t.textContent = 'Bike + row'; { const u = document.createElement('u'); u.style.textDecoration = 'none'; u.textContent = 'Race the AI or each other · '; sp.append(u, 'your pace'); }
     b.append(i, t, sp); b.addEventListener('click', goCardio); host.appendChild(b);
   }
-  host.style.setProperty('--n', MENU.length + 1);
-  { const s = MENU.filter(k => SESS[k].type === 's').length + 1; host.style.setProperty('--c', Math.max(s, MENU.length + 1 - s)); }   // columns for the big screen's two rows
+  const starter = cfg.lib === 'g' && !COACH && !BUILDER, vis = MENU.filter(onHome), cn = starter ? 0 : 1;   // the starter set leaves cardio for later too
+  E['hm-tiles'].querySelector('#tile-cardio').hidden = starter;
+  if(!host.querySelector('#hm-gen')){   // the starter set says what it is, and opens the rest
+    const d = document.createElement('div'), p = document.createElement('p'), b = document.createElement('button');
+    d.className = 'gen-foot'; d.id = 'hm-gen'; p.textContent = 'General workouts to start with: push, pull and core. They aren’t made for you, and they aren’t from a coach.';
+    b.type = 'button'; b.id = 'hm-gen-all'; b.addEventListener('click', () => { if(!applyCfg({lib: 'a'})) return; saveData(true); if(ROLE === 'remote' && screenLinked()) send('cfg', {cfg: Object.assign({}, cfg)}); });
+    d.append(p, b); host.appendChild(d);
+  }
+  host.querySelector('#hm-gen').hidden = !starter; setT(host.querySelector('#hm-gen-all'), 'Show all ' + (MENU.length + 1) + ' routines');
+  host.style.setProperty('--n', vis.length + cn);
+  { const s = vis.filter(k => SESS[k].type === 's').length + cn; host.style.setProperty('--c', Math.max(1, s, vis.length + cn - s)); }   // columns for the big screen's two rows
   fitTiles();
   MENU.forEach(k => {
     const b = document.getElementById('tile-' + k), T = SESS[k];
+    b.hidden = !vis.includes(k);
     b.setAttribute('aria-pressed', String(k === key));
     setT(b.children[0], T.tag); setT(b.children[1], T.title);
     const sp = b.children[2], txt = T.sub + ' · ' + mins(k) + ' min';
@@ -9560,7 +9639,7 @@ function renderCal(){
   if(!lib.firstChild) MENU.forEach(k => {
     const b = document.createElement('button'); b.dataset.k = k; b.dataset.phase = phaseOf(k); b.textContent = SESS[k].title; lib.appendChild(b);
   });
-  lib.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === calArm)));
+  lib.querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.k === calArm)); b.hidden = !onHome(b.dataset.k); });
   E['cal-prev'].disabled = calW <= CAL_MIN; E['cal-next'].disabled = calW >= CAL_MAX;
   setT(E['cal-note'], calArm ? 'Now tap the days for ' + SESS[calArm].title + '. Tap it again up top when you’re done.'
     : 'Drag a routine onto a day, two a day at most, or tap one and then tap the days. Drag a planned one to move it, or back up to the list to take it off. Today’s plan comes up first in the preview.');
@@ -10944,6 +11023,15 @@ requestAnimationFrame(thumbFrame);
 setupPair(); dressKit(); showView(); renderHome(); autoArm();
 /* Your account (account.js, burntout.app only): this phone's workouts backed up, and brought back on a new phone. Each phone sends its own
    copy; the first time a phone opens the account it takes the account's copy in (and starts again to show it). */
+/* An account the owner put on the starter set (accounts.starter on the server): this device switches Home to the three general workouts
+   once, and remembers that it did, so Show all still sticks afterwards. */
+function acctStarter(){
+  try{
+    if(!window.BTAccount || !window.BTAccount.starter || LS.get('pw.libAcct', 0)) return;
+    LS.set('pw.libAcct', Date.now());
+    if(applyCfg({lib: 'g'})){ saveData(true); if(ROLE === 'remote' && screenLinked()) send('cfg', {cfg: Object.assign({}, cfg)}); }
+  }catch(e){}
+}
 if(ROLE === 'remote' && !COACH && !BUILDER && window.BTAccount) window.BTAccount.mount(document.getElementById('acct'), {
   kind: 'client', mode: 'backup',
   keys: ['pw.cfg', 'pw.cfgv', 'pw.logs', 'pw.dataT', 'pw.plan', 'pw.planAt', 'pw.lift', 'pw.formlog', 'pw.fst', 'pw.stk', 'pw.cw', 'pw.music', 'pw.pls',
@@ -10957,7 +11045,7 @@ if(ROLE === 'remote' && !COACH && !BUILDER && window.BTAccount) window.BTAccount
   refresh: () => { toast('Your workouts are back on this phone.'); setTimeout(() => location.reload(), 700); },
   later: () => navHome(),
   ready: () => { AcctUI.paint(); if(AP_LINK){ const l = AP_LINK; AP_LINK = null; Connect.arrive(l.room, l.ap); } },
-  onStatus: () => AcctUI.paint()
+  onStatus: () => { AcctUI.paint(); acctStarter(); }
 });
 /* The big screen signs in too (a phone okays it, or its own lock or password), but only ever to an account made on a phone. It backs up the
    home's own keys straight from where they're kept (partial: the phones' own keys in the account are left as they are). An empty screen
@@ -10974,7 +11062,7 @@ if(ROLE === 'screen' && !COACH && !BUILDER && window.BTAccount) window.BTAccount
   apLink: code => Connect.link('', code),
   onApproved: () => { try{ pushState(); }catch(e){} },
   ready: () => { try{ pushState(); }catch(e){} },
-  onStatus: () => { try{ pushState(); }catch(e){} }
+  onStatus: () => { try{ pushState(); }catch(e){} acctStarter(); }
 });
 window.__pw = {connect: Connect, acct: AcctUI, duo:Duo, tg: Together.state, build, SESS, meals: Meals, form: Form, tour: Tour, tours: Tours, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
 })();
