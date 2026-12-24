@@ -168,9 +168,9 @@ export function makeCity({T,frame,beside,centre,radius,NOISE,END,glowTex}){
   const port=beside(1806,22);
   add(world,new T.CylinderGeometry(13,13,4,32),glass,port);
   add(world,new T.CylinderGeometry(13.1,13.1,.3,32),gold,port.clone().add(V(0,1.8,0)));
-  return {world,update(s,t,cam,diving){
+  return {world,update(s,t,cam,skyOpacity){
     time.value=t;
-    air.value=diving?smooth(1635,1694,s)*smooth(1917,1852,s):0;
+    air.value=skyOpacity;
     sky.visible=air.value>0; sky.position.copy(cam.position);
     const lift=smooth(1750,1818,s),fly=smooth(1790,1860,s);
     liner.position.copy(port).add(V(54*fly,6+lift*16+fly*23+.24*Math.sin(t),-lift*20-fly*7));

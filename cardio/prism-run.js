@@ -3,10 +3,12 @@
    a corkscrew through a ringed planet's rings, the Nebula Garden of jellyfish, Whale Deep on a glass road with the living Earth ahead, the Meteor Storm,
    the Slingshot round a black hole, and the Warp Gate that fires you back to the start. Laps 1-3 build up each set piece; from lap 4
    each part picks a version of its own. Built from the cardio page's own pieces (the kit) and the shared circuit code.
+   Every third lap the black hole is open: fork right in the Slingshot, fall through, and ride the start of the next lap in another universe (other-side.js).
    Prism Duo (its own tab, mode 'prismduo') is this same course for two: the cyclist rides the road and the rower flies the Prism Skiff beside it.
    You move along together at the pace of the two of you; the harder worker pulls ahead, up to DMAX metres, and then a tow beam brings the other along. */
 import {clamp, lerp, smooth, monotone, makeTrack, particles, makeLaps, miniMap, fmt, director, lensPull} from './circuit.js';
 import {makeDive,planets} from './planet-dive.js';
+import {makeEntryHeat} from './planet-entry.js';
 import {makeEarth} from './living-earth.js';
 import {makeStarWhales} from './star-whale.js';
 import {makeMoon} from './moon.js';
@@ -15,6 +17,7 @@ import {makeGasGiant, makeIceWorld} from './prism-planets.js';
 import {makeDrifters} from './space-drifters.js';
 import {makeEater} from './world-eater.js';
 import {prismChimes} from './prism-chimes.js';
+import {makeOtherSide} from './other-side.js';
 
 export default function prismRun(kit){
   const {T, R, S, CARDIO, sfx} = kit;
@@ -74,8 +77,13 @@ export default function prismRun(kit){
       FX[i] = fx; FY[i] = fy; FZ[i] = fz; UX[i] = ux; UY[i] = uy; UZ[i] = uz; RX[i] = fy * uz - fz * uy; RY[i] = fz * ux - fx * uz; RZ[i] = fx * uy - fy * ux; }
   }
   // where s is, as a frame: position (x, y, z), forward (fx..), up (ux..), right (rx..)
-  let early, dive;
+  let early, dive, hole;
+  const along = (s,d) => {
+    const path=s<1000 ? early : dive;
+    return path.active && s>=path.start-90 && s<=path.end+90 ? path.along(s,d) : s+d;
+  };
   function fr(s, o){
+    if(hole?.covers(s)) return hole.frame(s, o);
     if(early?.active && s >= early.start && s <= early.end) return early.frame(s, o);
     if(dive?.active && s >= dive.start && s <= dive.end) return dive.frame(s, o);
     return orbitalFrame(s, o);
@@ -89,6 +97,7 @@ export default function prismRun(kit){
   }
   // a point off the road: off metres to the right, up metres above it (in the road's own frame)
   const at3 = (s, off, up, o) => { o = fr(s, o); o.x += o.rx * off + o.ux * up; o.y += o.ry * off + o.uy * up; o.z += o.rz * off + o.uz * up; return o; };
+  const atHome = (s, off, up, o) => { if(!hole?.far) return at3(s, off, up, o); o = orbitalFrame(s, o); o.x += o.rx * off + o.ux * up; o.y += o.ry * off + o.uy * up; o.z += o.rz * off + o.uz * up; return o; };   // the main road, even when you are on the other side of the black hole (the lap's shared scenery stays in the home universe)
   const M4 = new T.Matrix4(), B1 = V(0, 0, 0), B2 = V(0, 0, 0), B3 = V(0, 0, 0);
   // stand an object on the road: its -z faces forward, +y the road's up
   function orient(obj, o){ M4.makeBasis(B1.set(o.rx, o.ry, o.rz), B2.set(o.ux, o.uy, o.uz), B3.set(-o.fx, -o.fy, -o.fz)); obj.quaternion.setFromRotationMatrix(M4); }
@@ -156,15 +165,25 @@ export default function prismRun(kit){
       if(i < N){ const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aS', new T.BufferAttribute(aS, 1)); g.setAttribute('aU', new T.BufferAttribute(aU, 1)); g.setIndex(idx); g.computeBoundingSphere();
     const m = new T.Mesh(g, new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: roadU,
-      vertexShader: 'attribute float aS; attribute float aU; varying float vS; varying float vU; void main(){ vS = aS; vU = aU; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      vertexShader: `attribute float aS,aU; varying float vS,vU,vMark;
+        #ifdef DIVE_LANE
+          attribute float aMetres;
+        #endif
+        void main(){
+          vS=aS; vU=aU; vMark=aS;
+          #ifdef DIVE_LANE
+            vMark=aMetres;
+          #endif
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
       fragmentShader: NOISE + `
-        uniform float uT, uL, uRider, uPulseS, uPulseT, uSpeed, uCycle, uFork; uniform vec2 uGlass; varying float vS; varying float vU;
+        uniform float uT, uL, uRider, uPulseS, uPulseT, uSpeed, uCycle, uFork; uniform vec2 uGlass; varying float vS,vU,vMark;
         void main(){
           float e = abs(vU);
           vec3 c = hue(0.76 * vS / uL + uCycle);
           float glass = smoothstep(uGlass.x, uGlass.x + 25.0, vS) * (1.0 - smoothstep(uGlass.y - 25.0, uGlass.y, vS));
           float edge = smoothstep(0.82, 0.96, e), rim = smoothstep(0.965, 1.0, e);
-          float cv = fract((vS + e * 2.4) / 7.0), chev = smoothstep(0.0, 0.05, cv) * (1.0 - smoothstep(0.1, 0.17, cv)) * (1.0 - smoothstep(0.5, 0.78, e));
+          float cv = fract((vMark + e * 2.4) / 7.0), chev = smoothstep(0.0, 0.05, cv) * (1.0 - smoothstep(0.1, 0.17, cv)) * (1.0 - smoothstep(0.5, 0.78, e));
           float age = uT - uPulseT, pd = vS - (uPulseS + 4.0 + age * 30.0), pulse = exp(-pd * pd * 0.08) * exp(-age * 1.6) * smoothstep(0.0, 0.12, age);   // a ring of light that runs ahead of the wheel
           float ds = mod(uRider - vS + uL, uL), trail = step(ds, 300.0) * exp(-ds / (1.0 + uSpeed * 1.1)) * (1.0 - smoothstep(0.08, 0.3, e)) * smoothstep(0.0, 1.5, ds);
           float lap = min(vS, uL - vS), chk = (1.0 - step(1.8, lap)) * step(0.5, mod(floor(vS * 1.7) + floor(vU * 4.0 + 4.0), 2.0));
@@ -175,6 +194,10 @@ export default function prismRun(kit){
           float localS = vS<1000. ? vS+1488. : vS;
           float junction = min(abs(localS-1626.),abs(localS-1922.));
           float fade = step(1616.,localS)*step(localS,1932.)*(1.-smoothstep(10.,24.,junction))*(1.-smoothstep(8.,29.,abs(uRider-vS)));
+          #ifdef DIVE_LANE
+            // Let the globe show through the long stretch of road ahead.
+            a*=1.-smoothstep(38.,240.,1./gl_FragCoord.w);
+          #endif
           gl_FragColor = vec4(col, clamp(a, 0.0, 1.0)*(1.-uFork*fade));` + END}));
     m.renderOrder = 1; m.frustumCulled = false; scene.add(m); return m;
   })();
@@ -196,6 +219,7 @@ export default function prismRun(kit){
   const bloom = particles(T, scene, {n: 600, color: 0x9fffe0, add: true, soft: 0.7});
   const pink = particles(T, scene, {n: 400, color: 0xff6ad5, add: true, soft: 0.7}), gold = particles(T, scene, {n: 400, color: 0xffd54a, add: true, soft: 0.7}), cyan = particles(T, scene, {n: 400, color: 0x5fe8ff, add: true, soft: 0.7});
   const pools = [glitter, fire, ice, dust, bloom, pink, gold, cyan];
+  const entryHeat=makeEntryHeat({T,scene,NOISE,END,pools});
   const per = (rate, dt) => { const x = rate * dt; return Math.floor(x) + (rnd() < x % 1 ? 1 : 0); };
   // big still clouds of glowing gas, each its own colour
   const cloudMat = new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: {uScale: {value: 600}, uA: {value: 1}},
@@ -332,7 +356,7 @@ export default function prismRun(kit){
   // the black hole, inside the big loop's last bend
   const BH = V(480, 6, -330);   // dead ahead as the Slingshot starts, then swung past on the right
   const bhGroup = new T.Group(); bhGroup.position.copy(BH); scene.add(bhGroup);
-  mesh(new T.SphereGeometry(18, 32, 20), basic(0x000000), bhGroup);
+  mesh(new T.SphereGeometry(18, 32, 20), basic(0x000000, {side: T.DoubleSide}), bhGroup);   // black from the inside too: past the horizon there is only you and the road
   const diskU = {uT: {value: 0}, uK: {value: 1}};
   const diskMat = glowMat({uniforms: diskU, vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: NOISE + `uniform float uT, uK; varying vec2 vP;
@@ -345,6 +369,10 @@ export default function prismRun(kit){
   const lens = mesh(new T.RingGeometry(20, 44, 120, 4), lensMat, bhGroup); lens.renderOrder = 2;   // the bent light of the far side of the disk, always facing you
   const photon = mesh(new T.RingGeometry(18.2, 19.6, 96, 1), basic(0xffe8c0, {transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide}), bhGroup);
   const bhGlow = glow(0xff9a50, 120, 0.3); bhGroup.add(bhGlow);
+  // the Other Side (other-side.js): every third lap the hole is open. Fork right and the road spirals in over the disc, through a throat of light,
+  // and out of a white hole in another universe, where the start of the next lap is ridden; a rift brings you home at the Aurora Climb
+  hole = makeOtherSide({T, R, scene, kit, sfx, L, BH, bh: {disk, glow: bhGlow}, orbitalFrame, roadU, half: HALF, NOISE, END, homeSky: cubeRT.texture, lights: {hemi, sun: sunL},
+    say: (c, d) => say(c, d), later: (sec, fn) => later(sec, fn), spot: (ob, r, secs) => spot(ob, r, secs), take: tk => takes.push(tk), now: () => clock, shake: k => { shake = Math.max(shake, k); }});
 
   // the living Earth (living-earth.js): ahead and to the right through Whale Deep, left behind as the road bends away. It turns all the time, once in EARTH_DAY seconds,
   // so every pass shows another part of the world: day, the evening edge, and the city lights of the night side
@@ -484,6 +512,15 @@ export default function prismRun(kit){
   // how fast the two of you move along together, and how far apart you are (pairD: metres the bike is ahead of the ship).
   // Each moves at their own speed; past DMAX apart the one behind is towed at the leader's speed, so nobody is ever held back by the other.
   let pairD = 0, towing = false, towK = 0, towSaid = -99, thrust = 0, duoLat = 0, duoShown = 0;
+  // Fly in close formation across the sharp changes of pitch. Only the
+  // rendering gap changes here. The original lead still drives the tow.
+  function formation(s){
+    const path=s<1000?early:dive;
+    if(!path.active) return pairD;
+    const a=s-path.start, b=path.end-s;
+    const close=smooth(-30,0,a)*smooth(132,98,a)+smooth(-30,0,b)*smooth(118,87,b);
+    return pairD*(1-.85*close);
+  }
   function pairV(dt, moving){
     const B = S.bike, W = S.row, vb = B.who ? B.v : 0, vr = W.who ? W.v : 0; towing = false;
     if(!(B.who && W.who)){ pairD = lerp(pairD, 0, Math.min(1, dt * 0.6)); return B.who ? vb : vr; }   // one of you: no gap
@@ -499,17 +536,17 @@ export default function prismRun(kit){
   const QS = {}, QN = {}, QB = {}, TA = V(0, 0, 0), TB = V(0, 0, 0);
   function shipStep(dt, t, s, pdt, show, qb){
     skiff.g.visible = show; if(!show){ tow.visible = false; towK = 0; return; }
-    const W = S.row, rs = kit.rowStep(pdt), sS = s - pairD / 2;
+    const W = S.row, rs = kit.rowStep(pdt), sS = along(s,-formation(s)/2);
     if(pdt&&W.who&&W.v>.5&&rs.caught)resonance.hit(sS,true);
     const q = at3(sS, DUO_OFF, DUO_UP + Math.sin(t * 1.3) * 0.16, QS); skiff.g.position.set(q.x, q.y, q.z); orient(skiff.g, q);
     skiff.body.rotation.set(rs.surge * 0.22 + Math.sin(t * 0.9) * 0.02, 0, Math.sin(t * 0.7) * 0.05); skiff.body.position.z = -rs.surge * 1.4;   // the nose lifts and the ship lunges on the drive
     // the engines: a burst at every catch, a steady burn while you row
-    if(rs.caught && W.v > 0.5){ thrust = 1; for(const sd of [-1, 1]){ const n = at3(sS - 2.5, DUO_OFF + sd * 1.45, DUO_UP + 0.1, QN); for(let k = 0; k < 14; k++){ const sp = rr(6, 12); cyan.add(n.x, n.y, n.z, -n.fx * sp + rr(-1, 1), -n.fy * sp + rr(-1, 1), -n.fz * sp + rr(-1, 1), rr(0.4, 0.8), rr(0.5, 0.9), 0.1, 0.9); } } }
+    if(rs.caught && W.v > 0.5){ thrust = 1; for(const sd of [-1, 1]){ const n = at3(along(sS,-2.5), DUO_OFF + sd * 1.45, DUO_UP + 0.1, QN); for(let k = 0; k < 14; k++){ const sp = rr(6, 12); cyan.add(n.x, n.y, n.z, -n.fx * sp + rr(-1, 1), -n.fy * sp + rr(-1, 1), -n.fz * sp + rr(-1, 1), rr(0.4, 0.8), rr(0.5, 0.9), 0.1, 0.9); } } }
     thrust = Math.max(0, thrust - dt * 1.8);
     const idle = W.who ? clamp(W.v / 4, 0.15, 1) : 0.1, k = Math.max(idle * 0.55, thrust);
     skiff.flames.forEach(f => { f.scale.set(1, 1, 0.5 + k * 2.4); }); skiff.flameU.uK.value = 0.35 + k * 0.9; skiff.flameU.uT.value = t; skiff.lineU.uT.value = t;
     skiff.glows.forEach(gw => { gw.material.opacity = 0.45 + k * 0.5; gw.scale.setScalar(2 + k * 1.6); }); skiff.tip.rotation.y += dt * 1.5;
-    if(W.v > 1) for(let n = per(14 * idle, dt); n > 0; n--){ const sd = rnd() < 0.5 ? -1 : 1, p = at3(sS - 2.6, DUO_OFF + sd * 1.45, DUO_UP + 0.1, QN); cyan.add(p.x, p.y, p.z, -p.fx * 4, -p.fy * 4, -p.fz * 4, rr(0.3, 0.6), 0.35, 0.05, 0.7); }
+    if(W.v > 1) for(let n = per(14 * idle, dt); n > 0; n--){ const sd = rnd() < 0.5 ? -1 : 1, p = at3(along(sS,-2.6), DUO_OFF + sd * 1.45, DUO_UP + 0.1, QN); cyan.add(p.x, p.y, p.z, -p.fx * 4, -p.fy * 4, -p.fz * 4, rr(0.3, 0.6), 0.35, 0.05, 0.7); }
     // the tow beam: shows as you near the limit, bright while it pulls
     const both = !!(S.bike.who && W.who); towK = lerp(towK, both ? (towing ? 1 : smooth(DMAX - 5, DMAX, Math.abs(pairD)) * 0.45) : 0, Math.min(1, dt * 4));
     tow.visible = towK > 0.02 && !!qb;
@@ -545,6 +582,7 @@ export default function prismRun(kit){
   sfx.add('pr-gate', (p, tone) => { const n = p.n || 1; tone({f: 523 * n, dur: 0.5, vol: 0.08 * p.vol, type: 'triangle'}); tone({f: 784 * n, at: 0.08, dur: 0.5, vol: 0.05 * p.vol, type: 'triangle'}); });
   sfx.add('pr-crackle', (p, tone, hiss) => { hiss({type: 'highpass', f: 2400, dur: 0.5, vol: 0.12 * p.vol, a: 0.01, pan: p.pan}); });
   const LINES = {
+    entry: ['We’re burning up! Look at those flames!', 'We hit the atmosphere! We’re glowing!', 'We’re a shooting star! Look at the fire!'],
     dock: ['Space road. Obviously.', 'Is this road made of rainbows?', 'Next stop: everywhere.'],
     sun: ['Sunscreen. Did I bring sunscreen?', 'Hot hot hot!', 'Don’t look directly at it!'],
     flare: ['It’s arching over me!', 'Under the fire! Go go go!', 'That flare has my name on it!'],
@@ -595,6 +633,7 @@ export default function prismRun(kit){
     earthBack: ['Earth! You’re back!', 'Good as new!', 'Let’s not do that again.'],
     tow: ['Hitching a ride!', 'Wait for meee!', 'Thanks for the lift!', 'Tow beam engaged!']
   };
+  Object.assign(LINES, hole.lines);
   const used = {};
   // who says it: in Prism Duo either of you, the rower a little less often (the bike's lines were written first)
   const talker = () => duoOn() && S.row.who && (!S.bike.who || Math.random() < 0.45) ? 'row' : 'bike';
@@ -606,7 +645,7 @@ export default function prismRun(kit){
   // Prism Duo keeps its own best laps: under the name of whoever rides alone, or the rower's when there are two
   const laps = makeLaps(kit, {get id(){ return duoOn() && S.bike.who && S.row.who ? 'prismduo' : 'prism'; }   /* one rider keeps their Prism Run best laps */, get name(){ return duoOn() ? 'Prism Duo' : 'Prism Run'; }, track, sectors: SECTORS, mapInfo: map.info,
     get lane(){ if(!duoOn()) return 'bike'; const b = !!S.bike.who, r = !!S.row.who; return b && !r ? 'bike' : r && !b ? 'row' : undefined; },
-    onStart: () => { planLap(laps.st.lap); prevS = laps.st.s; started = true; pairD = 0; clearScenes(); }});
+    onStart: () => { hole.clear(); planLap(laps.st.lap); prevS = laps.st.s; started = true; pairD = 0; clearScenes(); }});
   const threat = $('threat');
 
   /* ---------- the director: what happens where, lap by lap ---------- */
@@ -624,6 +663,8 @@ export default function prismRun(kit){
   const destinations=planets.map(([name])=>name);
   function openFork(){
     const s=laps.st.s;
+    if(hole.on) return;
+    if(hole.open && s>=2450 && s<hole.start) return hole;
     if(s<early.start && laps.st.count<=0) return early;
     if(s>=1420 && s<dive.start) return dive;
   }
@@ -638,11 +679,25 @@ export default function prismRun(kit){
     kit.banner(name,approach,fork.index===2 || fork.index===4?'gold':'cute');
     sfx.play('pr-whoosh');
   }
+  function entryCues(fork){
+    return [
+      {s:fork.start+4, fn(){ descent(fork); }},
+      {s:fork.start+16, fn(){ if(fork.active) sfx.play('pr-whoosh'); }},
+      {s:fork.start+57, fn(){
+        if(!fork.active) return;
+        // The first-person camera hides the cyclist's speech bubble.
+        if(S.view?.bike==='fp' && S.bike.who) kit.banner('Atmospheric entry',pick(LINES.entry),'gold');
+        else say('entry',0);
+        sfx.play('pr-crackle',{vol:.8});
+      }}
+    ];
+  }
   function planLap(n){
     lapNo = n; vers = {};
     early.index=((n-1)*2)%destinations.length;
     dive.index=early.index+1;
     early.active=dive.active=n<=planets.length/2;
+    hole.plan(n); if(hole.away) early.active=false;
     // Resolve the cues when reached so a late remote selection is honoured.
     for(const k of KEYS){ let v = Math.min(2, n - 1); if(n >= 4){ do v = Math.floor(rnd() * 3); while(v === lastVers[k]); } vers[k] = v; lastVers[k] = v; }
     vers.station = STATION_TEST != null ? Number(STATION_TEST) : n === 1 ? 0 : n === 2 ? 1 : rnd() < 0.5 ? 1 : 0;
@@ -656,7 +711,7 @@ export default function prismRun(kit){
     curtainsWide.forEach(c => { c.visible = vers.aurora !== 2; }); curtainsTunnel.forEach(c => { c.visible = vers.aurora === 2; });
     poleGlow.visible = vers.ring === 2; hoops.forEach(h => { h.visible = vers.hoops; h.userData.done = false; });
     cues = [{s: 8, fn: dockScene},
-      {s: 132, fn(){ descent(early); }},
+      ...entryCues(early),
       {s: 230, fn(){ if(!early.active) sunScene(); }},
       {s: 246, fn(){ if(early.active && early.index===2) sfx.play('pr-flare',{vol:.75}); }},
       {s: 274, fn(){ if(early.active && early.index===4) sfx.play('pr-gate',{n:.75}); }},
@@ -665,7 +720,7 @@ export default function prismRun(kit){
       {s: 60, fn(){ if(lapNo === 1){ say('astro', 1.5); spot(drifters.heroRing, 7, 14); } }},
       {s: 660, fn: cometScene}, {s: AT.crystal0 - 30, fn: crystalScene}, {s: 978, fn: bearScene}, {s: 1070, fn: auroraScene}, {s: AT.bridge - 22, fn: bridgeScene},
       {s: 1405, fn: ringScene},
-      {s: 1620, fn(){ descent(dive); }},
+      ...entryCues(dive),
       {s: 1700, fn(){ if(!dive.active) nebulaScene(); }},
       {s: 1758, fn(){ if(dive.active && dive.index===3) sfx.play('pr-whale',{vol:.7}); }},
       {s: 1764, fn(){ if(dive.active && dive.index===5) sfx.play('pr-chime',{n:1.25}); }},
@@ -674,7 +729,7 @@ export default function prismRun(kit){
       {s: 1940, fn: whaleScene}, {s: 1942, fn: stationAim}, {s: 1947, fn: eaterScene}, {s: 2090, fn: earthScene}, {s: 2125, fn: stationScene}, {s: 2235, fn: meteorScene}, {s: 2612, fn: slingScene}, {s: 2905, fn: gateScene}, {s: AT.warp, fn: warpScene}].map(c => Object.assign(c, {done: false}));
     log('Lap ' + n + ' · versions ' + JSON.stringify(vers));
   }
-  laps.st.onLap = n => { planLap(n); lapSign(); lapAt = clock; };
+  laps.st.onLap = n => { hole.turn(); planLap(n); lapSign(); lapAt = clock; };
   function lapSign(){ const st = laps.st, best = st.newBest && st.last && st.last === st.best;
     drawSign('LAP ' + st.lap, st.last ? 'Last ' + fmt(st.last) + (best ? '  ·  BEST!' : st.best ? '  ·  best ' + fmt(st.best) : '') : 'Prism Run', best ? '#ffd54a' : null);
     if(best){ say('best', 1.5); for(let k = 0; k < 7; k++) later(1 + k * 0.45, () => { const q = at3(70 + rr(-6, 10), rr(-14, 14), rr(10, 20), {}), P = pick([pink, gold, cyan]); for(let j = 0; j < 70; j++){ const v = V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(rr(6, 11)); P.add(q.x, q.y, q.z, v.x, v.y, v.z, rr(1.2, 2), 0.5, 0.15, 1); } sfx.play('pr-crackle', {pan: rr(-0.6, 0.6)}); }); }
@@ -889,7 +944,7 @@ export default function prismRun(kit){
   function enter(){ scene.add(bike); bike.visible = true; camInit = false; planLap(laps.st.lap); prevS = laps.st.s; lapSign();
     if(duoOn()){ mountRower(); skiff.g.visible = true; duoShown = 0; drawSign('PRISM DUO', 'Lap ' + laps.st.lap); kit.banner('Prism Duo', 'Bike on the road · the rower flies the ship', 'gold'); } else { unmountRower(); skiff.g.visible = false; tow.visible = false; }
     log('Course open' + (duoOn() ? ' (Prism Duo)' : '')); }
-  function leave(){ kit.scene.add(bike); bike.quaternion.identity(); bike.visible = true; (kit.bOwn || []).forEach(m => { m.visible = !m.userData.off; }); unmountRower(); skiff.g.visible = false; tow.visible = false; pairD = 0; threat.hidden = true; S.circ = null; chase = null; heartLevel = 0; }
+  function leave(){ kit.scene.add(bike); bike.quaternion.identity(); bike.scale.setScalar(1); skiff.g.scale.setScalar(1); bike.visible = true; (kit.bOwn || []).forEach(m => { m.visible = !m.userData.off; }); unmountRower(); skiff.g.visible = false; tow.visible = false; pairD = 0; threat.hidden = true; S.circ = null; chase = null; heartLevel = 0; hole.leave(); }
   // a new ride starts with an empty stage
   function clearScenes(){ actors.length = 0; timers.length = 0; takes.length = 0; spots.length = 0; cineDir.reset(); inUse.forEach((k, c) => { scene.remove(c.g); stock[k].push(c); }); inUse.clear(); chase = null; warp = null; threat.hidden = true; heartLevel = 0; eater.stop(); drifters.reset(); starWhales.clear(); whaleLook.want = 0; astro.g.scale.setScalar(1.6); STATION.cupola.visible = false;
     [ship, astro.g, saucer.g, comet, moon, fireWall, tunnel, ducks.sea].forEach(o => { o.visible = false; }); ducks.list.forEach(d => { d.g.visible = false; }); meteors.forEach(m => { m.live = false; m.m.visible = false; }); if(ghost) ghost.visible = false;
@@ -903,7 +958,8 @@ export default function prismRun(kit){
 
   /* ---------- every frame ---------- */
   function passCues(a, b){
-    for(const c of cues) if(!c.done && passed(a, b, c.s)){ c.done = true; try{ c.fn(); }catch(e){ log('Cue error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } }
+    for(const c of cues) if(!c.done && passed(a, b, c.s)){ c.done = true; if(hole.skips(c.s)) continue;   // on the Other Side the main road's moments do not happen
+      try{ c.fn(); }catch(e){ log('Cue error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } }
     chimes.forEach((c, i) => { if(passed(a, b, c.s)){ sfx.play('pr-chime', {n: [1, 1.125, 1.25, 1.5, 1.333, 1.125][i % 6], pan: i % 2 ? 0.5 : -0.5, vol: 0.8}); const ch = chunks[chunks.length - chimes.length + i]; ch.ring = 0.8; } });
     if(vers.hoops) hoops.forEach((h, i) => { if(passed(a, b, 1626 + i * 11)){ sfx.play('pr-gate', {n: 1 + i * 0.125}); if(i === 0) say('hoops', 0.2); h.userData.flash = 1; } });
   }
@@ -911,21 +967,25 @@ export default function prismRun(kit){
   const TS = Number(new URLSearchParams(location.search).get('ts')) || 1;   // tests only: run time faster where frames are slow
   function frame(dt){
     dt *= TS; clock += dt; const t = clock, B = S.bike, paused = !!(S.ride && S.ride.pAt), pdt = paused ? 0 : dt;
-    if(queue.length && (warm -= dt) < 0){ warm = 0.3; const [k, mk] = queue.shift(); try{ stock[k].push(mk()); }catch(e){ log('Build failed (' + k + '): ' + e.message); } }
+    if(queue.length && (warm -= dt) < 0){ warm = 0.3; const [k, mk] = queue.shift(); try{ stock[k].push(mk()); }catch(e){ log('Build failed (' + k + '): ' + e.message); } if(!queue.length) hole.warm(cam); }
     // the rider: legs from the real cadence; a pulse of light runs ahead at each turn of the pedals
     const bs = kit.bikeStep(paused ? 0 : dt, S.view && S.view.bike === 'fp' ? 1 : undefined); kit.dressTick(t);
     const duo = duoOn(), W = S.row;
-    if(pdt&&B.who&&B.v>.5&&bs.rev)resonance.hit(laps.st.s+(duo?pairD/2:0),false);
-    if(bs.rev && B.v > 0.5){ pulseN++; roadU.uPulseS.value = laps.st.s + (duo ? pairD / 2 : 0); roadU.uPulseT.value = t; curtainU.uPulse.value = vers.aurora === 1 ? 1 : 0.35; }
+    const pedalS=duo ? along(laps.st.s,formation(laps.st.s)/2) : laps.st.s;
+    if(pdt&&B.who&&B.v>.5&&bs.rev)resonance.hit(pedalS,false);
+    if(bs.rev && B.v > 0.5){ pulseN++; roadU.uPulseS.value = pedalS; roadU.uPulseT.value = t; curtainU.uPulse.value = vers.aurora === 1 ? 1 : 0.35; }
     // speed: your effort, except in the countdown; the warp carries you. Prism Duo: the two of you together (pairV)
     const sNow = laps.st.s, inWarp = !!warp && sNow >= AT.warp - 1; let v = B.who ? B.v : 0;
     if(duo) v = pairV(pdt, !paused && !S.ward && laps.st.count <= 0 && !inWarp);
     if(inWarp) v = warp.v;
+    if(hole.on) v = hole.speed(v, sNow);   // the black hole pulls, the throat carries
     riderV = v; let before = prevS; laps.frame(dt, v, duo ? (B.who ? B.w : 0) + (W.who ? W.w : 0) : B.w); const s = laps.st.s; if(started){ started = false; before = s; }
     else if(laps.st.jumped){ before = track.wrap(laps.st.jumped.to - 0.5); clearScenes(); camInit = false; }   // the remote's Next scene: leave the last scene behind, but still set off what starts this one
+    hole.move(s); if(hole.cut){ if(hole.far) hole.carry([[cPos], [cLook], [cUp, true]]); else camInit = false; }   // through the horizon the camera goes with you; back through the rift it cuts
     const fork=openFork(), route=s<1000?early:dive;
-    if(fork) S.circ.fork={lap:lapNo,id:fork.start,left:fork===early?'Solar Skim':'Nebula Garden',
-      right:destinations[fork.index],side:fork.active?'right':'left',metres:Math.ceil(fork.start-s)};
+    const boost=route.boost(s);
+    if(fork) S.circ.fork={lap:lapNo,id:fork.start,left:fork.left||(fork===early?'Solar Skim':'Nebula Garden'),
+      right:fork.right||destinations[fork.index],side:fork.active?'right':'left',metres:Math.ceil(fork.start-s)};
     roadU.uFork.value=route.active?1:0;
     if(route.active){
       if(s>=route.start && s<route.end){
@@ -941,12 +1001,13 @@ export default function prismRun(kit){
       }
       if(s<route.start && (S.circ.sec.i===0 || S.circ.sec.i===4)) S.circ.next=destinations[route.index];
     }
+    hole.label(S.circ, s);
     passCues(before, s);
     for(let i = timers.length - 1; i >= 0; i--) if(t >= timers[i].at){ const f = timers[i].fn; timers.splice(i, 1); try{ f(); }catch(e){ log('Timer error: ' + e.message); } }
     for(let i = actors.length - 1; i >= 0; i--){ let keep; try{ keep = actors[i](pdt); }catch(e){ keep = false; log('Scene error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]); } if(keep === false) actors.splice(i, 1); }
     chaseStep(pdt, v); meteorsStep(pdt);
     // the bike on the road
-    const q = fr(s, Q3), qb = duo ? fr(s + pairD / 2, QB) : q; bike.position.set(qb.x, qb.y, qb.z); orient(bike, qb); rider.x = q.x; rider.y = q.y; rider.z = q.z;
+    const q = fr(s, Q3), qb = duo ? fr(along(s,formation(s)/2), QB) : q; bike.position.set(qb.x, qb.y, qb.z); orient(bike, qb); { const k = hole.stretch; bike.scale.set(1 - k * 0.3, 1 - k * 0.3, 1 + k * 1.5); skiff.g.scale.copy(bike.scale); } rider.x = q.x; rider.y = q.y; rider.z = q.z;
     drifters.update(pdt, t, cam, rider, s, eater.fear); eater.update(pdt, t, s, rider, cam); if(eater.shake > shake) shake = eater.shake;
     // Prism Duo: the ship beside you (or alone, if only the rower is in use); the camera moves over to keep you both in the picture
     if(duo){ bike.visible = !!B.who || !W.who; const shipOn = !!W.who || !B.who; shipStep(dt, t, s, pdt, shipOn, bike.visible ? qb : null); duoLat = lerp(duoLat, W.who ? (B.who ? DUO_OFF / 2 : DUO_OFF) : 0, Math.min(1, dt * 1.5));
@@ -960,7 +1021,7 @@ export default function prismRun(kit){
         if(Math.random() < dt * 1.5) sfx.play('pr-quack', {pan: rr(-0.8, 0.8)}); }
       if(s < AT.warp - 1 && s < 200){ kit.flash(0.9); sfx.play('pr-whoosh'); tunnel.visible = false; ducks.sea.visible = false; ducks.list.forEach(d => { d.g.visible = false; }); if(warp.wrong) kit.banner('Back on track', 'Lap ' + laps.st.lap, 'cute'); warp = null; } }
     // the gate: a ring lights for every three seconds you hold your pace on the way in
-    if(s > 2905 && s < AT.gate){ const on = v >= 5.9; if(on) gateOn += dt; const lit = Math.min(4, Math.floor(gateOn / 3)); if(lit > gateLit){ gateLit = lit; sfx.play('pr-gate', {n: [1, 1.25, 1.5, 2][lit - 1]}); } }
+    if(s > 2905 && s < AT.gate && !hole.on){ const on = v >= 5.9; if(on) gateOn += dt; const lit = Math.min(4, Math.floor(gateOn / 3)); if(lit > gateLit){ gateLit = lit; sfx.play('pr-gate', {n: [1, 1.25, 1.5, 2][lit - 1]}); } }
     gateRings.forEach((m, i) => { m.rotateOnAxis(m.userData.ax, dt * (0.3 + i * 0.15) * (i % 2 ? -1 : 1)); m.material.color.setHSL(i * 0.2 + t * 0.05, i < gateLit ? 1 : 0.2, i < gateLit ? 0.62 : 0.3); });
     gateCore.material.uniforms.uT.value = t; gateCore.material.uniforms.uA.value = 0.15 + gateLit * 0.18;
     // the echo: a ghost of you a few metres ahead, pedalling as you do
@@ -969,12 +1030,12 @@ export default function prismRun(kit){
     station.userData.ring.rotation.z += dt * 0.05; sunU.uT.value = t; sunLoops.forEach(l => { if(l.m.visible){ l.m.material.uniforms.uT.value = t; l.m.material.uniforms.uGrow.value = 0.55 + 0.5 * Math.sin(t * l.sp + l.ph); } });
     flares.forEach(f => { f.material.uniforms.uT.value = t; }); fireWall.material.uniforms.uT.value = t;
     curtainU.uT.value = t; curtainU.uPulse.value = Math.max(0, curtainU.uPulse.value - dt * 2.5); curtainU.uA.value = 0.5 + 0.5 * smooth(1000, 1100, s) * (1 - smooth(1380, 1450, s));
-    planetU.uT.value = t; iceWorld.U.uT.value = t; diskU.uT.value = t; tunnelU.uT.value = t;
+    planetU.uT.value = t; iceWorld.U.uT.value = t; diskU.uT.value = -t; tunnelU.uT.value = t;   // (the disc turns the way the road into the hole goes round it)
     lens.quaternion.copy(cam.quaternion); photon.quaternion.copy(cam.quaternion);
     if(sNow > 1380 && sNow < 1700) chunksStep(dt); if(t % 0.5 < dt || (sNow > 600 && sNow < 1100) || (sNow > 2200 && sNow < 2650)) rocksStep(dt);
     hoops.forEach(h => { if(h.userData.flash){ h.userData.flash = Math.max(0, h.userData.flash - dt); h.scale.setScalar(1 + h.userData.flash * 0.4); } });
     // the crystals: glow as you come through, chase your pedalling on lap 2, every colour on lap 3
-    { const near = s > AT.crystal0 - 40 && s < AT.crystal1 + 20; fillL.intensity = lerp(fillL.intensity, near ? 18 : 0, Math.min(1, dt * 3)); if(near){ fillL.position.set(q.x + q.ux * 4, q.y + q.uy * 4, q.z + q.uz * 4); fillL.color.setHSL((t * 0.1) % 1, 0.8, 0.6);
+    { const near = s > AT.crystal0 - 40 && s < AT.crystal1 + 20 && !hole.on; fillL.intensity = lerp(fillL.intensity, near ? 18 : 0, Math.min(1, dt * 3)); if(near){ fillL.position.set(q.x + q.ux * 4, q.y + q.uy * 4, q.z + q.uz * 4); fillL.color.setHSL((t * 0.1) % 1, 0.8, 0.6);
       const im = crystal.userData.im, base = crystal.userData.base, c = new T.Color(); for(let i = 0; i < base.length; i++){ if(vers.crystal === 2) c.setHSL((i * 0.07 + t * 0.3) % 1, 1, 0.6); else c.copy(base[i]).multiplyScalar(vers.crystal === 1 ? 0.5 + 0.9 * Math.max(0, Math.sin(i * 0.9 - (t - roadU.uPulseT.value) * 9)) * Math.exp(-(t - roadU.uPulseT.value)) : 1); im.setColorAt(i, c); } im.instanceColor.needsUpdate = true;
       if(vers.crystal === 2) for(let k = per(60, dt); k > 0; k--){ const p = at3(s + rr(0, 30), rr(-8, 8), rr(0, 10), Q2); glitter.add(p.x, p.y, p.z, 0, -0.6, 0, rr(1, 2), 0.2, 0.05, 1); } } }
     // shooting stars, now and then, anywhere
@@ -984,15 +1045,17 @@ export default function prismRun(kit){
     if(vers.sling === 2) dust.ps.forEach(p => { const dx = BH.x - p.x, dz = BH.z - p.z, d = Math.hypot(dx, dz) || 1; if(d < 220){ p.vx += dx / d * 18 * dt; p.vz += dz / d * 18 * dt; p.vy += (BH.y - p.y) * dt * 0.6; if(d < 24) p.age = p.life; } });
     sfx.heartbeat(Math.max(heartLevel, inSling ? 0.55 : 0), performance.now()); sfx.wind((inSling ? 0.4 : 0.8) * (warp ? 14 : v));
     // the streaks
-    const kS = clamp((v - 7) / 9, 0, 1) * 0.35 + (inSling ? nearBH * 0.6 : 0) + (warp ? 1 : 0); stkMat.opacity = Math.min(1, kS) * 0.7; streaks.visible = kS > 0.02;
-    if(streaks.visible){ const len = 1 + v * 0.35 + (warp ? 14 : 0) + nearBH * 8 * (inSling ? 1 : 0); stk.forEach((p, i) => { p.s -= (v + 8) * dt * 0.4; if(p.s < -25) p.s += 110; const o = at3(s + p.s, Math.cos(p.a) * p.r, 1.5 + Math.sin(p.a) * p.r, Q2);
+    const kS = clamp((v - 7) / 9, 0, 1) * 0.35 + (inSling ? nearBH * 0.6 : 0) + (warp ? 1 : boost); stkMat.opacity = Math.min(1, kS) * 0.7; streaks.visible = kS > 0.02;
+    if(streaks.visible){ const len = 1 + v * 0.35 + (warp ? 14 : 23*boost) + nearBH * 8 * (inSling ? 1 : 0); stk.forEach((p, i) => { p.s -= ((v + 8)*.4+boost*100)*pdt; if(p.s < -25) p.s += 110; const o = at3(along(s,p.s), Math.cos(p.a) * p.r, 1.5 + Math.sin(p.a) * p.r, Q2);
       RO.position.set(o.x, o.y, o.z); orient(RO, o); RO.scale.set(1, 1, len); RO.updateMatrix(); streaks.setMatrixAt(i, RO.matrix); }); streaks.instanceMatrix.needsUpdate = true; }
     // the road knows where you are, how fast you go and what colour the lap is
     roadU.uT.value = t; roadU.uRider.value = s; roadU.uSpeed.value = warp ? 20 : v; roadU.uCycle.value = warp && (warp.full || vers.gate >= 1) ? t * 0.6 : 0;
     // light: the sun lights you from wherever it is
     sunL.position.set(q.x + (SUN.x - q.x) * 0.2, q.y + 60, q.z + (SUN.z - q.z) * 0.2); sunL.target.position.set(q.x, q.y, q.z); planetU.uSun.value.set(SUN.x - RP.x, SUN.y - RP.y + 120, SUN.z - RP.z).normalize();
+    entryHeat(route,s,pdt,S.view?.bike==='fp'?null:bike,duo?skiff.g:null);
     pools.forEach(p => p.step(pdt));
-    camStep(dt, s, v, q, qb);
+    hole.update(dt, pdt, t, cam, v, s, q, bike.visible);
+    camStep(dt, s, v, q, qb, boost);
     starWhales.step(pdt, cam);
     if(STATION.cupola.visible){ STATION.cupola.position.copy(cam.position); STATION.cupola.quaternion.copy(cam.quaternion); }
     early.update(s,t,cam);
@@ -1007,7 +1070,7 @@ export default function prismRun(kit){
     const scale = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); pools.forEach(p => { p.mat.uniforms.uScale.value = scale; }); cloudMat.uniforms.uScale.value = scale;
     resonance.tick(pdt,s,duo,!!warp||laps.st.count>0||!!laps.st.jumped,kit.quality===0);
     kit.weather?.(scene,cam,laps.st,dt,bike.visible?bike.position:skiff.g.position,v,{
-      at:at3,solar:sunL,diving:route.active&&s>=route.start&&s<=route.end,destination:route.index,
+      at:atHome,solar:sunL,enclosed:hole.far,diving:route.active&&s>=route.start&&s<=route.end,destination:route.index,away:hole.far,
       partner:duo&&skiff.g.visible&&bike.visible?skiff.g.position:null,link:1-smooth(3,11,Math.abs(pairD)),
       low:kit.quality===0,length:L,edge:S.circ?.sec?.left});
     R.toneMappingExposure = 1.05; R.setScissorTest(false); R.setViewport(0, 0, w, h); R.setClearColor(0x000000); R.clear(); R.render(scene, cam); R.setScissorTest(true);
@@ -1018,8 +1081,8 @@ export default function prismRun(kit){
   let fpNow = false;
   // the cinematic shots in Prism Duo are placed round the middle of the two of you, not the middle of the road
   const atDuo = (s, r, u, o) => at3(s, r + duoLat, u, o);
-  function camStep(dt, s, v, q, qb){
-    const duo = duoOn(), gap = duo ? Math.abs(pairD) : 0, bikeOn = !duo || !!S.bike.who || !S.row.who;
+  function camStep(dt, s, v, q, qb, boost){
+    const duo = duoOn(), gap = duo ? Math.abs(formation(s)) : 0, bikeOn = !duo || !!S.bike.who || !S.row.who;
     const fp = S.view && S.view.bike === 'fp' && bikeOn, cine = !fp && S.view && S.view.bike === 'cine'; fpNow = fp; (kit.bOwn || []).forEach(m => { m.visible = !fp && !m.userData.off; });
     if(fp && duo) q = qb;   // first person is the cyclist's, wherever the pair is
     if(cine && kit.tags) kit.tags.forEach(m => { m.visible = false; });   // close-ups: your name stays in the corner box, not floating in the shot
@@ -1027,13 +1090,13 @@ export default function prismRun(kit){
     const diving = (early.active && s>=early.start && s<=early.end) || (dive.active && s>=dive.start && s<=dive.end);
     if(cine && !diving){ for(let i = spots.length - 1; i >= 0; i--) if(clock > spots[i].until) spots.splice(i, 1);
       const r = cineDir.step({clock, dt, s, v, at: duo ? atDuo : at3, ahead: track.ahead, scale: duo ? 1.5 + gap * 0.02 : 1.25, lift: 1.6, sprint: SECTORS[laps.secOf(s)].effort === 'Sprint', spots, orbit: clock - lapAt < 5 && !warp,
-        chaser: chase ? (() => { const c = at3(s - chase.gap, 0, 3, cineQ); return V(c.x, c.y, c.z); })() : null, force: warp ? 'low' : null});
+        chaser: chase ? (() => { const c = at3(s - chase.gap, 0, 3, cineQ); return V(c.x, c.y, c.z); })() : null, force: warp || hole.tube ? 'low' : null});
       wPos.copy(r.pos); wLook.copy(r.look); f = r.fov; cut = r.cut; }
     else if(fp){ wPos.set(q.x - q.fx * 0.4 + q.ux * 1.95, q.y - q.fy * 0.4 + q.uy * 1.95, q.z - q.fz * 0.4 + q.uz * 1.95); wLook.set(q.x + q.fx * 12 - q.ux * 1.15, q.y + q.fy * 12 - q.uy * 1.15, q.z + q.fz * 12 - q.uz * 1.15); }
     else { const back = 9.5 + clamp(v - 7, 0, 8) * 0.25 + (chase ? 3 : 0) + (duo ? 2.5 + gap * 0.55 : 0), high = 3.3 + (duo ? 0.9 + gap * 0.05 : 0), lat = duo ? duoLat : 0;   // Prism Duo: further back and over to the side, so both of you are in the picture
       wPos.set(q.x - q.fx * back + q.ux * high + q.rx * lat, q.y - q.fy * back + q.uy * high + q.ry * lat, q.z - q.fz * back + q.uz * high + q.rz * lat); wLook.set(q.x + q.fx * 6 + q.ux * 0.9 + q.rx * lat, q.y + q.fy * 6 + q.uy * 0.9 + q.ry * lat, q.z + q.fz * 6 + q.uz * 0.9 + q.rz * lat); }
     wUp.set(q.ux, q.uy, q.uz); if(!cine || diving) f = fp ? 72 + clamp(v - 5, 0, 13) : 58 + clamp(v - 6, 0, 9);
-    if(diving) f += 12 * Math.abs(q.fy);
+    if(diving) f += 6 * Math.abs(q.fy) + (fp ? 12 : 18)*boost;
     f += lensPull(cam,v/10,S.ride?.pAt?0:dt,!camInit||fp||cine||!!warp);
     if(diving && !fp){
       // Use the local road frame even on the far side of the planet.
@@ -1045,6 +1108,16 @@ export default function prismRun(kit){
       wPos.x+=q.rx*sweep+q.ux*rise-q.fx*back;
       wPos.y+=q.ry*sweep+q.uy*rise-q.fy*back;
       wPos.z+=q.rz*sweep+q.uz*rise-q.fz*back;
+      // Follow the ribbon around the pull-out. Extending a straight tangent
+      // behind the bike would put the camera under the descending lane.
+      const bend=smooth(71,81,a)*smooth(111,98,a)+smooth(91,80,b)*smooth(52,65,b);
+      if(bend>0){
+        const distance=9.5+back+(duo?2.5+gap*.55:0);
+        const behind=at3(path.along(s,-distance),sweep+(duo?duoLat:0),4.5+rise+(duo?1+gap*.08:0),Q1);
+        wPos.lerp(tPos.set(behind.x,behind.y,behind.z),bend);
+        const aim=at3(s,duo?duoLat:0,1.5,Q2);
+        wLook.lerp(tLook.set(aim.x,aim.y,aim.z),bend);
+      }
       wUp.set(q.ux+bank*q.rx,q.uy+bank*q.ry,q.uz+bank*q.rz).normalize();
       f+=4*entry+7*exit;
     }
@@ -1058,7 +1131,7 @@ export default function prismRun(kit){
       wLook.y-=lookDown*(fp?3.4:2.2);
       if(!fp) wPos.y+=lookDown*3.8;
     }
-    if(warp) f += 22 * smooth(0, 0.6, warp.t); if(s > 2605 && s < 2900) f += 8 * smooth(260, 120, Math.hypot(q.x - BH.x, q.z - BH.z));
+    if(warp) f += 22 * smooth(0, 0.6, warp.t); f += hole.fov; if(s > 2605 && s < 2900) f += 8 * smooth(260, 120, Math.hypot(q.x - BH.x, q.z - BH.z));
     // the shots of its own: the line-up in the countdown, the flare from the side, the bridge from below, the whale's breach
     let k = 0; const cnt = laps.st.count;
     if(!fp && S.ride && cnt > 0){ k = 1 - smooth(0.4, 2.6, 3.4 - cnt); tPos.set(q.x + q.fx * 4.2 + q.rx * 1.2 + q.ux * 1.5, q.y + q.fy * 4.2 + q.ry * 1.2 + q.uy * 1.5, q.z + q.fz * 4.2 + q.rz * 1.2 + q.uz * 1.5); tLook.set(q.x + q.ux * 1.2, q.y + q.uy * 1.2, q.z + q.uz * 1.2); }
@@ -1066,6 +1139,7 @@ export default function prismRun(kit){
     for(let i = takes.length - 1; i >= 0; i--){ const tk = takes[i]; if(clock > tk.to){ takes.splice(i, 1); continue; } if(tk.kind === 'station'){ if(clock >= tk.from && !diving) stCam.on = tk; continue; } if(fp || diving || clock < tk.from) continue; const kk = smooth(tk.from, tk.from + 0.7, clock) * (1 - smooth(tk.to - 0.8, tk.to, clock)); if(kk <= k) continue; k = kk;
       if(tk.kind === 'flare'){ const a = at3(tk.s + 22, -30, 4, Q2); tPos.set(a.x, a.y, a.z); tLook.set(q.x + q.ux * 8, q.y + q.uy * 8 + 6, q.z + q.uz * 8); }
       if(tk.kind === 'eater'){ const F = eater.focus, dx = F.x - q.x, dz = F.z - q.z, dl = Math.hypot(dx, dz) || 1; tPos.set(q.x - dx / dl * 13 + dz / dl * 3, q.y + 4.2, q.z - dz / dl * 13 - dx / dl * 3); tLook.set(F.x, F.y - 60, F.z); }
+      if(tk.kind === 'white'){ const a = at3(s + 17, 8, 3.2, Q2); tPos.set(a.x, a.y, a.z); tLook.set(q.x + q.ux * 2.6 - q.fx * 6, q.y + q.uy * 2.6 - q.fy * 6, q.z + q.uz * 2.6 - q.fz * 6); }   // out of the white hole: from ahead, looking back at you and at it
       if(tk.kind === 'bridge'){ const a = at3(AT.bridge + 8, 16, -5, Q2); tPos.set(a.x, a.y, a.z); tLook.set(q.x, q.y + 1, q.z); }
       if(tk.kind === 'breach'){ const a = at3(s + 30, 0, 12, Q2); const b = at3(s - 15, -9, 8, Q1); tPos.set(b.x, b.y, b.z); tLook.set(a.x, a.y, a.z); } }
     if(k > 0.001){ wPos.lerp(tPos, k); wLook.lerp(tLook, k); wUp.lerp(V(0, 1, 0), k * 0.6).normalize(); }
@@ -1080,8 +1154,10 @@ export default function prismRun(kit){
     // in first person you turn your head to the World-Eater
     if(fp && eater.lookK > 0.001){ tPos.copy(wLook).sub(wPos).normalize(); tLook.copy(eater.focus).sub(wPos).normalize(); tPos.lerp(tLook, eater.lookK * 0.6).normalize(); wLook.copy(wPos).addScaledVector(tPos, 12); }
     if(!camInit || cut){ cPos.copy(wPos); cLook.copy(wLook); cUp.copy(wUp); camInit = true; }
+    // At warp speed even a fraction of a second of lag loses the rider.
+    const lock=smooth(0,.35,boost);
     const kp = fp || cine ? 1 : Math.min(1, dt * (s > AT.cork0 - 30 && s < AT.cork1 + 20 ? 7 : 4)), kl = fp || cine ? 1 : Math.min(1, dt * 7);
-    cPos.lerp(wPos, kp); cLook.lerp(wLook, kl); cUp.lerp(wUp, fp ? 1 : Math.min(1, dt * 4)).normalize();
+    cPos.lerp(wPos, lerp(kp,1,lock)); cLook.lerp(wLook, lerp(kl,1,lock)); cUp.lerp(wUp, fp ? 1 : lerp(Math.min(1, dt * 4),1,lock)).normalize();
     shake = Math.max(0, shake - dt * 1.2); const sh = shake * shake * 0.4, tt = performance.now() / 1000;
     cam.position.set(cPos.x + Math.sin(tt * 37) * sh, cPos.y + Math.sin(tt * 43 + 1) * sh, cPos.z + Math.sin(tt * 31 + 2) * sh); cam.up.copy(cUp); cam.lookAt(cLook);
     fov = cut ? f : lerp(fov, f, Math.min(1, dt * 2)); if(Math.abs(cam.fov - fov) > 0.05){ cam.fov = fov; cam.updateProjectionMatrix(); }
@@ -1091,5 +1167,5 @@ export default function prismRun(kit){
   const go = (s, lap) => { if(lap && lap !== laps.st.lap){ laps.st.lap = lap; planLap(lap); prevS = laps.st.s; }
     let from = prevS; const total = track.ahead(from, s); if(total < 600) for(let d = 0; d < total; d += 50){ const to = track.wrap(from + Math.min(50, total - d)); passCues(from, to); from = to; }
     laps.st.s = s; prevS = s; camInit = false; cineDir.reset(); return 'at ' + s + ' lap ' + laps.st.lap; };
-  return {enter, leave, frame, scene, track, laps, api: {chooseFork, get vers(){ return vers; }, cam, eater, drifters, earth, moon: luna, station: STATION, planLap, go, fr, stock, actors, spots, get shot(){ return cineDir.shot; }, get gateLit(){ return gateLit; }, skiff, get pair(){ return pairD; }, set pair(d){ pairD = clamp(d, -DMAX, DMAX); }}};
+  return {enter, leave, frame, scene, track, laps, api: {chooseFork, get vers(){ return vers; }, cam, eater, hole, drifters, earth, moon: luna, station: STATION, planLap, go, fr, stock, actors, spots, get shot(){ return cineDir.shot; }, get gateLit(){ return gateLit; }, skiff, get pair(){ return pairD; }, set pair(d){ pairD = clamp(d, -DMAX, DMAX); }}};
 }

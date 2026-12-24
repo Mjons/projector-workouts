@@ -116,7 +116,7 @@ export function lapScenery(T,parent,key){
     const phase=(st.lap-1)%4, s=st.s;
     const spacing=race?140:reef?15:orbit?65:23;
     const fade=ease((opt.length-s)/spacing);
-    const active=phase!==0 && !(race && (s>=28300 || s>=13200&&s<16800) || orbit && (opt.diving||s>=3000) || reef && s>13250);
+    const active=phase!==0 && !(race && (s>=28300 || s>=13200&&s<16800) || orbit && (opt.diving||opt.away||s>=3000) || reef && s>13250);
     for(const mesh of batches.values()){mesh.visible=false; mesh.count=0;}
     if(orbit)scene.backgroundIntensity=active?[1,.7,.32,1.42][phase]:1;
     if(!active)return;

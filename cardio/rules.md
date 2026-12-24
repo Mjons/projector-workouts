@@ -183,6 +183,7 @@ Ember River throws sparks and sends a ring of light down the tunnel on each stro
 - If the rider makes no choice, there is a default: the way not taken last lap, or a set order for laps 1–3.
 - Both ways are about the same length and have the same effort pattern, so lap times stay comparable.
 - The big screen names where you are going and counts down to the fork.
+- A fork can be a reward for staying on. Prism Run's black hole opens on lap 3 only: fork right in the Slingshot, fall through, and the first three sectors of the next lap are ridden in another universe (`other-side.js`). The distances and efforts match the sectors it replaces. A second place like this must sit beyond the camera's far plane, and everything that follows the road (camera look-ahead, shared lap scenery) has to be told which side the rider is on.
 
 ### 3.7 The camera shows each peak
 

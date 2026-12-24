@@ -51,7 +51,7 @@ function landscape({T,frame,beside,centre,radius,NOISE,END,glowTex},ice){
     float moon=distance(ray,normalize(vec3(1.,.24,-.26)));
     c+=vec3(.5,.85,1.)*(.018/(moon+.02)+1.-smoothstep(.077,.08,moon));
     c+=step(.997,hash(floor(ray*165.)))*smoothstep(.15,.6,h);
-    c=mix(vec3(.001,.006,.04),c,smoothstep(335.,362.,distance(wp,centre)));
+    c=mix(vec3(.001,.006,.04),c,smoothstep(-25.,2.,distance(wp,centre)-${radius.toFixed(1)}));
     gl_FragColor=vec4(c,air);`:`
     float ash=fbm(ray*6.+vec3(time*.026,0.,0.));
     vec3 c=mix(vec3(1.45,.26,.018),vec3(.065,.004,.052),smoothstep(.02,.54,h+ash*.29));
@@ -61,7 +61,7 @@ function landscape({T,frame,beside,centre,radius,NOISE,END,glowTex},ice){
     c+=vec3(.54,.047,.002)*eruption*(1.-h);
     gl_FragColor=vec4(c,air);`);
   if(ice) place(new T.SphereGeometry(radius-25,88,64),basic(0x031238),centre);
-  shell(false,ice?`
+  const surface=shell(false,ice?`
     float vein=noise(vec3(wp.xz*.28,1.));
     float frost=smoothstep(.49,.88,fbm(wp*.16));
     float crack=1.-smoothstep(.002,.012,abs(vein-.54));
@@ -152,9 +152,10 @@ function landscape({T,frame,beside,centre,radius,NOISE,END,glowTex},ice){
   }));
   world.add(particles);
   const animate=ice?glacier():caldera();
-  return {world,update(s,t,cam,diving){
+  return {world,update(s,t,cam,skyOpacity){
     time.value=t;
-    air.value=diving?smooth(1638,1693,s)*smooth(1917,1855,s):0;
+    air.value=skyOpacity;
+    if(ice) surface.renderOrder=skyOpacity>0 ? .7 : .3;
     sky.position.copy(cam.position);sky.visible=air.value>0;
     particles.visible=air.value>0;
     eruption.value=smooth(1730,1742,s)*smooth(1810,1770,s);

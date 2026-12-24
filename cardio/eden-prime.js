@@ -212,7 +212,7 @@ export function makeEden({T,frame,beside,centre,radius,NOISE,END,glowTex}){
   }
   for(const s of [1665,1885]) for(let i=0;i<48;i++){
     const p=beside(s+random()*36-18,(random()-.5)*140);
-    p.y=-24+random()*8;
+    p.y+=23+random()*8;
     puff(p,22+random()*27);
   }
   const spray=falls.flatMap(p=>Array.from({length:6},()=>puff(shift(p,random()*5-2.5,1,random()*5-2.5),9)));
@@ -225,9 +225,9 @@ export function makeEden({T,frame,beside,centre,radius,NOISE,END,glowTex}){
   seeds.setAttribute('position',new T.Float32BufferAttribute(pollen,3));
   const motes=new T.Points(seeds,new T.PointsMaterial({color:0xffed94,size:.45,map:glowTex,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
   world.add(motes);
-  return {world,update(s,t,cam,diving){
+  return {world,update(s,t,cam,skyOpacity){
     time.value=t;
-    air.value=diving ? smooth(1638,1695,s)*smooth(1915,1857,s) : 0;
+    air.value=skyOpacity;
     sky.visible=air.value>0;
     sky.position.copy(cam.position);
     herd.visible=s>1450 && s<1980;

@@ -96,9 +96,9 @@ function build({T,frame,beside,centre,radius,NOISE,END,glowTex},night){
   const motes=new T.Points(moteGeo,new T.PointsMaterial({size:night?.55:.31,map:glowTex,transparent:true,
     depthWrite:false,blending:T.AdditiveBlending,color:night?0xffea65:0xffd87e}));
   world.add(motes);
-  return {world,update(s,t,cam,diving){
+  return {world,update(s,t,cam,skyOpacity){
     time.value=t;
-    air.value=diving?smooth(1634,1695,s)*smooth(1915,1858,s):0;
+    air.value=skyOpacity;
     sky.position.copy(cam.position);sky.visible=air.value>0;
     pulse.value=smooth(1734,1777,s)*smooth(1832,1791,s);
     motes.visible=air.value>0;

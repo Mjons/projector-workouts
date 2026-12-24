@@ -163,7 +163,8 @@ export function landmarks(T,parent,key,opt){
         const palette=[0x61ffc6,0xfc68d8,0xff8736,0xa0f5ff,0xffca42,0xad7cff];
         const beacon=palette[view.destination]||ice;
         for(let i=0;i<14;i++){
-          const a=start+78+i*12;
+          // Keep all beacons on the surface between touchdown and launch.
+          const a=start+96+i*10;
           if(a<s-20||a>s+125)continue;
           const x=(i%2?1:-1)*(34+13*Math.cos(i*6.3+i));
           const p=at(a,x,0),dir=at(a,x,1).sub(p).normalize();
