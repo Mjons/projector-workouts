@@ -885,7 +885,10 @@ body[data-pg]:not([data-pg="home"]) #v-home>.hd{display:none}
 .st6-lg i.pm{border-radius:3px;width:10px;height:10px;background:transparent;border:1px dashed var(--muted)}
 .st6-day{margin:0;padding:0;list-style:none;display:grid;gap:6px} .st6-day li{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:8px}
 .st6-day li>span:first-child{color:var(--muted);font-variant-numeric:tabular-nums} .st6-day i{font-style:normal;color:var(--muted)} .st6-day i.ok{color:var(--ok)}
-.st6-dh{margin:4px 0 0;font-weight:700}
+.st6-dh{margin:4px 0 0;font-weight:700} .st6-rm{margin-top:5px;min-height:30px;padding:0 10px;border-radius:9px;border:1px solid var(--line);font:600 .8rem var(--body);color:var(--muted)}
+.st6-add{display:grid;gap:10px} #st6-af{display:grid;gap:10px;justify-items:start} #st6-af .note{margin:0} #st6-af label{display:grid;gap:4px;font-weight:600;font-size:.9rem;color:var(--muted)}
+#st6-af input{height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font:600 1rem var(--body);color:var(--text)} #st6-am{width:6.5em} #st6-at{width:min(74vw,17em)}
+#st6-ago{background:var(--text);color:var(--ink);border-color:var(--text)}
 .st6-wk{display:grid;gap:7px}
 .st6-wr{display:grid;grid-template-columns:5.2em minmax(0,1fr) 7.2em;gap:10px;align-items:center;font-size:.9rem}
 .st6-wr>span{color:var(--muted);white-space:nowrap} .st6-wr>small{color:var(--muted);font-size:.85rem;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -1076,8 +1079,18 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <h3>Calendar</h3>
     <div class="st6-cal" id="st6-cal"></div>
     <div class="st6-lg"><span><i class="t-w"></i>workout</span><span><i class="t-s"></i>stretch</span><span><i class="t-c"></i>ride</span><span><i class="no"></i>ended early</span><span><i class="pm"></i>planned, missed</span></div>
-    <p class="note" id="st6-tap">Tap a day to see what you did.</p>
+    <p class="note" id="st6-tap">Tap a day to see what you did, or to add something you did away from the screen.</p>
     <div id="st6-day" hidden></div>
+    <div class="st6-add" id="st6-add" hidden>
+      <div class="pair"><button type="button" id="st6-addb">Add a session</button></div>
+      <form id="st6-af" novalidate hidden>
+        <p class="note">For something you did away from the screen: a run, a class, a session that didn’t save.</p>
+        <div class="hseg" id="st6-ak" role="group" aria-label="What it was"><button type="button" data-ty="w">Workout</button><button type="button" data-ty="c">Cardio</button><button type="button" data-ty="s">Stretch</button></div>
+        <label>Minutes <input id="st6-am" type="number" inputmode="numeric" min="1" max="600" step="1" value="30" autocomplete="off"></label>
+        <label>Name, if you like <input id="st6-at" type="text" maxlength="40" autocomplete="off" placeholder="Run, spin class, hike…"></label>
+        <div class="pair"><button type="submit" id="st6-ago">Add</button><button type="button" id="st6-ac">Cancel</button></div>
+      </form>
+    </div>
   </section>
   <section class="sets" aria-label="Week by week">
     <h3>Week by week</h3>
@@ -9203,6 +9216,7 @@ const RideIn = (() => {
     if(ride && Array.isArray(c.rd)) l.rd = c.rd.filter(x => x && typeof x.n === 'string').slice(0, 3).map(rider);
     if(!ride && Array.isArray(c.sc) && c.sc.length === 2 && typeof c.sc[0] === 'string') l.sc = [c.sc[0].slice(0, 8), n0(c.sc[1])];
     if(!ride && Array.isArray(c.lf)) l.lf = c.lf.filter(x => Array.isArray(x) && typeof x[0] === 'string').slice(0, 16).map(x => [str(x[0]).slice(0, 40), Math.max(0, Math.min(999, Number(x[1]) || 0)), x[2] === 'lb' ? 'lb' : 'kg', x[3] === 2 ? 2 : 1]);
+    if(c.man) l.man = 1;
     if(typeof c.w === 'string' && c.w) l.w = str(c.w).slice(0, 40); if(c.lp) l.lp = n0(c.lp); if(c.bl) l.bl = n0(c.bl); if(typeof c.res === 'string' && c.res) l.res = str(c.res).slice(0, 40); if(c.fin) l.fin = 1;
     return l; };
   const better = (l, old) => !!old.bud && !(old.fin && !l.fin) && ((l.fin && !old.fin) || l.min > (old.min || 0));
@@ -9247,7 +9261,21 @@ const RideIn = (() => {
     if(got) deliver();
   }
   if(!OFF){ setTimeout(() => { fetchBoxes(); deliver(); }, 4000); setInterval(deliver, 15000); setInterval(fetchBoxes, 10 * 60e3); addEventListener('visibilitychange', () => { if(!document.hidden){ fetchAt = 0; fetchBoxes(); deliver(); } }); }
-  return {all, take, deliver};
+  /* A session added by hand on Stats, for something done away from the screen (a run, a class, a session that didn't save): a card this
+     device makes for itself (man: 1), so it is kept, shown and handed to the big screen exactly as a session done at a friend's place is.
+     Removing it is a void card. Only the device that holds the card offers Remove: another one's void would be undone when the card is
+     sent again. */
+  const raw = () => { const a = LS.get(IN, []); return Array.isArray(a) ? a : []; };
+  function add(o){
+    const at = Math.round(Number(o && o.at) || 0), now = Date.now(); if(OFF || !(at > now - 60 * 864e5 && at <= now)) return false;
+    const ty = o.type === 's' || o.type === 'c' ? o.type : 'w', nm = str(o.name).replace(/\s+/g, ' ').trim().slice(0, 40);
+    const c = {rid: 'm' + Math.random().toString(36).slice(2, 11), at, key: ty === 'c' ? 'c:added' : 'm:added', type: ty, min: Math.max(1, Math.min(600, n0(o.min))), full: 1, pc: 100, ok: 1,
+      ti: nm || (ty === 'c' ? 'Cardio' : ty === 's' ? 'Stretch' : 'Workout'), tg: 'Added by hand', fin: 1, man: 1};
+    LS.set(IN, [c].concat(raw()).slice(0, 40)); deliver(); return true;
+  }
+  const mine = rid => cards().some(c => c.rid === rid && c.man && !c.void);
+  function drop(rid){ if(!mine(rid)) return; LS.set(IN, [{rid, at: Date.now(), void: 1, man: 1}].concat(raw().filter(c => c && c.rid !== rid)).slice(0, 40)); deliver(); }
+  return {all, take, deliver, add, drop, mine};
 })();
 const Stats = (() => {
   const $s = id => document.getElementById(id), DAY = 864e5, WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -9263,12 +9291,13 @@ const Stats = (() => {
   const cleanRd = a => { const n = v => Math.max(0, Math.min(1e6, Math.round(Number(v) || 0)));
     return Array.isArray(a) ? a.slice(0, 3).filter(x => x && typeof x.n === 'string' && x.n.trim()).map(x => ({n: str(x.n).trim().slice(0, 20), m: x.m === 'both' || x.m === 'row' ? x.m : 'bike',
       s: n(x.s), d: n(x.d), w: n(x.w), kj: n(x.kj), rpm: n(x.rpm), spm: n(x.spm), hr: n(x.hr), hx: n(x.hx), est: x.est ? 1 : 0})) : []; };
-  let sel = '', sig = '';
+  let sel = '', sig = '', kind = 'w', rmSure = '';
   // every session kept, as the coach board names them
   function rows(){
     return household(RideIn.all()).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null;
       return {at: l.at, key: l.key, ty: l.type === 's' || l.type === 'c' ? l.type : 'w', ti: S ? S.title : str(l.ti) || 'Session', tg: S ? S.tag : str(l.tg), min: Number(l.min) || 0, full: !!l.full,
         ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : null, pc: typeof l.pc === 'number' ? l.pc : null, w: typeof l.w === 'string' ? str(l.w).slice(0, 40) : '', sc: Array.isArray(l.sc) && l.sc[1] > 0 ? l.sc : null,
+        man: l.man === 1 && l.bud === 1 && typeof l.rid === 'string' ? l.rid : '',
         rd: l.type === 'c' ? cleanRd(l.rd) : [], lf: l.bud && Array.isArray(l.lf) ? l.lf.filter(x => Array.isArray(x)).slice(0, 16) : [], lp: Math.max(0, Math.round(Number(l.lp) || 0)), bl: Math.max(0, Math.round(Number(l.bl) || 0)), res: l.type === 'c' ? str(l.res).slice(0, 40) : ''}; });
   }
   function win(){ const t = day0(), f = new Date(t); f.setDate(t.getDate() - 59); const all = rows(); return {t, f, all, R: all.filter(k => k.at >= f.getTime())}; }
@@ -9280,8 +9309,10 @@ const Stats = (() => {
   }
   const item = (k, lab) => '<li><span>' + esc(lab) + '</span><span><b>' + esc(k.ti) + '</b>' + (k.tg && k.tg !== k.ti ? ' · ' + esc(k.tg) : '') + (k.min ? ' · ' + k.min + ' min' : '')
     + (k.w ? ' · with ' + esc(k.w) : '') + (k.sc && k.full ? ' · ' + esc(scoreT(k.sc)) : '') + (k.rd && k.rd.length ? ' · ' + k.rd.map(x => esc((k.rd.length > 1 ? x.n + ' ' : '') + km(x.d))).join(', ') : '')
-    + (k.ty === 'c' ? '' : k.ok === 1 ? ' · <i class="ok">✓ finished</i>' : k.ok === 0 ? ' · <i>' + (k.full ? 'skipped a lot' : 'ended early') + (k.pc != null ? ' (' + k.pc + '%)' : '') + '</i>' : k.full ? '' : ' · <i>cut short</i>')
-    + (k.lf && k.lf.length ? '<br><small>' + esc(k.lf.map(x => str(x[0]) + ' ' + (x[3] === 2 ? '2 × ' : '') + Lift.n1(Number(x[1]) || 0) + ' ' + (x[2] === 'lb' ? 'lb' : 'kg')).join(' · ')) + '</small>' : '') + '</span></li>';
+    + (k.ty === 'c' || k.man ? '' : k.ok === 1 ? ' · <i class="ok">✓ finished</i>' : k.ok === 0 ? ' · <i>' + (k.full ? 'skipped a lot' : 'ended early') + (k.pc != null ? ' (' + k.pc + '%)' : '') + '</i>' : k.full ? '' : ' · <i>cut short</i>')
+    + (k.lf && k.lf.length ? '<br><small>' + esc(k.lf.map(x => str(x[0]) + ' ' + (x[3] === 2 ? '2 × ' : '') + Lift.n1(Number(x[1]) || 0) + ' ' + (x[2] === 'lb' ? 'lb' : 'kg')).join(' · ')) + '</small>' : '')
+    + (k.man && RideIn.mine(k.man) ? '<br><button type="button" class="st6-rm" data-rid="' + esc(k.man) + '">' + (rmSure === k.man ? 'Really remove?' : 'Remove') + '</button>' : '') + '</span></li>';   // added by hand on this device
+  function addOpen(on){ $s('st6-af').hidden = !on; $s('st6-addb').parentNode.hidden = !!on; $s('st6-ak').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ty === kind))); }
   function paint(force){
     if(!NAV_ON || navPg !== 'stats') return;
     const {t, f, all, R} = win(), today = dayKey(t);
@@ -9311,14 +9342,16 @@ const Stats = (() => {
     for(const d = new Date(s0); d <= t; d.setDate(d.getDate() + 1)){
       const k = dayKey(d), L = per[k] || [], old = d < f, pm = !L.length && !old && k < today && Array.isArray(plan[k]) && plan[k].some(Boolean);
       const dots = L.slice(0, 3).map(x => '<i class="d t-' + x.ty + (early(x) ? ' no' : '') + '"></i>').join('');
-      g += '<button type="button" class="st6-dd' + (old ? ' old' : '') + (L.length ? ' has' : '') + (pm ? ' pm' : '') + (k === today ? ' td' : '') + (k === sel ? ' on' : '') + (d.getDate() === 1 ? ' m1' : '') + '" data-k="' + k + '"' + (L.length ? ' aria-pressed="' + (k === sel) + '"' : ' disabled')
+      g += '<button type="button" class="st6-dd' + (old ? ' old' : '') + (L.length ? ' has' : '') + (pm ? ' pm' : '') + (k === today ? ' td' : '') + (k === sel ? ' on' : '') + (d.getDate() === 1 ? ' m1' : '') + '" data-k="' + k + '"' + (L.length || !old ? ' aria-pressed="' + (k === sel) + '"' : ' disabled')
         + ' aria-label="' + d.getDate() + ' ' + MON[d.getMonth()] + ': ' + (L.length ? pl(L.length, 'session', 'sessions') : pm ? 'planned, nothing done' : 'nothing') + '"><span>' + (d.getDate() === 1 ? MON[d.getMonth()] : d.getDate()) + '</span><u>' + dots + '</u></button>';
     }
     $s('st6-cal').innerHTML = g;
-    if(sel && !per[sel]) sel = '';
-    { const box = $s('st6-day'); box.hidden = !sel; $s('st6-tap').hidden = !!sel || !R.length;
-      if(sel){ const dt = at(sel); box.innerHTML = '<p class="st6-dh">' + WD[dt.getDay()] + ' ' + dt.getDate() + ' ' + MON[dt.getMonth()] + '</p><ol class="st6-day">'
-        + per[sel].slice().reverse().map(k => { const h = new Date(k.at); return item(k, String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0')); }).join('') + '</ol>'; } }
+    if(sel && !per[sel] && (sel < dayKey(f) || sel > today)) sel = '';   // an empty day stays open too, so a session can be added to it
+    { const box = $s('st6-day'); box.hidden = !sel; $s('st6-tap').hidden = !!sel;
+      if(sel){ const dt = at(sel), nm = WD[dt.getDay()] + ' ' + dt.getDate() + ' ' + MON[dt.getMonth()]; box.innerHTML = '<p class="st6-dh">' + nm + '</p>' + (per[sel] ? '<ol class="st6-day">'
+        + per[sel].slice().reverse().map(k => { const h = new Date(k.at); return item(k, k.man ? '–' : String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0')); }).join('') + '</ol>'
+        : '<p class="note">Nothing saved for this day.</p>'); setT($s('st6-ago'), 'Add to ' + nm); }
+      $s('st6-add').hidden = !sel; if(!sel) addOpen(false); }
     // week by week: minutes, a colour for each kind, the newest at the bottom
     const wk = [], top = {v: 1};
     for(const m = new Date(s0); m <= t; m.setDate(m.getDate() + 7)){
@@ -9380,6 +9413,18 @@ const Stats = (() => {
   }
   if(NAV_ON){
     document.getElementById('st6-cal').addEventListener('click', e => { const b = e.target.closest && e.target.closest('.st6-dd'); if(!b || b.disabled) return; sel = sel === b.dataset.k ? '' : b.dataset.k; buzz(); paint(true); });
+    // Add a session: what it was, how long, and a name if they like. It goes on the day that is open (today: now; another day: midday).
+    $s('st6-addb').addEventListener('click', () => { buzz(); addOpen(true); });
+    $s('st6-ac').addEventListener('click', () => addOpen(false));
+    $s('st6-ak').addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-ty]'); if(b){ kind = b.dataset.ty; addOpen(true); } });
+    $s('st6-af').addEventListener('submit', e => { e.preventDefault(); if(!sel) return;
+      const min = Math.round(Number($s('st6-am').value)); if(!(min >= 1 && min <= 600)){ toast('Minutes: a number from 1 to 600.'); return; }
+      const now = Date.now(), d = at(sel); d.setHours(12, 0, 0, 0); const t = sel === dayKey(new Date()) ? now : Math.min(now, d.getTime() + Math.floor(Math.random() * 59000));
+      if(!RideIn.add({at: t, type: kind, min, name: $s('st6-at').value})){ toast('That day is too far back to add to.'); return; }
+      buzz(); $s('st6-at').value = ''; addOpen(false); toast('Added to ' + d.getDate() + ' ' + MON[d.getMonth()]); paint(true); });
+    $s('st6-day').addEventListener('click', e => { const b = e.target.closest && e.target.closest('.st6-rm'); if(!b) return; const rid = b.dataset.rid;
+      if(rmSure !== rid){ rmSure = rid; paint(true); setTimeout(() => { if(rmSure === rid){ rmSure = ''; paint(true); } }, 3500); return; }
+      rmSure = ''; RideIn.drop(rid); buzz(); toast('Removed'); paint(true); });
     setInterval(() => { if(navPg === 'stats' && !document.hidden) paint(); }, 2000);   // a new session, or the big screen's history arriving
   }
   return {paint, line};
