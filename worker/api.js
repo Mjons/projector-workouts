@@ -101,6 +101,31 @@ async function mailFeedback(env, f) {
   const replyTo = cleanEmail(f.contact);
   try { return await sendMail(env, env.FEEDBACK_TO, subject, text, replyTo || undefined); } catch (e) { return false; }
 }
+
+/* ---------- a new coach account: the owner (the secret FEEDBACK_TO) gets an email ----------
+   A marker goes into settings ("newcoach:" + the account) before the email and comes out once it has gone, so one that didn't go
+   (Resend down, the Worker cut short) is sent by the nightly job instead. Replying to the email writes to the coach. */
+const COACH_MARK = 'newcoach:';
+async function mailCoach(env, id) {
+  const done = () => env.DB.prepare('DELETE FROM settings WHERE k = ?').bind(COACH_MARK + id).run();
+  const a = await env.DB.prepare("SELECT name, email, pw_hash, created FROM accounts WHERE id = ? AND kind = 'coach' AND deleted IS NULL").bind(id).first();
+  if (!a) { await done(); return false; }   // gone again before the email went
+  const to = emailsOf(env.FEEDBACK_TO);
+  if (!to.length) return false;
+  const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM accounts WHERE kind = 'coach' AND deleted IS NULL").first()).n;
+  const text = (a.name || 'Someone') + ' just made a coach account on burntout.app.\n\n' +
+    'Name: ' + (a.name || 'none given') + '\n' +
+    'Email: ' + (a.email || 'none') + '\n' +
+    'Signs in with: ' + (a.pw_hash ? 'a password' : 'their device’s lock (a passkey)') + '\n' +
+    'When: ' + new Date(a.created).toUTCString() + '\n\n' +
+    'That makes ' + n + (n === 1 ? ' coach account' : ' coach accounts') + '.\n' +
+    'See them all on your board: Menu > Usage (https://burntout.app/Coach.html)\n\n' +
+    'Replying to this email writes to ' + (a.name || 'the coach') + '.';
+  let ok = true;
+  for (const e of to) { try { ok = await sendMail(env, e, 'New coach on burntout.app: ' + (a.name || a.email || 'no name'), text, a.email || undefined) && ok; } catch (err) { ok = false; } }
+  if (ok) await done();
+  return ok;
+}
 async function human(env, token, ip) {
   if (!env.TURNSTILE_SECRET_KEY) return true;
   const f = new FormData(); f.append('secret', env.TURNSTILE_SECRET_KEY); f.append('response', String(token || '')); f.append('remoteip', ip);
@@ -414,6 +439,12 @@ const ROUTES = {
     if (pk) await env.DB.prepare('INSERT INTO passkeys (id, account, pub, counter, transports, prf_wrap, label, created, last) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(pk.id, acct, pk.pub, pk.counter, pk.transports, body.prf_wrap ? wrapOk(body.prf_wrap) : null, cleanLabel(body.label), tm, tm).run();
     if (body.ticket) await dropPending(env, body.ticket);
+    if (kind === 'coach') {   // tell the owner; a hitch here must never stop the sign-up
+      try {
+        await env.DB.prepare("INSERT OR REPLACE INTO settings (k, v, at) VALUES (?, '1', ?)").bind(COACH_MARK + acct, tm).run();
+        ctx.waitUntil(mailCoach(env, acct).catch(() => {}));
+      } catch (e) {}
+    }
     return signedIn(env, acct, body.label, pk ? {cred: pk.id} : {}, false, ctx);
   },
 
@@ -829,6 +860,11 @@ export async function nightly(env) {
   for (const f of (await env.DB.prepare('SELECT * FROM feedback WHERE mailed = 0 ORDER BY at LIMIT 20').all()).results) {
     if (await mailFeedback(env, f)) await env.DB.prepare('UPDATE feedback SET mailed = 1 WHERE id = ?').bind(f.id).run();
   }
+  // new-coach emails that didn't go out: the same. A marker a month old is dropped (the coach is on the Usage page either way)
+  try {
+    for (const m of (await env.DB.prepare("SELECT k FROM settings WHERE k LIKE 'newcoach:%' ORDER BY at LIMIT 20").all()).results) await mailCoach(env, m.k.slice(COACH_MARK.length)).catch(() => {});
+    await env.DB.prepare("DELETE FROM settings WHERE k LIKE 'newcoach:%' AND at < ?").bind(cut).run();
+  } catch (e) {}
   const gone = (await env.DB.prepare('SELECT id FROM accounts WHERE deleted IS NOT NULL AND deleted < ?').bind(cut).all()).results;
   for (const a of gone) {
     await each('b/' + a.id + '/', async o => { await env.PRIV.delete(o.key); });
