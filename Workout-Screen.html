@@ -55,6 +55,17 @@ h1{margin:.15em 0 0;font:800 clamp(2rem,7vw,3.2rem)/.95 var(--display);text-tran
 .tile span{color:var(--muted);font-size:.86rem;line-height:1.25}
 .tile em{position:absolute;top:9px;right:9px;font:700 .66rem/1 var(--display);font-style:normal;letter-spacing:.12em;text-transform:uppercase;padding:4px 7px;border-radius:99px;background:var(--ph);color:var(--ink)}
 .tile[aria-pressed="true"]{background:var(--raise);box-shadow:0 0 0 2px var(--ph) inset}
+/* your own rating (the phone only): stars in the preview, on a rated tile, and asked once after a workout */
+.tile-rt{font-size:.82rem;line-height:1;letter-spacing:.1em;color:var(--amber)}
+.rt{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+.rt-l{font:600 .84rem/1 var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.rt-n{color:var(--muted);font-size:.86rem}
+.rt-s{display:inline-flex;margin-left:-9px}
+.rt-s button{flex:none;width:42px;height:42px;display:grid;place-items:center;padding:0;font-size:1.65rem;line-height:1;color:var(--muted)}
+.rt-s button[data-on="1"]{color:var(--amber)}
+.rt-ask{gap:8px}
+.rt-ask-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
+.rt-ask .rt-s{margin-left:-10px} .rt-ask .rt-s button{width:52px;height:52px;font-size:2.2rem}
 .gen-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:2px 2px 0}
 .gen-foot p{margin:0;flex:1 1 220px;color:var(--muted);font-size:.86rem;line-height:1.35}
 .gen-foot button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font:600 .92rem var(--body)}
@@ -942,6 +953,8 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
   </section>
   <section class="sets ac-nag" id="ac-nag" hidden aria-labelledby="ac-nag-h"><h3 id="ac-nag-h"></h3><p class="note" id="ac-nag-t"></p>
     <div class="pair"><button id="ac-nag-go" type="button"></button><button id="ac-nag-x" type="button">Not now</button></div></section>
+  <section class="sets rt-ask" id="rt-ask" hidden aria-labelledby="rt-ask-h"><h3 id="rt-ask-h"></h3><p class="note">Give it your own stars. Only you see them.</p>
+    <div class="rt-ask-row"><div class="rt-s" id="rt-ask-s" role="group"></div><div class="pair"><button id="rt-ask-x" type="button">Not now</button></div></div></section>
   <div class="hm-cols">
     <div class="tiles" id="hm-tiles" role="group" aria-label="Sessions"></div>
     <section class="prev" id="hm-prev" data-phase="work" aria-label="Session preview">
@@ -949,6 +962,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
       <h2 id="pv-title"></h2>
       <p class="sub" id="pv-sub"></p>
       <p class="sub" id="pv-gear"></p>
+      <div class="rt" id="pv-rate" hidden><span class="rt-l">Your rating</span><span class="rt-s" id="pv-rate-s" role="group"></span><span class="rt-n" id="pv-rate-n"></span></div>
       <ul class="pv-notes" id="pv-notes" hidden></ul>
       <div class="seg pv-view" role="group" aria-label="Preview layout" data-k="view"><button id="pv-view-list" data-v="list">List</button><button id="pv-view-cards" data-v="cards">Cards</button></div>
       <div class="pv-blocks" id="pv-blocks"></div>
@@ -6208,6 +6222,7 @@ function onData(m){
   const c = cleanCfg(m.cfg); if(m.cv !== 2) delete c.equip;
   if(Date.now() < kitHold){ kitEcho = {k1: c.k1, k2: c.k2, l1: c.l1, l2: c.l2}; delete c.k1; delete c.k2; delete c.l1; delete c.l2; }   // an older echo must not undo a fresh tap
   applyCfg(c); logs = cleanLogs(m.logs); Music.setLib(m.music, m.pls); if(m.plan && typeof m.plan === 'object') gotPlan(m.plan); if(Array.isArray(m.forms)) forms = cleanForms(m.forms); if(m.fst) fst = cleanFst(m.fst); if(m.stk){ const s = Streak.clean(m.stk); if(s.day >= stk.day){ stk = s; LS.set('pw.stk', stk); } } saveData(false);
+  try{ Rate.check(); }catch(e){}
   if(curView === 'home') renderHome();
   FormCam.paintHome();
 }
@@ -9085,6 +9100,67 @@ const AcctUI = (() => {
   }
   return {paint};
 })();
+/* ---------- Your rating: one to five stars on any workout, for yourself. It lives on this phone and is saved with this phone's account, so a new
+   phone gets it back. It never goes to the big screen, the other phone or a coach. The stars sit in the preview and on a rated tile, and the
+   phone asks once after a workout that has none. A rating taken away stays in the list as 0, so an older backup can't bring it back. ---------- */
+const Rate = (() => {
+  const OFF = ROLE !== 'remote' || COACH || BUILDER, KEY = 'pw.rate', ASK = 'pw.rateAsk', MAX = 200, $r = id => document.getElementById(id);
+  const clean = a => { const ks = new Set(); return (Array.isArray(a) ? a : []).filter(x => x && typeof x.k === 'string' && /^[A-Za-z0-9]{1,12}$/.test(x.k) && !ks.has(x.k) && ks.add(x.k)).slice(0, MAX)
+    .map(x => ({k: x.k, r: Math.max(0, Math.min(5, Math.round(Number(x.r) || 0))), at: Number(x.at) || 0})); };
+  let list = OFF ? [] : clean(LS.get(KEY, []));
+  // What the phone is asking about (kept on this phone only): the newest session it has looked at, the workout it asks about and since when,
+  // and the workouts answered with Not now.
+  const ask = (a => ({seen: typeof a.seen === 'number' ? a.seen : -1, k: typeof a.k === 'string' ? a.k : '', at: Number(a.at) || 0, no: (Array.isArray(a.no) ? a.no : []).filter(x => typeof x === 'string').slice(0, 80)}))((!OFF && LS.get(ASK, null)) || {});
+  const saveAsk = () => LS.set(ASK, ask);
+  const of = k => { const x = list.find(x => x.k === k); return x ? x.r : 0; };
+  const asking = () => ask.k && own(SESS, ask.k) && Date.now() - ask.at < 12 * 36e5 && !list.some(x => x.k === ask.k) ? ask.k : '';
+  function set(k, r){
+    if(OFF || !own(SESS, k) || !(r >= 1 && r <= 5)) return;
+    if(of(k) === r) r = 0;   // the same star again takes the rating away
+    list = [{k, r, at: Date.now()}].concat(list.filter(x => x.k !== k)).slice(0, MAX); LS.set(KEY, list);
+    if(ask.k === k){ ask.k = ''; saveAsk(); }
+    buzz(); toast(r ? SESS[k].title + ': ' + r + ' of 5. Only you see your ratings.' : 'Rating taken off ' + SESS[k].title + '.');
+    if(curView === 'home') renderHome();
+  }
+  function stars(host){
+    for(let i = 1; i <= 5; i++){ const b = document.createElement('button'); b.type = 'button'; b.dataset.r = String(i); b.setAttribute('aria-label', i + (i > 1 ? ' stars' : ' star')); host.appendChild(b); }
+    host.addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if(b && host.dataset.k) set(host.dataset.k, Number(b.dataset.r)); });
+  }
+  function fill(host, k){
+    const r = of(k); host.dataset.k = k; host.setAttribute('aria-label', 'Your rating for ' + SESS[k].title);
+    Array.from(host.children).forEach((b, i) => { setT(b, i < r ? '★' : '☆'); b.dataset.on = i < r ? '1' : '0'; b.setAttribute('aria-pressed', String(i + 1 === r)); });
+  }
+  // A session that has just ended, on a workout with no rating: ask once, on Home. Nothing is asked about history that was already there.
+  function check(){
+    if(OFF) return;
+    const l = logs[0], top = l ? l.at : 0;
+    if(ask.seen < 0){ ask.seen = top; saveAsk(); return; }
+    if(top <= ask.seen) return;
+    ask.seen = top;
+    if(own(SESS, l.key) && !l.duo && Date.now() - l.at < 30 * 60000 && !list.some(x => x.k === l.key) && !ask.no.includes(l.key)){ ask.k = l.key; ask.at = Date.now(); }
+    saveAsk();
+  }
+  function paint(key){
+    $r('pv-rate').hidden = OFF; if(OFF) return;
+    const r = of(key);
+    fill($r('pv-rate-s'), key); setT($r('pv-rate-n'), r ? r + ' of 5' : 'Tap a star. Only you see it.');
+    MENU.forEach(k => {
+      const b = document.getElementById('tile-' + k); if(!b) return;
+      const v = of(k); let s = b.querySelector('.tile-rt');
+      if(v && !s){ s = document.createElement('small'); s.className = 'tile-rt'; s.setAttribute('role', 'img'); b.appendChild(s); } else if(!v && s){ s.remove(); s = null; }
+      if(s){ setT(s, '★'.repeat(v) + '☆'.repeat(5 - v)); s.setAttribute('aria-label', 'Your rating: ' + v + ' of 5'); }
+    });
+    const a = asking();
+    if(a){ setT($r('rt-ask-h'), 'How was ' + SESS[a].title + '?'); fill($r('rt-ask-s'), a); }
+    $r('rt-ask').hidden = !a;
+  }
+  if(!OFF){
+    stars($r('pv-rate-s')); stars($r('rt-ask-s'));
+    $r('rt-ask-x').addEventListener('click', () => { if(ask.k){ ask.no = [ask.k].concat(ask.no.filter(x => x !== ask.k)).slice(0, 80); ask.k = ''; saveAsk(); } if(curView === 'home') renderHome(); });
+    check();
+  }
+  return {paint, check, of};
+})();
 /* ---------- Stats: the person's own last 60 days (the coach board shows the same calendar). The numbers on top, the 30 days against the 30 before,
    the calendar (tap a day for its sessions), week by week, then folds for what they did, benchmark scores, strength and form. Workouts,
    stretches and rides all count; two people doing one session together count once, as on the streak. ---------- */
@@ -9617,6 +9693,7 @@ function renderHome(){
   if(document.activeElement !== E['nm-1']) E['nm-1'].value = cfg.p1; if(document.activeElement !== E['nm-2']) E['nm-2'].value = cfg.p2;
   E['pv-go'].disabled = ROLE === 'remote' && COACH && !screenLinked();   // only a visiting coach needs their screen
   E['pv-go'].dataset.here = ROLE === 'remote' && !COACH && !screenLinked() ? '1' : '';
+  try{ Rate.paint(key); }catch(e){}
   renderCal(); paintLink(); paintNote(); fitHome(); Music.paint(); try{ Weights.paint(); }catch(e){}
   paintLinks();
 }
@@ -11084,8 +11161,8 @@ if(ROLE === 'remote' && !COACH && !BUILDER && window.BTAccount) window.BTAccount
   kind: 'client', mode: 'backup',
   keys: ['pw.cfg', 'pw.cfgv', 'pw.logs', 'pw.dataT', 'pw.plan', 'pw.planAt', 'pw.lift', 'pw.formlog', 'pw.fst', 'pw.stk', 'pw.cw', 'pw.music', 'pw.pls',
     'pw.room', 'pw.paired', 'pw.myName', 'pw.coach', 'pw.coachT', 'pw.mkey', 'pw.mkeyShared', 'pw.notes', 'pw.form', 'pw.terms', 'pw.cpd', 'pw.cpk',
-    'pw.wunit', 'pw.cheer', 'pw.calm', 'pw.fcwho', 'pw.fcpick', 'pw.fcturns', 'pw.tut'],
-  spec: {'pw.logs': {arr: 'at', max: 240}, 'pw.formlog': {arr: 'at', max: 80}, 'pw.cw': {list: 'id'}},
+    'pw.wunit', 'pw.cheer', 'pw.calm', 'pw.fcwho', 'pw.fcpick', 'pw.fcturns', 'pw.tut', 'pw.rate'],
+  spec: {'pw.logs': {arr: 'at', max: 240}, 'pw.formlog': {arr: 'at', max: 80}, 'pw.cw': {list: 'id'}, 'pw.rate': {list: 'k', at: 'at'}},
   hasData: () => logs.length > 0 || cws.length > 0 || Object.keys(plan).length > 0 || !!LS.get('pw.coach', null),
   busy: () => !!run,
   name: () => String(LS.get('pw.myName', '') || cfg.p1 || '').trim(),

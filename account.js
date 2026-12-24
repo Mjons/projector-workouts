@@ -305,7 +305,7 @@
         const res = [];
         rm.forEach((y, i) => {
           const bh = base && base[i];
-          if(lm.has(i)){ const x = lm.get(i); res.push(!base || hash(JSON.stringify(x)) === bh ? y : x); }   // changed here (or both): this device's copy. A device that never synced (no base): the account's copy
+          if(lm.has(i)){ const x = lm.get(i); res.push(!base && sp.at ? ((x[sp.at] || 0) > (y[sp.at] || 0) ? x : y) : !base || hash(JSON.stringify(x)) === bh ? y : x); }   // changed here (or both): this device's copy. A device that never synced (no base): the account's copy, or the newer of the two where items carry a time (spec.at)
           else if(!(bh && hash(JSON.stringify(y)) === bh)) res.push(y);   // removed here and not changed there since: drop
         });
         lm.forEach((x, i) => { if(rm.has(i)) return; const bh = base && base[i]; if(!(bh && hash(JSON.stringify(x)) === bh)) res.push(x); });   // new here, or changed here after the other side removed it: keep
@@ -342,7 +342,8 @@
       if(l == null){ out[k] = r; return; }
       if(sp.list){
         const id = sp.list, la = parse(l, []), ra = parse(r, []), lm = new Map((Array.isArray(la) ? la : []).filter(x => x && x[id] != null).map(x => [x[id], x]));
-        const res = (Array.isArray(ra) ? ra : []).filter(y => y && y[id] != null).map(y => lm.has(y[id]) ? lm.get(y[id]) : y);
+        // items that carry a time (spec.at, a phone's ratings): the newer of the two, so two phones on one account settle on the same answer
+        const res = (Array.isArray(ra) ? ra : []).filter(y => y && y[id] != null).map(y => { if(!lm.has(y[id])) return y; const x = lm.get(y[id]); return sp.at && (y[sp.at] || 0) > (x[sp.at] || 0) ? y : x; });
         lm.forEach((x, i) => { if(!res.some(y => y[id] === i)) res.push(x); });
         out[k] = JSON.stringify(res); return;
       }
