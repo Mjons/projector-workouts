@@ -19,6 +19,7 @@ voice/model.tar.gz
 # local-only material that is never committed
 Claude outputs
 FEEDBACK_ALTHETRAINER.md
+cardio/fathom-plates
 *.zip
 package.json
 package-lock.json
