@@ -1067,12 +1067,39 @@ const CARDIO = (() => {
     if(on){ R0.pAt = now; SFX.play('down'); log('Ride paused'); } else { R0.pz = (R0.pz || 0) + now - R0.pAt; R0.pAt = 0; if(state.ward) wardrobe(false); SFX.play('up'); log('Ride resumed'); } }
   /* ---- the history: a ride with ten minutes or more of real riding goes into the workout app's history, so the coach board and the streak see it ---- */
   const LOG_MIN = 600;
+  /* each person's own effort on a ride, kept for the history. It follows the person (castOf), not the machine, so swapping machines or taking
+     turns counts right. Only real machines count, and only while moving and not paused: seconds, distance as the course measures it, watt-seconds,
+     cadence on each machine, and heart rate when a watch or the PM5 gives one. */
+  function tally(R0, s, bk, rw){
+    const ef = R0.ef || (R0.ef = {});
+    for(const [k, L, on, cad] of [['bike', state.bike, bk, state.bike.rpm], ['row', state.row, rw, state.row.spm]]){
+      if(!on) continue; const p = castOf(k); if(p < 0) continue;
+      const e = ef[p] || (ef[p] = {s: 0, d: 0, ws: 0, bk: 0, bc: 0, rw: 0, rc: 0, est: 0, hs: 0, hn: 0, hx: 0});
+      e.s += s; e.d += (L.v || 0) * s; e.ws += (L.w || 0) * s;
+      if(k === 'bike'){ e.bk += s; e.bc += cad * s; if(!(L.watts != null && L.watts > 0)) e.est = 1; } else { e.rw += s; e.rc += cad * s; }
+      if(L.hr > 0){ e.hs += L.hr * s; e.hn += s; e.hx = Math.max(e.hx, L.hr); }
+    }
+  }
+  // a rider's numbers for the history line: anyone who rode a minute or more. n name, p which of the home's two (1 or 2), m machine, s seconds,
+  // d metres, w average watts (est: the bike had no power meter), kj energy, rpm / spm average cadence, hr / hx average and highest heart rate
+  function riders(R0){
+    return Object.keys(R0.ef || {}).map(Number).filter(p => p >= 0 && p <= 1 && R0.ef[p].s >= 60).sort().map(p => { const e = R0.ef[p];
+      const o = {n: String(CAST[p].n).slice(0, 20), p: p + 1, m: e.bk && e.rw ? 'both' : e.bk ? 'bike' : 'row', s: Math.round(e.s), d: Math.round(e.d), w: Math.round(e.ws / e.s), kj: Math.round(e.ws / 1000)};
+      if(e.bk >= 30) o.rpm = Math.round(e.bc / e.bk); if(e.rw >= 30) o.spm = Math.round(e.rc / e.rw); if(e.bk && e.est) o.est = 1;
+      if(e.hn >= 60){ o.hr = Math.round(e.hs / e.hn); o.hx = Math.round(e.hx); }
+      return o; });
+  }
   function logRide(why){
     const R0 = state.ride; if(!R0 || R0.logged || (R0.real || 0) < LOG_MIN) return; R0.logged = 1;
     const circ = state.mode !== 'duo', ti = circ ? String(state.circ && state.circ.name || CIRC_NAME[state.mode] || 'Ember River') : 'Cardio ride';
     const tg = R0.bk && R0.rw ? 'Bike and rower' : R0.bk ? 'Bike' : 'Rower';
     const key = 'c:' + (circ ? ti : 'duo').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
     const ent = {at: Date.now(), key, type: 'c', min: Math.max(1, Math.round(R0.real / 60)), full: why === 'finished' || circ, ti: ti.slice(0, 40), tg};
+    // one line a ride, with each rider's own numbers in it (one line, so the streak, the totals and the coach board count the ride once)
+    ent.rid = Math.random().toString(36).slice(2, 10); const rd = riders(R0); if(rd.length) ent.rd = rd;
+    const cs = circ && state.circ && state.circ.stats; if(cs && cs.laps && cs.laps.length){ ent.lp = cs.laps.length; if(cs.best > 0) ent.bl = Math.round(cs.best); }
+    const B = state.bike, R = state.row;
+    if(why === 'finished' && !circ && B.who && R.who){ const gap = Math.round(Math.abs(B.d - R.d)), win = B.d >= R.d ? B : R; ent.res = (gap < 1 ? 'Dead heat' : win.label + ' won by ' + gap + ' m').slice(0, 40); }
     try{ let a = JSON.parse(localStorage.getItem('pw.logs') || '[]'); if(!Array.isArray(a)) a = [];
       const t61 = Date.now() - 61 * 864e5; localStorage.setItem('pw.logs', JSON.stringify([ent].concat(a).filter((l, i) => i < 60 || (l && l.at >= t61)).slice(0, 240))); localStorage.setItem('pw.dataT', JSON.stringify(Date.now())); log('Saved to history: ' + ti + ' · ' + tg + ' · ' + ent.min + ' min'); }catch(e){}   // newest wins: the workout app passes it on to its remote and the coach; kept for 61 days, as the workout app keeps them
   }
@@ -1186,11 +1213,11 @@ const CARDIO = (() => {
   const TAG_IN = ['My turn!', 'Tag, I’m in!', 'Fresh legs coming through!', 'Move over!', 'Watch and learn.'];
   function setSeats(b, r){
     const ok = v => v === 0 || v === 1 || v === 'ai'; if(!ok(b) || !ok(r) || (b === 'ai' && r === 'ai')) return;
-    const was = seatsNow();
+    const was = seatsNow(), hp = wearer();
     if(b !== 'ai' && r !== 'ai'){ if(b === r) r = 1 - b; state.players = 2; state.cast.bike = b; }
     else { const lane = b === 'ai' ? 'row' : 'bike', now = performance.now(); state.players = 1; state.cast.solo = lane === 'bike' ? b : r; soloLane = lane;
       if(lane === 'bike'){ usedB = now; usedR = -1e9; } else { usedR = now; usedB = -1e9; } }
-    save(); seat(performance.now());
+    save(); seat(performance.now()); follow(hp);
     const n = seatsNow(), nm = v => v === 'ai' ? 'AI' : CAST[v].n;
     if(n.b === was.b && n.r === was.r) return;
     log('Riders: ' + nm(n.b) + ' on the bike, ' + nm(n.r) + ' on the rower'); SFX.play('sparkle');
@@ -1200,7 +1227,10 @@ const CARDIO = (() => {
     if(need.length) note('Connect the ' + need.join(' and the ') + ' for that.');
   }
   function swapSeats(){ const n = seatsNow(); setSeats(n.r, n.b); }
-  function swapCast(){ if(!twoCast()) state.cast.solo = 1 - state.cast.solo; else state.cast.bike = 1 - state.cast.bike; save(); log('Riders: ' + castLine()); }
+  function swapCast(){ const hp = wearer(); if(!twoCast()) state.cast.solo = 1 - state.cast.solo; else state.cast.bike = 1 - state.cast.bike; save(); follow(hp); log('Riders: ' + castLine()); }
+  // two people trading machines take their watch with them: the heart rate's lane follows the person wearing it
+  function wearer(){ try{ return HRM && state.hr.on && twoCast() ? castOf(HRM.cfg.lane) : -1; }catch(e){ return -1; } }
+  function follow(p){ try{ if(p < 0 || !HRM || !twoCast()) return; const l = ['bike', 'row'].find(k => castOf(k) === p); if(l && l !== HRM.cfg.lane) HRM.cmd({lane: l}); }catch(e){} }
 
   /* ---- the wardrobe: change outfits from the remote while the ride waits; saved back to the workout app ---- */
   const KEYS = ['s','c','h','e','n','w','f','b','t','p','hs','hc'], KIT_ORDER = [0, 1, 10, 11, 8, 9, 2, 3, 4, 5, 6, 7];
@@ -1279,7 +1309,7 @@ const CARDIO = (() => {
     if(R.who === 'you'){ const M = R.live, live = M.rowing && now - M.at < 4000; R.spm = live ? M.spm : 0; R.speed = live ? M.speed : 0; R.pace = M.pace; R.w = 2.8 * Math.pow(R.speed, 3); }   // stopped rowing means stopped
     { const R0 = state.ride; if(R0){ const gap = Math.min(1000, Math.max(0, now - (R0.lt || now))); R0.lt = now;   // real riding, for the history: a connected machine moving, not paused
       const bk = B.who === 'you' && B.rpm > 5, rw = R.who === 'you' && R.spm > 5;
-      if(!R0.pAt && (bk || rw)){ R0.real = (R0.real || 0) + gap / 1000; if(bk) R0.bk = 1; if(rw) R0.rw = 1; } } }
+      if(!R0.pAt && (bk || rw)){ R0.real = (R0.real || 0) + gap / 1000; if(bk) R0.bk = 1; if(rw) R0.rw = 1; tally(R0, gap / 1000, bk, rw); } } }
     // simulated ones
     if(B.who === 'ai') simEffort(B, now, true, RIVAL[state.rival], 0.06); else if(B.who === 'demo') simEffort(B, now, true, 0.97, 0.12);
     if(R.who === 'ai') simEffort(R, now, false, RIVAL[state.rival], 0.06); else if(R.who === 'demo') simEffort(R, now, false, 0.97, 0.12);

@@ -1068,6 +1068,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <div class="st6-wk" id="st6-wk"></div>
   </section>
   <details class="sets st6-d" id="st6-mix" hidden><summary>What you did<small id="st6-mix-s"></small></summary><div id="st6-mix-b"></div></details>
+  <details class="sets st6-d" id="st6-rd" hidden><summary>Rides<small id="st6-rd-s"></small></summary><div id="st6-rd-b"></div></details>
   <details class="sets st6-d" id="st6-bm" hidden><summary>Benchmarks<small id="st6-bm-s"></small></summary><div id="st6-bm-b"></div></details>
   <details class="sets st6-d" id="st6-str" hidden><summary>Strength<small id="st6-str-s"></small></summary><div class="lst-box" id="st6-str-b"></div></details>
   <details class="sets st6-d" id="st6-fm" hidden><summary>Form check<small id="st6-fm-s"></small></summary><div id="st6-fm-b"></div></details>
@@ -9096,12 +9097,18 @@ const Stats = (() => {
   const day0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
   const at = k => { const p = k.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
   const early = k => k.ty !== 'c' && (k.ok === 0 || (k.ok == null && !k.full));
+  const km = m => m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m', mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  // a ride's riders, from the cardio screen (rd): name, machine, seconds, metres, watts, energy, cadence, heart rate
+  const cleanRd = a => { const n = v => Math.max(0, Math.min(1e6, Math.round(Number(v) || 0)));
+    return Array.isArray(a) ? a.slice(0, 3).filter(x => x && typeof x.n === 'string' && x.n.trim()).map(x => ({n: str(x.n).trim().slice(0, 20), m: x.m === 'both' || x.m === 'row' ? x.m : 'bike',
+      s: n(x.s), d: n(x.d), w: n(x.w), kj: n(x.kj), rpm: n(x.rpm), spm: n(x.spm), hr: n(x.hr), hx: n(x.hx), est: x.est ? 1 : 0})) : []; };
   let sel = '', sig = '';
   // every session kept, as the coach board names them
   function rows(){
     return household(logs).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null;
       return {at: l.at, key: l.key, ty: l.type === 's' || l.type === 'c' ? l.type : 'w', ti: S ? S.title : str(l.ti) || 'Session', tg: S ? S.tag : str(l.tg), min: Number(l.min) || 0, full: !!l.full,
-        ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : null, pc: typeof l.pc === 'number' ? l.pc : null, w: typeof l.w === 'string' ? str(l.w).slice(0, 40) : '', sc: Array.isArray(l.sc) && l.sc[1] > 0 ? l.sc : null}; });
+        ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : null, pc: typeof l.pc === 'number' ? l.pc : null, w: typeof l.w === 'string' ? str(l.w).slice(0, 40) : '', sc: Array.isArray(l.sc) && l.sc[1] > 0 ? l.sc : null,
+        rd: l.type === 'c' ? cleanRd(l.rd) : [], lp: Math.max(0, Math.round(Number(l.lp) || 0)), bl: Math.max(0, Math.round(Number(l.bl) || 0)), res: l.type === 'c' ? str(l.res).slice(0, 40) : ''}; });
   }
   function win(){ const t = day0(), f = new Date(t); f.setDate(t.getDate() - 59); const all = rows(); return {t, f, all, R: all.filter(k => k.at >= f.getTime())}; }
   // the line under Stats on Home
@@ -9111,7 +9118,7 @@ const Stats = (() => {
     return pl(n, 'session', 'sessions') + ' in the last 30 days' + (st.n ? ' · 🔥 ' + Streak.say(st) : '');
   }
   const item = (k, lab) => '<li><span>' + esc(lab) + '</span><span><b>' + esc(k.ti) + '</b>' + (k.tg && k.tg !== k.ti ? ' · ' + esc(k.tg) : '') + (k.min ? ' · ' + k.min + ' min' : '')
-    + (k.w ? ' · with ' + esc(k.w) : '') + (k.sc && k.full ? ' · ' + esc(scoreT(k.sc)) : '')
+    + (k.w ? ' · with ' + esc(k.w) : '') + (k.sc && k.full ? ' · ' + esc(scoreT(k.sc)) : '') + (k.rd && k.rd.length ? ' · ' + k.rd.map(x => esc((k.rd.length > 1 ? x.n + ' ' : '') + km(x.d))).join(', ') : '')
     + (k.ty === 'c' ? '' : k.ok === 1 ? ' · <i class="ok">✓ finished</i>' : k.ok === 0 ? ' · <i>' + (k.full ? 'skipped a lot' : 'ended early') + (k.pc != null ? ' (' + k.pc + '%)' : '') + '</i>' : k.full ? '' : ' · <i>cut short</i>') + '</span></li>';
   function paint(force){
     if(!NAV_ON || navPg !== 'stats') return;
@@ -9174,6 +9181,20 @@ const Stats = (() => {
       $s('st6-mix').hidden = !R.length; setT($s('st6-mix-s'), mix);
       $s('st6-mix-b').innerHTML = '<ul class="st6-ls">' + ls.map(x => '<li><span>' + esc(x[0]) + '</span><span>' + esc(x[1]) + '</span></li>').join('') + '</ul>'
         + (mo.length ? '<h5 class="lst-h">Most done</h5><ol class="st6-ls">' + mo.map(x => '<li><span>' + esc(x.ti) + (x.tg && x.tg !== x.ti ? ' <small>' + esc(x.tg) + '</small>' : '') + '</span><span>×' + x.n + ' · ' + esc(hm(x.min)) + '</span></li>').join('') + '</ol>' : ''); }
+    // Rides: each rider's 60 days and bests, then every ride with each rider's own numbers (rides from before these numbers were kept show their time only)
+    { const C = R.filter(k => k.ty === 'c'), by = {};
+      C.forEach(k => k.rd.forEach(x => { const b = by[x.n] = by[x.n] || {n: x.n, k: 0, d: 0, kj: 0, fd: 0, fw: 0};
+        b.k++; b.d += x.d; b.kj += x.kj; b.fd = Math.max(b.fd, x.d); if(x.s >= 300) b.fw = Math.max(b.fw, x.w); }));
+      const ps = Object.values(by).sort((a, b) => b.k - a.k), one = ps.length === 1;
+      const mach = m => m === 'both' ? 'bike and rower' : m === 'row' ? 'rower' : 'bike';
+      const nums = x => [km(x.d), x.w + ' W' + (x.est ? ' (est.)' : ''), x.rpm ? x.rpm + ' rpm' : '', x.spm ? x.spm + ' spm' : '', x.hr ? '♥ ' + x.hr + (x.hx > x.hr ? ', top ' + x.hx : '') : '', x.kj + ' kJ'].filter(Boolean).join(' · ');
+      const top = ps.length ? '<ul class="st6-ls">' + ps.map(b => '<li><span><b>' + esc(one ? 'You' : b.n) + '</b><br><small>' + esc(pl(b.k, 'ride', 'rides') + ' · ' + km(b.d) + ' · ' + b.kj + ' kJ') + '</small></span><span>farthest ' + esc(km(b.fd))
+        + (b.fw ? '<br>strongest ' + b.fw + ' W' : '') + '</span></li>').join('') + '</ul>' : '';
+      const list = C.slice(0, 30).map(k => { const d = new Date(k.at);
+        return '<li><span><b>' + esc(k.ti) + '</b> <small>' + esc(dShort(d) + ' · ' + k.min + ' min' + (k.lp ? ' · ' + pl(k.lp, 'lap', 'laps') + (k.bl ? ', best ' + mmss(k.bl) : '') : '') + (k.res ? ' · ' + k.res : '')) + '</small>'
+          + k.rd.map(x => '<br><small>' + esc((one ? '' : x.n + ', ') + mach(x.m) + ': ' + nums(x)) + '</small>').join('') + '</span><span></span></li>'; }).join('');
+      $s('st6-rd').hidden = !C.length; setT($s('st6-rd-s'), C.length ? pl(C.length, 'ride', 'rides') + (ps.length ? ' · ' + km(ps.reduce((a, b) => a + b.d, 0)) : '') : '');
+      $s('st6-rd-b').innerHTML = top + (list ? '<h5 class="lst-h">Every ride</h5><ol class="st6-ls">' + list + '</ol>' : ''); }
     // Benchmarks: each scored routine done to the end, its best and its last (from all the history kept)
     { const by = {}; all.forEach(k => { if(k.sc && k.full && (k.sc[0] === 'r' || k.sc[0] === 't')) (by[k.key] = by[k.key] || []).push(k); });
       const ks = Object.keys(by).sort((a, b) => by[b][0].at - by[a][0].at);
