@@ -6,6 +6,7 @@
 <script src="track.js"></script>
 <script src="cardio/connect-guide.js"></script>
 <script src="cardio/heart-rate.js"></script>
+<script src="cardio/buddy.js"></script>
 <script src="cardio/course-music.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
@@ -144,6 +145,10 @@ body.ward #wd{display:block} body.ward .hud{display:none}
 #rmt button{min-height:40px;padding:0 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line);font:700 .92rem var(--display);letter-spacing:.06em;text-transform:uppercase}
 .rm-body{overflow:auto;display:grid;align-content:start;gap:12px}
 .rm-body p{margin:0;font:500 .92rem/1.4 var(--body);color:var(--muted)}
+#bud{position:fixed;top:0;left:0;bottom:0;width:min(94vw,440px);display:grid;grid-template-rows:auto 1fr;gap:8px;padding:14px;background:color-mix(in srgb,var(--ink) 94%,transparent);border-right:1px solid var(--line);z-index:5}
+#bud header{display:flex;align-items:center;justify-content:space-between} #bud header b{font:700 1rem var(--display);letter-spacing:.14em;text-transform:uppercase}
+#bud button{min-height:40px;padding:0 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line);font:700 .92rem var(--display);letter-spacing:.06em;text-transform:uppercase}
+#bud-qr{justify-self:center;width:min(70vw,62vh,300px);background:#fff;border-radius:10px;padding:6px} #bud-qr svg{display:block;width:100%;height:auto}
 #rm-qr{justify-self:center;width:min(58vw,58vh,230px);background:#fff;border-radius:10px;padding:6px} #rm-qr svg{display:block;width:100%;height:auto}
 #rm-code{justify-self:center;font:800 clamp(1.6rem,7vh,2.4rem)/1 var(--display);letter-spacing:.14em;color:var(--amber);user-select:all}
 #rm-st{font:600 .9rem/1.3 var(--body)!important;color:var(--text)!important} #rm-st[data-s="on"]{color:var(--ok)!important} #rm-st[data-s="off"]{color:var(--amber)!important}
@@ -329,6 +334,14 @@ body.m-hyper .bar #b-bike,body.m-hyper .bar #b-row{display:block!important}   /*
   <p class="wq" id="wq-0"></p><p class="wq r" id="wq-1"></p>
   <div class="wd-bar"><button id="wd-s0">Surprise ▸</button><button id="wd-done" class="pri">Done</button><button id="wd-s1">◂ Surprise</button></div>
 </div>
+<aside id="bud" hidden>
+  <header><b>Ride with us</b><button id="bud-x">Close</button></header>
+  <div class="rm-body">
+    <p>Your buddy points their phone’s camera at this code. It opens a page of their own for this ride, and their effort goes to their own app.</p>
+    <div id="bud-qr"></div>
+    <p>It doesn’t join this home or its remote.</p>
+  </div>
+</aside>
 <aside id="rmt" hidden>
   <header><b>Phone remote</b><button id="rm-x">Close</button></header>
   <div class="rm-body">
@@ -1074,38 +1087,50 @@ const CARDIO = (() => {
     const ef = R0.ef || (R0.ef = {});
     for(const [k, L, on, cad] of [['bike', state.bike, bk, state.bike.rpm], ['row', state.row, rw, state.row.spm]]){
       if(!on) continue; const p = castOf(k); if(p < 0) continue;
-      const e = ef[p] || (ef[p] = {s: 0, d: 0, ws: 0, bk: 0, bc: 0, rw: 0, rc: 0, est: 0, hs: 0, hn: 0, hx: 0});
+      const e = ef[p] || (ef[p] = {s: 0, d: 0, ws: 0, bk: 0, bc: 0, rw: 0, rc: 0, est: 0, hs: 0, hn: 0, hx: 0, n: p === 2 && GUEST ? GUEST.n : ''});
       e.s += s; e.d += (L.v || 0) * s; e.ws += (L.w || 0) * s;
       if(k === 'bike'){ e.bk += s; e.bc += cad * s; if(!(L.watts != null && L.watts > 0)) e.est = 1; } else { e.rw += s; e.rc += cad * s; }
       if(L.hr > 0){ e.hs += L.hr * s; e.hn += s; e.hx = Math.max(e.hx, L.hr); }
     }
   }
-  // a rider's numbers for the history line: anyone who rode a minute or more. n name, p which of the home's two (1 or 2), m machine, s seconds,
-  // d metres, w average watts (est: the bike had no power meter), kj energy, rpm / spm average cadence, hr / hx average and highest heart rate
+  // a rider's numbers for the history line: anyone who rode a minute or more. n name, p which of the home's two (1 or 2; 0 and g: 1 for a buddy
+  // from another home), m machine, s seconds, d metres, w average watts (est: the bike had no power meter), kj energy, rpm / spm average cadence,
+  // hr / hx average and highest heart rate
   function riders(R0){
-    return Object.keys(R0.ef || {}).map(Number).filter(p => p >= 0 && p <= 1 && R0.ef[p].s >= 60).sort().map(p => { const e = R0.ef[p];
-      const o = {n: String(CAST[p].n).slice(0, 20), p: p + 1, m: e.bk && e.rw ? 'both' : e.bk ? 'bike' : 'row', s: Math.round(e.s), d: Math.round(e.d), w: Math.round(e.ws / e.s), kj: Math.round(e.ws / 1000)};
+    return Object.keys(R0.ef || {}).map(Number).filter(p => p >= 0 && p <= 2 && R0.ef[p].s >= 60).sort().map(p => { const e = R0.ef[p];
+      const o = {n: String(p === 2 ? e.n || 'Buddy' : CAST[p].n).slice(0, 20), p: p === 2 ? 0 : p + 1, m: e.bk && e.rw ? 'both' : e.bk ? 'bike' : 'row', s: Math.round(e.s), d: Math.round(e.d), w: Math.round(e.ws / e.s), kj: Math.round(e.ws / 1000)};
       if(e.bk >= 30) o.rpm = Math.round(e.bc / e.bk); if(e.rw >= 30) o.spm = Math.round(e.rc / e.rw); if(e.bk && e.est) o.est = 1;
       if(e.hn >= 60){ o.hr = Math.round(e.hs / e.hn); o.hx = Math.round(e.hx); }
+      if(p === 2) o.g = 1;
       return o; });
   }
-  function logRide(why){
-    const R0 = state.ride; if(!R0 || R0.logged || (R0.real || 0) < LOG_MIN) return; R0.logged = 1;
+  // what a ride is called in the history, its id (shared by the home's line and a buddy's card), laps and a finished race's result
+  function rideMeta(R0, why){
     const circ = state.mode !== 'duo', ti = circ ? String(state.circ && state.circ.name || CIRC_NAME[state.mode] || 'Ember River') : 'Cardio ride';
-    const tg = R0.bk && R0.rw ? 'Bike and rower' : R0.bk ? 'Bike' : 'Rower';
-    const key = 'c:' + (circ ? ti : 'duo').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
-    const ent = {at: Date.now(), key, type: 'c', min: Math.max(1, Math.round(R0.real / 60)), full: why === 'finished' || circ, ti: ti.slice(0, 40), tg};
-    // one line a ride, with each rider's own numbers in it (one line, so the streak, the totals and the coach board count the ride once)
-    ent.rid = Math.random().toString(36).slice(2, 10); const rd = riders(R0); if(rd.length) ent.rd = rd;
-    const cs = circ && state.circ && state.circ.stats; if(cs && cs.laps && cs.laps.length){ ent.lp = cs.laps.length; if(cs.best > 0) ent.bl = Math.round(cs.best); }
+    const o = {key: 'c:' + (circ ? ti : 'duo').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30), ti: ti.slice(0, 40), full: why === 'finished' || circ, rid: R0.rid || (R0.rid = Math.random().toString(36).slice(2, 10))};
+    const cs = circ && state.circ && state.circ.stats; if(cs && cs.laps && cs.laps.length){ o.lp = cs.laps.length; if(cs.best > 0) o.bl = Math.round(cs.best); }
     const B = state.bike, R = state.row;
-    if(why === 'finished' && !circ && B.who && R.who){ const gap = Math.round(Math.abs(B.d - R.d)), win = B.d >= R.d ? B : R; ent.res = (gap < 1 ? 'Dead heat' : win.label + ' won by ' + gap + ' m').slice(0, 40); }
+    if(why === 'finished' && !circ && B.who && R.who){ const gap = Math.round(Math.abs(B.d - R.d)), win = B.d >= R.d ? B : R; o.res = (gap < 1 ? 'Dead heat' : win.label + ' won by ' + gap + ' m').slice(0, 40); }
+    return o;
+  }
+  const machOf = m => m === 'both' ? 'Bike and rower' : m === 'row' ? 'Rower' : 'Bike';
+  function logRide(why){
+    const R0 = state.ride; if(!R0 || R0.logged || (R0.real || 0) < LOG_MIN) return;
+    const rd = riders(R0), home = rd.filter(x => x.p > 0), bud = rd.find(x => x.g), mt = rideMeta(R0, why);
+    // with a buddy on the ride, this home's line is for this home's own riding: saved from ten minutes of it, and only those minutes
+    const hs = Math.max(0, ...home.map(x => x.s)); if(R0.ef && R0.ef[2] && hs < LOG_MIN) return;
+    R0.logged = 1;
+    const tg = R0.ef && R0.ef[2] ? machOf(home.length > 1 || home.some(x => x.m === 'both') ? 'both' : home[0] ? home[0].m : 'bike') : R0.bk && R0.rw ? 'Bike and rower' : R0.bk ? 'Bike' : 'Rower';
+    const ent = {at: Date.now(), key: mt.key, type: 'c', min: Math.max(1, Math.round((R0.ef && R0.ef[2] ? hs : R0.real) / 60)), full: mt.full, ti: mt.ti, tg};
+    // one line a ride, with each rider's own numbers in it (one line, so the streak, the totals and the coach board count the ride once)
+    ent.rid = mt.rid; if(rd.length) ent.rd = rd; if(bud) ent.w = bud.n;
+    for(const k of ['lp', 'bl', 'res']) if(mt[k] != null) ent[k] = mt[k];
     try{ let a = JSON.parse(localStorage.getItem('pw.logs') || '[]'); if(!Array.isArray(a)) a = [];
       const t61 = Date.now() - 61 * 864e5; localStorage.setItem('pw.logs', JSON.stringify([ent].concat(a).filter((l, i) => i < 60 || (l && l.at >= t61)).slice(0, 240))); localStorage.setItem('pw.dataT', JSON.stringify(Date.now())); log('Saved to history: ' + ti + ' · ' + tg + ' · ' + ent.min + ' min'); }catch(e){}   // newest wins: the workout app passes it on to its remote and the coach; kept for 61 days, as the workout app keeps them
   }
-  addEventListener('pagehide', () => { trackRide(true); logRide('closed'); });
+  addEventListener('pagehide', () => { trackRide(true); logRide('closed'); try{ BUD.end('closed'); }catch(e){} });
   function stopRide(why){
-    trackRide(true); logRide(why);
+    trackRide(true); logRide(why); try{ BUD.end(why); }catch(e){}
     if(why === 'finished') SFX.play('fanfare');
     const c = state.mode !== 'duo' && state.circ && state.circ.stats;
     if(c && c.time > 5){   // a circuit ride ends whenever you like: what you did, and your best lap
@@ -1171,7 +1196,7 @@ const CARDIO = (() => {
       const n = castOf(l); L.label = n >= 0 ? CAST[n].n : 'You'; return;
     }
     const B = state.bike, R = state.row, M = R.live; let b = B.on ? 'you' : '', r = R.on ? 'you' : '';
-    if(state.players === 2){ if(state.demo){ if(!b) b = 'demo'; if(!r) r = 'demo'; } }
+    if(state.players === 2 || GUEST){ if(state.demo){ if(!b) b = 'demo'; if(!r) r = 'demo'; } }   // a buddy riding with you: two people, no AI
     else {
       if(!b && !r && state.demo) b = 'demo';     // demo stands in for you on the bike
       if(b && r){
@@ -1192,28 +1217,39 @@ const CARDIO = (() => {
   /* ---- the two of you: names and outfits from the workout app's settings on this phone ---- */
   const WCOUNT = [8, 8, 25, 10, 10, 6, 6, 7, 12, 12, 16, 10];
   const kitOf = (code, d) => { const a = String(code || '').split('.'); if(a.length < 6 || a.length > 12 || !a.every((v, i) => /^\d{1,2}$/.test(v) && Number(v) < WCOUNT[i])) a.splice(0, a.length, ...d.split('.')); while(a.length < 12) a.push('0'); return a.map(Number); };
-  let CAST = null;
+  let CAST = null, GUEST = null;   // GUEST: a buddy from another home riding with you (BUD below), CAST[2] while they're here
   function readCast(){ if(state.ward && CAST) return; let c = {}; try{ c = JSON.parse(localStorage.getItem('pw.cfg') || '{}') || {}; }catch(e){}
     const nm = (v, d) => typeof v === 'string' && v.trim() ? v.trim().slice(0, 14) : d;
-    CAST = [{n: nm(c.p1, 'Player 1'), k: kitOf(c.k1, '0.2.0.0.0.0.0.0.0.0.0.0')}, {n: nm(c.p2, 'Player 2'), k: kitOf(c.k2, '1.2.0.0.0.0.0.0.0.0.0.0')}]; }
+    CAST = [{n: nm(c.p1, 'Player 1'), k: kitOf(c.k1, '0.2.0.0.0.0.0.0.0.0.0.0')}, {n: nm(c.p2, 'Player 2'), k: kitOf(c.k2, '1.2.0.0.0.0.0.0.0.0.0.0')}]; guestCast(); }
+  function guestCast(){ if(!CAST) return; if(GUEST) CAST[2] = {n: GUEST.n, k: GUEST.k, g: 1}; else CAST.length = 2; }
+  // the guest's machine: the one they picked, or on a course for one machine, that machine (they are the rider)
+  const singleLane = () => !!CIRC_LANE[state.mode] && !PAIR(state.mode) && !(state.mode === 'duohd' && hyperRace);
+  const guestLane = () => !GUEST ? '' : singleLane() ? CIRC_LANE[state.mode] : GUEST.lane;
   readCast(); addEventListener('storage', e => { if(e.key === 'pw.cfg') readCast(); });
   // which of the two is on a lane: in a race of two, the bike goes to one and the rower to the other; riding alone against the AI, it is the solo rider
   function castOf(l){ const L = state[l], O = state[l === 'bike' ? 'row' : 'bike']; if(!L.who || L.who === 'ai') return -1;
+    if(GUEST) return l === guestLane() ? 2 : state.cast.solo;   // with a buddy: they're on their machine, one of the two of you on the other
     if(O.who === 'ai' || !O.who) return state.cast.solo; return l === 'bike' ? state.cast.bike : 1 - state.cast.bike; }
   // two named people: the duo ride with two players, or Prism Duo with both machines in use
-  const twoCast = () => state.mode === 'duo' ? state.players !== 1 : PAIR(state.mode) && !!state.bike.who && !!state.row.who;
-  const castLine = () => !twoCast() ? 'Rider: ' + CAST[state.cast.solo].n : CAST[state.cast.bike].n + ' bike · ' + CAST[1 - state.cast.bike].n + ' row';
+  const twoCast = () => GUEST ? castOf('bike') >= 0 && castOf('row') >= 0 : state.mode === 'duo' ? state.players !== 1 : PAIR(state.mode) && !!state.bike.who && !!state.row.who;
+  const castLine = () => GUEST ? ['bike', 'row'].map(l => { const p = castOf(l); return p >= 0 ? CAST[p].n + (l === 'bike' ? ' bike' : ' row') : ''; }).filter(Boolean).join(' · ') || 'Rider: ' + GUEST.n
+    : !twoCast() ? 'Rider: ' + CAST[state.cast.solo].n : CAST[state.cast.bike].n + ' bike · ' + CAST[1 - state.cast.bike].n + ' row';
   /* who sits on which machine: a person (0 or 1) or 'ai'. Two people means a race of two; a person and the AI means riding solo */
   function seatsNow(){
     const both = (b, r) => ({b, r});
+    if(GUEST){ const g = guestLane(); return both(g === 'bike' ? 2 : state.cast.solo, g === 'row' ? 2 : state.cast.solo); }
     if(state.players === 2 || soloLane === 'both') return both(state.cast.bike, 1 - state.cast.bike);
     const h = state.cast.solo, lane = state.bike.who === 'ai' ? 'row' : state.row.who === 'ai' ? 'bike' : soloLane === 'row' ? 'row' : 'bike';
     return lane === 'bike' ? both(h, 'ai') : both('ai', h);
   }
   const TAG_IN = ['My turn!', 'Tag, I’m in!', 'Fresh legs coming through!', 'Move over!', 'Watch and learn.'];
   function setSeats(b, r){
-    const ok = v => v === 0 || v === 1 || v === 'ai'; if(!ok(b) || !ok(r) || (b === 'ai' && r === 'ai')) return;
     const was = seatsNow(), hp = wearer();
+    if(GUEST){   // with a buddy: the picker chooses which of the two of you rides, and putting one of you on the buddy's machine moves the buddy to the other
+      const gl = guestLane(), gv = gl === 'bike' ? b : r, hv = gl === 'bike' ? r : b, me = v => v === 0 || v === 1;
+      if(me(gv)){ if(!singleLane()) GUEST.lane = gl === 'bike' ? 'row' : 'bike'; state.cast.solo = gv; } else if(me(hv)) state.cast.solo = hv; else return;
+      save(); seat(performance.now()); follow(hp); log('Riders: ' + castLine()); BUD.pub(); return; }
+    const ok = v => v === 0 || v === 1 || v === 'ai'; if(!ok(b) || !ok(r) || (b === 'ai' && r === 'ai')) return;
     if(b !== 'ai' && r !== 'ai'){ if(b === r) r = 1 - b; state.players = 2; state.cast.bike = b; }
     else { const lane = b === 'ai' ? 'row' : 'bike', now = performance.now(); state.players = 1; state.cast.solo = lane === 'bike' ? b : r; soloLane = lane;
       if(lane === 'bike'){ usedB = now; usedR = -1e9; } else { usedR = now; usedB = -1e9; } }
@@ -1227,7 +1263,7 @@ const CARDIO = (() => {
     if(need.length) note('Connect the ' + need.join(' and the ') + ' for that.');
   }
   function swapSeats(){ const n = seatsNow(); setSeats(n.r, n.b); }
-  function swapCast(){ const hp = wearer(); if(!twoCast()) state.cast.solo = 1 - state.cast.solo; else state.cast.bike = 1 - state.cast.bike; save(); follow(hp); log('Riders: ' + castLine()); }
+  function swapCast(){ const hp = wearer(); if(GUEST) state.cast.solo = 1 - state.cast.solo; else if(!twoCast()) state.cast.solo = 1 - state.cast.solo; else state.cast.bike = 1 - state.cast.bike; save(); follow(hp); log('Riders: ' + castLine()); }
   // two people trading machines take their watch with them: the heart rate's lane follows the person wearing it
   function wearer(){ try{ return HRM && state.hr.on && twoCast() ? castOf(HRM.cfg.lane) : -1; }catch(e){ return -1; } }
   function follow(p){ try{ if(p < 0 || !HRM || !twoCast()) return; const l = ['bike', 'row'].find(k => castOf(k) === p); if(l && l !== HRM.cfg.lane) HRM.cmd({lane: l}); }catch(e){} }
@@ -1820,11 +1856,98 @@ const CARDIO = (() => {
   /* heart rate from a watch or the PM5 (cardio/heart-rate.js): the heart line on the rider's card, the Heart rate panel, the strain. Whose lane: the one rider in use, or the panel's pick when two ride */
   const HRM = window.HeartRate ? window.HeartRate.screen({state, read: () => ({watch: state.hr, pm: {bpm: state.hr.pm, at: state.hr.pmAt}}),
     defLane: () => HD(state.mode) ? hyperLast : state.mode === 'row' || state.mode === 'emberduo' ? 'row' : 'bike', log, pub: () => LINK.pub(), guide: d => { if(GUIDE) GUIDE.open(d); }}) : null;
+  /* ---- buddy rides (cardio/buddy.js): a friend from another home rides one of the machines with you. They open the invite link on their
+     own phone (it has no pairing code in it, so it can't join this home), and ride as a third person in the cast with their own name and
+     outfit. Their phone can pause and resume, swap machine and leave; nothing else. Their own effort goes back to them as a ride card over
+     the locked ride channel, and into a locked box on the server for 14 days for a phone that was asleep at the end. ---- */
+  const BUD = (() => {
+    const BB = window.BTBuddy, KEY = 'cardio.bud', DAYS14 = 14 * 864e5, FRESH = 12 * 3600e3;
+    let inv = null, ch = null, qr = false, saved = null, putAt = 0, beat = 0, err = '';
+    const keep = () => { try{ localStorage.setItem(KEY, JSON.stringify(inv)); }catch(e){} };
+    try{ const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if(v && /^[A-Za-z0-9_-]{12}$/.test(v.id) && /^[A-Za-z0-9_-]{22}$/.test(v.key) && /^[A-Za-z0-9_-]{24}$/.test(v.wk) && Date.now() - v.at < DAYS14){ inv = v; if(!Array.isArray(inv.box)) inv.box = []; saved = inv.sv || null; } }catch(e){}
+    const url = () => inv && BB ? BB.link(inv) : '';
+    const lanes = () => singleLane() ? [CIRC_LANE[state.mode]] : ['bike', 'row'];
+    const BW = () => CARDIO.world;
+    function open(){ if(ch || !inv || !BB) return; ch = BB.channel(inv, 's', got); }
+    // a new invite closes the old one's channel, so a buddy still seated from it gets their ride card now and leaves the seat
+    function make(){ if(!BB) return; if(GUEST) drop('new invite'); inv = Object.assign(BB.make(), {box: []}); saved = null; keep(); if(ch){ ch.close(); ch = null; } open(); log('Buddy invite made'); pub(); }
+    function pub(){ try{ LINK.pub(); }catch(e){} }
+    const nm = v => typeof v === 'string' && v.trim() ? v.trim().replace(/\s+/g, ' ').slice(0, 14) : '';
+    function got(m){
+      if(m.t === 'hi'){
+        const n = nm(m.n), gid = typeof m.gid === 'string' && /^[A-Za-z0-9_-]{6,16}$/.test(m.gid) ? m.gid : ''; if(!n || !gid) return;
+        if(Array.isArray(inv.off) && inv.off.includes(gid)){ ch.send({t: 'st', to: gid, off: 1}); return; }   // taken off by the host: not back on this invite
+        if(GUEST && GUEST.gid !== gid){ ch.send({t: 'st', to: gid, busy: 1}); return; }   // one buddy at a time on an invite
+        if(!GUEST){
+          const want = m.l === 'row' ? 'row' : 'bike', hp = wearer();
+          GUEST = {gid, n, k: kitOf(m.k, '3.2.0.0.0.0.0.0.0.0.0.0'), lane: lanes().includes(want) ? want : lanes()[0], at: Date.now()}; guestCast(); seat(performance.now()); follow(hp);
+          log('Buddy: ' + n + ' is riding (' + guestLane() + ')'); SFX.play('sparkle'); const W = BW(); if(W && W.banner) W.banner(n + ' is riding with you!', 'on the ' + (guestLane() === 'row' ? 'rower' : 'bike'), 'gold');
+          if(qr) setTimeout(() => show(false), 2500); pub();
+        } else if(nm(m.n) !== GUEST.n || (m.k && kitOf(m.k, '').join('.') !== GUEST.k.join('.'))){ GUEST.n = n; if(m.k) GUEST.k = kitOf(m.k, GUEST.k.join('.')); guestCast(); }
+        GUEST.at = Date.now(); state1(); return;
+      }
+      if(!GUEST || m.gid !== GUEST.gid) return;
+      GUEST.at = Date.now();
+      if(m.t === 'ctl'){
+        if(m.a === 'pause' && state.ride) pauseRide(true);
+        else if(m.a === 'resume' && state.ride) pauseRide(false);
+        else if(m.a === 'swap' && !singleLane()){ const hp = wearer(); GUEST.lane = GUEST.lane === 'bike' ? 'row' : 'bike'; seat(performance.now()); follow(hp); log('Buddy: ' + GUEST.n + ' swapped to the ' + (GUEST.lane === 'row' ? 'rower' : 'bike')); }
+        else if(m.a === 'leave') drop('left');
+        state1(); pub();
+      }
+    }
+    // the buddy's card: their own numbers (me: 1) and the people of this home they rode with, as it would sit in their history
+    function card(R0, why){
+      const e = R0 && R0.ef && R0.ef[2]; if(!e || e.s < 60) return null;
+      const mt = rideMeta(R0, why), rd = riders(R0).map(x => { const o = Object.assign({}, x); delete o.g; o.p = 0; if(x.g) o.me = 1; return o; }), me = rd.find(x => x.me);
+      const home = rd.filter(x => !x.me).map(x => x.n);
+      const c = {at: Date.now(), key: mt.key, type: 'c', min: Math.max(1, Math.round(e.s / 60)), full: mt.full, ti: mt.ti, tg: machOf(me ? me.m : 'bike'), rid: mt.rid, rd, w: (home.length ? home.join(' & ') : CAST[state.cast.solo].n).slice(0, 40)};
+      for(const k of ['lp', 'bl', 'res']) if(mt[k] != null) c[k] = mt[k];
+      c.gid = GUEST ? GUEST.gid : '';   // the card belongs to the phone that rode: another phone opening the same link can't take it
+      if(why) c.fin = 1; return c;
+    }
+    function send(why){
+      const R0 = state.ride; if(!inv || !BB) return; const c = card(R0, why); if(!c) return;
+      inv.box = [c].concat(inv.box.filter(x => x && x.rid !== c.rid)).slice(0, 4); if(why){ saved = {n: (c.rd.find(x => x.me) || {}).n || '', min: c.min, at: c.at}; inv.sv = saved; } keep();
+      if(ch) ch.send({t: 'card', c, to: GUEST ? GUEST.gid : ''});
+      if(why || Date.now() - putAt > 55000){ putAt = Date.now(); BB.put(inv, {cards: inv.box}, !!why).then(r => { if(!r && why) log('Buddy: the server copy of the ride did not save'); }); }
+      if(why) log('Buddy: ride card saved for ' + saved.n + ' (' + c.min + ' min)');
+    }
+    function drop(why){ if(!GUEST) return; if(state.ride) send(why || 'left');
+      if(why === 'removed' && inv){ inv.off = [GUEST.gid].concat(inv.off || []).slice(0, 8); keep(); if(ch) ch.send({t: 'st', to: GUEST.gid, off: 1}); }
+      const n = GUEST.n, hp = wearer(); GUEST = null; guestCast(); seat(performance.now()); follow(hp); log('Buddy: ' + n + ' left'); const W = BW(); if(W && W.banner) W.banner(n + ' left the ride', '', 'cute'); pub(); }
+    // what the buddy's phone shows: the ride, their machine and their own numbers right now
+    function state1(){
+      if(!ch) return; const R0 = state.ride, gl = guestLane(), L = gl ? state[gl] : null, e = R0 && R0.ef && R0.ef[2];
+      ch.send({t: 'st', ti: rideMeta(R0 || {}, '').ti, ride: R0 ? 1 : 0, p: R0 && R0.pAt ? 1 : 0, ln: lanes(), ok: ['bike', 'row'].filter(l => state[l].on), host: CAST[state.cast.solo].n, off: inv.off || [],
+        g: GUEST ? {gid: GUEST.gid, l: gl, c: L ? Math.round(gl === 'bike' ? L.rpm : L.spm) : 0, w: L ? Math.round(L.w || 0) : 0, s: e ? Math.round(e.s) : 0, d: e ? Math.round(e.d) : 0} : null});
+    }
+    setInterval(() => { if(!inv) return; if(!ch && Date.now() - inv.at < FRESH) open(); if(!ch) return;
+      if(GUEST || ++beat % 3 === 0) state1();   // every second with a buddy, every 3 s while waiting for one
+      if(GUEST && state.ride && Date.now() - putAt > 60000) send('');   // a minute's card on the way, so a ride cut short isn't lost
+    }, 1000);
+    // the code on the big screen, for the buddy to scan
+    function show(on){
+      qr = !!on && !!inv; const el = $('bud'); el.hidden = !qr;
+      if(qr){ const q = qrPath(url()), NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path');
+        sv.setAttribute('viewBox', '-4 -4 ' + (q.n + 8) + ' ' + (q.n + 8)); sv.setAttribute('shape-rendering', 'crispEdges'); pa.setAttribute('d', q.d); sv.appendChild(pa); $('bud-qr').replaceChildren(sv); }
+      pub();
+    }
+    $('bud-x').addEventListener('click', () => show(false));
+    if(inv && Date.now() - inv.at < FRESH) open();
+    return {
+      pub,
+      cmd(m){ if(m.a === 'new'){ if(!inv || Date.now() - inv.at > FRESH || m.fresh) make(); show(true); } else if(m.a === 'qr') show(m.on !== false && !!inv); else if(m.a === 'drop') drop('removed'); },
+      end(why){ if(GUEST && state.ride) send(why || 'stopped'); },
+      snap(){ return {u: url(), qr, g: GUEST ? {n: GUEST.n, l: guestLane()} : null, sv: saved, until: inv ? inv.at + DAYS14 : 0}; },
+      get guest(){ return GUEST; }
+    };
+  })();
   LINK.setSnap(() => {
     const B = state.bike, R = state.row, s = state.seg, now = performance.now(), res = state.result && now < state.result.until ? state.result.text : '';
     const ev = $('evt'), showEv = ev.classList.contains('show');
     const bt = s && B.who ? bikeTarget(s) : null, rt = s && R.who ? s.spm : null;
-    return {power:Power.packet(), gd: GUIDE ? GUIDE.snap() : null, hr: HRM ? HRM.snap() : null, ward: !!state.ward, paused: !!(state.ride && state.ride.pAt), kits: CAST.map(c => c.k.slice()), who: CAST.map(c => c.n), ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
+    return {power:Power.packet(), bud: BUD.snap(), gd: GUIDE ? GUIDE.snap() : null, hr: HRM ? HRM.snap() : null, ward: !!state.ward, paused: !!(state.ride && state.ride.pAt), kits: CAST.map(c => c.k.slice()), who: CAST.map(c => c.n), ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
       players: state.players, rival: state.rival, cast: castLine(), seats: seatsNow(), names: [castOf('bike') >= 0 ? CAST[castOf('bike')].n : '', castOf('row') >= 0 ? CAST[castOf('row')].n : ''], rivals: Object.keys(RIVAL), lv: LEVELS, level: state.level, view: state.view, ui: state.ui, demo: !!state.demo,
       gap: $('gap').textContent, threat: txt('threat'), hot: $('threat').dataset.hot === '1', evt: showEv ? [ev.children[0].textContent, ev.children[1].textContent] : null,
       b: {who: B.who, on: !!B.on, st: $('bk-st').textContent, c: Math.round(B.rpm), k: Math.round(B.kmh), w: Math.round(B.w), tg: bt, p: verdict(B.rpm, bt, 4)},
@@ -1868,6 +1991,7 @@ const CARDIO = (() => {
       case 'view': if((m.m === 'bike' || m.m === 'row') && CAMS.includes(m.v)){ state.view[m.m] = m.v; save(); } break;
       case 'demo': $('b-demo').click(); break;
       case 'cast': swapCast(); break;
+      case 'bud': BUD.cmd(m); break;
       case 'swap': swapSeats(); break;
       case 'seats': setSeats(m.b, m.r); break;
       case 'pause': pauseRide(m.on !== false && !(state.ride && state.ride.pAt && m.on == null)); break;

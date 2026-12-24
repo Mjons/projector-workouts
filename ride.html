@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="move.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="robots" content="noindex">
+<title>Ride with a buddy</title>
+<script src="cardio/buddy.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.18.0/dist/mqtt.min.js" async></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0b1220;--raise:#141d30;--card:#111a2b;--line:#2b3854;--text:#f4f0e6;--muted:#9ba8c0;--ember:#ff6b3d;--ice:#56d2e2;--amber:#ffc44d;--ok:#74e0a4;--bad:#ff5a4a;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;--body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--ink);color:var(--text);font:500 1rem/1.35 var(--body)}
+body{min-height:100dvh;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;min-height:52px;padding:0 14px;border-radius:14px;background:var(--raise);border:1px solid var(--line);font:700 1.1rem var(--display);letter-spacing:.06em;text-transform:uppercase}
+button:active{transform:scale(.97)}
+button.pri{background:var(--amber);border-color:var(--amber);color:#1d1606}
+input{width:100%;min-height:52px;padding:0 14px;border-radius:14px;background:var(--raise);border:1px solid var(--line);font-size:1.1rem}
+main{max-width:520px;margin:0 auto;display:grid;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font:800 1.35rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase}
+#st{display:flex;align-items:center;gap:7px;font:600 .85rem var(--body);color:var(--muted)}
+#st i{width:10px;height:10px;border-radius:50%;background:var(--amber)} #st[data-s="on"] i{background:var(--ok)} #st[data-s="off"] i{background:var(--bad)}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:12px}
+h2{margin:0;font:700 1.25rem/1.15 var(--display);letter-spacing:.04em}
+p{margin:0;color:var(--muted);line-height:1.4}
+.row{display:flex;gap:8px;flex-wrap:wrap} .row>button{flex:1 1 0}
+.big{display:flex;align-items:baseline;justify-content:center;gap:.3em;font:800 clamp(4rem,24vw,7rem)/1 var(--display);font-variant-numeric:tabular-nums}
+.big small{font-size:.28em;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.nums div{background:var(--raise);border-radius:12px;padding:8px 4px} .nums b{display:block;font:800 1.5rem/1.1 var(--display);font-variant-numeric:tabular-nums} .nums span{font-size:.8rem;color:var(--muted)}
+.lane{font:700 .9rem var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--ice)} .lane[data-l="bike"]{color:var(--ember)}
+.ok{color:var(--ok)} .warn{color:var(--amber)}
+a.go{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;background:var(--amber);color:#1d1606;font:700 1.1rem var(--display);letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Ride with a buddy</h1><div id="st" data-s="wait"><i></i><span id="st-t">Starting…</span></div></header>
+
+  <section id="v-bad" hidden><h2>This ride link isn’t complete</h2><p>Ask for the link again, or scan the code on the big screen.</p></section>
+
+  <section id="v-who" hidden>
+    <h2 id="who-h">Who’s riding?</h2>
+    <div class="row" id="who-pick"></div>
+    <form id="who-f" hidden style="display:grid;gap:10px"><input id="who-in" maxlength="14" autocomplete="given-name" placeholder="Your first name" aria-label="Your first name"><button class="pri" type="submit">That’s me</button></form>
+  </section>
+
+  <section id="v-mach" hidden>
+    <h2>Which machine are you on?</h2>
+    <div class="row" id="mach-pick"></div>
+    <p id="mach-p"></p>
+  </section>
+
+  <section id="v-ride" hidden>
+    <p id="rd-h"></p>
+    <div class="lane" id="rd-lane"></div>
+    <div class="big"><span id="rd-c">0</span><small id="rd-u">rpm</small></div>
+    <div class="nums"><div><b id="rd-w">0</b><span>watts</span></div><div><b id="rd-s">0:00</b><span>riding</span></div><div><b id="rd-d">0 m</b><span>distance</span></div></div>
+    <p id="rd-note"></p>
+    <div class="row"><button id="b-pause">Pause</button><button id="b-swap">Swap machine</button></div>
+    <div class="row"><button id="b-leave">Leave the ride</button></div>
+  </section>
+
+  <section id="v-saved" hidden>
+    <h2 class="ok">Saved to your history</h2>
+    <p id="sv-line"></p>
+    <a class="go" href="Workout-Remote.html" id="sv-go">Open my workouts</a>
+    <button id="sv-back" hidden>Back to the ride</button>
+  </section>
+
+  <p id="foot">Your numbers are saved in your own app. This page doesn’t join the other home or control their screen beyond your own seat.</p>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), BB = window.BTBuddy;
+  const setT = (el, t) => { t = String(t); if(el.textContent !== t) el.textContent = t; };
+  const LS = {get(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }};
+  const views = ['v-bad', 'v-who', 'v-mach', 'v-ride', 'v-saved'], view = v => views.forEach(x => { $(x).hidden = x !== v; });
+  const status = (s, t) => { $('st').dataset.s = s; setT($('st-t'), t); };
+  const inv = BB && BB.parse(location.hash);
+  if(!inv){ view('v-bad'); status('off', 'No ride'); return; }
+
+  /* this phone keeps the invite (so the workout app can fetch a ride that finished while the phone slept), who is riding, and a guest id */
+  const INV = 'pw.budInv', IN = 'pw.rideIn', DAY = 864e5;
+  let list = LS.get(INV, []); if(!Array.isArray(list)) list = [];
+  let rec = list.find(x => x && x.id === inv.id);
+  if(!rec){ rec = {id: inv.id, key: inv.key, until: Date.now() + 14 * DAY, gid: Math.random().toString(36).slice(2, 12), p: 0, n: ''}; list = [rec].concat(list.filter(x => x && x.until > Date.now())).slice(0, 8); }
+  const saveRec = () => LS.set(INV, [rec].concat(list.filter(x => x && x.id !== rec.id)));
+  saveRec();
+  const cfg = LS.get('pw.cfg', {}) || {}, nm = v => typeof v === 'string' && v.trim() ? v.trim().slice(0, 14) : '';
+
+  /* a ride card arriving: kept as this phone's own (the rider who is me gets this home's name and number), newest wins for one ride */
+  function keepCard(c){
+    if(!c || typeof c !== 'object' || typeof c.rid !== 'string' || !Array.isArray(c.rd) || c.gid !== rec.gid) return null;   // only this phone's own rides
+    c = JSON.parse(JSON.stringify(c)); c.rd.forEach(x => { if(x && x.me){ x.p = rec.p || 1; if(rec.n) x.n = rec.n; } });
+    let a = LS.get(IN, []); if(!Array.isArray(a)) a = [];
+    const old = a.find(x => x && x.rid === c.rid); if(old && old.fin && !c.fin) return old;
+    a = [c].concat(a.filter(x => x && x.rid !== c.rid)).slice(0, 20); LS.set(IN, a);
+    if(c.fin){ rec.done = Math.max(rec.done || 0, c.at || Date.now()); saveRec(); }
+    return c;
+  }
+  function savedView(c, still){ setT($('sv-line'), BB.cardLine(c)); $('sv-back').hidden = !still; view('v-saved'); }
+
+  /* who is riding: the person picked before, one of this home's two, or a first name for a phone that's new to the app */
+  let lane = '', st = null, stAt = 0, joined = false, onRide = false, leaving = 0, last = null, kicked = false;
+  const kitFor = p => p === 2 ? cfg.k2 : cfg.k1;
+  function ask(){
+    const p1 = nm(cfg.p1), p2 = nm(cfg.p2), two = cfg.pl === '2' && p1 && p2;
+    if(rec.n){ machine(); return; }
+    if(two){ setT($('who-h'), 'Who’s riding?'); $('who-pick').replaceChildren(...[[1, p1], [2, p2]].map(([p, n]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { rec.p = p; rec.n = n; saveRec(); machine(); }; return b; }));
+      $('who-pick').hidden = false; $('who-f').hidden = true; view('v-who'); return; }
+    if(p1){ rec.p = 1; rec.n = p1; saveRec(); machine(); return; }
+    setT($('who-h'), 'What’s your first name?'); $('who-pick').hidden = true; $('who-f').hidden = false; view('v-who'); setTimeout(() => $('who-in').focus(), 50);
+  }
+  $('who-f').addEventListener('submit', e => { e.preventDefault(); const n = nm($('who-in').value); if(!n) return; rec.p = 1; rec.n = n; saveRec();
+    if(!localStorage.getItem('pw.cfg')) LS.set('pw.cfg', {p1: n, pl: '1'});   // a phone new to the app: the workout app starts with this name
+    machine(); });
+  function machine(){
+    const ln = st && Array.isArray(st.ln) ? st.ln : ['bike', 'row'];
+    if(ln.length === 1){ lane = ln[0]; join(); return; }
+    $('mach-pick').replaceChildren(...ln.map(l => { const b = document.createElement('button'); b.textContent = l === 'row' ? 'Rower' : 'Bike'; b.onclick = () => { lane = l; join(); }; return b; }));
+    setT($('mach-p'), st ? '' : 'Looking for the big screen…'); view('v-mach');
+  }
+  const ch = BB.channel(inv, 'g', got);
+  const hi = () => { if(lane && rec.n && !kicked) ch.send({t: 'hi', gid: rec.gid, n: rec.n, k: kitFor(rec.p) || '', l: lane}); };
+  function join(){ joined = true; kicked = false; hi(); paint(); view('v-ride'); wake(); }
+  setInterval(hi, 3000);
+  function got(m){
+    if(m.to && m.to !== rec.gid) return;
+    if(m.t === 'st'){
+      if(m.busy){ setT($('rd-note'), 'Someone else is already riding on this invite. Ask for a new one.'); kicked = true; return; }
+      if(m.off === 1 || (Array.isArray(m.off) && m.off.includes(rec.gid))){ onRide = false; kicked = true; setT($('rd-note'), 'You’re not on the ride any more.'); if(!joined) view('v-ride'); paint(); return; }
+      const first = !st; st = m; stAt = Date.now();
+      const mine = m.g && m.g.gid === rec.gid;
+      if(mine){ onRide = true; lane = m.g.l || lane; if(!joined && !kicked && !leaving){ joined = true; if(!$('v-mach').hidden) view('v-ride'); wake(); } } else if(onRide && joined && !leaving){ onRide = false; kicked = true; setT($('rd-note'), 'You’re not on the ride any more.'); }
+      if(first && !$('v-mach').hidden) machine();
+      paint(); return;
+    }
+    if(m.t === 'card'){ const c = keepCard(m.c); if(!c) return; last = c; if(c.fin) savedView(c, !leaving && joined && !kicked); }
+  }
+  function paint(){
+    const live = st && Date.now() - stAt < 8000, g = st && st.g && st.g.gid === rec.gid ? st.g : null;
+    status(live ? 'on' : 'wait', live ? 'With the big screen' : 'Looking for the big screen…');
+    if($('v-ride').hidden) return;
+    setT($('rd-h'), st ? (st.ride ? (st.p ? 'Paused · ' : '') + st.ti + ' with ' + st.host : 'Waiting for ' + st.host + ' to start the ride') : 'Looking for the big screen…');
+    const l = g ? g.l : lane; $('rd-lane').dataset.l = l; setT($('rd-lane'), (rec.n || '') + ' · ' + (l === 'row' ? 'rower' : 'bike'));
+    setT($('rd-c'), g ? g.c : 0); setT($('rd-u'), l === 'row' ? 'spm' : 'rpm'); setT($('rd-w'), g ? g.w : 0);
+    setT($('rd-s'), g ? Math.floor(g.s / 60) + ':' + String(g.s % 60).padStart(2, '0') : '0:00'); setT($('rd-d'), g ? (g.d >= 1000 ? (g.d / 1000).toFixed(2) + ' km' : g.d + ' m') : '0 m');
+    if(st && g && st.ok && !st.ok.includes(l)) setT($('rd-note'), 'The ' + (l === 'row' ? 'rower' : 'bike') + ' isn’t connected on the big screen yet.');
+    else if(!kicked) setT($('rd-note'), g && g.s >= 60 ? 'Your ride is being kept for you as you go.' : st && st.ride ? 'Your ride is kept from your first minute.' : '');
+    $('b-pause').disabled = !st || !st.ride || !g; setT($('b-pause'), st && st.p ? 'Resume' : 'Pause');
+    $('b-swap').hidden = !st || !Array.isArray(st.ln) || st.ln.length < 2; $('b-swap').disabled = !g;
+    $('b-leave').disabled = !!leaving;
+  }
+  setInterval(paint, 1000);
+  const ctl = a => ch.send({t: 'ctl', gid: rec.gid, a});
+  $('b-pause').onclick = () => ctl(st && st.p ? 'resume' : 'pause');
+  $('b-swap').onclick = () => ctl('swap');
+  $('b-leave').onclick = () => { leaving = Date.now(); ctl('leave'); joined = false; kicked = true;
+    setTimeout(() => { if(last && last.fin) return; if(last) savedView(last, false); else { setT($('rd-note'), 'You left. Under a minute of riding isn’t saved.'); paint(); } }, 5000); };
+  $('sv-back').onclick = () => view('v-ride');
+  let lock = null; const wake = () => { try{ if(navigator.wakeLock && !lock) navigator.wakeLock.request('screen').then(l => { lock = l; l.addEventListener('release', () => { lock = null; }); }, () => {}); }catch(e){} };
+  addEventListener('visibilitychange', () => { if(!document.hidden){ if(joined) wake(); hi(); } });
+
+  // a link opened after the ride, or on a phone that slept through the end: the box on the server has the card
+  BB.get(inv).then(b => { const cs = b && Array.isArray(b.cards) ? b.cards : []; let top = null; cs.forEach(c => { const k = keepCard(c); if(k && (!top || k.at > top.at)) top = k; });
+    if(top) last = top;
+    setTimeout(() => { if(top && top.fin && !(onRide && st && st.ride)) savedView(top, onRide && !kicked); }, st ? 0 : 6000); });
+  status('wait', 'Looking for the big screen…'); ask();
+})();
+</script>
+</body>
+</html>

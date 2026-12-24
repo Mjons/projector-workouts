@@ -262,6 +262,7 @@ async function budget(env, k, n, max, secs) {   // like limit(), counting n at a
   return true;
 }
 const num = v => Number(v) || 0;
+const BOX_ID = /^[A-Za-z0-9_-]{12}$/, BOX_WK = /^[A-Za-z0-9_-]{24}$/, BOX_MAX = 12000, BOX_DAYS = 14;   // buddy rides (cardio/buddy.js)
 
 /* ---------- the routes ---------- */
 export async function api(req, env, ctx) {
@@ -724,6 +725,26 @@ const ROUTES = {
     return json({ok: true});
   },
 
+  /* buddy rides: a guest's ride cards, locked on the big screen with the key in the invite link (never sent here). Anyone with the
+     link's id may read the locked copy; only the big screen holding the write key may change it. */
+  'POST box': async ({env, body, ip}) => {
+    const id = String(body.id || ''), wk = String(body.wk || ''), data = String(body.data || '');
+    if (!BOX_ID.test(id) || !BOX_WK.test(wk) || !data || data.length > BOX_MAX || !/^[A-Za-z0-9_-]+$/.test(data)) return fail(400, 'Bad request.');
+    if (!await limit(env, 'bxip:' + ip, 120, 3600)) return slow();
+    const h = await sha('box:' + wk), r = await env.DB.prepare('SELECT wk FROM boxes WHERE id = ?').bind(id).first();
+    if (r && !same(r.wk, h)) return fail(403, 'Not allowed.');
+    if (!r && !await limit(env, 'bxn:' + ip, 30, 86400)) return slow();
+    await env.DB.prepare('INSERT OR REPLACE INTO boxes (id, wk, data, exp) VALUES (?, ?, ?, ?)').bind(id, h, data, now() + BOX_DAYS * 864e5).run();
+    return json({ok: true});
+  },
+  'GET box': async ({env, url, ip}) => {
+    const id = String(url.searchParams.get('id') || ''); if (!BOX_ID.test(id)) return fail(400, 'Bad request.');
+    if (!await limit(env, 'bxg:' + ip, 240, 3600)) return slow();
+    const r = await env.DB.prepare('SELECT data, exp FROM boxes WHERE id = ?').bind(id).first();
+    if (!r || r.exp < now()) return fail(404, 'Not found.');
+    return json({data: r.data});
+  },
+
   /* usage counts: a batch from track.js */
   'POST ev': async ({req, env, body, ip}) => {
     const dev = typeof body.dev === 'string' && EV_DEV.test(body.dev) ? body.dev : null;
@@ -916,4 +937,5 @@ export async function nightly(env) {
   ]);
   // usage counts older than 400 days, and households not seen in that long (the table may not be there before its migration has run)
   try { await env.DB.batch([env.DB.prepare('DELETE FROM events WHERE at < ?').bind(t - EV_KEEP), env.DB.prepare('DELETE FROM houses WHERE last < ?').bind(t - EV_KEEP)]); } catch (e) {}
+  try { await env.DB.prepare('DELETE FROM boxes WHERE exp < ?').bind(t).run(); } catch (e) {}   // buddy rides' locked cards, 14 days after the last write
 }
