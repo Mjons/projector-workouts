@@ -10,10 +10,10 @@
    in the link or on the home's own channel. After each two-player workout the screen writes the friend's card into their box on the
    server, locked. The friend's app picks it up the next time it opens (RideIn in the workout files).
 
-   window.createP2(app) -> {snap, cmd, card, paint, view}
+   window.createP2(app) -> {snap, cmd, card, paint, view, slot}
    app: {screen, off, storage, cfg(), applyCfg(o), saveData(), push(), send(t, x), linked(), remote(), toast(t), qr(text), unsend(rid)} */
 window.createP2 = app => {
-  const BB = window.BTBuddy, none = {snap: () => null, cmd(){}, card: () => null, paint(){}};
+  const BB = window.BTBuddy, none = {snap: () => null, cmd(){}, card: () => null, paint(){}, slot: () => ''};
   if(!app || app.off || !BB || !window.crypto || !crypto.subtle) return none;
   const KEEP = !!app.screen, K = 'pw.p2l', INV = 'pw.budInv', MAXF = 6, MAXC = 24, TEN = 600e3, DAY = 864e5, LS = app.storage;
   const ID = /^[A-Za-z0-9_-]{12}$/, KEY = /^[A-Za-z0-9_-]{22}$/, WK = /^[A-Za-z0-9_-]{24}$/, GID = /^[A-Za-z0-9_-]{6,16}$/;
@@ -67,9 +67,17 @@ window.createP2 = app => {
     if(!KEEP || !o) return null; const f = S.list.find(x => x.a === S.on); if(!f || (!o.duo && app.cfg().pl !== '2')) return null;
     const rid = 'w' + rnd(9), c = {rid, at: Date.now(), key: String(o.key || '').slice(0, 40), type: o.type === 's' ? 's' : 'w', min: o.min, full: o.full ? 1 : 0, pc: o.pc, ok: o.ok ? 1 : 0,
       ti: String(o.ti || 'Workout').slice(0, 40), tg: String(o.tg || '').slice(0, 24), w: host(), gid: f.gid, fin: 1};
-    if(o.sc) c.sc = o.sc; if(Array.isArray(o.lf) && o.lf.length) c.lf = o.lf.slice(0, 16);
+    if(o.sc) c.sc = o.sc; if(Array.isArray(o.lf) && o.lf.length) c.lf = o.lf.slice(0, 16); if(Array.isArray(o.fm) && o.fm.length) c.fm = o.fm.slice(0, 12);
     f.box = [c].concat(f.box).slice(0, MAXC); S.last = {a: f.a, rid, n: f.n, ti: c.ti, at: c.at}; flush(f);
     return {rid, n: f.n};
+  }
+  // weights the friend picks after the finish (the last moves' questions are answered then) join the card already sent: the same card
+  // again with v one higher, which their app takes in place of the first
+  function amend(rid, lf){
+    const l = S.last; if(!KEEP || !l || l.c || l.rid !== rid || !Array.isArray(lf) || !lf.length) return;
+    const f = S.list.find(x => x.a === l.a), c = f && f.box.find(x => x.rid === rid && !x.void); if(!c) return;
+    const n = lf.slice(0, 16); if(JSON.stringify(n) === JSON.stringify(c.lf || [])) return;
+    c.lf = n; c.v = (c.v || 0) + 1; flush(f);
   }
   // "Sam wasn't here": the card comes back out of their box, and a note in its place takes the line out of their history
   function undo(){
@@ -207,5 +215,7 @@ window.createP2 = app => {
     }
   }
   setInterval(paint, 1000); setTimeout(paint, 0);
-  return {snap, cmd, card, paint, view: V};
+  // the friend who is Player 2 now, as a slot for their own weight sheet (Lift.setSlot in the workout files): 'x' + the link's short id, or ''
+  const slot = () => { const on = KEEP ? S.on : (app.remote() || {}).on; return typeof on === 'string' && /^[a-z0-9]{6}$/.test(on) ? 'x' + on : ''; };
+  return {snap, cmd, card, amend, paint, view: V, slot, slots: () => KEEP ? S.list.map(f => f.a) : []};
 };

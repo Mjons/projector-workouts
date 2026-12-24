@@ -885,7 +885,7 @@ body[data-pg]:not([data-pg="home"]) #v-home>.hd{display:none}
 .st6-lg i.pm{border-radius:3px;width:10px;height:10px;background:transparent;border:1px dashed var(--muted)}
 .st6-day{margin:0;padding:0;list-style:none;display:grid;gap:6px} .st6-day li{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:8px}
 .st6-day li>span:first-child{color:var(--muted);font-variant-numeric:tabular-nums} .st6-day i{font-style:normal;color:var(--muted)} .st6-day i.ok{color:var(--ok)}
-.st6-dh{margin:4px 0 0;font-weight:700} .st6-rm{margin-top:5px;min-height:30px;padding:0 10px;border-radius:9px;border:1px solid var(--line);font:600 .8rem var(--body);color:var(--muted)}
+.st6-dh{margin:4px 0 0;font-weight:700} .st6-rm{margin-top:5px;min-height:30px;padding:0 10px;border-radius:9px;border:1px solid var(--line);font:600 .8rem var(--body);color:var(--muted)} .st6-use{color:var(--amber,#ffc44d);border-color:var(--amber,#ffc44d)}
 .st6-add{display:grid;gap:10px} #st6-af{display:grid;gap:10px;justify-items:start} #st6-af .note{margin:0} #st6-af label{display:grid;gap:4px;font-weight:600;font-size:.9rem;color:var(--muted)}
 #st6-af input{height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font:600 1rem var(--body);color:var(--text)} #st6-am{width:6.5em} #st6-at{width:min(74vw,17em)}
 #st6-ago{background:var(--text);color:var(--ink);border-color:var(--text)}
@@ -2318,37 +2318,53 @@ const Lift = (() => {
     if(!at || typeof e[1] !== 'string' || !has(T, e[1]) || !w) return; const x = [at, e[1], w, /^[lrh]$/.test(e[3]) ? e[3] : '', e[4] === 'lb' ? 'lb' : 'kg'].concat(num(e[5]) ? [num(e[5])] : []), o = m.get(rkey(x)); if(!o || (!o[3] && x[3])) m.set(rkey(x), x); });
     return trimR([...m.values()]); };
   const PARTS = [['kt', cleanKit], ['a1', cleanAn], ['o1', cleanOv], ['c1', cleanC], ['p1', cleanP], ['r1', cleanR], ['a2', cleanAn], ['o2', cleanOv], ['c2', cleanC], ['p2', cleanP], ['r2', cleanR], ['f1', cleanAn], ['f2', cleanAn], ['s1', cleanS], ['s2', cleanS], ['q1', cleanQ], ['q2', cleanQ]];
-  const EACH = {p1: 1, p2: 1, q1: 1, q2: 1}, LOG = {r1: 1, r2: 1};   // merged move by move; every entry kept
+  const isEach = k => k[0] === 'p' || k[0] === 'q', isLog = k => k[0] === 'r';   // merged move by move; every entry kept
+  /* A friend who trains here as Player 2 (workout-p2.js) has a sheet of their own. While they are Player 2, person 2's parts are read and
+     written under the friend's slot ('x' + their link's short id: ax…, fx…, px…, rx…, sx…, qx…), so this home's own Player 2 keeps theirs and
+     finds them untouched. The kit stays the household's: the friend lifts what this home owns. slot(): the slot now, or '' (set by the
+     app). The coach board's copy of this code has no slots and drops those parts, so a friend's numbers never show there. */
+  const SLOT = /^[aocprfsq]x[a-z0-9]{6}$/, FOR = {a: cleanAn, o: cleanOv, c: cleanC, p: cleanP, r: cleanR, f: cleanAn, s: cleanS, q: cleanQ};
+  let slot = () => '';
+  // xs: the friends linked now, kept by the big screen. A sheet whose friend is not in it is dropped, on every device alike, so an
+  // unlinked friend's numbers leave this home. A home that never linked anyone has no xs.
+  const SID = /^[a-z0-9]{6}$/, live = r => { if(r.xs) Object.keys(r).forEach(k => { if(SLOT.test(k) && !r.xs.v.includes(k.slice(2))) delete r[k]; }); return r; };
+  function slots(lf, ids, at){
+    const v = (Array.isArray(ids) ? ids : []).filter(x => typeof x === 'string' && SID.test(x)).slice(0, 12).sort(), o = lf.xs ? lf.xs.v.slice().sort() : null;
+    return (o ? o.join() === v.join() : !v.length) ? lf : live(Object.assign({}, lf, {xs: {t: at, v}}));
+  }
+  const K = (c, who) => c + (Number(who) === 2 ? slot() || 2 : who);
   function clean(o){
     const r = {}; if(!o || typeof o !== 'object' || Array.isArray(o)) return r;
     PARTS.forEach(([k, f]) => { const s = o[k]; if(s && typeof s === 'object' && when(s.t)) r[k] = {t: when(s.t), v: f(s.v)}; });
-    return r;
+    Object.keys(o).filter(k => SLOT.test(k)).slice(0, 96).forEach(k => { const s = o[k]; if(s && typeof s === 'object' && when(s.t)) r[k] = {t: when(s.t), v: FOR[k[0]](s.v)}; });   // friends' sheets
+    if(o.xs && typeof o.xs === 'object' && when(o.xs.t)) r.xs = {t: when(o.xs.t), v: (Array.isArray(o.xs.v) ? o.xs.v : []).filter(x => typeof x === 'string' && SID.test(x)).slice(0, 12)};
+    return live(r);
   }
   // the newest copy of each part (of each move, in p1/p2)
   function merge(a, b){
     const r = Object.assign({}, a);
     Object.keys(b || {}).forEach(k => {
-      if(LOG[k] && r[k]) r[k] = {t: Math.max(r[k].t, b[k].t), v: cleanR(r[k].v.concat(b[k].v))};
-      else if(EACH[k] && r[k]){ const v = Object.assign({}, r[k].v); Object.keys(b[k].v).forEach(n => { if(!v[n] || b[k].v[n].t > v[n].t) v[n] = b[k].v[n]; }); r[k] = {t: Math.max(r[k].t, b[k].t), v}; }
+      if(isLog(k) && r[k]) r[k] = {t: Math.max(r[k].t, b[k].t), v: cleanR(r[k].v.concat(b[k].v))};
+      else if(isEach(k) && r[k]){ const v = Object.assign({}, r[k].v); Object.keys(b[k].v).forEach(n => { if(!v[n] || b[k].v[n].t > v[n].t) v[n] = b[k].v[n]; }); r[k] = {t: Math.max(r[k].t, b[k].t), v}; }
       else if(!r[k] || b[k].t > r[k].t) r[k] = b[k];
     });
-    return r;
+    return live(r);
   }
   // what a has that b hasn't got yet
   function newer(a, b){
     const r = {};
     Object.keys(a || {}).forEach(k => {
-      if(LOG[k]){ const bm = new Map((b && b[k] ? b[k].v : []).map(e => [rkey(e), e])), v = a[k].v.filter(e => { const o = bm.get(rkey(e)); return !o || (!o[3] && e[3]); }); if(v.length) r[k] = {t: a[k].t, v}; }
-      else if(EACH[k]){ const bv = b && b[k] ? b[k].v : {}, v = {}; Object.keys(a[k].v).forEach(n => { if(!(bv[n] && bv[n].t >= a[k].v[n].t)) v[n] = a[k].v[n]; }); if(Object.keys(v).length) r[k] = {t: a[k].t, v}; }
+      if(isLog(k)){ const bm = new Map((b && b[k] ? b[k].v : []).map(e => [rkey(e), e])), v = a[k].v.filter(e => { const o = bm.get(rkey(e)); return !o || (!o[3] && e[3]); }); if(v.length) r[k] = {t: a[k].t, v}; }
+      else if(isEach(k)){ const bv = b && b[k] ? b[k].v : {}, v = {}; Object.keys(a[k].v).forEach(n => { if(!(bv[n] && bv[n].t >= a[k].v[n].t)) v[n] = a[k].v[n]; }); if(Object.keys(v).length) r[k] = {t: a[k].t, v}; }
       else if(!(b && b[k] && b[k].t >= a[k].t)) r[k] = a[k];
     });
     return r;
   }
   const kit = lf => lf.kt ? lf.kt.v : cleanKit(null);
-  const anOf = (lf, who) => (lf['a' + who] || {}).v || {}, ovOf = (lf, who) => (lf['o' + who] || {}).v || {};
-  const cOf = (lf, who) => (lf['c' + who] || {}).v || {n: {}, h: []}, pOf = (lf, who) => (lf['p' + who] || {}).v || {};
-  const fOf = (lf, who) => (lf['f' + who] || {}).v || {};
-  const sOf = (lf, who) => (lf['s' + who] || {}).v || {}, qOf = (lf, who) => (lf['q' + who] || {}).v || {};
+  const anOf = (lf, who) => (lf[K('a', who)] || {}).v || {}, ovOf = (lf, who) => (lf[K('o', who)] || {}).v || {};
+  const cOf = (lf, who) => (lf[K('c', who)] || {}).v || {n: {}, h: []}, pOf = (lf, who) => (lf[K('p', who)] || {}).v || {};
+  const fOf = (lf, who) => (lf[K('f', who)] || {}).v || {};
+  const sOf = (lf, who) => (lf[K('s', who)] || {}).v || {}, qOf = (lf, who) => (lf[K('q', who)] || {}).v || {};
   const any = (lf, who) => [anOf, ovOf, fOf, sOf].some(f => Object.keys(f(lf, who)).length > 0);
   const held = (lf, who, name) => { const h = cOf(lf, who).h || []; return h.includes(name) || (has(T, name) && h.includes(T[name][0])) || (has(HT, name) && h.includes(HT[name][0])); };
   const listed = k => k.p.length > 0 || !!k.a || k.k.length > 0 || k.b.length > 0 || !!k.r;
@@ -2422,7 +2438,7 @@ const Lift = (() => {
       : f('up') || f('dn') ? rs.filter(x => x.r.up || x.r.dn).map(x => (named ? x.p.nm + ' ' : '') + (x.r.up ? '↑ up from ' : '↓ down from ') + n1(x.r.up || x.r.dn) + ' ' + x.r.u).join(' · ') : f('g') ? 'A first guess' + who('g') : '';
     return {t, n};
   }
-  const put = (lf, who, name, x, at) => { const v = Object.assign({}, pOf(lf, who)); v[name] = x; return Object.assign({}, lf, {['p' + who]: {t: at, v}}); };
+  const put = (lf, who, name, x, at) => { const v = Object.assign({}, pOf(lf, who)); v[name] = x; return Object.assign({}, lf, {[K('p', who)]: {t: at, v}}); };
   /* An answer after a move's last set, about the weight they had (n, from weigh): 'l' too light, 'r' about right, 'h' too heavy.
      Too heavy: a step down at once. Too light: a step up. Both go two steps after a first guess (g). About right twice in a row: a step up.
      Never past what they own; nothing up while the coach holds the move or its pattern; the coach's own number for a move never moves.
@@ -2454,7 +2470,7 @@ const Lift = (() => {
     const bi = i < 0 ? -1 : Math.max(0, Math.min(L.length - 1, i - sh)), base = bi < 0 ? w : L[bi];
     const to = bi < 0 ? base : L[Math.max(0, Math.min(L.length - 1, bi + (ans === 'h' ? -1 : ans === 'l' ? 1 : 0)))];
     let a = anchor(lf, who, m[0]), out = lf;
-    if(!a){ const v = Object.assign({}, fOf(lf, who), {[m[0]]: r2(to / m[2])}); out = Object.assign({}, lf, {['f' + who]: {t: at, v}}); a = {w: v[m[0]]}; }
+    if(!a){ const v = Object.assign({}, fOf(lf, who), {[m[0]]: r2(to / m[2])}); out = Object.assign({}, lf, {[K('f', who)]: {t: at, v}}); a = {w: v[m[0]]}; }
     const x = {t: at, u: at, w: to, b: r2(a.w), h: ans}; if(to !== base) x.c = {f: base, to, by: 'k', at, y: ans};
     return note(put(out, who, name, x, at), who, name, o.at0 || at, w, ans, k.u, base);
   }
@@ -2462,10 +2478,10 @@ const Lift = (() => {
   function used(lf, who, name, at){ return has(T, name) ? put(lf, who, name, Object.assign({}, pOf(lf, who)[name] || {}, {t: at, u: at}), at) : lf; }
   // into the record: what they had on a move done at 'at', and later how it felt (the same entry, answered)
   function note(lf, who, name, at, w, a, u, n){
-    if(!has(T, name) || !num(w)) return lf; const k = 'r' + who, o = lf[k] ? lf[k].v : [];
+    if(!has(T, name) || !num(w)) return lf; const k = K('r', who), o = lf[k] ? lf[k].v : [];
     return Object.assign({}, lf, {[k]: {t: Math.max(at, lf[k] ? lf[k].t : 0), v: cleanR(o.filter(e => !(e[0] === at && e[1] === name)).concat([[at, name, w, a || '', u].concat(num(n) ? [n] : [])]))}});
   }
-  const rOf = (lf, who) => (lf['r' + who] || {}).v || [];
+  const rOf = (lf, who) => (lf[K('r', who)] || {}).v || [];
   /* Strength over the 60 days, a pattern at a time. Each loaded move's base weight is turned into its pattern's anchor weight (weight ÷ ratio);
      a day's level is the middle of that day's moves, and the last point is today, from each move's weight now. In the kit's unit. */
   const med = a => { a = a.slice().sort((x, y) => x - y); const h = a.length >> 1; return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; };
@@ -2533,7 +2549,7 @@ const Lift = (() => {
     else if(!held(lf, who, name)){ if(ans === 'l' || (own ? e.rr || 0 : 0) + 1 >= 2) to = s + SSTEP; else rr = 1; }
     if(to > s) to = Math.min(to, Math.max(s, top));
     const x = {t: at, s: to, b: a, h: ((own && e.h || '') + ans).slice(-3)}; if(rr) x.rr = 1;
-    return Object.assign({}, lf, {['q' + who]: {t: at, v: Object.assign({}, qOf(lf, who), {[name]: x})}});
+    return Object.assign({}, lf, {[K('q', who)]: {t: at, v: Object.assign({}, qOf(lf, who), {[name]: x})}});
   }
   // the coach takes back the last change on a move
   function undo(lf, who, name, at){ const e = pOf(lf, who)[name]; if(!e || !e.c || !e.w) return lf; return put(lf, who, name, Object.assign({}, e, {t: at, w: e.c.f, rr: 0, c: {f: e.c.to, to: e.c.f, by: 'c', at, y: 'u'}}), at); }
@@ -2542,11 +2558,11 @@ const Lift = (() => {
     const r = Object.assign({}, lf), k = kit(lf); if(k.u === u) return r;
     const f = u === 'lb' ? LB : 1 / LB, rd = x => Math.max(0.5, Math.round(x * f * 2) / 2);
     r.kt = {t: at, v: cleanKit({u, p: k.p.map(rd), k: k.k.map(rd), b: k.b, bn: k.bn, a: k.a ? k.a.map(rd) : null, r: k.r ? k.r.map(rd) : null})};
-    ['a1', 'o1', 'a2', 'o2', 'f1', 'f2'].forEach(s => { if(!lf[s]) return; const v = {}; Object.keys(lf[s].v).forEach(n => { v[n] = rd(lf[s].v[n]); }); r[s] = {t: at, v}; });
-    ['p1', 'p2'].forEach(s => { if(!lf[s]) return; const v = {}; Object.keys(lf[s].v).forEach(n => { const e = lf[s].v[n]; v[n] = Object.assign({}, e, {t: at}, e.w ? {w: rd(e.w), b: rd(e.b)} : null, e.c ? {c: Object.assign({}, e.c, {f: rd(e.c.f), to: rd(e.c.to)})} : null); }); r[s] = {t: at, v}; });
+    Object.keys(lf).filter(s => /^[aof](1|2|x[a-z0-9]{6})$/.test(s)).forEach(s => { const v = {}; Object.keys(lf[s].v).forEach(n => { v[n] = rd(lf[s].v[n]); }); r[s] = {t: at, v}; });
+    Object.keys(lf).filter(s => /^p(1|2|x[a-z0-9]{6})$/.test(s)).forEach(s => { const v = {}; Object.keys(lf[s].v).forEach(n => { const e = lf[s].v[n]; v[n] = Object.assign({}, e, {t: at}, e.w ? {w: rd(e.w), b: rd(e.b)} : null, e.c ? {c: Object.assign({}, e.c, {f: rd(e.c.f), to: rd(e.c.to)})} : null); }); r[s] = {t: at, v}; });
     return r;
   }
-  return {PAT, T, HOLD, HT, sOf, qOf, hold, holdAnswer, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, fOf, cOf, pOf, any, held, weigh, say, line, answer, found, used, undo, note, rOf, levels, outgrown, view, convert, n1};
+  return {PAT, T, HOLD, HT, sOf, qOf, hold, holdAnswer, BANDS, clean, cleanKit, merge, newer, kit, anOf, ovOf, fOf, cOf, pOf, any, held, weigh, say, line, answer, found, used, undo, note, rOf, levels, outgrown, view, convert, n1, setSlot: f => { slot = f; }, slots};
 })();
 /* Notes a coach and their client share: an injury, an allergy, a week away. A list and not one block of text, so when both add at once both keep theirs.
    {id, at, by: 'c' the coach or 'm' the client, nm: who wrote it, tx: up to 300 characters, k: 'i' an injury or limit, pinned}. A removed note stays as
@@ -5144,8 +5160,10 @@ if(Number(LS.get('pw.cfgv', 0)) < 2){ cfg.equip = 'db'; LS.set('pw.cfgv', 2); LS
 let cws = cleanCW(LS.get('pw.cw', [])); regCW(cws);
 let logs = cleanLogs(LS.get('pw.logs', [])), dataT = Number(LS.get('pw.dataT', 0)) || 0;
 // Form-check scores, newest first: when, who (1 or 2), the move, the score, the session it came from (its start stamp), and whether it was only a general check.
+// fr: scored by a friend who was Player 2 (workout-p2.js). Kept for that session's duel only: it goes home on their card (p2Forms) and is
+// dropped here at the finish, so it never counts as this home's own Player 2's.
 const cleanForms = a => (Array.isArray(a) ? a : []).filter(f => f && typeof f.at === 'number' && (f.w === 1 || f.w === 2) && typeof f.nm === 'string' && typeof f.sc === 'number')
-  .slice(0, 80).map(f => ({at: f.at, w: f.w, nm: f.nm.slice(0, 40), sc: Math.max(0, Math.min(100, Math.round(f.sc))), rs: typeof f.rs === 'number' ? f.rs : 0, g: f.g ? 1 : 0, d: typeof f.d === 'number' ? Math.max(-100, Math.min(100, Math.round(f.d))) : 0}));
+  .slice(0, 80).map(f => ({at: f.at, w: f.w, nm: f.nm.slice(0, 40), sc: Math.max(0, Math.min(100, Math.round(f.sc))), rs: typeof f.rs === 'number' ? f.rs : 0, g: f.g ? 1 : 0, d: typeof f.d === 'number' ? Math.max(-100, Math.min(100, Math.round(f.d))) : 0, ...(f.fr ? {fr: 1} : null)}));
 let forms = cleanForms(LS.get('pw.formlog', []));
 // Form records that outlast the score list: each partner's best, running average and number of sets per move, clean-set streaks (now and best),
 // and the result of every session's duel, for the weekly crown.
@@ -5324,6 +5342,7 @@ function liftAnswer(id, who, a, w){
       if(wt) lf = Lift.note(byT ? lf : Lift.answer(lf, who, q.mv, a, p.n, p.g, now, !!q.rp), who, q.mv, q.at, p.w, a, p.u, p.n);
       takeLift(lf);
     }
+    if(who === 2 && p2Pend && P2 && P2.amend && P2.slot() === p2Pend.slot) P2.amend(p2Pend.rid, p2Lifts(p2Pend.r));
     const r = Lift.weigh(lift, who, q.mv), h2 = p.hs != null ? Lift.hold(lift, who, q.mv, p.hl) : null, nm = cfg.pl === '1' ? '' : p.nm + ': ';
     askNote = {at: Date.now(), t: nm + (h2 && h2.s !== p.hs ? (h2.s > p.hs ? 'up to ' : 'down to ') + h2.s + ' s next time' : p.find ? (r && r.w != null ? Lift.say(Object.assign({}, r, {w: r.n})) + ' next time' : 'noted') : r && r.n > p.n ? 'up to ' + Lift.say(Object.assign({}, r, {w: r.n})) + ' next time' : r && r.n < p.n ? 'down to ' + Lift.say(Object.assign({}, r, {w: r.n})) + ' next time'
       : a === 'l' && Lift.held(lift, who, q.mv) ? 'noted. Your coach is keeping this one where it is.' : 'noted')};
@@ -9183,18 +9202,39 @@ const Rate = (() => {
    stretches and rides all count; two people doing one session together count once, as on the streak. ---------- */
 /* ---------- Player 2 is a friend (workout-p2.js): a friend who trains here as Player 2 gets their own part of every two-player workout
    in their own app. The big screen keeps the links and writes the cards; a phone shows the screen's word for it and sends commands.
-   p2Lifts: the weights Player 2 was given in the moves they did, for their card. ---------- */
+   p2Lifts: the weights Player 2 was given in the moves they did, for their card. While a friend is Player 2 the weights come from the
+   friend's own sheet (Lift's slot), not this home's own Player 2's.
+   useLifts: the other side. A session done at a friend's place arrives with the weights this person lifted there; one tap on Stats makes
+   them this person's own working weights here. Each move takes that weight, in this home's unit (the app then offers the nearest this
+   home owns); a pattern with no starting weight yet gets one from it; the lifts join the 60-day strength record. Offered where weights
+   are shown at all (with a coach). A card that comes again with more weights (v) offers it again. ---------- */
 function p2Lifts(r){
   const out = [], seen = new Set();
   try{ r.steps.forEach((s, i) => { if((s.k !== 'work' && s.k !== 'hold') || !(r.got && r.got[i] > 0)) return;
     liftWho(s.name, s.alt, s.rnd, s.fl).forEach(p => { if(p.who !== 2 || seen.has(p.name) || !own(Lift.T, p.name)) return;
-      const w = Lift.weigh(lift, 2, p.name, {long: s.lw, ws: liftWs(r.key), rp: s.rp}); if(w && typeof w.w === 'number' && !w.find){ seen.add(p.name); out.push([p.name, w.w, w.u === 'lb' ? 'lb' : 'kg', w.grip === 2 ? 2 : 1]); } }); }); }catch(e){}
+      const w = Lift.weigh(lift, 2, p.name, {long: s.lw, ws: liftWs(r.key), rp: s.rp}); if(w && typeof w.w === 'number' && !w.find){ seen.add(p.name); out.push([p.name, w.w, w.u === 'lb' ? 'lb' : 'kg', w.grip === 2 ? 2 : 1].concat(typeof w.n === 'number' && w.n !== w.w ? [w.n] : [])); } }); }); }catch(e){}
   return out.slice(0, 16);
 }
 var P2 = window.createP2 ? window.createP2({screen: ROLE === 'screen', off: COACH || BUILDER, storage: LS, cfg: () => cfg,
-  applyCfg: o => { if(applyCfg(o) && run) paintStep(); }, saveData: () => saveData(true), push: () => pushState(), send: (t, x) => send(t, x), linked: () => screenLinked(),
+  applyCfg: o => { if(applyCfg(o) && run) paintStep(); }, saveData: () => saveData(true), push: () => { p2Slots(); pushState(); }, send: (t, x) => send(t, x), linked: () => screenLinked(),
   remote: () => screenLinked() && scr.st ? scr.st.p2 || null : null, toast, qr: qrPath,
   unsend: rid => { const l = logs.find(x => x && x.rid === rid && !x.bud); if(l){ delete l.w; delete l.rid; saveData(true); } }}) : null;
+Lift.setSlot(() => P2 ? P2.slot() : '');
+function p2Slots(){ if(ROLE !== 'screen' || !P2 || !P2.slots) return; const lf = Lift.slots(lift, P2.slots(), Date.now()); if(lf !== lift) takeLift(lf); }
+setTimeout(p2Slots, 3000);
+// the friend's form check scores in this session, oldest first, for their card: [move, score, 1 when only a general check]
+const p2Forms = r => forms.filter(f => f.fr && f.w === 2 && f.rs === r.at0).slice(0, 12).reverse().map(f => [f.nm, f.sc, f.g ? 1 : 0]);
+function dropFr(keep){ const n = forms.filter(f => !f.fr || f.rs === keep); if(n.length === forms.length) return false; forms = n; return true; }
+let p2Pend = null;   // the friend's card just sent: {rid, r: the run, slot}. A weight they pick after the finish is added to it (P2.amend)
+const lfUsed = () => { const a = LS.get('pw.lfUsed', []); return Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 60) : []; };
+function useLifts(l){
+  if(!l || !Array.isArray(l.lf)) return -1; const who = l.as === 2 && cfg.pl === '2' ? 2 : 1, u = Lift.kit(lift).u, now = Date.now(); let lf = lift, n = 0;
+  l.lf.forEach(x => { if(!Array.isArray(x) || !own(Lift.T, x[0])) return; let w = Number(x[4]) > 0 ? Number(x[4]) : Number(x[1]); if(!(w > 0)) return;
+    if((x[2] === 'lb' ? 'lb' : 'kg') !== u) w = Math.max(0.5, Math.round(w * (u === 'lb' ? 2.20462 : 1 / 2.20462) * 2) / 2);
+    const nx = Lift.found(lf, who, x[0], 'r', w, now, {at0: l.at}); if(nx !== lf){ lf = nx; n++; } });
+  if(n) takeLift(lf); if(typeof l.rid === 'string'){ const u = l.rid + '.' + (l.v || 0); LS.set('pw.lfUsed', [u].concat(lfUsed().filter(x => x !== u)).slice(0, 60)); }
+  return n;
+}
 /* ---------- Buddy rides (ride.html, cardio/buddy.js): rides this phone did on a machine in another home. ride.html keeps the cards in
    pw.rideIn and the invites in pw.budInv; a ride that finished while this phone slept is fetched from the server's locked box (for 14 days).
    The big screen, or a phone that has never been linked to one, adds them to the history. A phone with a big screen hands them to it when
@@ -9215,11 +9255,14 @@ const RideIn = (() => {
         ti: str(c.ti).slice(0, 40) || 'Workout', tg: str(c.tg).slice(0, 24), rid: c.rid, bud: 1};
     if(ride && Array.isArray(c.rd)) l.rd = c.rd.filter(x => x && typeof x.n === 'string').slice(0, 3).map(rider);
     if(!ride && Array.isArray(c.sc) && c.sc.length === 2 && typeof c.sc[0] === 'string') l.sc = [c.sc[0].slice(0, 8), n0(c.sc[1])];
-    if(!ride && Array.isArray(c.lf)) l.lf = c.lf.filter(x => Array.isArray(x) && typeof x[0] === 'string').slice(0, 16).map(x => [str(x[0]).slice(0, 40), Math.max(0, Math.min(999, Number(x[1]) || 0)), x[2] === 'lb' ? 'lb' : 'kg', x[3] === 2 ? 2 : 1]);
+    if(!ride && Array.isArray(c.lf)) l.lf = c.lf.filter(x => Array.isArray(x) && typeof x[0] === 'string').slice(0, 16).map(x => [str(x[0]).slice(0, 40), Math.max(0, Math.min(999, Number(x[1]) || 0)), x[2] === 'lb' ? 'lb' : 'kg', x[3] === 2 ? 2 : 1].concat(Number(x[4]) > 0 ? [Math.min(999, Number(x[4]))] : []));
+    if(!ride && (c.p === 2 || c.as === 2)) l.as = 2;   // which of this home's two did it, for their weights
+    if(!ride && c.v) l.v = Math.min(99, n0(c.v));   // sent again with weights picked after the finish
+    if(!ride && Array.isArray(c.fm)){ const fm = c.fm.filter(x => Array.isArray(x) && typeof x[0] === 'string').slice(0, 12).map(x => [str(x[0]).slice(0, 40), Math.min(100, n0(x[1])), x[2] ? 1 : 0]); if(fm.length) l.fm = fm; }   // form check scores there
     if(c.man) l.man = 1;
     if(typeof c.w === 'string' && c.w) l.w = str(c.w).slice(0, 40); if(c.lp) l.lp = n0(c.lp); if(c.bl) l.bl = n0(c.bl); if(typeof c.res === 'string' && c.res) l.res = str(c.res).slice(0, 40); if(c.fin) l.fin = 1;
     return l; };
-  const better = (l, old) => !!old.bud && !(old.fin && !l.fin) && ((l.fin && !old.fin) || l.min > (old.min || 0));
+  const better = (l, old) => !!old.bud && !(old.fin && !l.fin) && ((l.fin && !old.fin) || l.min > (old.min || 0) || (l.v || 0) > (old.v || 0));
   // cards joined into a history list; null when nothing changes. A card that says void takes a friend's line back out ("Sam wasn't here").
   function join(list, cs){ let out = list, ch = false;
     for(const c of cs){ if(!c || typeof c.rid !== 'string' || !RID.test(c.rid) || typeof c.at !== 'number') continue;
@@ -9250,7 +9293,7 @@ const RideIn = (() => {
     for(const r of inv){ const b = await window.BTBuddy.get({id: r.id, key: r.key}); const cs = b && Array.isArray(b.cards) ? b.cards : [];
       let a = LS.get(IN, []); if(!Array.isArray(a)) a = [];
       for(const c of cs){ if(!c || typeof c.rid !== 'string' || c.gid !== r.gid) continue;   // only what this phone's owner did
-        if(Array.isArray(c.rd)) c.rd.forEach(x => { if(x && x.me){ x.p = r.p || 1; if(r.n) x.n = r.n; } });
+        if(Array.isArray(c.rd)) c.rd.forEach(x => { if(x && x.me){ x.p = r.p || 1; if(r.n) x.n = r.n; } }); else if(r.p === 2) c.p = 2;
         const o = a.find(x => x && x.rid === c.rid);
         if(c.void ? o && o.void : o && (o.void || o.fin && !c.fin || (!c.fin && (o.min || 0) >= (c.min || 0)))) continue;
         a = [c].concat(a.filter(x => x && x.rid !== c.rid)); got = true; }
@@ -9298,6 +9341,7 @@ const Stats = (() => {
       return {at: l.at, key: l.key, ty: l.type === 's' || l.type === 'c' ? l.type : 'w', ti: S ? S.title : str(l.ti) || 'Session', tg: S ? S.tag : str(l.tg), min: Number(l.min) || 0, full: !!l.full,
         ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : null, pc: typeof l.pc === 'number' ? l.pc : null, w: typeof l.w === 'string' ? str(l.w).slice(0, 40) : '', sc: Array.isArray(l.sc) && l.sc[1] > 0 ? l.sc : null,
         man: l.man === 1 && l.bud === 1 && typeof l.rid === 'string' ? l.rid : '',
+        use: l.bud === 1 && l.man !== 1 && typeof l.rid === 'string' && Array.isArray(l.lf) && l.lf.some(x => Array.isArray(x) && own(Lift.T, x[0])) ? l.rid : '', uv: l.v || 0, as: l.as === 2 && cfg.pl === '2' ? 2 : 1, fm: l.bud && Array.isArray(l.fm) ? l.fm.filter(x => Array.isArray(x)).slice(0, 12) : [],
         rd: l.type === 'c' ? cleanRd(l.rd) : [], lf: l.bud && Array.isArray(l.lf) ? l.lf.filter(x => Array.isArray(x)).slice(0, 16) : [], lp: Math.max(0, Math.round(Number(l.lp) || 0)), bl: Math.max(0, Math.round(Number(l.bl) || 0)), res: l.type === 'c' ? str(l.res).slice(0, 40) : ''}; });
   }
   function win(){ const t = day0(), f = new Date(t); f.setDate(t.getDate() - 59); const all = rows(); return {t, f, all, R: all.filter(k => k.at >= f.getTime())}; }
@@ -9307,10 +9351,14 @@ const Stats = (() => {
     if(!R.length) return 'Your last 60 days, once you’ve done a session';
     return pl(n, 'session', 'sessions') + ' in the last 30 days' + (st.n ? ' · 🔥 ' + Streak.say(st) : '');
   }
+  let used = [];   // sessions whose weights were already taken as this home's own
   const item = (k, lab) => '<li><span>' + esc(lab) + '</span><span><b>' + esc(k.ti) + '</b>' + (k.tg && k.tg !== k.ti ? ' · ' + esc(k.tg) : '') + (k.min ? ' · ' + k.min + ' min' : '')
     + (k.w ? ' · with ' + esc(k.w) : '') + (k.sc && k.full ? ' · ' + esc(scoreT(k.sc)) : '') + (k.rd && k.rd.length ? ' · ' + k.rd.map(x => esc((k.rd.length > 1 ? x.n + ' ' : '') + km(x.d))).join(', ') : '')
     + (k.ty === 'c' || k.man ? '' : k.ok === 1 ? ' · <i class="ok">✓ finished</i>' : k.ok === 0 ? ' · <i>' + (k.full ? 'skipped a lot' : 'ended early') + (k.pc != null ? ' (' + k.pc + '%)' : '') + '</i>' : k.full ? '' : ' · <i>cut short</i>')
     + (k.lf && k.lf.length ? '<br><small>' + esc(k.lf.map(x => str(x[0]) + ' ' + (x[3] === 2 ? '2 × ' : '') + Lift.n1(Number(x[1]) || 0) + ' ' + (x[2] === 'lb' ? 'lb' : 'kg')).join(' · ')) + '</small>' : '')
+    + (k.fm && k.fm.length ? '<br><small>Form: ' + esc(k.fm.map(x => str(x[0]) + ' ' + (Number(x[1]) || 0)).join(' · ')) + '</small>' : '')
+    + (k.use && !COACH && !BUILDER && withCoach() ? (used.includes(k.use + '.' + k.uv) ? '<br><small>✓ These are ' + esc(cfg.pl === '2' ? pNm(cfg, k.as) + '’s' : 'your') + ' weights here now</small>'
+      : '<br><button type="button" class="st6-rm st6-use" data-rid="' + esc(k.use) + '">Use these as ' + esc(cfg.pl === '2' ? pNm(cfg, k.as) + '’s' : 'my') + ' weights</button>') : '')   // lifted at a friend's place: make them the working weights here
     + (k.man && RideIn.mine(k.man) ? '<br><button type="button" class="st6-rm" data-rid="' + esc(k.man) + '">' + (rmSure === k.man ? 'Really remove?' : 'Remove') + '</button>' : '') + '</span></li>';   // added by hand on this device
   function addOpen(on){ $s('st6-af').hidden = !on; $s('st6-addb').parentNode.hidden = !!on; $s('st6-ak').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ty === kind))); }
   function paint(force){
@@ -9348,7 +9396,7 @@ const Stats = (() => {
     $s('st6-cal').innerHTML = g;
     if(sel && !per[sel] && (sel < dayKey(f) || sel > today)) sel = '';   // an empty day stays open too, so a session can be added to it
     { const box = $s('st6-day'); box.hidden = !sel; $s('st6-tap').hidden = !!sel;
-      if(sel){ const dt = at(sel), nm = WD[dt.getDay()] + ' ' + dt.getDate() + ' ' + MON[dt.getMonth()]; box.innerHTML = '<p class="st6-dh">' + nm + '</p>' + (per[sel] ? '<ol class="st6-day">'
+      if(sel){ used = lfUsed(); const dt = at(sel), nm = WD[dt.getDay()] + ' ' + dt.getDate() + ' ' + MON[dt.getMonth()]; box.innerHTML = '<p class="st6-dh">' + nm + '</p>' + (per[sel] ? '<ol class="st6-day">'
         + per[sel].slice().reverse().map(k => { const h = new Date(k.at); return item(k, k.man ? '–' : String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0')); }).join('') + '</ol>'
         : '<p class="note">Nothing saved for this day.</p>'); setT($s('st6-ago'), 'Add to ' + nm); }
       $s('st6-add').hidden = !sel; if(!sel) addOpen(false); }
@@ -9404,7 +9452,7 @@ const Stats = (() => {
       $s('st6-str-b').replaceChildren(...parts); $s('st6-str').hidden = !parts.length;
       let lv = 0; try{ who.forEach(i => { lv += Lift.levels(lift, i).length; }); }catch(e){} setT($s('st6-str-s'), lv ? pl(lv, 'pattern', 'patterns') : ''); }
     // Form check: sets scored in the 60 days, the average, and the best move, for each person
-    { const F = forms.filter(x => x.at >= f.getTime()), who = cfg.pl === '1' ? [1] : [1, 2], out = [];
+    { const F = forms.filter(x => x.at >= f.getTime() && !x.fr).concat(...R.map(k => (k.fm || []).map(x => ({w: k.as, nm: str(x[0]), sc: Number(x[1]) || 0})))), who = cfg.pl === '1' ? [1] : [1, 2], out = [];
       who.forEach(i => { const L = F.filter(x => x.w === i); if(!L.length) return; const avg = Math.round(L.reduce((a, x) => a + x.sc, 0) / L.length), mv = {};
         L.forEach(x => { (mv[x.nm] = mv[x.nm] || []).push(x.sc); }); const best = Object.keys(mv).map(k => [k, Math.round(mv[k].reduce((a, b) => a + b, 0) / mv[k].length), mv[k].length]).sort((a, b) => b[1] - a[1]).slice(0, 3);
         out.push('<li><span><b>' + esc(who.length > 1 ? pNm(cfg, i) : 'You') + '</b><br><small>' + esc(pl(L.length, 'set', 'sets')) + ' · best: ' + esc(best.map(b => b[0] + ' ' + b[1]).join(', ')) + '</small></span><span>average ' + avg + '</span></li>'); });
@@ -9423,6 +9471,8 @@ const Stats = (() => {
       if(!RideIn.add({at: t, type: kind, min, name: $s('st6-at').value})){ toast('That day is too far back to add to.'); return; }
       buzz(); $s('st6-at').value = ''; addOpen(false); toast('Added to ' + d.getDate() + ' ' + MON[d.getMonth()]); paint(true); });
     $s('st6-day').addEventListener('click', e => { const b = e.target.closest && e.target.closest('.st6-rm'); if(!b) return; const rid = b.dataset.rid;
+      if(b.classList.contains('st6-use')){ const l = RideIn.all().find(x => x && x.bud && x.rid === rid), n = useLifts(l); buzz();
+        toast(n > 0 ? pl(n, 'weight', 'weights') + ' set. The app starts from them next time.' : 'None of these moves take a weight here.'); paint(true); return; }
       if(rmSure !== rid){ rmSure = rid; paint(true); setTimeout(() => { if(rmSure === rid){ rmSure = ''; paint(true); } }, 3500); return; }
       rmSure = ''; RideIn.drop(rid); buzz(); toast('Removed'); paint(true); });
     setInterval(() => { if(navPg === 'stats' && !document.hidden) paint(); }, 2000);   // a new session, or the big screen's history arriving
@@ -10391,7 +10441,8 @@ function finish(natural){
   const min = Math.max(1, Math.round((natural ? r.total * 1000 : el) / 60000)), sc = scoreOf(r);
   run = null; saveRun(); clearTimeout(phaseFlash);
   trackRun('end', r, {min, pc, i: r.idx, of: r.steps.length, full: natural ? 1 : 0, ok: proper ? 1 : 0, cnt: counted ? 1 : 0, tg: Together.withName() ? 1 : 0});
-  const pb = counted && P2 ? P2.card({key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0, sc: sc ? [sc.k, sc.v] : null, ti: r.title, tg: own(SESS, r.key) ? SESS[r.key].tag : '', lf: p2Lifts(r)}) : null;   // Player 2 is a linked friend: their part goes to their own app
+  const pb = counted && P2 ? P2.card({key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0, sc: sc ? [sc.k, sc.v] : null, ti: r.title, tg: own(SESS, r.key) ? SESS[r.key].tag : '', lf: p2Lifts(r), fm: p2Forms(r)}) : null;   // Player 2 is a linked friend: their part goes to their own app
+  p2Pend = pb ? {rid: pb.rid, r, slot: P2.slot()} : null;
   if(counted){ logs = trimLogs([{at: Date.now(), key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0, w: Together.withName() || (pb ? pb.n : undefined) || undefined, rid: pb ? pb.rid : undefined, sc: sc ? [sc.k, sc.v] : undefined}].concat(logs)); saveData(true); }
   const cheer = proper ? nextCheer(r.type) : null;
   // With surprise outfits on, both of them turn up to the celebration in a new look, and it stays on until the next one.
@@ -10406,6 +10457,7 @@ function finish(natural){
   }
   // The form duel: the better average over the sets filmed this session wins, and wears the crown at the finish.
   const dl = duelOf(forms.filter(f => f.rs === r.at0));
+  if(dropFr(-1)) saveData(true);   // the friend's scores have gone home on their card
   if(counted && dl.both){ fst.du = [{at: Date.now(), w: dl.lead, a: dl.avg, h: dl.hc ? 1 : 0}].concat(fst.du).slice(0, 40); saveData(true); }
   const wc = weekCrown();
   if(done.couple && dl.lead) crownWinner(dl.lead);
@@ -10633,9 +10685,11 @@ function takeForm(f){
   const w = f.w === 1 || f.w === 2 ? f.w : (str(f.who) === pNm(cfg, 1) ? 1 : 2);
   const rec = cleanForms([{at: typeof f.at === 'number' ? f.at : Date.now(), w, nm: str(f.nm), sc: Number(f.sc) || 0, rs: run ? run.at0 : 0, g: f.g}])[0];
   if(!rec) return;
+  if(rec.w === 2 && P2 && P2.slot()) rec.fr = 1;
+  dropFr(run ? run.at0 : -1);   // a friend's scores left over from a session that never finished
   const before = duelOf(runForms()), calls = [];   // what the card calls out: a new best, a streak, the lead
-  if(!forms.some(x => x.at === rec.at && x.w === rec.w)){
-    if(!rec.g){
+  if(!(rec.fr && !run) && !forms.some(x => x.at === rec.at && x.w === rec.w)){   // a friend's check outside a workout is shown and not kept
+    if(!rec.g && !rec.fr){
       const P = fst.pb[rec.w], e = P[rec.nm], i = rec.w - 1, was = fst.st[i];
       rec.d = e ? Math.round(rec.sc - e[1]) : 0;   // against your own running average for this move
       if(e && rec.sc > e[0]) calls.push({b: 'New best', t: 'New best! Up from ' + e[0] + '.'});
@@ -10758,7 +10812,7 @@ const FormCam = (() => {
     else r = FORMCHECK.analyze(c.frames, {name: c.nm, hold: c.hold, hard: hardOf(c.nm), aspect: (V.videoWidth || 16) / (V.videoHeight || 9)});
     report = Object.assign({nm: c.nm, who: c.who}, r);
     // Against the records the big screen keeps: a new best, a streak going.
-    if(r.ok && !r.gen){ const e = fst.pb[c.w][c.nm]; report.pb = e && r.score > e[0] ? e[0] : null; report.st = r.score >= 80 ? fst.st[c.w-1] + 1 : 0; }
+    if(r.ok && !r.gen && !(c.w === 2 && P2 && P2.slot())){ const e = fst.pb[c.w][c.nm]; report.pb = e && r.score > e[0] ? e[0] : null; report.st = r.score >= 80 ? fst.st[c.w-1] + 1 : 0; }
     if(r.ok){
       const at = Date.now(), g = r.gen ? 1 : 0;
       forms = cleanForms([{at, w: c.w, nm: c.nm, sc: r.score, rs: 0, g}].concat(forms)); saveData(false);
