@@ -932,6 +932,7 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
 </style>
 <link rel="stylesheet" href="workout-duo.css">
 <script src="workout-duo.js"></script>
+<script src="workout-p2.js"></script>
 <link rel="stylesheet" href="power.css">
 <script src="power.js"></script>
 </head>
@@ -5122,7 +5123,7 @@ function cleanCfg(o){
 const LOG_DAYS = 61, LOG_MAX = 240;
 const trimLogs = a => { const t = Date.now() - LOG_DAYS * 864e5; return a.slice().sort((x, y) => y.at - x.at).filter((l, i) => i < 60 || l.at >= t).slice(0, LOG_MAX); };
 // A session from the list ('w' workout, 's' stretch), or a cardio ride ('c', saved by the cardio page with its own title and kind).
-const cleanLogs = a => trimLogs((Array.isArray(a) ? a : []).filter(l => l && typeof l.at === 'number' && typeof l.key === 'string' && (own(SESS, l.key) && (l.type === 'w' || l.type === 's') || l.type === 'c' && /^c:[a-z0-9-]{1,30}$/.test(l.key))));
+const cleanLogs = a => trimLogs((Array.isArray(a) ? a : []).filter(l => l && typeof l.at === 'number' && typeof l.key === 'string' && (own(SESS, l.key) && (l.type === 'w' || l.type === 's') || l.type === 'c' && /^c:[a-z0-9-]{1,30}$/.test(l.key) || l.bud === 1 && (l.type === 'w' || l.type === 's') && /^[A-Za-z0-9:_.-]{1,40}$/.test(l.key))));
 let cfg = Object.assign({}, DEF, cleanCfg(LS.get('pw.cfg', {})));
 const cfgv0 = Number(LS.get('pw.cfgv', 0)) || 0;   // 0 only where the app has never run
 if(Number(LS.get('pw.cfgv', 0)) < 2){ cfg.equip = 'db'; LS.set('pw.cfgv', 2); LS.set('pw.cfg', cfg); }  // dumbbells are the default now
@@ -8976,6 +8977,7 @@ function pushState(){
   { const q = askNow(); if(q) st.aq = q; if(askNote && Date.now() - askNote.at < 5000) st.an = askNote.t; }
   st.mu = Music.state();
   { const A = window.BTAccount; if(A && A.here && A.ready && !COACH && !BUILDER) st.ac = A.signedIn && A.unlocked ? 1 : 0; }   // backed up or not: no name, no account
+  { const p = P2 ? P2.snap() : null; if(p) st.p2 = p; }   // Player 2 is a friend: who is linked, who it is today
   Link.pub('state', st, true);
 }
 function onState(m, retained){
@@ -8988,6 +8990,7 @@ function onState(m, retained){
   // A second Screen page left open somewhere must not pull the remote off the one it is following.
   if(scr.live && m.sid !== scr.st.sid && (screenLinked() ? scr.st.on || !m.on : !m.on && Date.now() < scr.hold)) return;
   scr.st = m; if(!retained){ scr.at = Date.now(); scr.live = true; scr.exp = scr.at + 9500; scr.hold = m.on ? scr.at + 60000 : 0; }
+  if(P2) P2.paint();   // who Player 2 is today, straight away
   remoteTick();
 }
 
@@ -9165,6 +9168,20 @@ const Rate = (() => {
 /* ---------- Stats: the person's own last 60 days (the coach board shows the same calendar). The numbers on top, the 30 days against the 30 before,
    the calendar (tap a day for its sessions), week by week, then folds for what they did, benchmark scores, strength and form. Workouts,
    stretches and rides all count; two people doing one session together count once, as on the streak. ---------- */
+/* ---------- Player 2 is a friend (workout-p2.js): a friend who trains here as Player 2 gets their own part of every two-player workout
+   in their own app. The big screen keeps the links and writes the cards; a phone shows the screen's word for it and sends commands.
+   p2Lifts: the weights Player 2 was given in the moves they did, for their card. ---------- */
+function p2Lifts(r){
+  const out = [], seen = new Set();
+  try{ r.steps.forEach((s, i) => { if((s.k !== 'work' && s.k !== 'hold') || !(r.got && r.got[i] > 0)) return;
+    liftWho(s.name, s.alt, s.rnd, s.fl).forEach(p => { if(p.who !== 2 || seen.has(p.name) || !own(Lift.T, p.name)) return;
+      const w = Lift.weigh(lift, 2, p.name, {long: s.lw, ws: liftWs(r.key), rp: s.rp}); if(w && typeof w.w === 'number' && !w.find){ seen.add(p.name); out.push([p.name, w.w, w.u === 'lb' ? 'lb' : 'kg', w.grip === 2 ? 2 : 1]); } }); }); }catch(e){}
+  return out.slice(0, 16);
+}
+var P2 = window.createP2 ? window.createP2({screen: ROLE === 'screen', off: COACH || BUILDER, storage: LS, cfg: () => cfg,
+  applyCfg: o => { if(applyCfg(o) && run) paintStep(); }, saveData: () => saveData(true), push: () => pushState(), send: (t, x) => send(t, x), linked: () => screenLinked(),
+  remote: () => screenLinked() && scr.st ? scr.st.p2 || null : null, toast, qr: qrPath,
+  unsend: rid => { const l = logs.find(x => x && x.rid === rid && !x.bud); if(l){ delete l.w; delete l.rid; saveData(true); } }}) : null;
 /* ---------- Buddy rides (ride.html, cardio/buddy.js): rides this phone did on a machine in another home. ride.html keeps the cards in
    pw.rideIn and the invites in pw.budInv; a ride that finished while this phone slept is fetched from the server's locked box (for 14 days).
    The big screen, or a phone that has never been linked to one, adds them to the history. A phone with a big screen hands them to it when
@@ -9173,45 +9190,60 @@ const Rate = (() => {
    and a line this home wrote itself is never replaced. ---------- */
 const RideIn = (() => {
   const IN = 'pw.rideIn', INV = 'pw.budInv', OFF = COACH || BUILDER, n0 = v => Math.max(0, Math.min(1e6, Math.round(Number(v) || 0)));
-  const RID = /^[A-Za-z0-9_-]{4,20}$/;
-  const cards = () => { const a = OFF ? [] : LS.get(IN, []); return Array.isArray(a) ? a.filter(c => c && typeof c.rid === 'string' && RID.test(c.rid) && typeof c.at === 'number' && c.at > Date.now() - 61 * 864e5).slice(0, 20) : []; };
+  const RID = /^[A-Za-z0-9_-]{4,20}$/, KEYOK = /^[A-Za-z0-9:_.-]{1,40}$/;
+  const cards = () => { const a = OFF ? [] : LS.get(IN, []); return Array.isArray(a) ? a.filter(c => c && typeof c.rid === 'string' && RID.test(c.rid) && typeof c.at === 'number' && c.at > Date.now() - 61 * 864e5).slice(0, 40) : []; };
   const rider = x => ({n: str(x.n).slice(0, 20), p: x.p === 1 || x.p === 2 ? x.p : 0, m: x.m === 'both' || x.m === 'row' ? x.m : 'bike', s: n0(x.s), d: n0(x.d), w: n0(x.w), kj: n0(x.kj),
     rpm: n0(x.rpm), spm: n0(x.spm), hr: n0(x.hr), hx: n0(x.hx), est: x.est ? 1 : 0});
-  const line = c => { const l = {at: c.at, key: typeof c.key === 'string' && /^c:[a-z0-9-]{1,30}$/.test(c.key) ? c.key : 'c:buddy-ride', type: 'c', min: Math.max(1, n0(c.min)), full: !!c.full,
-      ti: str(c.ti).slice(0, 40) || 'Cardio ride', tg: str(c.tg).slice(0, 24), rid: c.rid, bud: 1};
-    if(Array.isArray(c.rd)) l.rd = c.rd.filter(x => x && typeof x.n === 'string').slice(0, 3).map(rider);
+  // a card as a history line: a ride, or a routine, weights or stretch session done as a friend's Player 2 (workout-p2.js)
+  const line = c => { const ride = c.type !== 'w' && c.type !== 's';
+    const l = ride ? {at: c.at, key: typeof c.key === 'string' && /^c:[a-z0-9-]{1,30}$/.test(c.key) ? c.key : 'c:buddy-ride', type: 'c', min: Math.max(1, n0(c.min)), full: !!c.full,
+        ti: str(c.ti).slice(0, 40) || 'Cardio ride', tg: str(c.tg).slice(0, 24), rid: c.rid, bud: 1}
+      : {at: c.at, key: typeof c.key === 'string' && KEYOK.test(c.key) ? c.key : 'x', type: c.type, min: Math.max(1, n0(c.min)), full: !!c.full, pc: Math.min(100, n0(c.pc)), ok: c.ok ? 1 : 0,
+        ti: str(c.ti).slice(0, 40) || 'Workout', tg: str(c.tg).slice(0, 24), rid: c.rid, bud: 1};
+    if(ride && Array.isArray(c.rd)) l.rd = c.rd.filter(x => x && typeof x.n === 'string').slice(0, 3).map(rider);
+    if(!ride && Array.isArray(c.sc) && c.sc.length === 2 && typeof c.sc[0] === 'string') l.sc = [c.sc[0].slice(0, 8), n0(c.sc[1])];
+    if(!ride && Array.isArray(c.lf)) l.lf = c.lf.filter(x => Array.isArray(x) && typeof x[0] === 'string').slice(0, 16).map(x => [str(x[0]).slice(0, 40), Math.max(0, Math.min(999, Number(x[1]) || 0)), x[2] === 'lb' ? 'lb' : 'kg', x[3] === 2 ? 2 : 1]);
     if(typeof c.w === 'string' && c.w) l.w = str(c.w).slice(0, 40); if(c.lp) l.lp = n0(c.lp); if(c.bl) l.bl = n0(c.bl); if(typeof c.res === 'string' && c.res) l.res = str(c.res).slice(0, 40); if(c.fin) l.fin = 1;
     return l; };
   const better = (l, old) => !!old.bud && !(old.fin && !l.fin) && ((l.fin && !old.fin) || l.min > (old.min || 0));
-  // cards joined into a history list; null when nothing changes
+  // cards joined into a history list; null when nothing changes. A card that says void takes a friend's line back out ("Sam wasn't here").
   function join(list, cs){ let out = list, ch = false;
-    for(const c of cs){ if(!c || typeof c.rid !== 'string' || !RID.test(c.rid) || typeof c.at !== 'number') continue; const l = line(c), i = out.findIndex(x => x && x.rid === l.rid);
+    for(const c of cs){ if(!c || typeof c.rid !== 'string' || !RID.test(c.rid) || typeof c.at !== 'number') continue;
+      if(c.void){ if(out.some(x => x && x.rid === c.rid && x.bud)){ out = out.filter(x => !(x && x.rid === c.rid && x.bud)); ch = true; } continue; }
+      const l = line(c), i = out.findIndex(x => x && x.rid === l.rid);
       if(i < 0){ out = [l].concat(out); ch = true; } else if(better(l, out[i])){ out = out.slice(); out[i] = l; ch = true; } }
     return ch ? trimLogs(out) : null; }
-  const waiting = () => cards().filter(c => { const l = logs.find(x => x && x.rid === c.rid); return !l || better(line(c), l); });
+  const waiting = () => cards().filter(c => { const l = logs.find(x => x && x.rid === c.rid); return c.void ? !!(l && l.bud) : !l || better(line(c), l); });
   // this home's history with the rides still on their way to the big screen, for Stats on this phone
   const all = () => { const w = waiting(); return w.length ? join(logs, w) || logs : logs; };
   const t0 = Date.now();
   function deliver(){
     if(OFF) return; const linked = ROLE === 'remote' && screenLinked(); if(linked) LS.set('pw.hadScr', 1);
     const w = waiting(); if(!w.length) return;
-    if(linked){ Link.pub('cmd', {id: 'r' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36), t: 'ride', cards: w.map(line)}, false); return; }
+    if(linked){ Link.pub('cmd', {id: 'r' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36), t: 'ride', cards: w.map(c => c.void ? {rid: c.rid, at: c.at, void: 1} : line(c))}, false); return; }
     // the big screen itself, or a phone on its own (never linked to a big screen, and none answering since it opened)
     if(ROLE === 'screen' || (!LS.get('pw.hadScr', 0) && Date.now() - t0 > 20000)){ const nl = join(logs, w); if(nl){ logs = nl; saveData(true); if(curView === 'home') renderHome(); } }
   }
   // the big screen: rides handed over by this home's phone
-  function take(cs){ if(!Array.isArray(cs)) return; const nl = join(logs, cs.slice(0, 20)); if(nl){ logs = nl; saveData(true); if(curView === 'home') renderHome(); } else pubData(); }
-  // rides from invites this phone opened, saved to the server's box after it last heard from the big screen it rode on
+  function take(cs){ if(!Array.isArray(cs)) return; const nl = join(logs, cs.slice(0, 40)); if(nl){ logs = nl; saveData(true); if(curView === 'home') renderHome(); } else pubData(); }
+  // cards from the invites and links this phone holds, saved to the server's box by the big screen they were done on
   let fetchAt = 0;
   async function fetchBoxes(){
     if(OFF || !window.BTBuddy || Date.now() - fetchAt < 5 * 60e3) return; fetchAt = Date.now();
-    let inv = LS.get(INV, []); if(!Array.isArray(inv)) return; inv = inv.filter(x => x && typeof x.id === 'string' && typeof x.key === 'string' && x.until > Date.now()).slice(0, 8);
+    let inv = LS.get(INV, []); if(!Array.isArray(inv)) return; inv = inv.filter(x => x && !x.off && typeof x.id === 'string' && typeof x.key === 'string' && x.until > Date.now());
+    inv = inv.filter(x => x.kind === 'p2').concat(inv.filter(x => x.kind !== 'p2').slice(0, 8));   // a lasting link is never crowded out by ride invites
     let got = false;
-    for(const r of inv){ const b = await window.BTBuddy.get({id: r.id, key: r.key}); const cs = b && Array.isArray(b.cards) ? b.cards : []; if(!cs.length) continue;
+    for(const r of inv){ const b = await window.BTBuddy.get({id: r.id, key: r.key}); const cs = b && Array.isArray(b.cards) ? b.cards : [];
       let a = LS.get(IN, []); if(!Array.isArray(a)) a = [];
-      for(const c of cs){ if(!c || typeof c.rid !== 'string' || !Array.isArray(c.rd) || c.gid !== r.gid) continue;   // only rides this phone did c.rd.forEach(x => { if(x && x.me){ x.p = r.p || 1; if(r.n) x.n = r.n; } });
-        const o = a.find(x => x && x.rid === c.rid); if(o && (o.fin && !c.fin || (!c.fin && (o.min || 0) >= (c.min || 0)))) continue; a = [c].concat(a.filter(x => x && x.rid !== c.rid)); got = true; }
-      LS.set(IN, a.slice(0, 20)); }
+      for(const c of cs){ if(!c || typeof c.rid !== 'string' || c.gid !== r.gid) continue;   // only what this phone's owner did
+        if(Array.isArray(c.rd)) c.rd.forEach(x => { if(x && x.me){ x.p = r.p || 1; if(r.n) x.n = r.n; } });
+        const o = a.find(x => x && x.rid === c.rid);
+        if(c.void ? o && o.void : o && (o.void || o.fin && !c.fin || (!c.fin && (o.min || 0) >= (c.min || 0)))) continue;
+        a = [c].concat(a.filter(x => x && x.rid !== c.rid)); got = true; }
+      if(cs.length) LS.set(IN, a.slice(0, 40));
+      if(b && b.end && r.kind === 'p2'){   // the other home unlinked: what arrived stays, the link is switched off
+        const all = LS.get(INV, []); LS.set(INV, (Array.isArray(all) ? all : []).map(y => y && y.id === r.id ? Object.assign({}, y, {off: 1, at: Date.now()}) : y));
+        toast((str(r.host).slice(0, 14) || 'Your friend') + ' stopped sending workouts.'); } }
     if(got) deliver();
   }
   if(!OFF){ setTimeout(() => { fetchBoxes(); deliver(); }, 4000); setInterval(deliver, 15000); setInterval(fetchBoxes, 10 * 60e3); addEventListener('visibilitychange', () => { if(!document.hidden){ fetchAt = 0; fetchBoxes(); deliver(); } }); }
@@ -9237,7 +9269,7 @@ const Stats = (() => {
     return household(RideIn.all()).map(l => { const S = own(SESS, l.key) ? SESS[l.key] : null;
       return {at: l.at, key: l.key, ty: l.type === 's' || l.type === 'c' ? l.type : 'w', ti: S ? S.title : str(l.ti) || 'Session', tg: S ? S.tag : str(l.tg), min: Number(l.min) || 0, full: !!l.full,
         ok: l.ok === 1 ? 1 : l.ok === 0 ? 0 : null, pc: typeof l.pc === 'number' ? l.pc : null, w: typeof l.w === 'string' ? str(l.w).slice(0, 40) : '', sc: Array.isArray(l.sc) && l.sc[1] > 0 ? l.sc : null,
-        rd: l.type === 'c' ? cleanRd(l.rd) : [], lp: Math.max(0, Math.round(Number(l.lp) || 0)), bl: Math.max(0, Math.round(Number(l.bl) || 0)), res: l.type === 'c' ? str(l.res).slice(0, 40) : ''}; });
+        rd: l.type === 'c' ? cleanRd(l.rd) : [], lf: l.bud && Array.isArray(l.lf) ? l.lf.filter(x => Array.isArray(x)).slice(0, 16) : [], lp: Math.max(0, Math.round(Number(l.lp) || 0)), bl: Math.max(0, Math.round(Number(l.bl) || 0)), res: l.type === 'c' ? str(l.res).slice(0, 40) : ''}; });
   }
   function win(){ const t = day0(), f = new Date(t); f.setDate(t.getDate() - 59); const all = rows(); return {t, f, all, R: all.filter(k => k.at >= f.getTime())}; }
   // the line under Stats on Home
@@ -9248,7 +9280,8 @@ const Stats = (() => {
   }
   const item = (k, lab) => '<li><span>' + esc(lab) + '</span><span><b>' + esc(k.ti) + '</b>' + (k.tg && k.tg !== k.ti ? ' · ' + esc(k.tg) : '') + (k.min ? ' · ' + k.min + ' min' : '')
     + (k.w ? ' · with ' + esc(k.w) : '') + (k.sc && k.full ? ' · ' + esc(scoreT(k.sc)) : '') + (k.rd && k.rd.length ? ' · ' + k.rd.map(x => esc((k.rd.length > 1 ? x.n + ' ' : '') + km(x.d))).join(', ') : '')
-    + (k.ty === 'c' ? '' : k.ok === 1 ? ' · <i class="ok">✓ finished</i>' : k.ok === 0 ? ' · <i>' + (k.full ? 'skipped a lot' : 'ended early') + (k.pc != null ? ' (' + k.pc + '%)' : '') + '</i>' : k.full ? '' : ' · <i>cut short</i>') + '</span></li>';
+    + (k.ty === 'c' ? '' : k.ok === 1 ? ' · <i class="ok">✓ finished</i>' : k.ok === 0 ? ' · <i>' + (k.full ? 'skipped a lot' : 'ended early') + (k.pc != null ? ' (' + k.pc + '%)' : '') + '</i>' : k.full ? '' : ' · <i>cut short</i>')
+    + (k.lf && k.lf.length ? '<br><small>' + esc(k.lf.map(x => str(x[0]) + ' ' + (x[3] === 2 ? '2 × ' : '') + Lift.n1(Number(x[1]) || 0) + ' ' + (x[2] === 'lb' ? 'lb' : 'kg')).join(' · ')) + '</small>' : '') + '</span></li>';
   function paint(force){
     if(!NAV_ON || navPg !== 'stats') return;
     const {t, f, all, R} = win(), today = dayKey(t);
@@ -10313,7 +10346,8 @@ function finish(natural){
   const min = Math.max(1, Math.round((natural ? r.total * 1000 : el) / 60000)), sc = scoreOf(r);
   run = null; saveRun(); clearTimeout(phaseFlash);
   trackRun('end', r, {min, pc, i: r.idx, of: r.steps.length, full: natural ? 1 : 0, ok: proper ? 1 : 0, cnt: counted ? 1 : 0, tg: Together.withName() ? 1 : 0});
-  if(counted){ logs = trimLogs([{at: Date.now(), key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0, w: Together.withName() || undefined, sc: sc ? [sc.k, sc.v] : undefined}].concat(logs)); saveData(true); }
+  const pb = counted && P2 ? P2.card({key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0, sc: sc ? [sc.k, sc.v] : null, ti: r.title, tg: own(SESS, r.key) ? SESS[r.key].tag : '', lf: p2Lifts(r)}) : null;   // Player 2 is a linked friend: their part goes to their own app
+  if(counted){ logs = trimLogs([{at: Date.now(), key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0, w: Together.withName() || (pb ? pb.n : undefined) || undefined, rid: pb ? pb.rid : undefined, sc: sc ? [sc.k, sc.v] : undefined}].concat(logs)); saveData(true); }
   const cheer = proper ? nextCheer(r.type) : null;
   // With surprise outfits on, both of them turn up to the celebration in a new look, and it stays on until the next one.
   if(cheer && cfg.rk === '1' && applyCfg({k1: randKit(cfg.k1, cfg.l1), k2: randKit(cfg.k2, cfg.l2)})) saveData(true);
@@ -10388,7 +10422,7 @@ function handleCmd(c){
   if(c.t === 'plan'){ remoteAt = Date.now(); takePlan(c); return; }
   if(c.t === 'tg'){ remoteAt = Date.now(); Together.fromPhone(c); return; }   // working out together: the phone's session, every 3 s
   if(c.t === 'lift'){ remoteAt = Date.now(); if(!takeLift(c.lf)) pubData(); return; }   // also background: sent again until the screen's data has it   // sent in the background: it leaves the ack of the remote's last tap alone
-  if(c.t === 'ride'){ remoteAt = Date.now(); RideIn.take(c.cards); return; }   // a buddy ride this home's phone did on another home's machine, sent until the history has it   // also background: sent again until the screen's data has it   // sent in the background: it leaves the ack of the remote's last tap alone
+  if(c.t === 'ride'){ remoteAt = Date.now(); RideIn.take(c.cards); return; }   // what this home's phone did at a friend's place, sent until the history has it
   ack = c.id; remoteAt = Date.now();
   if(c.t==='power'){Power.apply(c.power);return}
   if(c.t==='start' && Array.isArray(c.duo)){
@@ -10412,6 +10446,7 @@ function handleCmd(c){
     case 'cfg': if(applyCfg(c.cfg)) saveData(true); break;
     case 'mu': Music.cmd(c); break;
     case 'form': takeForm(c.f); break;
+    case 'p2': if(P2) P2.cmd(c); break;
     case 'fb': if(typeof c.q === 'string') liftAnswer(c.q, Number(c.who) || 0, String(c.a), Number(c.w)); break;
     case 'cardio': if(!run){ ack = c.id; goCardio(); return; } break;
     case 'acask': { const A = window.BTAccount; if(!run && NAV_ON && A && A.here && !A.signedIn){ navMenu(false, true); if(navPg === 'acct') A.open('home'); else navTo('acct'); } } break;   // a signed-in phone wants to sign this screen in: show the code
@@ -11215,8 +11250,8 @@ if(ROLE === 'remote' && !COACH && !BUILDER && window.BTAccount) window.BTAccount
   kind: 'client', mode: 'backup',
   keys: ['pw.cfg', 'pw.cfgv', 'pw.logs', 'pw.dataT', 'pw.plan', 'pw.planAt', 'pw.lift', 'pw.formlog', 'pw.fst', 'pw.stk', 'pw.cw', 'pw.music', 'pw.pls',
     'pw.room', 'pw.paired', 'pw.myName', 'pw.coach', 'pw.coachT', 'pw.mkey', 'pw.mkeyShared', 'pw.notes', 'pw.form', 'pw.terms', 'pw.cpd', 'pw.cpk',
-    'pw.wunit', 'pw.cheer', 'pw.calm', 'pw.fcwho', 'pw.fcpick', 'pw.fcturns', 'pw.tut', 'pw.rate'],
-  spec: {'pw.logs': {arr: 'at', max: 240}, 'pw.formlog': {arr: 'at', max: 80}, 'pw.cw': {list: 'id'}, 'pw.rate': {list: 'k', at: 'at'}},
+    'pw.wunit', 'pw.cheer', 'pw.calm', 'pw.fcwho', 'pw.fcpick', 'pw.fcturns', 'pw.tut', 'pw.rate', 'pw.budInv'],
+  spec: {'pw.logs': {arr: 'at', max: 240}, 'pw.formlog': {arr: 'at', max: 80}, 'pw.cw': {list: 'id'}, 'pw.rate': {list: 'k', at: 'at'}, 'pw.budInv': {list: 'id', at: 'at'}},
   hasData: () => logs.length > 0 || cws.length > 0 || Object.keys(plan).length > 0 || !!LS.get('pw.coach', null),
   busy: () => !!run,
   name: () => String(LS.get('pw.myName', '') || cfg.p1 || '').trim(),
@@ -11231,7 +11266,7 @@ if(ROLE === 'remote' && !COACH && !BUILDER && window.BTAccount) window.BTAccount
    that signs in takes the account's copy, pairing code included, so it joins the phones' home. */
 if(ROLE === 'screen' && !COACH && !BUILDER && window.BTAccount) window.BTAccount.mount(document.getElementById('acct'), {
   kind: 'client', mode: 'backup', lite: true, partial: true,
-  keys: ['pw.cfg', 'pw.cfgv', 'pw.logs', 'pw.plan', 'pw.planAt', 'pw.lift', 'pw.formlog', 'pw.fst', 'pw.stk', 'pw.cw', 'pw.music', 'pw.pls', 'pw.room'],
+  keys: ['pw.cfg', 'pw.cfgv', 'pw.logs', 'pw.plan', 'pw.planAt', 'pw.lift', 'pw.formlog', 'pw.fst', 'pw.stk', 'pw.cw', 'pw.music', 'pw.pls', 'pw.room', 'pw.p2l'],
   spec: {'pw.logs': {arr: 'at', max: 240}, 'pw.formlog': {arr: 'at', max: 80}, 'pw.cw': {list: 'id'}},
   hasData: () => logs.length > 0 || cws.length > 0 || Object.keys(plan).length > 0,
   busy: () => !!run,
@@ -11243,7 +11278,7 @@ if(ROLE === 'screen' && !COACH && !BUILDER && window.BTAccount) window.BTAccount
   ready: () => { try{ pushState(); }catch(e){} },
   onStatus: () => { try{ pushState(); }catch(e){} acctStarter(); }
 });
-window.__pw = {connect: Connect, acct: AcctUI, duo:Duo, tg: Together.state, build, SESS, meals: Meals, form: Form, tour: Tour, tours: Tours, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
+window.__pw = {connect: Connect, acct: AcctUI, duo:Duo, p2: P2, go: {start: k => startRun(k), next: () => nextTap(), finish: n => finish(n), menu: () => MENU.slice()}, tg: Together.state, build, SESS, meals: Meals, form: Form, tour: Tour, tours: Tours, voice: Voice.stats, hear: Hear.state, state: () => ({role: ROLE, music: Music.view(), view: curView, sel: curKey(), thumbs: thumbs.length, armed, room: ROOM, online: Link.online(), linked: ROLE === 'screen' ? remoteLinked() : screenLinked(), run: run && {key: run.key, idx: run.idx, n: run.steps.length, paused: run.paused, k: run.steps[run.idx].k, name: run.steps[run.idx].name, fig: run.steps[run.idx].fig, half: !!run.half}, done, logs: logs.length, cfg})};
 })();
 </script>
 </body>

@@ -262,7 +262,7 @@ async function budget(env, k, n, max, secs) {   // like limit(), counting n at a
   return true;
 }
 const num = v => Number(v) || 0;
-const BOX_ID = /^[A-Za-z0-9_-]{12}$/, BOX_WK = /^[A-Za-z0-9_-]{24}$/, BOX_MAX = 12000, BOX_DAYS = 14;   // buddy rides (cardio/buddy.js)
+const BOX_ID = /^[A-Za-z0-9_-]{12}$/, BOX_WK = /^[A-Za-z0-9_-]{24}$/, BOX_MAX = 48000, BOX_DAYS = 14, BOX_LONG = 60;   // buddy rides (cardio/buddy.js)
 
 /* ---------- the routes ---------- */
 export async function api(req, env, ctx) {
@@ -726,23 +726,39 @@ const ROUTES = {
   },
 
   /* buddy rides: a guest's ride cards, locked on the big screen with the key in the invite link (never sent here). Anyone with the
-     link's id may read the locked copy; only the big screen holding the write key may change it. */
+     link's id may read the locked copy; only the big screen holding the write key may change it.
+     A standing link (a friend as Player 2) keeps its box 60 days after the last write, not 14. The writer is told when the friend's app
+     last picked it up, and whether that app said stop (box/stop, with the reader's key, which only the two linked apps can work out). */
   'POST box': async ({env, body, ip}) => {
     const id = String(body.id || ''), wk = String(body.wk || ''), data = String(body.data || '');
     if (!BOX_ID.test(id) || !BOX_WK.test(wk) || !data || data.length > BOX_MAX || !/^[A-Za-z0-9_-]+$/.test(data)) return fail(400, 'Bad request.');
     if (!await limit(env, 'bxip:' + ip, 120, 3600)) return slow();
-    const h = await sha('box:' + wk), r = await env.DB.prepare('SELECT wk FROM boxes WHERE id = ?').bind(id).first();
+    const h = await sha('box:' + wk), r = await env.DB.prepare('SELECT wk, seen, stop FROM boxes WHERE id = ?').bind(id).first();
     if (r && !same(r.wk, h)) return fail(403, 'Not allowed.');
     if (!r && !await limit(env, 'bxn:' + ip, 30, 86400)) return slow();
-    await env.DB.prepare('INSERT OR REPLACE INTO boxes (id, wk, data, exp) VALUES (?, ?, ?, ?)').bind(id, h, data, now() + BOX_DAYS * 864e5).run();
-    return json({ok: true});
+    const days = body.days === BOX_LONG ? BOX_LONG : BOX_DAYS, rk = BOX_WK.test(String(body.rk || '')) ? await sha('boxr:' + body.rk) : null;
+    await env.DB.prepare('INSERT INTO boxes (id, wk, data, exp, rk) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(id) DO UPDATE SET data = ?3, exp = ?4, rk = COALESCE(boxes.rk, ?5)')
+      .bind(id, h, data, now() + days * 864e5, rk).run();
+    return json({ok: true, seen: r && r.seen || 0, stop: r && r.stop ? 1 : 0});
   },
   'GET box': async ({env, url, ip}) => {
     const id = String(url.searchParams.get('id') || ''); if (!BOX_ID.test(id)) return fail(400, 'Bad request.');
     if (!await limit(env, 'bxg:' + ip, 240, 3600)) return slow();
-    const r = await env.DB.prepare('SELECT data, exp FROM boxes WHERE id = ?').bind(id).first();
+    const r = await env.DB.prepare('SELECT data, exp, seen, stop FROM boxes WHERE id = ?').bind(id).first();
     if (!r || r.exp < now()) return fail(404, 'Not found.');
-    return json({data: r.data});
+    if (url.searchParams.get('s') === '1') return json({seen: r.seen || 0, stop: r.stop ? 1 : 0});   // the writer asking how the box is doing: not a pick-up
+    if (!r.seen || r.seen < now() - 3600e3) await env.DB.prepare('UPDATE boxes SET seen = ? WHERE id = ?').bind(now(), id).run();
+    return json({data: r.data, stop: r.stop ? 1 : 0});
+  },
+  'POST box/stop': async ({env, body, ip}) => {
+    const id = String(body.id || ''), rk = String(body.rk || '');
+    if (!BOX_ID.test(id) || !BOX_WK.test(rk)) return fail(400, 'Bad request.');
+    if (!await limit(env, 'bxip:' + ip, 120, 3600)) return slow();
+    const r = await env.DB.prepare('SELECT rk FROM boxes WHERE id = ?').bind(id).first();
+    if (!r) return fail(404, 'Not found.');
+    if (!r.rk || !same(r.rk, await sha('boxr:' + rk))) return fail(403, 'Not allowed.');
+    await env.DB.prepare('UPDATE boxes SET stop = 1 WHERE id = ?').bind(id).run();
+    return json({ok: true});
   },
 
   /* usage counts: a batch from track.js */

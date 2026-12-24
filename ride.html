@@ -70,6 +70,13 @@ a.go{display:flex;align-items:center;justify-content:center;min-height:52px;bord
     <div class="row"><button id="b-leave">Leave the ride</button></div>
   </section>
 
+  <section id="v-link" hidden>
+    <h2 id="lk-h"></h2>
+    <p id="lk-p"></p>
+    <div class="row" id="lk-row"><button class="pri" id="lk-yes">Yes, link us</button><button id="lk-no">No thanks</button></div>
+    <a class="go" href="Workout-Remote.html" id="lk-go" hidden>Open my workouts</a>
+  </section>
+
   <section id="v-saved" hidden>
     <h2 class="ok">Saved to your history</h2>
     <p id="sv-line"></p>
@@ -84,16 +91,67 @@ a.go{display:flex;align-items:center;justify-content:center;min-height:52px;bord
   const $ = id => document.getElementById(id), BB = window.BTBuddy;
   const setT = (el, t) => { t = String(t); if(el.textContent !== t) el.textContent = t; };
   const LS = {get(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }};
-  const views = ['v-bad', 'v-who', 'v-mach', 'v-ride', 'v-saved'], view = v => views.forEach(x => { $(x).hidden = x !== v; });
+  const views = ['v-bad', 'v-who', 'v-mach', 'v-ride', 'v-link', 'v-saved'], view = v => views.forEach(x => { $(x).hidden = x !== v; });
   const status = (s, t) => { $('st').dataset.s = s; setT($('st-t'), t); };
   const inv = BB && BB.parse(location.hash);
   if(!inv){ view('v-bad'); status('off', 'No ride'); return; }
+
+  /* a link that ends in ".p": a friend wants this phone's owner as their Player 2, for every workout they do together. Both say yes,
+     the two apps agree a lasting key between themselves, and this phone keeps it (pw.budInv, kind 'p2'). The workout app then picks up
+     this person's part of each workout from the friend's locked box. Nothing of this home is sent to the friend but a first name and outfit. */
+  if(inv.p){
+    const DAY = 864e5, cfg = LS.get('pw.cfg', {}) || {}, nm = v => typeof v === 'string' && v.trim() ? v.trim().slice(0, 14) : '';
+    setT(document.querySelector('h1'), 'Train with a friend'); document.title = 'Train with a friend';
+    setT($('foot'), 'Only your own part of the workouts you do at their place is sent, to your own app. You can stop it any time in your app’s Settings.');
+    let list = LS.get('pw.budInv', []); if(!Array.isArray(list)) list = [];
+    const was = list.find(x => x && x.kind === 'p2' && x.via === inv.id);
+    const gid = Math.random().toString(36).slice(2, 12), me = {p: 0, n: ''};
+    let host = was ? nm(was.host) : '', state = was ? 'ok' : 'who', mine = null, heard = 0;
+    const show = () => {
+      if(state === 'who') return; const h = host || 'your friend'; view('v-link');
+      $('lk-row').hidden = state !== 'ask'; $('lk-go').hidden = state !== 'ok'; $('lk-h').className = state === 'ok' ? 'ok' : ''; $('lk-yes').disabled = !host;
+      if(state === 'ask'){ setT($('lk-h'), host ? host + ' wants you as their Player 2' : 'Looking for the big screen…');
+        setT($('lk-p'), 'After every workout you do at their place, your own part is sent to your app, as ' + me.n + '. Nothing else of yours is shared.'); }
+      else if(state === 'wait'){ setT($('lk-h'), 'Waiting for ' + h + ' to say yes'); setT($('lk-p'), 'They get a question on their own phone.'); }
+      else if(state === 'ok'){ setT($('lk-h'), 'Linked with ' + h); setT($('lk-p'), 'The workouts you do at their place will show up in your own app.'); }
+      else if(state === 'no'){ setT($('lk-h'), h + ' said no'); setT($('lk-p'), 'If that was a mistake, ask them to show the code again.'); }
+      else if(state === 'me'){ setT($('lk-h'), 'Not linked'); setT($('lk-p'), 'Nothing was shared. You can close this page.'); }
+    };
+    const picked = (p, n) => { me.p = p; me.n = n; state = 'ask'; show(); };
+    const ch = BB.channel(inv, 'g', got);
+    const want = () => { if(state === 'wait' && mine) ch.send({t: 'want', gid, n: me.n, k: (me.p === 2 ? cfg.k2 : cfg.k1) || '', pub: mine.pub}); };
+    setInterval(want, 3000);
+    const lamp = () => { const live = Date.now() - heard < 8000; status(state === 'ok' || live ? 'on' : 'wait', state === 'ok' ? 'Linked' : live ? 'With the big screen' : 'Looking for the big screen…'); };
+    setInterval(lamp, 1000);
+    async function got(m){
+      if(m.t === 'lk'){ heard = Date.now(); lamp(); const first = !host; host = nm(m.host) || host || 'Your friend'; if(first && state === 'ask') show(); return; }
+      if(m.to !== gid) return;
+      if(m.t === 'no' && state === 'wait'){ state = 'no'; show(); return; }
+      if(m.t === 'ok' && state === 'wait' && typeof m.pub === 'string'){
+        const k = await BB.agree(mine.priv, m.pub); if(!k || state !== 'wait') return;
+        const rec = {id: k.id, key: k.key, until: Date.now() + 3650 * DAY, gid, p: me.p, n: me.n, kind: 'p2', host, via: inv.id, at: Date.now()};
+        list = LS.get('pw.budInv', []); if(!Array.isArray(list)) list = [];
+        LS.set('pw.budInv', [rec].concat(list.filter(x => x && x.id !== rec.id)).slice(0, 20)); state = 'ok'; show();
+      }
+      if(m.t === 'ok' && state === 'ok') ch.send({t: 'done', gid});
+    }
+    $('lk-yes').onclick = async () => { if(state !== 'ask' || !host) return; mine = await BB.pair(); state = 'wait'; show(); want(); };
+    $('lk-no').onclick = () => { state = 'me'; show(); };
+    if(state === 'ok'){ show(); return; }
+    const p1 = nm(cfg.p1), p2 = nm(cfg.p2);
+    if(cfg.pl === '2' && p1 && p2){ setT($('who-h'), 'Which of you is this?'); $('who-pick').replaceChildren(...[[1, p1], [2, p2]].map(([p, n]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => picked(p, n); return b; }));
+      $('who-pick').hidden = false; $('who-f').hidden = true; view('v-who'); }
+    else if(p1) picked(1, p1);
+    else { setT($('who-h'), 'What’s your first name?'); $('who-pick').hidden = true; $('who-f').hidden = false; view('v-who'); setTimeout(() => $('who-in').focus(), 50);
+      $('who-f').addEventListener('submit', e => { e.preventDefault(); const n = nm($('who-in').value); if(!n) return; if(!localStorage.getItem('pw.cfg')) LS.set('pw.cfg', {p1: n, pl: '1'}); picked(1, n); }); }
+    return;
+  }
 
   /* this phone keeps the invite (so the workout app can fetch a ride that finished while the phone slept), who is riding, and a guest id */
   const INV = 'pw.budInv', IN = 'pw.rideIn', DAY = 864e5;
   let list = LS.get(INV, []); if(!Array.isArray(list)) list = [];
   let rec = list.find(x => x && x.id === inv.id);
-  if(!rec){ rec = {id: inv.id, key: inv.key, until: Date.now() + 14 * DAY, gid: Math.random().toString(36).slice(2, 12), p: 0, n: ''}; list = [rec].concat(list.filter(x => x && x.until > Date.now())).slice(0, 8); }
+  if(!rec){ rec = {id: inv.id, key: inv.key, until: Date.now() + 14 * DAY, gid: Math.random().toString(36).slice(2, 12), p: 0, n: ''}; const live = list.filter(x => x && x.until > Date.now()); list = [rec].concat(live.filter(x => x.kind !== 'p2').slice(0, 7), live.filter(x => x.kind === 'p2')); }
   const saveRec = () => LS.set(INV, [rec].concat(list.filter(x => x && x.id !== rec.id)));
   saveRec();
   const cfg = LS.get('pw.cfg', {}) || {}, nm = v => typeof v === 'string' && v.trim() ? v.trim().slice(0, 14) : '';
