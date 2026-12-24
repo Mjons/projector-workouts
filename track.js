@@ -5,10 +5,12 @@
 // Who it says it is: a random id for this browser (pw.tid), and a household id worked out from the pairing code by a slow one-way sum
 // (PBKDF2), so the phone and the big screen count as one home without the pairing code ever leaving the device.
 // The switch in Settings (pw.tkOff) stops it on this device and empties the queue.
+// A coach's board with an account also says which households are its clients, as those same made-up ids (houses(), sent by Coach.html
+// to /api/ev/roster), so the owner's Usage page can list a coach's clients without a name or a pairing code reaching the server.
 // It only sends from burntout.app (or where a test sets window.__TRACK): copies of the pages opened elsewhere stay silent.
 window.BTTrack = (() => {
   'use strict';
-  const Q = 'pw.tkq', ID = 'pw.tid', OFF = 'pw.tkOff', DAY = 'pw.tkDay', HID = 'pw.tkh', MAXQ = 60, BATCH = 40;
+  const Q = 'pw.tkq', ID = 'pw.tid', OFF = 'pw.tkOff', DAY = 'pw.tkDay', HID = 'pw.tkh', HIDS = 'pw.tkhs', MAXQ = 60, BATCH = 40;
   const API = () => (window.__API || '/api/') + 'ev';
   const ls = {get(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }, del(k){ try{ localStorage.removeItem(k); }catch(e){} }};
   let ctx = null, house = null, ready = null, timer = 0, busy = false, dead = false, waitTill = 0, leaving = false;
@@ -23,15 +25,27 @@ window.BTTrack = (() => {
     d = Array.from(r, b => A[b % 32]).join(''); ls.set(ID, d); return d;
   }
   // the household's id: 8 bytes of PBKDF2 over the pairing code, kept so the sum runs once per pairing code
-  async function houseOf(room){
-    room = String(room || ''); if(room.length < 4) return '';
-    const had = ls.get(HID, null); if(had && had.r === room && /^[a-f0-9]{16}$/.test(had.h)) return had.h;
+  async function sum(room){
     try{
       const te = new TextEncoder(), key = await crypto.subtle.importKey('raw', te.encode(room), 'PBKDF2', false, ['deriveBits']);
       const bits = await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('burntout.app household v1'), iterations: 200000}, key, 64);
-      const h = Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, '0')).join('');
-      ls.set(HID, {r: room, h}); return h;
+      return Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, '0')).join('');
     }catch(e){ return ''; }
+  }
+  async function houseOf(room){
+    room = String(room || ''); if(room.length < 4) return '';
+    const had = ls.get(HID, null); if(had && had.r === room && /^[a-f0-9]{16}$/.test(had.h)) return had.h;
+    const h = await sum(room); if(h) ls.set(HID, {r: room, h}); return h;
+  }
+  // a coach's board: the household ids of its clients' pairing codes, by the same sum, kept (pw.tkhs) so each runs once.
+  // Gives {pairing code: id}; the codes stay on this device.
+  async function housesOf(rooms){
+    const had = ls.get(HIDS, null), memo = had && typeof had === 'object' && !Array.isArray(had) ? had : {}, out = {};
+    for(const r of (Array.isArray(rooms) ? rooms : []).map(String).filter(r => r.length >= 4).slice(0, 60)){
+      const h = /^[a-f0-9]{16}$/.test(memo[r] || '') ? memo[r] : await sum(r);
+      if(h) out[r] = h;
+    }
+    ls.set(HIDS, out); return out;
   }
 
   function push(name, props){
@@ -87,5 +101,5 @@ window.BTTrack = (() => {
   addEventListener('pageshow', () => { leaving = false; });
   document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden') flush(true); });
   addEventListener('online', () => { waitTill = 0; flush(); });
-  return {start, ev, once, flush, setOff, get off(){ return isOff(); }, get on(){ return live(); }};
+  return {start, ev, once, flush, setOff, houses: housesOf, get off(){ return isOff(); }, get on(){ return live(); }};
 })();

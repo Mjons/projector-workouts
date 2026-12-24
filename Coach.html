@@ -100,6 +100,7 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .use-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .use-tile{display:grid;gap:2px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line)} .use-tile b{font-size:1.6rem;line-height:1.1;font-variant-numeric:tabular-nums} .use-tile span{color:var(--muted);font-size:.84rem}
 .use-sec{display:grid;gap:8px} .use-sec h3{margin:0;font-size:1.02rem} .use-sec p{margin:0;color:var(--muted);font-size:.88rem}
+.use-co{display:grid;gap:8px;padding:12px 14px;border-radius:14px;border:1px solid var(--line)} .use-co-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px} .use-co-h b{font-size:1.02rem} .use-co-h a{color:var(--muted);font-size:.88rem;overflow-wrap:anywhere}
 .use-sc{overflow-x:auto;border-radius:14px;background:var(--card);border:1px solid var(--line)}
 .use-t{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums} .use-t th,.use-t td{padding:9px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
 .use-t th{color:var(--muted);font-weight:600;font-size:.8rem} .use-t th:first-child,.use-t td:first-child{text-align:left} .use-t tr:last-child td{border-bottom:0} .use-t td.z{color:var(--muted)}
@@ -869,7 +870,7 @@ body[data-v="menu"] #bd-col{display:none}
       'Not locked: your live workout status, recent workouts, streak and weights pass between your phone and big screen through public relays, guarded by your pairing code. Anyone with your pairing code can see them.',
       'Your health answers never show on the big screen.',
       'Stop sharing, on the Coach page, ends it. When ' + c + ' takes you off their board, what it holds about you is deleted there.',
-      'What the app counts: which pages and workouts get used, and when a workout starts and ends, so the app can be improved. No names, weights, health answers or notes, and it isn’t tied to who you are. Settings has a switch to turn it off.',
+      'What the app counts: which pages and workouts get used, and when a workout starts and ends, so the app can be improved. No names, weights, health answers or notes. The counts are kept as one of ' + c + '’s clients, never under your name. Settings has a switch to turn it off.',
       'This app isn’t medical advice, and it isn’t a medical record.'];
     const YEAR = 365 * 864e5;
     const txt = (x, n) => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : '';
@@ -914,18 +915,32 @@ body[data-v="menu"] #bd-col{display:none}
     wk: (Array.isArray(c.wk) ? c.wk : []).filter(x => x && /^u[a-z0-9]{6}$/.test(x.id) && typeof x.ti === 'string').slice(-20).map(x => ({id: x.id, ti: x.ti.slice(0, 40), at: Number(x.at) || 0})), pd: cleanPd(c.pd), lf: Lift.clean(c.lf), nt: NoteList.clean(c.nt), ns: Math.max(0, Number(c.ns) || 0),
     fm: Intake.clean(c.fm), hc: Math.max(0, Number(c.hc) || 0), fa: Math.max(0, Number(c.fa) || 0), th: typeof c.th === 'string' && /^[0-9a-f]{8}$/.test(c.th) ? c.th : '',
     dn: (o => { const r = {}, t = Date.now() - 60 * 864e5; if(o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).slice(0, 300).forEach(k => { const v = Number(o[k]); if(k.length <= 120 && v > t) r[k] = v; }); return r; })(c.dn),
-    sz: typeof c.sz === 'string' && DK.test(c.sz) ? c.sz : ''})).slice(0, 40);
+    sz: typeof c.sz === 'string' && DK.test(c.sz) ? c.sz : '', at: Math.max(0, Number(c.at) || 0)})).slice(0, 40);
   let clients = clean(LS.get('pw.clients', []));
   // usage counts (track.js): how many clients and workouts, never who or what. With a coach account, the server keeps them with it.
   const trk = (n, p) => { if(window.BTTrack) window.BTTrack.ev(n, p); };
-  const save = () => LS.set('pw.clients', clients);
+  const save = () => { LS.set('pw.clients', clients); rosterSoon(); };
+  /* ---- the roster, for the owner's Usage page: which households are this coach's clients, as the made-up ids the counts already use
+     (track.js works them out from the pairing codes, which stay here), and when each joined (at, kept since 2026-12-24). No names.
+     Only with a coach account that is open on this device, and not when usage counts are switched off here. ---- */
+  let rosterSig = null, rosterT = 0;
+  function rosterSoon(){ if(!rosterT) rosterT = setTimeout(() => { rosterT = 0; rosterSend().catch(() => {}); }, 6000); }
+  async function rosterSend(){
+    const A = window.BTAccount, T = window.BTTrack;
+    if(!A || !T || !T.on || !T.houses || !A.signedIn || !A.unlocked) return;
+    const list = clients.map(c => ({room: c.room, at: c.at || 0})), sig = JSON.stringify(list);
+    if(sig === rosterSig) return;
+    const hs = await T.houses(list.map(c => c.room));
+    await drApi('ev/roster', {list: list.filter(c => hs[c.room]).map(c => ({h: hs[c.room], at: c.at}))});
+    rosterSig = sig;
+  }
   function add(raw, nm){
     const s = String(raw || '').trim(), m = /[#&](?:coach|room|add)=([a-z0-9-]{4,24})/i.exec(s), room = roomOf(m ? m[1] : s.split(/[#&?]/)[0]), mk = /[#&]mk=([A-Za-z0-9_-]{43})/.exec(s);
     if(room.length < 4){ toast('Paste their coach link, or their pairing code.'); return false; }
     const have = clients.find(c => c.room === room);
     if(have){ if(nm) have.nm = nm.slice(0, 30); const fresh = mk && !have.keys.includes(mk[1]); if(fresh){ have.keys.push(mk[1]); have.keys = have.keys.slice(-6); }
       save(); toast(fresh ? 'Their meal photos from that phone will open now.' : 'Already on your board.'); retry(room); paint(); return true; }
-    clients.push({room, nm: String(nm || '').slice(0, 30), keys: mk ? [mk[1]] : []}); save(); watch(room); paint(); toast('Added.'); trk('client', {n: clients.length}); return true;
+    clients.push({room, nm: String(nm || '').slice(0, 30), keys: mk ? [mk[1]] : [], at: Date.now()}); save(); watch(room); paint(); toast('Added.'); trk('client', {n: clients.length}); return true;
   }
 
   /* ---- live: every client's room on the relays, read-only. Nothing is sent to a room from here; going on screen happens in the call panel ---- */
@@ -1173,7 +1188,7 @@ body[data-v="menu"] #bd-col{display:none}
     if(yes){
       const have = clients.find(c => c.room === j.room);
       if(have){ if(!have.keys.includes(j.mk)){ have.keys.push(j.mk); have.keys = have.keys.slice(-6); } have.ph = have.ph.filter(p => p.r !== j.rid).concat([{r: j.rid, k: j.mk}]).slice(-6); }
-      else { clients.push({room: j.room, nm: j.nm, keys: [j.mk], ph: [{r: j.rid, k: j.mk}]}); watch(j.room); trk('client', {n: clients.length}); }
+      else { clients.push({room: j.room, nm: j.nm, keys: [j.mk], ph: [{r: j.rid, k: j.mk}], at: Date.now()}); watch(j.room); trk('client', {n: clients.length}); }
       { const c = clients.find(k => k.room === j.room); if(c && j.fm) useForm(c, j.fm); if(c && !quiet) setTimeout(() => sendTerms(c).catch(() => {}), 1200); }   // their form, and your terms to agree to
       save(); retry(j.room); if(!quiet) toast((j.nm || 'Your new client') + ' is on your board.');
     }
@@ -2412,7 +2427,8 @@ body[data-v="menu"] #bd-col{display:none}
     fbiLoad();
   });
   /* ---- Usage: what track.js counts, added up by the server. The owner's only, like the inbox above (the row shows with it).
-     Households are anonymous, so this is totals; coaches are listed by their account's name. ---- */
+     Households are anonymous, so this is totals; coaches are listed by their account's name and email, each with its clients as
+     rows with no names (the roster their board sends, see rosterSend). ---- */
   async function useLoad(){
     setT($('use-st'), $('use-b').childElementCount ? '' : 'Loading…');
     let j; try{ j = await drApi('ev/report?tz=' + new Date().getTimezoneOffset()); }
@@ -2427,18 +2443,30 @@ body[data-v="menu"] #bd-col{display:none}
       const th = el('thead'), tb = el('tbody'); th.append(hr); rows.forEach(r => { const tr = el('tr'); r.forEach((c, i) => tr.append(el('td', i && (c === 0 || c === '–') ? 'z' : '', String(c)))); tb.append(tr); }); t.append(th, tb); sc.append(t); return sc; };
     const sec = (h, p, body) => { const s = el('section', 'use-sec'); s.append(el('h3', '', h)); if(p) s.append(el('p', '', p)); if(body) s.append(body); return s; };
     const tiles = el('div', 'use-tiles');
-    [[j.houses.d7, 'Households, last 7 days'], [j.houses.d30, 'Households, last 30 days'], [j.houses.total, 'Households ever'], [j.accounts.coach, 'Coach accounts'], [j.accounts.client, 'Client accounts']]
+    [[j.accounts.coach, 'Coach accounts'], [j.houses.coached || 0, 'Households with a coach'], [j.houses.d7, 'Households, last 7 days'], [j.houses.d30, 'Households, last 30 days'], [j.houses.total, 'Households ever'], [j.accounts.client, 'Client accounts']]
       .forEach(([n, t]) => { const d = el('div', 'use-tile'); d.append(el('b', '', String(n)), el('span', '', t)); tiles.append(d); });
     const wk = j.weeks.slice().reverse(), f = j.funnel, out = [tiles];
+    // coaches first, newest at the top: each with its clients as rows with no names (the board sends made-up household ids, never who)
+    { const s = sec('Coaches and their clients', (j.coaches.length ? 'Newest coach first. Clients have no names here: each row is one home, in the order they joined. Worked out means a session long enough to count in their history.' : 'No coach accounts yet.')
+        + (j.loose ? ' ' + j.loose + (j.loose === 1 ? ' board' : ' boards') + ' with no account opened in the last 30 days.' : ''));
+      j.coaches.forEach(c => {
+        const a = el('article', 'use-co'), h = el('div', 'use-co-h'), rows = c.rows || [], n = rows.length || c.clients || 0;   // the roster is newer than the board's once-a-day count
+        h.append(el('b', '', c.name)); if(c.email){ const m = el('a', '', c.email); m.href = 'mailto:' + c.email; h.append(m); }
+        const bits = ['Joined ' + day(c.created), 'Last seen ' + ago(c.seen).toLowerCase(), n + (n === 1 ? ' client' : ' clients') + (c.act7 == null ? '' : ', ' + c.act7 + ' active this week')];
+        if(c.wk != null) bits.push(c.wk + (c.wk === 1 ? ' workout made' : ' workouts made'));
+        bits.push('Last 30 days: ' + c.sent30 + ' sent, ' + c.added30 + (c.added30 === 1 ? ' client added' : ' clients added'));
+        a.append(h, el('p', '', bits.join(' · ')));
+        if(rows.length) a.append(table(['Client', 'Joined', 'Last opened', 'Last workout', 'Worked out, 7 days', '30 days'],
+          rows.map((r, i) => ['Client ' + (i + 1), r.joined ? day(r.joined) : 'Before ' + day(r.first), r.seen ? ago(r.seen) : 'No counts', r.lastw ? ago(r.lastw) : '–', r.seen ? r.w7 : '–', r.seen ? r.w30 : '–'])));
+        else a.append(el('p', '', n ? 'Their clients show here after they next open their board.' : 'No clients yet.'));
+        s.append(a); });
+      out.push(s); }
     out.push(sec('Week by week', 'A household is one home: its phones and big screen together. Worked out means a session long enough to count in their history.',
       table(['Week of', 'Households', 'New', 'Worked out', 'Started', 'Finished', 'Coaches'], wk.map((w, i) => [day(w.t0) + (i ? '' : ' (so far)'), w.active, w.fresh, w.moved, w.starts, w.done, w.coaches]))));
     out.push(sec('New households, last 30 days', f.n ? 'How far the ' + f.n + ' that first opened the app in the last 30 days have got.' : 'No new households in the last 30 days yet.',
       f.n ? table(['Step', 'Households'], [['Opened the app', f.n], ['Linked a phone and a big screen', f.linked + pc(f.linked, f.n)], ['Started a workout or ride', f.started + pc(f.started, f.n)], ['Finished one properly', f.finished + pc(f.finished, f.n)], ['Came back on a later day', f.back + pc(f.back, f.n)]]) : null));
     out.push(sec('Most used, last 30 days', j.top.length ? 'The app’s own routines by name. People’s own workouts and their coach’s are counted together.' : 'Nothing started in the last 30 days yet.',
       j.top.length ? table(['Workout or circuit', 'Started', 'Finished', 'Households'], j.top.map(t => [t.k + (t.app === 'cardio' ? ' · cardio' : ''), t.starts, t.done, t.houses])) : null));
-    out.push(sec('Coaches', (j.coaches.length ? 'Coaches with an account. Clients and workouts are as of the last time their board was open.' : 'No coach accounts yet.') + (j.loose ? ' ' + j.loose + (j.loose === 1 ? ' board' : ' boards') + ' with no account opened in the last 30 days.' : ''),
-      j.coaches.length ? table(['Coach', 'Joined', 'Last seen', 'Clients', 'Active this week', 'Workouts made', 'Sent, 30 days', 'Clients added, 30 days'],
-        j.coaches.map(c => [c.name, day(c.created), ago(c.seen), c.clients == null ? '–' : c.clients, c.act7 == null ? '–' : c.act7, c.wk == null ? '–' : c.wk, c.sent30, c.added30])) : null));
     setT($('use-st'), ''); $('use-b').replaceChildren(...out);
   }
   $('mn-fb').addEventListener('click', () => { if(window.BTFeedback) BTFeedback.open({page: 'Coach board', details: () => ({clients: document.querySelectorAll('#mn-cls-l > *').length})}); });
@@ -2583,7 +2611,7 @@ body[data-v="menu"] #bd-col{display:none}
      when it brings changes from another device, the board reads them again here. ---- */
   function reloadStore(){
     const was = new Set(clients.map(c => c.room)), hadProf = prof ? prof.id : '';
-    clients = clean(LS.get('pw.clients', [])); HS = loadHS(); wks = loadWk();
+    clients = clean(LS.get('pw.clients', [])); HS = loadHS(); wks = loadWk(); rosterSoon();
     prof = cleanProf(LS.get('pw.coachProf', null));
     if(prof && prof.id !== hadProf) conns.forEach(c => { if(c.connected) c.subscribe(inTopic(), {qos: 1}); });
     clients.forEach(c => { if(!was.has(c.room)) watch(c.room); });
@@ -2608,7 +2636,7 @@ body[data-v="menu"] #bd-col{display:none}
   if(window.BTAccount) window.BTAccount.mount($('acct'), {
     keys: KEEP, spec: {'pw.clients': {list: 'room'}, 'pw.coachWk': {list: 'id'}, 'pw.coachHist': {hist: 'at', max: HMAX}},
     refresh: reloadStore, busy: () => !!dirty() || !$('lv').hidden || !!take, name: myName, toast,
-    onStatus: (signed, open) => { paintAcct0(signed, open); if(view === 'menu' && mnPg === 'wk') drPaint(); fbiCheck(signed); }
+    onStatus: (signed, open) => { paintAcct0(signed, open); if(view === 'menu' && mnPg === 'wk') drPaint(); fbiCheck(signed); if(signed && open) rosterSoon(); }
   });
   if(window.BTTrack){ window.BTTrack.start({app: 'coach', role: 'board'}); const t7 = Date.now() - 7 * 864e5;
     window.BTTrack.once('open', {clients: clients.length, act7: clients.filter(c => (HS[c.room] || []).some(x => x && x.at >= t7)).length, wk: wks.length}); }

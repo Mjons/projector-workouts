@@ -236,11 +236,13 @@ async function draftWhy(env, s) {
 
 /* ---------- usage counts (track.js): what gets used, never what it holds ----------
    Every value that comes in is checked against a short list of shapes, so no free text (a name, a note) can ride along.
-   Households are anonymous: a made-up id per pairing code, worked out on the device. Only the coach board's counts carry an account. */
+   Households are anonymous: a made-up id per pairing code, worked out on the device. Only the coach board's counts carry an account.
+   A coach's board also says which of those ids are its clients (the roster table), so the owner can see a coach's clients as rows
+   with no names: when each joined, and what that household's own counts say. A household that switched counts off shows as a blank row. */
 const EV_APPS = ['workout', 'cardio', 'coach'], EV_ROLES = ['', 'remote', 'screen', 'board'];
 const EV_NAME = /^[a-z][a-z0-9_]{1,19}$/, EV_DEV = /^[a-z0-9]{12,24}$/, EV_HOUSE = /^[a-f0-9]{16}$/, EV_KEY = /^[a-z][a-z0-9_]{0,11}$/;
 const EV_TEXT = /^[\p{L}\p{N} .,:+&·'’()\/-]{0,40}$/u;
-const EV_MAX = 40, EV_DAY = 15000, EV_KEEP = 400 * 864e5;
+const EV_MAX = 40, EV_DAY = 15000, EV_KEEP = 400 * 864e5, ROSTER_MAX = 60;
 function evProps(p) {
   const o = {};
   if (!p || typeof p !== 'object' || Array.isArray(p)) return o;
@@ -513,6 +515,7 @@ const ROUTES = {
     await env.DB.prepare('UPDATE accounts SET deleted = ?, email = NULL WHERE id = ?').bind(now(), s.account).run();
     await env.DB.prepare('DELETE FROM sessions WHERE account = ?').bind(s.account).run();
     await env.DB.prepare('DELETE FROM passkeys WHERE account = ?').bind(s.account).run();
+    try { await env.DB.prepare('DELETE FROM roster WHERE account = ?').bind(s.account).run(); } catch (e) {}
     return json({ok: true}, 200, {'set-cookie': clearCookie});
   },
 
@@ -752,6 +755,26 @@ const ROUTES = {
         .bind(h, v.first, v.last, v.n0))));
     return json({ok: true, n: rows.length});
   },
+  /* a coach's board says which households are its clients: their made-up ids (never a name or a pairing code) and when each joined.
+     The list replaces the one before, so a client taken off the board leaves the roster too. */
+  'POST ev/roster': async ({req, env, body}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (s.kind !== 'coach') return fail(403, 'Not allowed.');
+    if (!Array.isArray(body.list) || body.list.length > ROSTER_MAX) return fail(400, 'Bad request.');
+    const t = now(), list = new Map();
+    for (const c of body.list) {
+      if (!c || typeof c.h !== 'string' || !EV_HOUSE.test(c.h)) return fail(400, 'Bad request.');
+      list.set(c.h, Number.isFinite(c.at) && c.at > 15e11 && c.at < t + 5 * MIN ? Math.round(c.at) : null);
+    }
+    if (!await limit(env, 'ros:' + s.account, 60, 3600)) return fail(429, 'slow');
+    const hs = Array.from(list.keys());
+    await env.DB.batch([hs.length
+      ? env.DB.prepare('DELETE FROM roster WHERE account = ?1 AND house NOT IN (' + hs.map((_, i) => '?' + (i + 2)).join(', ') + ')').bind(s.account, ...hs)
+      : env.DB.prepare('DELETE FROM roster WHERE account = ?1').bind(s.account)
+    ].concat(Array.from(list, ([h, at]) => env.DB.prepare('INSERT INTO roster (account, house, joined, first) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(account, house) DO UPDATE SET joined = COALESCE(?3, joined)')
+      .bind(s.account, h, at, t))));
+    return json({ok: true, n: hs.length});
+  },
   /* the owner's Usage page on the coach board: totals only. tz = the owner's clock (minutes behind UTC), so weeks start on their Monday */
   'GET ev/report': async ({req, env, url}) => {
     const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
@@ -777,24 +800,33 @@ const ROUTES = {
          FROM houses h WHERE h.first >= ?1 AND COALESCE(h.n0, 0) = 0`, t30),
       q(`SELECT app, json_extract(props, '$.k') AS k, SUM(name = 'start') AS starts, SUM(name = 'end' AND ${ok}) AS done, COUNT(DISTINCT house) AS houses
          FROM events WHERE app != 'coach' AND name IN ('start', 'end') AND at >= ?1 GROUP BY app, k ORDER BY starts DESC, done DESC LIMIT 15`, t30),
-      q(`SELECT a.id, a.name, a.created, (SELECT MAX(x.last) FROM sessions x WHERE x.account = a.id) AS seen, b.at AS saved
+      q(`SELECT a.id, a.name, a.email, a.created, (SELECT MAX(x.last) FROM sessions x WHERE x.account = a.id) AS seen, b.at AS saved
          FROM accounts a LEFT JOIN boards b ON b.account = a.id WHERE a.kind = 'coach' AND a.deleted IS NULL ORDER BY a.created DESC LIMIT 200`),
       q("SELECT account, name, COUNT(*) AS n FROM events WHERE app = 'coach' AND account IS NOT NULL AND at >= ?1 GROUP BY account, name", t30),
       q("SELECT account, props, MAX(at) AS at FROM events WHERE app = 'coach' AND name = 'open' AND account IS NOT NULL GROUP BY account"),
       q("SELECT COUNT(DISTINCT dev) AS n FROM events WHERE app = 'coach' AND account IS NULL AND at >= ?1", t30),
       q('SELECT kind, COUNT(*) AS n FROM accounts WHERE deleted IS NULL GROUP BY kind')
     ])).map(r => r.results || []);
+    // each coach's clients, with no names: what the board said (joined), and what that household's own counts say (the table may not be there yet)
+    let ros = [];
+    try {
+      const done = n => `(SELECT ${n} FROM events e WHERE e.house = r.house AND e.name = 'end' AND json_extract(e.props, '$.cnt') = 1`;
+      ros = (await q(`SELECT r.account, r.house, r.joined, r.first, h.last AS seen, ${done('MAX(e.at)')}) AS lastw, ${done('COUNT(*)')} AND e.at >= ?1) AS w7, ${done('COUNT(*)')} AND e.at >= ?2) AS w30
+        FROM roster r JOIN accounts a ON a.id = r.account AND a.deleted IS NULL LEFT JOIN houses h ON h.house = r.house
+        ORDER BY r.account, COALESCE(r.joined, r.first), r.first, r.house LIMIT 2000`, t7, t30).all()).results || [];
+    } catch (e) {}
     const by = (rows, w) => rows.find(r => r.w === w) || {};
     const weeks = Array.from({length: WEEKS}, (_, w) => { const a = by(wk, w); return {t0: base + w * WEEK, active: num(a.active), moved: num(a.moved), starts: num(a.starts), counted: num(a.counted), done: num(a.done), fresh: num(by(wkNew, w).n), coaches: num(by(wkCoach, w).n)}; });
     const gauge = new Map(cgauge.map(g => { let p = {}; try { p = JSON.parse(g.props || '{}'); } catch (e) {} return [g.account, {at: g.at, clients: num(p.clients), act7: num(p.act7), wk: num(p.wk)}]; }));
     const f = fun[0] || {}, T = tot[0] || {};
     return json({
       at: t, weeks,
-      houses: {total: num(T.total), d7: num(T.d7), d30: num(T.d30)},
+      houses: {total: num(T.total), d7: num(T.d7), d30: num(T.d30), coached: new Set(ros.map(r => r.house)).size},
       funnel: {n: num(f.n), linked: num(f.linked), started: num(f.started), finished: num(f.finished), back: num(f.back)},
       top: top.filter(r => r.k).map(r => ({app: r.app, k: String(r.k), starts: num(r.starts), done: num(r.done), houses: num(r.houses)})),
       coaches: coaches.map(c => { const g = gauge.get(c.id) || null, n = name => num((cev.find(e => e.account === c.id && e.name === name) || {}).n);
-        return {name: c.name || 'No name yet', created: c.created, seen: Math.max(num(c.seen), g ? g.at : 0), saved: num(c.saved), clients: g ? g.clients : null, act7: g ? g.act7 : null, wk: g ? g.wk : null, added30: n('client'), sent30: n('send')}; }),
+        return {name: c.name || 'No name yet', email: c.email || '', rows: ros.filter(r => r.account === c.id).map(r => ({joined: num(r.joined), first: num(r.first), seen: num(r.seen), lastw: num(r.lastw), w7: num(r.w7), w30: num(r.w30)})),
+          created: c.created, seen: Math.max(num(c.seen), g ? g.at : 0), saved: num(c.saved), clients: g ? g.clients : null, act7: g ? g.act7 : null, wk: g ? g.wk : null, added30: n('client'), sent30: n('send')}; }),
       loose: num((loose[0] || {}).n),
       accounts: {coach: num((kinds.find(k => k.kind === 'coach') || {}).n), client: num((kinds.find(k => k.kind === 'client') || {}).n)}
     });
@@ -872,6 +904,7 @@ export async function nightly(env) {
       env.DB.prepare('DELETE FROM boards WHERE account = ?').bind(a.id),
       env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(a.id)
     ]);
+    try { await env.DB.prepare('DELETE FROM roster WHERE account = ?').bind(a.id).run(); } catch (e) {}   // its list of clients' made-up ids
   }
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE exp < ?').bind(t),
