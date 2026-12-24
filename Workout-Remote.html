@@ -5,6 +5,7 @@
 <script src="move.js"></script>
 <script src="account.js"></script>
 <script src="feedback.js"></script>
+<script src="track.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1128,6 +1129,9 @@ body[data-pg] #bd-home,body[data-pg] #cal>.kit-h,body[data-pg] #kit>.kit-h,body[
     <div class="set"><label for="pair-code">Pairing code</label><div class="pair"><input id="pair-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24"><button id="pair-save">Save</button></div></div>
     <h3 class="set-sub" id="set-ac-h" hidden>Your account</h3>
     <div class="set" id="set-ac" hidden><span id="set-ac-l" data-acct-status></span><div class="pair"><button id="set-ac-go" type="button">Open</button></div></div>
+    <h3 class="set-sub">Privacy</h3>
+    <div class="set"><span>Usage counts</span><div class="hseg" id="tk-seg" role="group" aria-label="Usage counts"><button type="button" data-t="1">On</button><button type="button" data-t="0">Off</button></div></div>
+    <p class="note">Counts which pages and workouts get used, so the app can be improved. No names, weights, health answers or notes are sent, and it isn’t tied to who you are. The switch is for this device: turn it off on each one you use.</p>
     <h3 class="set-sub">Tours</h3>
     <div class="set"><span>Getting started</span><div class="pair"><button id="tut-b" type="button">Show me around</button></div></div>
     <div class="set"><span>Advanced tour</span><div class="pair"><button id="tut-a" type="button">Go deeper</button></div></div>
@@ -2575,6 +2579,7 @@ const Intake = (() => {
     'Not locked: your live workout status, recent workouts, streak and weights pass between your phone and big screen through public relays, guarded by your pairing code. Anyone with your pairing code can see them.',
     'Your health answers never show on the big screen.',
     'Stop sharing, on the Coach page, ends it. When ' + c + ' takes you off their board, what it holds about you is deleted there.',
+    'What the app counts: which pages and workouts get used, and when a workout starts and ends, so the app can be improved. No names, weights, health answers or notes, and it isn’t tied to who you are. Settings has a switch to turn it off.',
     'This app isn’t medical advice, and it isn’t a medical record.'];
   const YEAR = 365 * 864e5;
   const txt = (x, n) => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : '';
@@ -5024,6 +5029,8 @@ const LS = {
   get(k, d){ if(COACH || BUILDER) return d; try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ if(COACH || BUILDER) return; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
+// Usage counts (track.js): which pages and workouts get used, never what they hold. Not for a visiting coach, nor the builder inside the board.
+const Track = window.BTTrack && !COACH && !BUILDER ? window.BTTrack : null;
 const setT = (el, t) => { if(el.textContent !== t) el.textContent = t; };
 /* A phone that moves to another home (another big screen's pairing code) keeps the home it leaves aside, one deep, and gets it back if it
    returns to that pairing code. Without this, a phone that had played workouts on its own would lose them by linking a big screen.
@@ -5144,6 +5151,18 @@ const ROOM = (() => {
   return room;
 })();
 let paired = LS.get('pw.paired', '') === ROOM;
+if(Track){
+  Track.start({app: 'workout', role: ROLE, room: ROOM});
+  const t7 = Date.now() - 7 * 864e5, inst = (() => { try{ return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }catch(e){ return false; } })();
+  Track.once('open', {n: logs.length, n7: logs.filter(l => l && l.at >= t7).length, solo: SOLO ? 1 : 0, inst: inst ? 1 : 0, coach: /^\d{10,15}\|[a-z0-9]{8,16}\|/.test(cfg.coach || '') ? 1 : 0});
+  setInterval(() => { if(ROLE === 'screen' ? remoteLinked() : screenLinked()) Track.once('linked'); }, 15000);   // a phone and a big screen found each other
+}
+// a workout started or ended on this screen: which one (only the app's own routines by name), and how far it got
+function trackRun(name, r, more){
+  if(!Track || ROLE !== 'screen' || !r) return;
+  const S = SESS[r.key] || {};
+  Track.ev(name, Object.assign({k: S.cw ? (S.cw.by ? 'From a coach' : 'Own workout') : String(r.title || '').slice(0, 40), ty: String(r.type || '')}, more));
+}
 /* The plan: routines put on the days ahead, two slots a day. The Screen holds it and passes it on with the settings. A remote keeps its own
    edits, marked unsent, until the Screen has taken them, so planning on the phone while the projector is off still sticks. */
 function dayKey(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -9980,6 +9999,7 @@ function extend(ms){
 function startRun(key, c, at, paused){
   if(Duo?.on())return;
   clearTimeout(doneTimer); done = null;
+  const fresh = !paused && !(run && run.key === key);   // not a reload picking a session up again, nor the same one restarted with new settings
   const use = Object.assign({}, DEF, cleanCfg(c || cfg)), b = build(key, use);
   run = {key, type:SESS[key].type, title:SESS[key].title, steps:b.steps, total:b.total, idx:0, cfg:use, paused:false, at0:Date.now(), got:[], laps:{}, ms:{}}; askQ = []; askNote = null;
   E['st-bar'].querySelectorAll('s').forEach(n => n.remove());
@@ -9989,6 +10009,7 @@ function startRun(key, c, at, paused){
   Together.quiet(() => { gotoStep(Math.max(0, Math.min(at || 0, b.steps.length - 1))); if(paused) setPaused(true); });
   if(armed) keepAwake(true);
   tgNote('start');
+  if(fresh) trackRun('start', run);
 }
 // A canvas behind the finish text. It belongs to this one celebration.
 function backdrop(session, life, paintFrame){
@@ -10140,6 +10161,7 @@ function finish(natural){
   const r = run, el = elapsed(), counted = natural || el / (r.total * 1000) >= 0.6, pc = Math.round(100 * workDone(r)), proper = natural && pc >= DONE_OK * 100;
   const min = Math.max(1, Math.round((natural ? r.total * 1000 : el) / 60000)), sc = scoreOf(r);
   run = null; saveRun(); clearTimeout(phaseFlash);
+  trackRun('end', r, {min, pc, i: r.idx, of: r.steps.length, full: natural ? 1 : 0, ok: proper ? 1 : 0, cnt: counted ? 1 : 0, tg: Together.withName() ? 1 : 0});
   if(counted){ logs = trimLogs([{at: Date.now(), key: r.key, type: r.type, min, full: !!natural, pc, ok: proper ? 1 : 0, w: Together.withName() || undefined, sc: sc ? [sc.k, sc.v] : undefined}].concat(logs)); saveData(true); }
   const cheer = proper ? nextCheer(r.type) : null;
   // With surprise outfits on, both of them turn up to the celebration in a new look, and it stays on until the next one.
@@ -11021,6 +11043,11 @@ if(ROLE === 'remote'){
 }
 requestAnimationFrame(thumbFrame);
 setupPair(); dressKit(); showView(); renderHome(); autoArm();
+{ // Settings → Usage counts: this device's own switch (track.js keeps it)
+  const seg = document.getElementById('tk-seg'), T = window.BTTrack, paint = () => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.t === '0') === !!(T && T.off))));
+  seg.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if(!b || !T) return; const off = b.dataset.t === '0'; if(off === T.off) return; T.setOff(off); paint(); toast(off ? 'Usage counts are off on this device.' : 'Usage counts are on.'); });
+  paint();
+}
 /* Your account (account.js, burntout.app only): this phone's workouts backed up, and brought back on a new phone. Each phone sends its own
    copy; the first time a phone opens the account it takes the account's copy in (and starts again to show it). */
 /* An account the owner put on the starter set (accounts.starter on the server): this device switches Home to the three general workouts

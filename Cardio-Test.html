@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="move.js"></script>
+<script src="track.js"></script>
 <script src="cardio/connect-guide.js"></script>
 <script src="cardio/heart-rate.js"></script>
 <script src="cardio/course-music.js"></script>
@@ -1051,7 +1052,16 @@ const CARDIO = (() => {
     {n: 'Easy', d: 40, mult: 0.6, spm: 20, mood: 0}
   ];
   const bikeTarget = seg => Math.round(rpmFor(state.level.bike * seg.mult));
-  function startRide(at){ state.ride = {t0: performance.now() - (at || 0) * 1000}; state.bike.d = state.row.d = 0; state.result = null; segSeen = -1; keepAwake(); if(state.mode === 'duo') SFX.play('start'); log((state.mode === 'duo' ? 'Test ride' : 'Circuit ride') + ' started'); }
+  // usage counts (track.js): a ride started or ended, on which circuit and for how long. Demo rides aren't counted.
+  const rideName = () => state.mode !== 'duo' ? String(state.circ && state.circ.name || CIRC_NAME[state.mode] || 'Ember River').slice(0, 40) : 'Cardio ride';
+  function trackRide(end){
+    const R0 = state.ride, T = window.BTTrack; if(!T || !R0 || state.demo) return;
+    if(!end){ T.ev('start', {k: rideName()}); return; }
+    if(R0.tk) return; R0.tk = 1;
+    const real = R0.real || 0, ok = real >= LOG_MIN ? 1 : 0;   // ten minutes of real riding: the same line the history draws
+    T.ev('end', {k: rideName(), min: Math.round(real / 60), cnt: ok, ok, bk: R0.bk ? 1 : 0, rw: R0.rw ? 1 : 0});
+  }
+  function startRide(at){ state.ride = {t0: performance.now() - (at || 0) * 1000}; state.bike.d = state.row.d = 0; state.result = null; segSeen = -1; keepAwake(); if(state.mode === 'duo') SFX.play('start'); log((state.mode === 'duo' ? 'Test ride' : 'Circuit ride') + ' started'); trackRide(false); }
   let segSeen = -1, segMult = 1, beeped = 9;
   function pauseRide(on){ const R0 = state.ride; if(!R0 || !!R0.pAt === !!on) return; const now = performance.now();
     if(on){ R0.pAt = now; SFX.play('down'); log('Ride paused'); } else { R0.pz = (R0.pz || 0) + now - R0.pAt; R0.pAt = 0; if(state.ward) wardrobe(false); SFX.play('up'); log('Ride resumed'); } }
@@ -1066,9 +1076,9 @@ const CARDIO = (() => {
     try{ let a = JSON.parse(localStorage.getItem('pw.logs') || '[]'); if(!Array.isArray(a)) a = [];
       const t61 = Date.now() - 61 * 864e5; localStorage.setItem('pw.logs', JSON.stringify([ent].concat(a).filter((l, i) => i < 60 || (l && l.at >= t61)).slice(0, 240))); localStorage.setItem('pw.dataT', JSON.stringify(Date.now())); log('Saved to history: ' + ti + ' · ' + tg + ' · ' + ent.min + ' min'); }catch(e){}   // newest wins: the workout app passes it on to its remote and the coach; kept for 61 days, as the workout app keeps them
   }
-  addEventListener('pagehide', () => logRide('closed'));
+  addEventListener('pagehide', () => { trackRide(true); logRide('closed'); });
   function stopRide(why){
-    logRide(why);
+    trackRide(true); logRide(why);
     if(why === 'finished') SFX.play('fanfare');
     const c = state.mode !== 'duo' && state.circ && state.circ.stats;
     if(c && c.time > 5){   // a circuit ride ends whenever you like: what you did, and your best lap
@@ -1628,6 +1638,7 @@ const CARDIO = (() => {
     if(room.length < 4) room = roomOf(parse('pw.room')); if(room.length < 4) room = roomOf(LS.get('cardio.room'));
     if(room.length < 4){ const r = new Uint8Array(10); try{ crypto.getRandomValues(r); }catch(e){ for(let i = 0; i < 10; i++) r[i] = Math.random() * 256 | 0; } room = Array.from(r, (b, i) => (i === 5 ? '-' : '') + A[b % A.length]).join(''); }
     LS.set('cardio.room', room); if(roomOf(parse('pw.room')).length < 4) LS.set('pw.room', JSON.stringify(room));   /* a fresh phone: the workout app takes this code too */
+    if(window.BTTrack){ window.BTTrack.start({app: 'cardio', role: 'screen', room}); window.BTTrack.once('open', {}); }   /* usage counts: the same household as the workout app */
     const base = 'pwk1/' + room + '/cardio/', SID = Math.random().toString(36).slice(2, 10), urls = window.__BROKERS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
     let clients = [], seenAt = 0, seq = 0, onCmd = () => {}; const ids = [];
     function start(handler){

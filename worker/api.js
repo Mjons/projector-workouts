@@ -209,6 +209,33 @@ async function draftWhy(env, s) {
   return em && (await draftList(env)).includes(em) ? '' : 'Drafting with Claude isn’t switched on for your account yet.';
 }
 
+/* ---------- usage counts (track.js): what gets used, never what it holds ----------
+   Every value that comes in is checked against a short list of shapes, so no free text (a name, a note) can ride along.
+   Households are anonymous: a made-up id per pairing code, worked out on the device. Only the coach board's counts carry an account. */
+const EV_APPS = ['workout', 'cardio', 'coach'], EV_ROLES = ['', 'remote', 'screen', 'board'];
+const EV_NAME = /^[a-z][a-z0-9_]{1,19}$/, EV_DEV = /^[a-z0-9]{12,24}$/, EV_HOUSE = /^[a-f0-9]{16}$/, EV_KEY = /^[a-z][a-z0-9_]{0,11}$/;
+const EV_TEXT = /^[\p{L}\p{N} .,:+&·'’()\/-]{0,40}$/u;
+const EV_MAX = 40, EV_DAY = 15000, EV_KEEP = 400 * 864e5;
+function evProps(p) {
+  const o = {};
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return o;
+  for (const [k, v] of Object.entries(p).slice(0, 10)) {
+    if (!EV_KEY.test(k)) continue;
+    if (typeof v === 'number' && Number.isFinite(v)) o[k] = Math.round(v * 100) / 100;
+    else if (typeof v === 'boolean') o[k] = v ? 1 : 0;
+    else if (typeof v === 'string' && EV_TEXT.test(v)) o[k] = v;
+  }
+  return o;
+}
+async function budget(env, k, n, max, secs) {   // like limit(), counting n at a time
+  const t = now(), r = await env.DB.prepare('SELECT n, reset FROM rl WHERE k = ?').bind(k).first();
+  if (!r || r.reset < t) { await env.DB.prepare('INSERT OR REPLACE INTO rl (k, n, reset) VALUES (?, ?, ?)').bind(k, n, t + secs * 1000).run(); return true; }
+  if (r.n + n > max) return false;
+  await env.DB.prepare('UPDATE rl SET n = n + ? WHERE k = ?').bind(n, k).run();
+  return true;
+}
+const num = v => Number(v) || 0;
+
 /* ---------- the routes ---------- */
 export async function api(req, env, ctx) {
   const url = new URL(req.url), p = url.pathname.slice(5), M = req.method;
@@ -663,6 +690,85 @@ const ROUTES = {
     return json({ok: true});
   },
 
+  /* usage counts: a batch from track.js */
+  'POST ev': async ({req, env, body, ip}) => {
+    const dev = typeof body.dev === 'string' && EV_DEV.test(body.dev) ? body.dev : null;
+    if (!dev || !Array.isArray(body.evs) || !body.evs.length || body.evs.length > EV_MAX) return fail(400, 'Bad request.');
+    const t = now(), rows = [];
+    for (const e of body.evs) {
+      if (!e || typeof e !== 'object' || typeof e.n !== 'string' || !EV_NAME.test(e.n) || !EV_APPS.includes(e.a)) continue;
+      const coach = e.a === 'coach';
+      rows.push({
+        at: Number.isFinite(e.t) && e.t > t - 7 * 864e5 && e.t < t + 5 * MIN ? Math.round(e.t) : t,
+        house: coach ? '' : typeof e.h === 'string' && EV_HOUSE.test(e.h) ? e.h : 'd-' + dev,
+        app: e.a, role: EV_ROLES.includes(e.r) ? e.r : '', name: e.n, props: evProps(e.p)
+      });
+    }
+    if (!rows.length) return fail(400, 'Bad request.');
+    if (!await limit(env, 'evip:' + ip, 120, 3600) || !await budget(env, 'ev:all', rows.length, EV_DAY, 86400)) return fail(429, 'slow');
+    const s = rows.some(r => r.app === 'coach') ? await who(req, env) : null, account = s && s.kind === 'coach' ? s.account : null;
+    const houses = new Map();
+    for (const r of rows) {
+      if (!r.house) continue;
+      const h = houses.get(r.house) || {first: r.at, last: r.at, n0: null};
+      h.first = Math.min(h.first, r.at); h.last = Math.max(h.last, r.at);
+      if (r.name === 'open' && typeof r.props.n === 'number' && h.n0 == null) h.n0 = Math.max(0, Math.round(r.props.n));
+      houses.set(r.house, h);
+    }
+    await env.DB.batch(rows.map(r => env.DB.prepare('INSERT INTO events (at, dev, house, account, app, role, name, props) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(r.at, dev, r.house, r.app === 'coach' ? account : null, r.app, r.role, r.name, JSON.stringify(r.props)))
+      .concat(Array.from(houses, ([h, v]) => env.DB.prepare('INSERT INTO houses (house, first, last, n0) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(house) DO UPDATE SET first = MIN(first, ?2), last = MAX(last, ?3), n0 = COALESCE(n0, ?4)')
+        .bind(h, v.first, v.last, v.n0))));
+    return json({ok: true, n: rows.length});
+  },
+  /* the owner's Usage page on the coach board: totals only. tz = the owner's clock (minutes behind UTC), so weeks start on their Monday */
+  'GET ev/report': async ({req, env, url}) => {
+    const s = await who(req, env); if (!s) return fail(401, 'Not signed in.');
+    if (!fbOwner(env, s)) return fail(403, 'Only the app’s owner can see usage.');
+    const DAY = 864e5, WEEK = 7 * DAY, WEEKS = 8, t = now();
+    const tz = Math.max(-840, Math.min(840, Math.round(Number(url.searchParams.get('tz')) || 0))) * MIN;
+    const local = t - tz, day0 = Math.floor(local / DAY) * DAY, dow = (new Date(day0).getUTCDay() + 6) % 7;
+    const base = day0 - dow * DAY + tz - (WEEKS - 1) * WEEK, t7 = t - 7 * DAY, t30 = t - 30 * DAY;
+    const ok = "json_extract(props, '$.ok') = 1", cnt = "json_extract(props, '$.cnt') = 1";
+    const q = (sql, ...b) => env.DB.prepare(sql).bind(...b);
+    const [wk, wkNew, wkCoach, tot, fun, top, coaches, cev, cgauge, loose, kinds] = (await env.DB.batch([
+      q(`SELECT CAST((at - ?1) / ${WEEK} AS INTEGER) AS w, COUNT(DISTINCT house) AS active, COUNT(DISTINCT CASE WHEN name = 'end' AND ${cnt} THEN house END) AS moved,
+          SUM(name = 'start') AS starts, SUM(name = 'end' AND ${cnt}) AS counted, SUM(name = 'end' AND ${ok}) AS done
+         FROM events WHERE app != 'coach' AND at >= ?1 GROUP BY w`, base),
+      q(`SELECT CAST((first - ?1) / ${WEEK} AS INTEGER) AS w, COUNT(*) AS n FROM houses WHERE first >= ?1 AND COALESCE(n0, 0) = 0 GROUP BY w`, base),
+      q(`SELECT CAST((at - ?1) / ${WEEK} AS INTEGER) AS w, COUNT(DISTINCT COALESCE(account, dev)) AS n FROM events WHERE app = 'coach' AND at >= ?1 GROUP BY w`, base),
+      q('SELECT COUNT(*) AS total, SUM(last >= ?1) AS d7, SUM(last >= ?2) AS d30 FROM houses', t7, t30),
+      q(`SELECT COUNT(*) AS n,
+          SUM(EXISTS(SELECT 1 FROM events e WHERE e.house = h.house AND e.name = 'linked')) AS linked,
+          SUM(EXISTS(SELECT 1 FROM events e WHERE e.house = h.house AND e.name = 'start')) AS started,
+          SUM(EXISTS(SELECT 1 FROM events e WHERE e.house = h.house AND e.name = 'end' AND json_extract(e.props, '$.ok') = 1)) AS finished,
+          SUM(EXISTS(SELECT 1 FROM events e WHERE e.house = h.house AND e.at >= h.first + ${DAY})) AS back
+         FROM houses h WHERE h.first >= ?1 AND COALESCE(h.n0, 0) = 0`, t30),
+      q(`SELECT app, json_extract(props, '$.k') AS k, SUM(name = 'start') AS starts, SUM(name = 'end' AND ${ok}) AS done, COUNT(DISTINCT house) AS houses
+         FROM events WHERE app != 'coach' AND name IN ('start', 'end') AND at >= ?1 GROUP BY app, k ORDER BY starts DESC, done DESC LIMIT 15`, t30),
+      q(`SELECT a.id, a.name, a.created, (SELECT MAX(x.last) FROM sessions x WHERE x.account = a.id) AS seen, b.at AS saved
+         FROM accounts a LEFT JOIN boards b ON b.account = a.id WHERE a.kind = 'coach' AND a.deleted IS NULL ORDER BY a.created DESC LIMIT 200`),
+      q("SELECT account, name, COUNT(*) AS n FROM events WHERE app = 'coach' AND account IS NOT NULL AND at >= ?1 GROUP BY account, name", t30),
+      q("SELECT account, props, MAX(at) AS at FROM events WHERE app = 'coach' AND name = 'open' AND account IS NOT NULL GROUP BY account"),
+      q("SELECT COUNT(DISTINCT dev) AS n FROM events WHERE app = 'coach' AND account IS NULL AND at >= ?1", t30),
+      q('SELECT kind, COUNT(*) AS n FROM accounts WHERE deleted IS NULL GROUP BY kind')
+    ])).map(r => r.results || []);
+    const by = (rows, w) => rows.find(r => r.w === w) || {};
+    const weeks = Array.from({length: WEEKS}, (_, w) => { const a = by(wk, w); return {t0: base + w * WEEK, active: num(a.active), moved: num(a.moved), starts: num(a.starts), counted: num(a.counted), done: num(a.done), fresh: num(by(wkNew, w).n), coaches: num(by(wkCoach, w).n)}; });
+    const gauge = new Map(cgauge.map(g => { let p = {}; try { p = JSON.parse(g.props || '{}'); } catch (e) {} return [g.account, {at: g.at, clients: num(p.clients), act7: num(p.act7), wk: num(p.wk)}]; }));
+    const f = fun[0] || {}, T = tot[0] || {};
+    return json({
+      at: t, weeks,
+      houses: {total: num(T.total), d7: num(T.d7), d30: num(T.d30)},
+      funnel: {n: num(f.n), linked: num(f.linked), started: num(f.started), finished: num(f.finished), back: num(f.back)},
+      top: top.filter(r => r.k).map(r => ({app: r.app, k: String(r.k), starts: num(r.starts), done: num(r.done), houses: num(r.houses)})),
+      coaches: coaches.map(c => { const g = gauge.get(c.id) || null, n = name => num((cev.find(e => e.account === c.id && e.name === name) || {}).n);
+        return {name: c.name || 'No name yet', created: c.created, seen: Math.max(num(c.seen), g ? g.at : 0), saved: num(c.saved), clients: g ? g.clients : null, act7: g ? g.act7 : null, wk: g ? g.wk : null, added30: n('client'), sent30: n('send')}; }),
+      loose: num((loose[0] || {}).n),
+      accounts: {coach: num((kinds.find(k => k.kind === 'coach') || {}).n), client: num((kinds.find(k => k.kind === 'client') || {}).n)}
+    });
+  },
+
   /* testing only */
   'GET dev/outbox': async ({env, url}) => {
     if (!env.DEV) return fail(404, 'Not found.');
@@ -739,4 +845,6 @@ export async function nightly(env) {
     env.DB.prepare('DELETE FROM rl WHERE reset < ?').bind(t),
     env.DB.prepare('DELETE FROM outbox WHERE at < ?').bind(t - 7 * 864e5)
   ]);
+  // usage counts older than 400 days, and households not seen in that long (the table may not be there before its migration has run)
+  try { await env.DB.batch([env.DB.prepare('DELETE FROM events WHERE at < ?').bind(t - EV_KEEP), env.DB.prepare('DELETE FROM houses WHERE last < ?').bind(t - EV_KEEP)]); } catch (e) {}
 }

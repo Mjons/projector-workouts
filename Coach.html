@@ -96,6 +96,13 @@ h1 small{display:block;font:600 .8rem var(--body);letter-spacing:0;text-transfor
 .fbi-hd a{color:inherit} .fbi-msg{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .fbi-it details{font-size:.82rem;color:var(--muted)} .fbi-it summary{cursor:pointer;min-height:28px} .fbi-it pre{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
 .fbi-it .row{display:flex;gap:8px;flex-wrap:wrap} .fbi-it .row button{min-height:40px}
+#use{display:grid;gap:14px} #use-st{margin:0;color:var(--muted);font-size:.9rem} #use-st:empty{display:none} #use-b{display:grid;gap:18px}
+.use-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.use-tile{display:grid;gap:2px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line)} .use-tile b{font-size:1.6rem;line-height:1.1;font-variant-numeric:tabular-nums} .use-tile span{color:var(--muted);font-size:.84rem}
+.use-sec{display:grid;gap:8px} .use-sec h3{margin:0;font-size:1.02rem} .use-sec p{margin:0;color:var(--muted);font-size:.88rem}
+.use-sc{overflow-x:auto;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.use-t{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums} .use-t th,.use-t td{padding:9px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+.use-t th{color:var(--muted);font-weight:600;font-size:.8rem} .use-t th:first-child,.use-t td:first-child{text-align:left} .use-t tr:last-child td{border-bottom:0} .use-t td.z{color:var(--muted)}
 #help{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px} #help p{margin:0;color:var(--muted);font-size:.9rem} #help .row{display:flex;gap:8px;flex-wrap:wrap}
 /* notes */
 .nts{display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:var(--ink);border:1px solid var(--line)}
@@ -363,6 +370,7 @@ body[data-v="menu"] #bd-col{display:none}
         <button data-pg="name"><b>Your name</b><span id="mn-s-name"></span></button>
         <button data-pg="help"><b>Help and tours</b><span>Getting started, and an advanced tour of the whole board</span></button>
         <button data-pg="fbi" id="mn-fbi" hidden><b>Feedback inbox</b><span id="mn-s-fbi">What people send from the app</span></button>
+        <button data-pg="use" id="mn-use" hidden><b>Usage</b><span>Who’s using the app, week by week</span></button>
         <button id="mn-fb" type="button"><b>Send feedback</b><span>A problem, or an idea for the app</span></button>
       </nav>
       <div class="why" id="mn-why" hidden><p id="mn-why-t"></p><button class="pri" id="mn-why-go" hidden>Add your name</button></div>
@@ -375,6 +383,10 @@ body[data-v="menu"] #bd-col{display:none}
         <div class="fbi-tabs" role="group" aria-label="Show"><button type="button" data-s="open" aria-pressed="true">New</button><button type="button" data-s="done" aria-pressed="false">Done</button></div>
         <p id="fbi-st" role="status"></p>
         <div id="fbi-l"></div>
+      </section>
+      <section id="use" class="mn-pg" hidden aria-label="Usage">
+        <p id="use-st" role="status"></p>
+        <div id="use-b"></div>
       </section>
       <section id="mn-name" class="mn-pg" hidden aria-label="Your name">
         <b>Your name</b>
@@ -468,6 +480,7 @@ body[data-v="menu"] #bd-col{display:none}
 </main>
 <script src="account.js"></script>
 <script src="feedback.js"></script>
+<script src="track.js"></script>
 <script>
 (() => {
   'use strict';
@@ -856,6 +869,7 @@ body[data-v="menu"] #bd-col{display:none}
       'Not locked: your live workout status, recent workouts, streak and weights pass between your phone and big screen through public relays, guarded by your pairing code. Anyone with your pairing code can see them.',
       'Your health answers never show on the big screen.',
       'Stop sharing, on the Coach page, ends it. When ' + c + ' takes you off their board, what it holds about you is deleted there.',
+      'What the app counts: which pages and workouts get used, and when a workout starts and ends, so the app can be improved. No names, weights, health answers or notes, and it isn’t tied to who you are. Settings has a switch to turn it off.',
       'This app isn’t medical advice, and it isn’t a medical record.'];
     const YEAR = 365 * 864e5;
     const txt = (x, n) => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : '';
@@ -902,6 +916,8 @@ body[data-v="menu"] #bd-col{display:none}
     dn: (o => { const r = {}, t = Date.now() - 60 * 864e5; if(o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).slice(0, 300).forEach(k => { const v = Number(o[k]); if(k.length <= 120 && v > t) r[k] = v; }); return r; })(c.dn),
     sz: typeof c.sz === 'string' && DK.test(c.sz) ? c.sz : ''})).slice(0, 40);
   let clients = clean(LS.get('pw.clients', []));
+  // usage counts (track.js): how many clients and workouts, never who or what. With a coach account, the server keeps them with it.
+  const trk = (n, p) => { if(window.BTTrack) window.BTTrack.ev(n, p); };
   const save = () => LS.set('pw.clients', clients);
   function add(raw, nm){
     const s = String(raw || '').trim(), m = /[#&](?:coach|room|add)=([a-z0-9-]{4,24})/i.exec(s), room = roomOf(m ? m[1] : s.split(/[#&?]/)[0]), mk = /[#&]mk=([A-Za-z0-9_-]{43})/.exec(s);
@@ -909,7 +925,7 @@ body[data-v="menu"] #bd-col{display:none}
     const have = clients.find(c => c.room === room);
     if(have){ if(nm) have.nm = nm.slice(0, 30); const fresh = mk && !have.keys.includes(mk[1]); if(fresh){ have.keys.push(mk[1]); have.keys = have.keys.slice(-6); }
       save(); toast(fresh ? 'Their meal photos from that phone will open now.' : 'Already on your board.'); retry(room); paint(); return true; }
-    clients.push({room, nm: String(nm || '').slice(0, 30), keys: mk ? [mk[1]] : []}); save(); watch(room); paint(); toast('Added.'); return true;
+    clients.push({room, nm: String(nm || '').slice(0, 30), keys: mk ? [mk[1]] : []}); save(); watch(room); paint(); toast('Added.'); trk('client', {n: clients.length}); return true;
   }
 
   /* ---- live: every client's room on the relays, read-only. Nothing is sent to a room from here; going on screen happens in the call panel ---- */
@@ -1157,7 +1173,7 @@ body[data-v="menu"] #bd-col{display:none}
     if(yes){
       const have = clients.find(c => c.room === j.room);
       if(have){ if(!have.keys.includes(j.mk)){ have.keys.push(j.mk); have.keys = have.keys.slice(-6); } have.ph = have.ph.filter(p => p.r !== j.rid).concat([{r: j.rid, k: j.mk}]).slice(-6); }
-      else { clients.push({room: j.room, nm: j.nm, keys: [j.mk], ph: [{r: j.rid, k: j.mk}]}); watch(j.room); }
+      else { clients.push({room: j.room, nm: j.nm, keys: [j.mk], ph: [{r: j.rid, k: j.mk}]}); watch(j.room); trk('client', {n: clients.length}); }
       { const c = clients.find(k => k.room === j.room); if(c && j.fm) useForm(c, j.fm); if(c && !quiet) setTimeout(() => sendTerms(c).catch(() => {}), 1200); }   // their form, and your terms to agree to
       save(); retry(j.room); if(!quiet) toast((j.nm || 'Your new client') + ' is on your board.');
     }
@@ -1550,6 +1566,7 @@ body[data-v="menu"] #bd-col{display:none}
       c.wk = (c.wk || []).filter(x => x.id !== w.id).concat([{id: w.id, ti: w.ti, at: Date.now()}]).slice(-20); n++;
     }
     save(); $('wk-send').hidden = true; paint(); toast('Sent to ' + n + (n === 1 ? ' client' : ' clients') + '. It shows up in their app next time they open it.');
+    if(n) trk('send', {n});
   }
   /* ---- drafting with Claude: the coach describes a workout, the server asks Claude (worker/draft.js), and the draft opens in the builder
      above, unsaved. Claude is sent the words, the app's moves and, for a picked client, only their kit and pinned injury notes:
@@ -2271,7 +2288,7 @@ body[data-v="menu"] #bd-col{display:none}
      and never move in the page: hiding a page leaves them loaded. ---- */
   let nameFrom = false, leaveAct = null, navD = 0, navMb = 0, mnFrom = 'board';
   const TABS = ['ov', 'plan', 'lift', 'meals'];
-  const PG = {acct: 'acct', name: 'mn-name', cl: 'mn-cl', wk: 'wk', sf: 'sf', vr: 'vr', keep: 'keep', help: 'help', fbi: 'fbi'}, PGT = {fbi: 'Feedback inbox', acct: 'Your account', name: 'Your name', cl: 'Clients', wk: 'Workouts', sf: 'Sign-up form', vr: 'Video calls', keep: 'Keep this board safe', help: 'Help and tours'};
+  const PG = {acct: 'acct', name: 'mn-name', cl: 'mn-cl', wk: 'wk', sf: 'sf', vr: 'vr', keep: 'keep', help: 'help', fbi: 'fbi', use: 'use'}, PGT = {fbi: 'Feedback inbox', use: 'Usage', acct: 'Your account', name: 'Your name', cl: 'Clients', wk: 'Workouts', sf: 'Sign-up form', vr: 'Video calls', keep: 'Keep this board safe', help: 'Help and tours'};
   function why(where, t, nameBtn){ $(where + '-why').hidden = !t; setT($(where + '-why-t'), t || ''); $(where + '-why-go').hidden = !nameBtn; }
   // no name yet: off to Your name, and back once it's typed. Coming back to the page without one, it says so in place.
   function needName(msg, where){ if(popping){ why(where, msg, true); return; } toast(msg); nameFrom = true; openMenu('name'); }
@@ -2325,6 +2342,7 @@ body[data-v="menu"] #bd-col{display:none}
     else if(view === 'menu' && mnPg === 'wk') openWk();
     else if(view === 'menu' && mnPg === 'sf') openSf();
     else if(view === 'menu' && mnPg === 'fbi') fbiLoad();
+    else if(view === 'menu' && mnPg === 'use') useLoad();
     else if(view === 'menu' && mnPg === 'cl') showInvite().catch(e => toast('Couldn’t make your invite link: ' + e.message));
     else if(view === 'menu' && mnPg === 'name' && !myName()) setTimeout(() => $('me').focus(), 60);
   }
@@ -2356,11 +2374,11 @@ body[data-v="menu"] #bd-col{display:none}
      the menu row shows once the server says this sign-in is that account. ---- */
   let fbiShow = 'open', fbiArm = 0, fbiSigned = null;
   function fbiSt(t){ setT($('fbi-st'), t || ''); }
-  function fbiCheck(signed){ if(signed === fbiSigned) return; fbiSigned = signed; if(!signed){ $('mn-fbi').hidden = true; if(view === 'menu' && mnPg === 'fbi') back(); return; } fbiLoad(true); }
+  function fbiCheck(signed){ if(signed === fbiSigned) return; fbiSigned = signed; if(!signed){ $('mn-fbi').hidden = $('mn-use').hidden = true; if(view === 'menu' && (mnPg === 'fbi' || mnPg === 'use')) back(); return; } fbiLoad(true); }
   async function fbiLoad(quiet){
     let j; try{ j = await drApi('feedback/inbox?show=' + fbiShow); }
-    catch(e){ if(/owner|signed in|401|403/i.test(e.message)) $('mn-fbi').hidden = true; if(!quiet && mnPg === 'fbi') fbiSt(e.message); return; }
-    $('mn-fbi').hidden = false; setT($('mn-s-fbi'), j.open ? j.open + ' new' : 'Nothing new');
+    catch(e){ if(/owner|signed in|401|403/i.test(e.message)) $('mn-fbi').hidden = $('mn-use').hidden = true; if(!quiet && mnPg === 'fbi') fbiSt(e.message); return; }
+    $('mn-fbi').hidden = $('mn-use').hidden = false; setT($('mn-s-fbi'), j.open ? j.open + ' new' : 'Nothing new');
     if(view === 'menu' && mnPg === 'fbi') fbiPaint(j);
   }
   const FBK = {problem: 'Problem', idea: 'Idea', other: 'Other'};
@@ -2393,6 +2411,36 @@ body[data-v="menu"] #bd-col{display:none}
     catch(err){ b.disabled = false; toast(err.message); return; }
     fbiLoad();
   });
+  /* ---- Usage: what track.js counts, added up by the server. The owner's only, like the inbox above (the row shows with it).
+     Households are anonymous, so this is totals; coaches are listed by their account's name. ---- */
+  async function useLoad(){
+    setT($('use-st'), $('use-b').childElementCount ? '' : 'Loading…');
+    let j; try{ j = await drApi('ev/report?tz=' + new Date().getTimezoneOffset()); }
+    catch(e){ if(mnPg === 'use') setT($('use-st'), e.message); return; }
+    if(view === 'menu' && mnPg === 'use') usePaint(j);
+  }
+  function usePaint(j){
+    const el = (t, c, x) => { const e = document.createElement(t); if(c) e.className = c; if(x != null) e.textContent = x; return e; };
+    const day = t => new Date(t).toLocaleDateString([], {month: 'short', day: 'numeric'}), ago = t => { if(!t) return 'Never'; const d = Math.floor((j.at - t) / 864e5); return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 60 ? d + ' days ago' : day(t); };
+    const pc = (a, b) => b ? ' (' + Math.round(100 * a / b) + '%)' : '';
+    const table = (heads, rows) => { const sc = el('div', 'use-sc'), t = el('table', 'use-t'), hr = el('tr'); heads.forEach(h => { const th = el('th', '', h); th.scope = 'col'; hr.append(th); });
+      const th = el('thead'), tb = el('tbody'); th.append(hr); rows.forEach(r => { const tr = el('tr'); r.forEach((c, i) => tr.append(el('td', i && (c === 0 || c === '–') ? 'z' : '', String(c)))); tb.append(tr); }); t.append(th, tb); sc.append(t); return sc; };
+    const sec = (h, p, body) => { const s = el('section', 'use-sec'); s.append(el('h3', '', h)); if(p) s.append(el('p', '', p)); if(body) s.append(body); return s; };
+    const tiles = el('div', 'use-tiles');
+    [[j.houses.d7, 'Households, last 7 days'], [j.houses.d30, 'Households, last 30 days'], [j.houses.total, 'Households ever'], [j.accounts.coach, 'Coach accounts'], [j.accounts.client, 'Client accounts']]
+      .forEach(([n, t]) => { const d = el('div', 'use-tile'); d.append(el('b', '', String(n)), el('span', '', t)); tiles.append(d); });
+    const wk = j.weeks.slice().reverse(), f = j.funnel, out = [tiles];
+    out.push(sec('Week by week', 'A household is one home: its phones and big screen together. Worked out means a session long enough to count in their history.',
+      table(['Week of', 'Households', 'New', 'Worked out', 'Started', 'Finished', 'Coaches'], wk.map((w, i) => [day(w.t0) + (i ? '' : ' (so far)'), w.active, w.fresh, w.moved, w.starts, w.done, w.coaches]))));
+    out.push(sec('New households, last 30 days', f.n ? 'How far the ' + f.n + ' that first opened the app in the last 30 days have got.' : 'No new households in the last 30 days yet.',
+      f.n ? table(['Step', 'Households'], [['Opened the app', f.n], ['Linked a phone and a big screen', f.linked + pc(f.linked, f.n)], ['Started a workout or ride', f.started + pc(f.started, f.n)], ['Finished one properly', f.finished + pc(f.finished, f.n)], ['Came back on a later day', f.back + pc(f.back, f.n)]]) : null));
+    out.push(sec('Most used, last 30 days', j.top.length ? 'The app’s own routines by name. People’s own workouts and their coach’s are counted together.' : 'Nothing started in the last 30 days yet.',
+      j.top.length ? table(['Workout or circuit', 'Started', 'Finished', 'Households'], j.top.map(t => [t.k + (t.app === 'cardio' ? ' · cardio' : ''), t.starts, t.done, t.houses])) : null));
+    out.push(sec('Coaches', (j.coaches.length ? 'Coaches with an account. Clients and workouts are as of the last time their board was open.' : 'No coach accounts yet.') + (j.loose ? ' ' + j.loose + (j.loose === 1 ? ' board' : ' boards') + ' with no account opened in the last 30 days.' : ''),
+      j.coaches.length ? table(['Coach', 'Joined', 'Last seen', 'Clients', 'Active this week', 'Workouts made', 'Sent, 30 days', 'Clients added, 30 days'],
+        j.coaches.map(c => [c.name, day(c.created), ago(c.seen), c.clients == null ? '–' : c.clients, c.act7 == null ? '–' : c.act7, c.wk == null ? '–' : c.wk, c.sent30, c.added30])) : null));
+    setT($('use-st'), ''); $('use-b').replaceChildren(...out);
+  }
   $('mn-fb').addEventListener('click', () => { if(window.BTFeedback) BTFeedback.open({page: 'Coach board', details: () => ({clients: document.querySelectorAll('#mn-cls-l > *').length})}); });
   $('mn-back').addEventListener('click', back); $('cp-back').addEventListener('click', back);
   $('cp-h').addEventListener('click', () => { if(clients.length < 2) return; const sl = $('cp-sl'), o = sl.hidden; if(!o){ slShut(); return; } sl.hidden = false; $('cp-h').setAttribute('aria-expanded', 'true'); sl.dataset.sig = ''; clRows(sl, cpRoom); });
@@ -2562,6 +2610,8 @@ body[data-v="menu"] #bd-col{display:none}
     refresh: reloadStore, busy: () => !!dirty() || !$('lv').hidden || !!take, name: myName, toast,
     onStatus: (signed, open) => { paintAcct0(signed, open); if(view === 'menu' && mnPg === 'wk') drPaint(); fbiCheck(signed); }
   });
+  if(window.BTTrack){ window.BTTrack.start({app: 'coach', role: 'board'}); const t7 = Date.now() - 7 * 864e5;
+    window.BTTrack.once('open', {clients: clients.length, act7: clients.filter(c => (HS[c.room] || []).some(x => x && x.at >= t7)).length, wk: wks.length}); }
   window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end, get view(){ return cur(); }, openClient, setTab, openMenu, back, dirty, tour: Tours, Tour, save, formSweep, needsOf, goodOf};
   // opened from a coach link's "Add to my coach board": the room arrives in the address
   { const m = /[#&]add=([a-z0-9-]{4,24})/i.exec(location.hash || ''); if(m){ add(location.hash, ''); try{ history.replaceState(null, '', location.pathname); }catch(e){} } }
