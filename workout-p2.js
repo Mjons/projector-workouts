@@ -24,18 +24,19 @@ window.createP2 = app => {
 
   /* ---------- the big screen: the links, who is Player 2 today, the cards ---------- */
   const S = {list: [], on: '', own: null, last: null, msg: ''};
-  if(KEEP){ const o = LS.get(K, null);
-    if(o && typeof o === 'object'){
-      S.list = (Array.isArray(o.list) ? o.list : []).filter(f => f && ID.test(f.id) && KEY.test(f.key) && WK.test(f.wk) && typeof f.a === 'string' && GID.test(f.gid) && nm(f.n)).slice(0, MAXF);
-      S.list.forEach(f => { if(!Array.isArray(f.box)) f.box = []; });
-      S.on = S.list.some(f => f.a === o.on) ? o.on : ''; S.own = o.own && typeof o.own === 'object' ? o.own : null;
-      S.last = o.last && typeof o.last === 'object' ? o.last : null; S.msg = typeof o.msg === 'string' ? o.msg.slice(0, 120) : ''; } }
+  function load(){ const o = LS.get(K, null); if(!o || typeof o !== 'object') return;
+    S.list = (Array.isArray(o.list) ? o.list : []).filter(f => f && ID.test(f.id) && KEY.test(f.key) && WK.test(f.wk) && typeof f.a === 'string' && GID.test(f.gid) && nm(f.n)).slice(0, MAXF);
+    S.list.forEach(f => { if(!Array.isArray(f.box)) f.box = []; });
+    S.on = S.list.some(f => f.a === o.on) ? o.on : ''; S.own = o.own && typeof o.own === 'object' ? o.own : null;
+    S.last = o.last && typeof o.last === 'object' ? o.last : null; S.msg = typeof o.msg === 'string' ? o.msg.slice(0, 120) : ''; }
+  // the cardio screen (cardio/p2-ride.js) is another page on this device and writes the same list: a ride's card, a switch of Player 2
+  if(KEEP){ load(); addEventListener('storage', e => { if(e.key === K){ load(); app.push(); } }); }
   const save = () => { if(KEEP) LS.set(K, S); };
   let L = null;   // linking right now: {inv, url, ch, ask: {gid, n, k, pub}, ok: {gid, pub, until}, until}
 
   function snap(){
     if(!KEEP) return null; if(!S.list.length && !L && !S.msg) return null;
-    const c = app.cfg(), l = S.last && Date.now() - S.last.at < TEN ? S.last : null;
+    const c = app.cfg(), l = S.last && !S.last.c && Date.now() - S.last.at < TEN ? S.last : null;   // c: a ride, shown on the cardio remote
     const o = {fr: S.list.map(f => ({a: f.a, n: f.n, seen: f.seen || 0, at: f.at})), on: S.on, pl: c.pl === '1' ? '1' : '2', own: S.own ? nm(S.own.n) : nm(c.p2)};
     if(L) o.lk = {u: L.url, ask: L.ask ? L.ask.n : '', ok: L.ok ? 1 : 0}; if(l) o.last = {rid: l.rid, n: l.n, ti: l.ti}; if(S.msg) o.msg = S.msg;
     return o;
@@ -61,8 +62,9 @@ window.createP2 = app => {
     app.push();
   }
   // a finished two-player workout: the friend's card, into their box. Answers {rid, n} for the home's own line.
+  // o.duo: Player 2's own routine in Each your own, which always has two people
   function card(o){
-    if(!KEEP || !o) return null; const f = S.list.find(x => x.a === S.on); if(!f || app.cfg().pl !== '2') return null;
+    if(!KEEP || !o) return null; const f = S.list.find(x => x.a === S.on); if(!f || (!o.duo && app.cfg().pl !== '2')) return null;
     const rid = 'w' + rnd(9), c = {rid, at: Date.now(), key: String(o.key || '').slice(0, 40), type: o.type === 's' ? 's' : 'w', min: o.min, full: o.full ? 1 : 0, pc: o.pc, ok: o.ok ? 1 : 0,
       ti: String(o.ti || 'Workout').slice(0, 40), tg: String(o.tg || '').slice(0, 24), w: host(), gid: f.gid, fin: 1};
     if(o.sc) c.sc = o.sc; if(Array.isArray(o.lf) && o.lf.length) c.lf = o.lf.slice(0, 16);
@@ -71,7 +73,7 @@ window.createP2 = app => {
   }
   // "Sam wasn't here": the card comes back out of their box, and a note in its place takes the line out of their history
   function undo(){
-    const l = S.last; if(!l || Date.now() - l.at > TEN) return; const f = S.list.find(x => x.a === l.a); S.last = null;
+    const l = S.last; if(!l || l.c || Date.now() - l.at > TEN) return; const f = S.list.find(x => x.a === l.a); S.last = null;
     if(f){ f.box = [{rid: l.rid, at: Date.now(), gid: f.gid, void: 1}].concat(f.box.filter(c => c.rid !== l.rid)).slice(0, MAXC); flush(f); }
     save(); app.unsend(l.rid);
   }

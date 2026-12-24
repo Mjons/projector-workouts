@@ -84,6 +84,12 @@ a.go{display:flex;align-items:center;justify-content:center;min-height:52px;bord
     <button id="sv-back" hidden>Back to the ride</button>
   </section>
 
+  <section id="keep" hidden>
+    <h2 id="kp-h"></h2>
+    <p id="kp-p"></p>
+    <div class="row" id="kp-row"><button class="pri" id="kp-yes">Yes, link us</button><button id="kp-no">No thanks</button></div>
+  </section>
+
   <p id="foot">Your numbers are saved in your own app. This page doesn’t join the other home or control their screen beyond your own seat.</p>
 </main>
 <script>
@@ -188,12 +194,35 @@ a.go{display:flex;align-items:center;justify-content:center;min-height:52px;bord
     $('mach-pick').replaceChildren(...ln.map(l => { const b = document.createElement('button'); b.textContent = l === 'row' ? 'Rower' : 'Bike'; b.onclick = () => { lane = l; join(); }; return b; }));
     setT($('mach-p'), st ? '' : 'Looking for the big screen…'); view('v-mach');
   }
+  /* the host can keep this buddy as their Player 2 for good ("Keep Sam as your Player 2" on their remote): the question shows here, and a
+     yes makes the same lasting link as a scanned link code does. The two apps agree its key between themselves over this ride's channel,
+     and this phone keeps it (pw.budInv, kind 'p2'), so the workout app picks up this person's part of every later workout there. */
+  const kp = {st: list.some(x => x && x.kind === 'p2' && x.via === inv.id) ? 'done' : '', host: '', mine: null};
+  function keepShow(){
+    const h = kp.host || 'Your friend'; $('keep').hidden = kp.st !== 'ask' && kp.st !== 'wait' && kp.st !== 'ok'; $('kp-row').hidden = kp.st !== 'ask'; $('kp-h').className = kp.st === 'ok' ? 'ok' : '';
+    if(kp.st === 'ask'){ setT($('kp-h'), h + ' wants to keep you as their Player 2'); setT($('kp-p'), 'After every workout or ride you do at their place, your own part is sent to your app, as ' + rec.n + ', with no code to scan. Nothing else of yours is shared, and you can stop it any time in your app’s Settings.'); }
+    else if(kp.st === 'wait'){ setT($('kp-h'), 'Linking with ' + h + '…'); setT($('kp-p'), ''); }
+    else if(kp.st === 'ok'){ setT($('kp-h'), 'Linked with ' + h); setT($('kp-p'), 'From now on, your part of what you do at their place shows up in your own app.'); }
+  }
+  async function keepGot(m){
+    if(m.t === 'keep'){ if(!kp.st && rec.n){ kp.st = 'ask'; kp.host = nm(m.host) || 'Your friend'; keepShow(); } return; }
+    if(kp.st === 'wait' && kp.mine && typeof m.pub === 'string'){
+      const k = await BB.agree(kp.mine.priv, m.pub); if(!k || kp.st !== 'wait') return;
+      const r2 = {id: k.id, key: k.key, until: Date.now() + 3650 * DAY, gid: rec.gid, p: rec.p || 1, n: rec.n, kind: 'p2', host: kp.host, via: inv.id, at: Date.now()};
+      list = [r2].concat(list.filter(x => x && x.id !== r2.id)); saveRec(); kp.st = 'ok'; keepShow(); }
+    if(kp.st === 'ok') ch.send({t: 'done', gid: rec.gid});
+  }
+  const keepWant = () => { if(kp.st === 'wait' && kp.mine) ch.send({t: 'want', gid: rec.gid, n: rec.n, k: kitFor(rec.p) || '', pub: kp.mine.pub}); };
+  setInterval(keepWant, 3000);
+  $('kp-yes').onclick = async () => { if(kp.st !== 'ask') return; kp.mine = await BB.pair(); kp.st = 'wait'; keepShow(); keepWant(); };
+  $('kp-no').onclick = () => { if(kp.st !== 'ask') return; kp.st = 'no'; keepShow(); ch.send({t: 'nokeep', gid: rec.gid}); };
   const ch = BB.channel(inv, 'g', got);
   const hi = () => { if(lane && rec.n && !kicked) ch.send({t: 'hi', gid: rec.gid, n: rec.n, k: kitFor(rec.p) || '', l: lane}); };
   function join(){ joined = true; kicked = false; hi(); paint(); view('v-ride'); wake(); }
   setInterval(hi, 3000);
   function got(m){
     if(m.to && m.to !== rec.gid) return;
+    if((m.t === 'keep' || m.t === 'ok') && m.to === rec.gid){ keepGot(m); return; }
     if(m.t === 'st'){
       if(m.busy){ setT($('rd-note'), 'Someone else is already riding on this invite. Ask for a new one.'); kicked = true; return; }
       if(m.off === 1 || (Array.isArray(m.off) && m.off.includes(rec.gid))){ onRide = false; kicked = true; setT($('rd-note'), 'You’re not on the ride any more.'); if(!joined) view('v-ride'); paint(); return; }

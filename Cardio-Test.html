@@ -7,6 +7,7 @@
 <script src="cardio/connect-guide.js"></script>
 <script src="cardio/heart-rate.js"></script>
 <script src="cardio/buddy.js"></script>
+<script src="cardio/p2-ride.js"></script>
 <script src="cardio/course-music.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
@@ -1117,13 +1118,20 @@ const CARDIO = (() => {
   function logRide(why){
     const R0 = state.ride; if(!R0 || R0.logged || (R0.real || 0) < LOG_MIN) return;
     const rd = riders(R0), home = rd.filter(x => x.p > 0), bud = rd.find(x => x.g), mt = rideMeta(R0, why);
+    // a linked friend is Player 2 today (cardio/p2-ride.js) and rode: their own card goes to their own app, with no code to scan
+    const fr = P2R && P2R.now(), fme = fr && !(GUEST && GUEST.gid === fr.gid) ? rd.find(x => x.p === 2) : null;
+    if(fme && !R0.p2s){
+      const oth = rd.filter(x => x !== fme).map(x => x.n), c = {at: Date.now(), key: mt.key, type: 'c', min: Math.max(1, Math.round(fme.s / 60)), full: mt.full, ti: mt.ti, tg: machOf(fme.m), rid: mt.rid,
+        rd: rd.map(x => { const o = Object.assign({}, x); delete o.g; o.p = 0; if(x === fme) o.me = 1; return o; }), w: (oth.length ? oth.join(' & ') : CAST[0].n).slice(0, 40)};
+      for(const k of ['lp', 'bl', 'res']) if(mt[k] != null) c[k] = mt[k];
+      R0.p2s = P2R.card(c, why === 'closed') || 1; }
     // with a buddy on the ride, this home's line is for this home's own riding: saved from ten minutes of it, and only those minutes
     const hs = Math.max(0, ...home.map(x => x.s)); if(R0.ef && R0.ef[2] && hs < LOG_MIN) return;
     R0.logged = 1;
     const tg = R0.ef && R0.ef[2] ? machOf(home.length > 1 || home.some(x => x.m === 'both') ? 'both' : home[0] ? home[0].m : 'bike') : R0.bk && R0.rw ? 'Bike and rower' : R0.bk ? 'Bike' : 'Rower';
     const ent = {at: Date.now(), key: mt.key, type: 'c', min: Math.max(1, Math.round((R0.ef && R0.ef[2] ? hs : R0.real) / 60)), full: mt.full, ti: mt.ti, tg};
     // one line a ride, with each rider's own numbers in it (one line, so the streak, the totals and the coach board count the ride once)
-    ent.rid = mt.rid; if(rd.length) ent.rd = rd; if(bud) ent.w = bud.n;
+    ent.rid = mt.rid; if(rd.length) ent.rd = rd; if(bud) ent.w = bud.n; else if(typeof R0.p2s === 'string') ent.w = R0.p2s;
     for(const k of ['lp', 'bl', 'res']) if(mt[k] != null) ent[k] = mt[k];
     try{ let a = JSON.parse(localStorage.getItem('pw.logs') || '[]'); if(!Array.isArray(a)) a = [];
       const t61 = Date.now() - 61 * 864e5; localStorage.setItem('pw.logs', JSON.stringify([ent].concat(a).filter((l, i) => i < 60 || (l && l.at >= t61)).slice(0, 240))); localStorage.setItem('pw.dataT', JSON.stringify(Date.now())); log('Saved to history: ' + ti + ' · ' + tg + ' · ' + ent.min + ' min'); }catch(e){}   // newest wins: the workout app passes it on to its remote and the coach; kept for 61 days, as the workout app keeps them
@@ -1856,6 +1864,8 @@ const CARDIO = (() => {
   /* heart rate from a watch or the PM5 (cardio/heart-rate.js): the heart line on the rider's card, the Heart rate panel, the strain. Whose lane: the one rider in use, or the panel's pick when two ride */
   const HRM = window.HeartRate ? window.HeartRate.screen({state, read: () => ({watch: state.hr, pm: {bpm: state.hr.pm, at: state.hr.pmAt}}),
     defLane: () => HD(state.mode) ? hyperLast : state.mode === 'row' || state.mode === 'emberduo' ? 'row' : 'bike', log, pub: () => LINK.pub(), guide: d => { if(GUIDE) GUIDE.open(d); }}) : null;
+  /* Player 2 is a friend (cardio/p2-ride.js): the links the workout app keeps on this device, switched and used from the cardio screen */
+  const P2R = window.P2Ride ? window.P2Ride({recast: () => { readCast(); seat(performance.now()); }, pub: () => { try{ LINK.pub(); }catch(e){} }, log, p2: () => CAST[1].n}) : null;
   /* ---- buddy rides (cardio/buddy.js): a friend from another home rides one of the machines with you. They open the invite link on their
      own phone (it has no pairing code in it, so it can't join this home), and ride as a third person in the cast with their own name and
      outfit. Their phone can pause and resume, swap machine and leave; nothing else. Their own effort goes back to them as a ride card over
@@ -1863,6 +1873,7 @@ const CARDIO = (() => {
   const BUD = (() => {
     const BB = window.BTBuddy, KEY = 'cardio.bud', DAYS14 = 14 * 864e5, FRESH = 12 * 3600e3;
     let inv = null, ch = null, qr = false, saved = null, putAt = 0, beat = 0, err = '';
+    let KQ = null, kb = 0;   // keeping the buddy as a linked Player 2 friend: {gid, n, k, st: 'ask' | 'pair' | 'ok' | 'no' | 'late', pub, until}
     const keep = () => { try{ localStorage.setItem(KEY, JSON.stringify(inv)); }catch(e){} };
     try{ const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if(v && /^[A-Za-z0-9_-]{12}$/.test(v.id) && /^[A-Za-z0-9_-]{22}$/.test(v.key) && /^[A-Za-z0-9_-]{24}$/.test(v.wk) && Date.now() - v.at < DAYS14){ inv = v; if(!Array.isArray(inv.box)) inv.box = []; saved = inv.sv || null; } }catch(e){}
     const url = () => inv && BB ? BB.link(inv) : '';
@@ -1886,6 +1897,11 @@ const CARDIO = (() => {
         } else if(nm(m.n) !== GUEST.n || (m.k && kitOf(m.k, '').join('.') !== GUEST.k.join('.'))){ GUEST.n = n; if(m.k) GUEST.k = kitOf(m.k, GUEST.k.join('.')); guestCast(); }
         GUEST.at = Date.now(); state1(); return;
       }
+      // "Keep Sam as your Player 2": the buddy said yes on their phone and sent their half of a key pair, or said no
+      if(KQ && m.gid === KQ.gid && KQ.st === 'ask'){
+        if(m.t === 'want' && typeof m.pub === 'string' && m.pub.length >= 80 && m.pub.length <= 100){ keepYes(m.pub); return; }
+        if(m.t === 'nokeep'){ KQ.st = 'no'; KQ.until = Date.now() + 20e3; pub(); return; } }
+      if(KQ && m.gid === KQ.gid && KQ.st === 'ok' && m.t === 'done'){ KQ.fin = 1; return; }
       if(!GUEST || m.gid !== GUEST.gid) return;
       GUEST.at = Date.now();
       if(m.t === 'ctl'){
@@ -1895,6 +1911,18 @@ const CARDIO = (() => {
         else if(m.a === 'leave') drop('left');
         state1(); pub();
       }
+    }
+    /* a buddy who rides here often can be kept as a linked friend (cardio/p2-ride.js, workout-p2.js): from then on they ride as Player 2
+       with no code to scan, and every two-player workout sends their part to their own app. The host asks from the remote; the buddy says
+       yes on their own phone; the two apps then agree a lasting key between themselves over this ride's channel. */
+    const keepWho = () => GUEST ? {gid: GUEST.gid, n: GUEST.n, k: GUEST.k.join('.')} : inv && inv.kg && saved ? inv.kg : null;
+    const canKeep = () => { const g = keepWho(); return !!(g && P2R && ch && !P2R.has(g.gid) && !P2R.full()); };
+    function keepAsk(){ if(!canKeep() || (KQ && (KQ.st === 'ask' || KQ.st === 'pair'))) return; const g = keepWho(); KQ = {gid: g.gid, n: g.n, k: g.k, st: 'ask', until: Date.now() + 5 * 60e3}; ch.send({t: 'keep', to: KQ.gid, host: CAST[0].n}); log('Buddy: asked ' + g.n + ' to link as Player 2'); pub(); }
+    async function keepYes(theirs){
+      const q = KQ; q.st = 'pair'; const mine = await BB.pair(), k = await BB.agree(mine.priv, theirs);
+      if(KQ !== q) return; if(!k || !P2R.add(k, q)){ KQ = null; pub(); return; }
+      q.st = 'ok'; q.pub = mine.pub; q.until = Date.now() + 60e3; if(ch) ch.send({t: 'ok', to: q.gid, pub: q.pub, host: CAST[0].n});
+      log('Buddy: ' + q.n + ' is now a linked friend'); SFX.play('sparkle'); pub();
     }
     // the buddy's card: their own numbers (me: 1) and the people of this home they rode with, as it would sit in their history
     function card(R0, why){
@@ -1908,7 +1936,7 @@ const CARDIO = (() => {
     }
     function send(why){
       const R0 = state.ride; if(!inv || !BB) return; const c = card(R0, why); if(!c) return;
-      inv.box = [c].concat(inv.box.filter(x => x && x.rid !== c.rid)).slice(0, 4); if(why){ saved = {n: (c.rd.find(x => x.me) || {}).n || '', min: c.min, at: c.at}; inv.sv = saved; } keep();
+      inv.box = [c].concat(inv.box.filter(x => x && x.rid !== c.rid)).slice(0, 4); if(why){ saved = {n: (c.rd.find(x => x.me) || {}).n || '', min: c.min, at: c.at}; inv.sv = saved; if(GUEST) inv.kg = {gid: GUEST.gid, n: GUEST.n, k: GUEST.k.join('.')}; } keep();
       if(ch) ch.send({t: 'card', c, to: GUEST ? GUEST.gid : ''});
       if(why || Date.now() - putAt > 55000){ putAt = Date.now(); BB.put(inv, {cards: inv.box}, !!why).then(r => { if(!r && why) log('Buddy: the server copy of the ride did not save'); }); }
       if(why) log('Buddy: ride card saved for ' + saved.n + ' (' + c.min + ' min)');
@@ -1925,6 +1953,10 @@ const CARDIO = (() => {
     setInterval(() => { if(!inv) return; if(!ch && Date.now() - inv.at < FRESH) open(); if(!ch) return;
       if(GUEST || ++beat % 3 === 0) state1();   // every second with a buddy, every 3 s while waiting for one
       if(GUEST && state.ride && Date.now() - putAt > 60000) send('');   // a minute's card on the way, so a ride cut short isn't lost
+      if(KQ){ const t = Date.now(), go = ++kb % 2 === 0;   // the question, and then this side's half of the key pair, sent until the buddy's phone has them
+        if(t > KQ.until){ if(KQ.st === 'ask'){ KQ.st = 'late'; KQ.until = t + 20e3; } else KQ = null; pub(); }
+        else if(go && KQ.st === 'ask') ch.send({t: 'keep', to: KQ.gid, host: CAST[0].n});
+        else if(go && KQ.st === 'ok' && !KQ.fin) ch.send({t: 'ok', to: KQ.gid, pub: KQ.pub, host: CAST[0].n}); }
     }, 1000);
     // the code on the big screen, for the buddy to scan
     function show(on){
@@ -1937,9 +1969,10 @@ const CARDIO = (() => {
     if(inv && Date.now() - inv.at < FRESH) open();
     return {
       pub,
-      cmd(m){ if(m.a === 'new'){ if(!inv || Date.now() - inv.at > FRESH || m.fresh) make(); show(true); } else if(m.a === 'qr') show(m.on !== false && !!inv); else if(m.a === 'drop') drop('removed'); },
+      cmd(m){ if(m.a === 'new'){ if(!inv || Date.now() - inv.at > FRESH || m.fresh) make(); show(true); } else if(m.a === 'qr') show(m.on !== false && !!inv); else if(m.a === 'drop') drop('removed'); else if(m.a === 'keep') keepAsk(); },
       end(why){ if(GUEST && state.ride) send(why || 'stopped'); },
-      snap(){ return {u: url(), qr, g: GUEST ? {n: GUEST.n, l: guestLane()} : null, sv: saved, until: inv ? inv.at + DAYS14 : 0}; },
+      snap(){ return {u: url(), qr, g: GUEST ? {n: GUEST.n, l: guestLane()} : null, sv: saved, until: inv ? inv.at + DAYS14 : 0,
+        keep: KQ ? {n: KQ.n, st: KQ.st === 'pair' ? 'ask' : KQ.st} : null, can: canKeep() ? keepWho().n : ''}; },
       get guest(){ return GUEST; }
     };
   })();
@@ -1947,7 +1980,7 @@ const CARDIO = (() => {
     const B = state.bike, R = state.row, s = state.seg, now = performance.now(), res = state.result && now < state.result.until ? state.result.text : '';
     const ev = $('evt'), showEv = ev.classList.contains('show');
     const bt = s && B.who ? bikeTarget(s) : null, rt = s && R.who ? s.spm : null;
-    return {power:Power.packet(), bud: BUD.snap(), gd: GUIDE ? GUIDE.snap() : null, hr: HRM ? HRM.snap() : null, ward: !!state.ward, paused: !!(state.ride && state.ride.pAt), kits: CAST.map(c => c.k.slice()), who: CAST.map(c => c.n), ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
+    return {power:Power.packet(), bud: BUD.snap(), p2: P2R ? P2R.snap() : null, gd: GUIDE ? GUIDE.snap() : null, hr: HRM ? HRM.snap() : null, ward: !!state.ward, paused: !!(state.ride && state.ride.pAt), kits: CAST.map(c => c.k.slice()), who: CAST.map(c => c.n), ride: !!state.ride, seg: s ? {n: s.n, l: Math.ceil(s.left), nx: s.next ? 'Next: ' + s.next.n + ' · bike ' + bikeTarget(s.next) + ' · rower ' + s.next.spm : 'Last one'} : null, res,
       players: state.players, rival: state.rival, cast: castLine(), seats: seatsNow(), names: [castOf('bike') >= 0 ? CAST[castOf('bike')].n : '', castOf('row') >= 0 ? CAST[castOf('row')].n : ''], rivals: Object.keys(RIVAL), lv: LEVELS, level: state.level, view: state.view, ui: state.ui, demo: !!state.demo,
       gap: $('gap').textContent, threat: txt('threat'), hot: $('threat').dataset.hot === '1', evt: showEv ? [ev.children[0].textContent, ev.children[1].textContent] : null,
       b: {who: B.who, on: !!B.on, st: $('bk-st').textContent, c: Math.round(B.rpm), k: Math.round(B.kmh), w: Math.round(B.w), tg: bt, p: verdict(B.rpm, bt, 4)},
@@ -1992,6 +2025,7 @@ const CARDIO = (() => {
       case 'demo': $('b-demo').click(); break;
       case 'cast': swapCast(); break;
       case 'bud': BUD.cmd(m); break;
+      case 'p2': if(P2R) P2R.cmd(m); break;
       case 'swap': swapSeats(); break;
       case 'seats': setSeats(m.b, m.r); break;
       case 'pause': pauseRide(m.on !== false && !(state.ride && state.ride.pAt && m.on == null)); break;

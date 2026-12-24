@@ -202,6 +202,12 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
         <div id="evt" hidden><b></b><span></span></div>
       </section>
 
+      <section id="p2-sent" hidden>
+        <h2 id="p2-sent-h">Sent</h2>
+        <p class="bud-p" id="p2-sent-p"></p>
+        <div class="row"><button id="p2-undo"></button><button id="p2-ok">OK</button></div>
+      </section>
+
       <button id="go">Start ride</button>
       <div class="row"><button id="pz" hidden>Pause</button><button id="wardb">Wardrobe</button><button id="bob">Bobble heads</button><button id="tgts" class="circ-only">Targets on</button></div>
 
@@ -221,11 +227,18 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
         <div class="pick" id="pick" hidden><span id="pick-l"></span><div class="row" id="pick-o"></div></div>
       </section>
 
+      <section id="p2s" hidden>
+        <h2>Player 2 today</h2>
+        <div class="row" id="p2-o"></div>
+        <p class="bud-p" id="p2-p" style="margin:8px 0 0"></p>
+      </section>
+
       <section id="bud">
         <h2>Ride with a buddy</h2>
         <p class="bud-p" id="bud-p">A friend rides your other machine, and their effort goes to their own app.</p>
         <div class="row"><button id="bud-new">Invite a buddy</button><button id="bud-qr" hidden>Show the code</button><button id="bud-send" hidden>Send the link</button></div>
         <div class="row" id="bud-row" hidden><button id="bud-drop">Remove</button></div>
+        <div class="row" id="bud-keep-row" hidden style="margin-top:8px"><button id="bud-keep"></button></div>
       </section>
 
       <div class="lanes" id="lanes">
@@ -386,7 +399,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
       setT($(k + '-sub'), L.who ? L.k + ' km/h · ' + L.w + ' W' + (k === 'r' && L.pace ? ' · ' + L.pace + ' /500 m' : '') : L.on ? 'connected, idle' : 'not connected');
     }
     // video recording: made and kept on the big screen phone
-    paintBud(s.bud);
+    paintBud(s.bud); paintP2(s.p2);
     { const rc = s.rec; $('recs').hidden = !rc; if(rc){ const b = $('rec-go');
       setT(b.children[1], rc.busy ? 'Saving…' : rc.on ? 'Stop and save · ' + clock(rc.t) : 'Record video'); b.dataset.on = rc.on ? '1' : '0'; b.disabled = !rc.ok || !!rc.busy;
       setT($('rec-stats'), rc.stats ? 'Stats on video' : 'Picture only'); $('rec-stats').setAttribute('aria-pressed', String(!rc.stats));
@@ -462,13 +475,35 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
       : g ? '<b>Riding with: ' + esc(g.n) + '</b> · ' + (g.l === 'row' ? 'rower' : 'bike')
       : sv ? '<b>' + esc(sv.n) + '’s ride is saved for them</b> (' + sv.min + ' min). The link works until ' + day(b.until) + '.'
       : '<b>Riding with: nobody yet.</b> They scan the code on the big screen, or you send them the link. It works before, during or after the ride.';
-    const h2 = h + (u && budShow ? '<br><small style="user-select:all;word-break:break-all">' + esc(u) + '</small>' : '');
+    // a buddy who rides here often can be kept as a linked friend: Player 2 with no code to scan, for every workout
+    const k = b && b.keep, can = b && b.can; $('bud-keep-row').hidden = !can || !!k; if(can) setT($('bud-keep'), 'Keep ' + can + ' as your Player 2');
+    const kt = k ? '<br>' + (k.st === 'ok' ? '<b>' + esc(k.n) + ' is linked.</b> Next time, pick ' + esc(k.n) + ' under Player 2 today, and there’s no code to scan.'
+        : k.st === 'no' ? esc(k.n) + ' said no.' : k.st === 'late' ? esc(k.n) + '’s phone didn’t answer. Ask them to open the ride link again.' : 'Waiting for ' + esc(k.n) + ' to say yes on their phone.')
+      : can ? '<br>Train with ' + esc(can) + ' often? Keep them as your Player 2: no more codes, and every workout you do together goes to their app too.' : '';
+    const h2 = h + kt + (u && budShow ? '<br><small style="user-select:all;word-break:break-all">' + esc(u) + '</small>' : '');
     if(p.innerHTML !== h2) p.innerHTML = h2;
   }
   const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
   $('bud-new').addEventListener('click', () => send('bud', {a: 'new'}));
   $('bud-qr').addEventListener('click', () => send('bud', st && st.bud && st.bud.qr ? {a: 'qr', on: false} : {a: 'new'}));
   $('bud-drop').addEventListener('click', () => send('bud', {a: 'drop'}));
+  $('bud-keep').addEventListener('click', () => send('bud', {a: 'keep'}));
+  /* Player 2 is a friend: friends linked in the workout app's Settings ride as Player 2 with no code to scan, and their own ride goes to
+     their own app. One tap picks who Player 2 is today. After a ride, "Sam wasn't here" takes it back out of Sam's history. */
+  let p2Sig = '', p2Hid = '';
+  function paintP2(v){
+    const fr = v && Array.isArray(v.fr) ? v.fr : [], on = fr.find(f => f.a === v.on);
+    $('p2s').hidden = !fr.length;
+    const sig = JSON.stringify(fr.length ? [fr, v.on, v.own] : 0);
+    if(sig !== p2Sig){ p2Sig = sig; const box = $('p2-o'); box.replaceChildren();
+      const opt = (who, t, cur) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', String(!!cur)); b.addEventListener('click', () => send('p2', {a: 'pick', who})); box.appendChild(b); };
+      if(fr.length){ fr.forEach(f => opt(f.a, f.n + ' ↗', v.on === f.a)); opt('own', v.own || 'Player 2', !on); } }
+    if(fr.length) setT($('p2-p'), on ? on.n + ' is a linked friend. When ' + on.n + ' rides, their own ride goes to their own app.' : 'A name with ↗ is a linked friend. Nothing is sent while your own Player 2 is picked.');
+    const l = v && v.last && v.last.rid !== p2Hid ? v.last : null; $('p2-sent').hidden = !l;
+    if(l){ setT($('p2-sent-h'), 'Sent to ' + l.n + ' ✓'); setT($('p2-sent-p'), l.ti + ': their own ride goes into their own app.'); setT($('p2-undo'), l.n + ' wasn’t here'); $('p2-undo').dataset.rid = l.rid; }
+  }
+  $('p2-undo').addEventListener('click', () => { p2Hid = $('p2-undo').dataset.rid || ''; send('p2', {a: 'undo'}); paint(); });
+  $('p2-ok').addEventListener('click', () => { p2Hid = $('p2-undo').dataset.rid || ''; paint(); });
   $('bud-send').addEventListener('click', async () => { const u = st && st.bud && st.bud.u; if(!u) return;
     try{ if(navigator.share){ await navigator.share({title: 'Ride with us', text: 'Ride with us. Your effort goes to your own app.', url: u}); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
     try{ await navigator.clipboard.writeText(u); budCopied = Date.now(); }catch(e){ budShow = true; } paint(); });

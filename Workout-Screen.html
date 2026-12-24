@@ -11070,6 +11070,9 @@ Duo=window.createWorkoutDuo({
   figure:FIGURE,config:()=>cfg,clean:cleanCfg,name:i=>pNm(cfg,i),key:curKey,plan:todayPlan,logs:()=>logs,
   history(entry){
     if(logs.some(l=>l.duo===entry.duo&&l.who===entry.who))return;
+    // Player 2 is a linked friend (workout-p2.js): their own routine goes to their own app too
+    if(entry.who===2&&P2){const pb=P2.card({duo:1,key:entry.key,type:entry.type,min:entry.min,full:entry.full,pc:entry.pc,ok:entry.ok,
+      ti:own(SESS,entry.key)?SESS[entry.key].title:'',tg:own(SESS,entry.key)?SESS[entry.key].tag:''});if(pb)entry.rid=pb.rid}
     logs=[entry,...logs].slice(0,60);saveData(true);
   },
   weighted:n=>own(Lift.T,n),
