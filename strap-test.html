@@ -16,6 +16,8 @@ p{margin:0}
 .lead,.dim{color:#9ba8c0}
 ol{margin:0;padding:0 0 0 1.4em;display:grid;gap:10px}
 ol b{color:#ffc44d;font-weight:600}
+a.btn{display:inline-block;margin-top:8px;padding:12px 16px;border-radius:12px;border:1px solid #2b3854;background:#0b1220;color:#f4f0e6;text-decoration:none;font-weight:600}
+ol button{margin-top:8px;width:auto;padding:12px 16px;font-size:1rem;border-radius:12px}
 button{font:inherit;font-weight:700;font-size:1.1rem;padding:18px;border-radius:16px;border:0;background:#ffc44d;color:#0b1220;width:100%}
 button:disabled{opacity:.5}
 button.quiet{background:#141d30;color:#f4f0e6;border:1px solid #2b3854;font-weight:600}
@@ -46,6 +48,23 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:500 .9rem/1.5 ui-mo
 <main>
 <h1>Strap test</h1>
 
+<section id="no" class="card" hidden>
+  <h2>This browser can't use Bluetooth</h2>
+  <p>Open this page in <b>Chrome</b> on an Android phone or a laptop. It doesn't work inside another app's built-in browser.</p>
+</section>
+
+<section id="ios" class="card" hidden>
+  <h2>One more step on an iPhone</h2>
+  <p>Safari and Chrome on an iPhone can't reach a strap from a web page. A free browser app called <b>Bluefy</b> can.</p>
+  <ol>
+    <li>Get Bluefy from the App Store.<br><a class="btn" href="https://apps.apple.com/app/id1492822055">Open the App Store</a></li>
+    <li>Copy this page's link.<br><button id="copy" class="quiet">Copy the link</button></li>
+    <li>Open Bluefy, paste the link into its address bar, and carry on from there.</li>
+  </ol>
+  <p id="copied" class="dim" role="status"></p>
+  <p class="dim">On iOS 26 there is a second way: the WebBLE add-on for Safari. If you have it, turn it on for this page and reload.</p>
+</section>
+
 <section id="intro" class="card">
   <p>This checks that your phone can read your WHOOP's heart rate for a whole cardio session, with a call going at the same time.</p>
   <p class="dim">Nothing is sent anywhere. Your heart rate stays on this phone.</p>
@@ -57,11 +76,6 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:500 .9rem/1.5 ui-mo
     <li>Tap <b>Stop and show result</b>, then <b>Send result</b>.</li>
   </ol>
   <p class="dim">One extra, if you don't mind: about half way, lock the screen for a minute, then unlock it. The page notes whether the heart rate kept coming.</p>
-</section>
-
-<section id="no" class="card" hidden>
-  <h2>This browser can't use Bluetooth</h2>
-  <p>Open this page in <b>Chrome</b> on an Android phone. It doesn't work in Safari on an iPhone, or inside another app's built-in browser.</p>
 </section>
 
 <button id="go">Connect strap</button>
@@ -89,17 +103,19 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:500 .9rem/1.5 ui-mo
 
 <script>
 /* A bare test for a buddy's phone before racing over a call (Claude outputs/plans/to-review/whoop-plan.md, step 1).
-   It answers two things nobody has tried: does a WHOOP's Heart Rate Broadcast show up as a standard Bluetooth heart rate strap in Chrome,
+   It answers two things nobody has tried: does a WHOOP's Heart Rate Broadcast show up as a standard Bluetooth heart rate strap in a browser
+   (Chrome on Android, or on an iPhone a browser app that adds Bluetooth, such as Bluefy),
    and does the page keep receiving for a whole session with a phone call underneath. It sends nothing: the result is text the wearer
    chooses to share. The same standard heart rate service is read by connectWatch in Cardio-Test.html. */
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const HR = 0x180D, MEAS = 0x2A37, KEY = 'strap.test', GOAL = 30 * 60000, GAP = 5000;
+  const HR = '0000180d-0000-1000-8000-00805f9b34fb', MEAS = '00002a37-0000-1000-8000-00805f9b34fb', KEY = 'strap.test', GOAL = 30 * 60000, GAP = 5000;
   const fresh = () => ({name: '', began: 0, t0: 0, last: 0, n: 0, odd: 0, gaps: 0, gapMax: 0, gapSum: 0, drops: 0, backMax: 0, hides: 0, hideSum: 0, hideN: 0,
     freezes: 0, stalls: 0, stallMax: 0, wake: '', end: 0, saved: 0, running: false, cut: false});
   let S = fresh(), dev = null, lock = null, wideUntil = 0, tickAt = 0, hidAt = 0, dropAt = 0, oddAt = 0, linkRun = 0, ticks = 0;
 
+  const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const secs = ms => Math.round(ms / 1000) + ' s';
@@ -145,7 +161,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:500 .9rem/1.5 ui-mo
     catch(e){
       if(/adapter|turned off|disabled/i.test(e.message || '')) note('Bluetooth looks switched off. Turn it on, then tap Connect strap again.');
       else if(e.name === 'NotFoundError'){ wideUntil = Date.now() + 180000; note('Not in the list? Check Heart Rate Broadcast is on in the WHOOP app and the strap is on your wrist. Then tap Connect strap again: this time the list shows every nearby device.'); }
-      else note('The list could not open (' + (e.message || e.name) + '). Check Chrome is allowed to use Nearby devices, then try again.');
+      else { wideUntil = Date.now() + 180000; note('The list could not open (' + (e.message || e.name) + '). Check ' + (IOS ? 'this app is allowed to use Bluetooth (Settings, then the app’s name)' : 'Chrome is allowed to use Nearby devices') + ', then try again.'); }
       return; }
     dev = d; const nm = dev.name || 'the strap'; $('go').disabled = true; note('Connecting to ' + nm + '…');
     S = fresh(); S.name = dev.name || 'no name'; S.began = Date.now(); S.running = true; hidAt = dropAt = oddAt = 0; tickAt = Date.now();
@@ -172,7 +188,8 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:500 .9rem/1.5 ui-mo
     return ['It kept dropping out', 'A lot of the heart rate was lost on the way.'];
   }
   function report(f, v){
-    const ua = navigator.userAgent, an = (ua.match(/Android ([\d.]+)/) || [])[1], cr = (ua.match(/Chrome\/(\d+)/) || [])[1];
+    const ua = UA, an = (ua.match(/Android ([\d.]+)/) || [])[1], cr = (ua.match(/Chrome\/(\d+)/) || [])[1], io = (ua.match(/OS (\d+[_\d]*) like Mac/) || [])[1];
+    const phone = an && cr ? 'Android ' + an + ', Chrome ' + cr : IOS ? 'iPhone' + (io ? ', iOS ' + io.replace(/_/g, '.') : '') + ', ' + ((ua.split('Gecko)')[1] || '').trim().slice(0, 70) || 'browser not named') : ua.slice(0, 90);
     const when = new Date(S.began).toLocaleString(undefined, {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
     return ['Strap test, ' + when,
       'Result: ' + v[0],
@@ -184,11 +201,11 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:500 .9rem/1.5 ui-mo
       'In the background: ' + (S.hides ? times(S.hides) + ', ' + mmss(f.hideSum) + ' in all, ' + S.hideN + ' readings in that time' : 'never'),
       'Page frozen by the phone: ' + (S.freezes ? times(S.freezes) : 'never') + '. Timers paused: ' + (S.stalls ? times(S.stalls) + ', longest ' + secs(S.stallMax) : 'never'),
       S.odd ? 'Readings with no pulse in them: ' + S.odd : '',
-      'Phone: ' + (an && cr ? 'Android ' + an + ', Chrome ' + cr : ua.slice(0, 90))].filter(Boolean).join('\n');
+      'Phone: ' + phone].filter(Boolean).join('\n');
   }
   function finish(){
     const f = figures(S.end || Date.now()), v = verdict(f);
-    $('intro').hidden = $('go').hidden = $('live').hidden = true; $('done').hidden = false; note('');
+    $('intro').hidden = $('go').hidden = $('live').hidden = $('ios').hidden = $('no').hidden = true; $('done').hidden = false; note('');
     $('verdict').textContent = v[0]; $('why').textContent = v[1]; $('result').textContent = report(f, v); $('sent').textContent = '';
   }
 
@@ -224,7 +241,9 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:500 .9rem/1.5 ui-mo
     try{ await navigator.clipboard.writeText(text); $('sent').textContent = 'Copied. Paste it into a message.'; }
     catch(e){ const r = document.createRange(); r.selectNodeContents($('result')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('sent').textContent = 'Press and hold the text above to copy it.'; } });
 
-  if(!navigator.bluetooth){ $('no').hidden = false; $('go').hidden = true; }
+  if(!navigator.bluetooth){ $(IOS ? 'ios' : 'no').hidden = false; $('go').hidden = true; }
+  $('copy').addEventListener('click', async () => { const link = location.origin + location.pathname;
+    try{ await navigator.clipboard.writeText(link); $('copied').textContent = 'Copied. Now open Bluefy and paste it.'; }catch(e){ $('copied').textContent = 'Copy this by hand: ' + link; } });
   /* a test that was still running when the page went away: the phone closed or reloaded it, which is itself a finding */
   try{ const old = JSON.parse(localStorage.getItem(KEY) || 'null');
     if(old && old.running && old.began){ S = Object.assign(fresh(), old, {running: false, cut: true, end: old.saved || old.last || old.began}); save(); finish(); $('go').hidden = true; } }catch(e){}
