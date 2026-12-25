@@ -116,6 +116,10 @@ body.ui-off.hq .top,body.ui-off.hq .say,body.ui-off.hq #gauge,body.ui-off.hq .ga
 #mu-yt.big{z-index:7;box-shadow:0 0 0 2px var(--amber),0 10px 60px #000d}
 body.ward #mu-yt:not(.big),body.ui-off.hq #mu-yt:not(.big){opacity:0;pointer-events:none}
 #mu-yt iframe{display:block;width:100%;height:100%;border:0}
+/* Spotify's player in the same tile. It only has a few fixed layouts, so it is drawn at one of them and scaled to fill the tile (spFit in MUSIC sets the size). */
+#mu-sp{display:none;transform-origin:0 0}
+#mu-yt[data-sp="1"] #mu-sp{display:block}
+#mu-yt[data-sp="1"] #mu-yt-el{display:none}
 .say{--bg:#fffdf7;--fg:#1b2233;--fs:1;position:fixed;left:-999px;top:-999px;z-index:1;margin:0;max-width:min(44vw,300px);padding:.45em .85em;border-radius:1.1em;background:var(--bg);color:var(--fg);font:700 clamp(.8rem,2.6vh,1.15rem)/1.2 var(--display);letter-spacing:.02em;text-align:center;pointer-events:none;
   filter:drop-shadow(0 4px 6px #0005);transform:translate(-50%,-100%) translateY(6px) scale(.85);transform-origin:50% 100%;opacity:0;transition:opacity .25s,transform .25s cubic-bezier(.3,1.6,.5,1)}
 /* the tail tucks 2px up under the bubble, so the two are one shape; its outline is set per kind from SAY_TAILS (below, in the recorder) */
@@ -297,7 +301,7 @@ body.m-hyper .bar #b-bike,body.m-hyper .bar #b-row{display:block!important}   /*
   </div>
   <div class="tap">Tap for buttons</div>
 </div>
-<div id="mu-yt" hidden><div id="mu-yt-el"></div></div>
+<div id="mu-yt" hidden><div id="mu-yt-el"></div><div id="mu-sp"><div id="mu-sp-el"></div></div></div>
 <aside id="snd" hidden>
   <header><b>Sound</b><button id="sn-x">Close</button></header>
   <div class="sn-body">
@@ -323,7 +327,7 @@ body.m-hyper .bar #b-bike,body.m-hyper .bar #b-row{display:block!important}   /*
     <div class="sn-row"><button id="rc-go" class="pri" aria-pressed="false">Record</button><button id="rc-stats" aria-pressed="true">Stats on video: on</button></div>
     <h3>Videos on this phone</h3>
     <div id="rc-list"></div>
-    <p class="sn-hint">A video is the 3D picture with the sound effects, and audio files from your music. YouTube’s sound can’t be recorded. When you stop, the video goes to this phone’s Downloads. It also stays in this list, so you can save or share it again; the newest three are kept, and older ones that were saved are cleared.</p>
+    <p class="sn-hint">A video is the 3D picture with the sound effects, and audio files from your music. YouTube’s and Spotify’s sound can’t be recorded. When you stop, the video goes to this phone’s Downloads. It also stays in this list, so you can save or share it again; the newest three are kept, and older ones that were saved are cleared.</p>
   </div>
 </aside>
 <div id="rec-pip" hidden><i></i><span id="rec-t">0:00</span></div>
@@ -521,7 +525,7 @@ const SFX = (() => {
     tap(){ if(!ac || ac.state !== 'running' || !tapN) return null; if(!recD){ recD = ac.createMediaStreamDestination(); tapN.connect(recD); } return {ac, dest: recD}; }};
 })();
 
-/* Music: plays the library the workout app keeps in this browser (YouTube links, playlists and audio files).
+/* Music: plays the library the workout app keeps in this browser (YouTube and Spotify links, playlists and audio files).
    Tracks are added and sorted in the workout app's Music panel; this page only plays them. */
 const MUSIC = (() => {
   'use strict';
@@ -538,6 +542,10 @@ const MUSIC = (() => {
   let intent = false, pend = null, pendOn = false, lastPos = 0, lastIdx = 0, stalls = 0, wdPos = -1, wdMove = 0, loadAt = 0, blocked = false, filesReady = false, offl = false, everOn = false, big = false, bigTill = 0, smallTill = 0, vsz = 0, cur = 0;
   try{ vsz = localStorage.getItem('pw.mu.vid') === '1' ? 1 : 0; }catch(e){}   // the size the video rests at: 0 small, 1 medium (kept on this phone)
   let yt = null, ytReady = false, ytAsked = false, ytThen = null, audio = null, url = '', db = null; const files = new Map();
+  let sp = null, spAsked = false, spThen = null, spSt = null, spWait = false, spEndAt = 0, spPrev = false, sayTill = 0;
+  const SP_R = /^(track|album|playlist|episode|show|artist)\/[A-Za-z0-9]{22}$/;   // a Spotify entry (kind 's'): what it is, and its id
+  const SPN = {track: 'Spotify song', album: 'Spotify album', playlist: 'Spotify playlist', episode: 'Spotify podcast episode', show: 'Spotify podcast', artist: 'Spotify artist'};
+  const spOne = x => /^(track|episode)\//.test(x.r);   // one song or episode. The rest are lists, which Spotify's player works through by itself.
   /* Course music (cardio/course-music.js): tracks made for a circuit, kind 'c', streamed from music/<course>/<code>.webm. The course you are on adds its
      own playlist at the front; within it the next track is picked to suit the effort of the part of the course you are on (tier g). */
   const CM = window.COURSE_MUSIC && window.COURSE_MUSIC.lists ? window.COURSE_MUSIC : null;
@@ -546,11 +554,12 @@ const MUSIC = (() => {
   if(CM) for(const k in CM.lists) CM.lists[k].t.forEach(([c, t, g]) => cLib.push({id: 'c:' + k + '/' + c, k: 'c', r: 'music/' + k + '/' + c + '.webm', t, g, ck: k}));
   const cList = k => CM && CM.lists[k] ? {id: 'c-' + k, n: CM.lists[k].n + ' music', it: cLib.filter(x => x.ck === k).map(x => x.id), c: 1} : null;
   const item = id => lib.find(x => x.id === id) || cLib.find(x => x.id === id) || null, list = id => pls.find(p => p.id === id) || null;
-  const label = x => x.t || (x.k === 'l' ? 'YouTube playlist' : x.k === 'v' ? 'YouTube video' : 'Audio file');
+  const kindOf = x => x.k === 'l' ? 'YouTube playlist' : x.k === 'v' ? 'YouTube video' : x.k === 's' ? SPN[x.r.split('/')[0]] || 'Spotify' : 'Audio file';
+  const label = x => x.t || kindOf(x);
   const playable = x => !!x && (x.k === 'f' ? files.has(x.id) : x.k === 'c' ? OPUS : HTTP);
   function load(){
     const L = get('pw.music', []), P = get('pw.pls', []), sv = get('pw.mu', {}) || {};
-    lib = (Array.isArray(L) ? L : []).filter(o => o && typeof o.id === 'string' && (o.k === 'v' && /^[\w-]{11}$/.test(o.r) || o.k === 'l' && /^[\w-]{12,64}$/.test(o.r) || o.k === 'f')).slice(0, 100).map(o => ({id: o.id, k: o.k, r: o.k === 'f' ? '' : o.r, t: typeof o.t === 'string' ? o.t.slice(0, 70) : ''}));
+    lib = (Array.isArray(L) ? L : []).filter(o => o && typeof o.id === 'string' && (o.k === 'v' && /^[\w-]{11}$/.test(o.r) || o.k === 'l' && /^[\w-]{12,64}$/.test(o.r) || o.k === 's' && SP_R.test(o.r) || o.k === 'f')).slice(0, 100).map(o => ({id: o.id, k: o.k, r: o.k === 'f' ? '' : o.r, t: typeof o.t === 'string' ? o.t.slice(0, 70) : ''}));
     own = lib.length > 0;
     if(!own) lib = MIX.map(([r, t]) => ({id: 'v' + r, k: 'v', r, t}));   // nothing saved in this browser yet: the app's starter mixes, so there is something to play
     const have = new Set(lib.map(x => x.id));
@@ -581,7 +590,8 @@ const MUSIC = (() => {
     return from[Math.floor(Math.random() * from.length)].id;
   }
   const keep = () => { try{ localStorage.setItem('pw.mu', JSON.stringify({id: curId, pl: curPl, vol, sh: shuf ? 1 : 0})); }catch(e){} };
-  function fail(msg){ mode = ''; playing = false; intent = false; blocked = false; offl = false; err = msg; note(); paint(); }
+  function fail(msg){ mode = ''; playing = false; intent = false; blocked = false; offl = false; err = msg; sayTill = 0; note(); paint(); }
+  function say(msg, ms){ err = msg; sayTill = Date.now() + (ms || 6000); paint(); }   // a word about music that is still playing: it goes by itself
   function note(){ try{ sessionStorage.setItem(NOW, JSON.stringify({id: curId, pl: curPl, on: intent ? 1 : 0, pos: Math.round(lastPos * 10) / 10, idx: lastIdx, at: Date.now()})); }catch(e){} }
   function taken(){ try{ const o = JSON.parse(sessionStorage.getItem(NOW) || 'null'); if(o && typeof o.id === 'string' && item(o.id) && Date.now() - o.at < 3600000) return o; }catch(e){} return null; }
   // A phone only starts sound on a page that has been tapped (a page opened from the workout app usually counts). When it holds the music back, say so: the next tap starts it.
@@ -589,7 +599,7 @@ const MUSIC = (() => {
   function block(){ if(blocked) return; blocked = true; playing = false; err = 'Tap the big screen once to turn on sound.'; paint(); }
   function unblock(go){
     if(!blocked) return; blocked = false; err = ''; stalls = 0; loadAt = wdMove = Date.now();
-    if(go){ if(mode === 'y' && ytReady){ try{ yt.playVideo(); }catch(e){} } else { pend = {id: curId, pos: lastPos, idx: lastIdx}; play(curId, curPl); } }
+    if(go){ if(mode === 'y' && ytReady){ try{ yt.playVideo(); }catch(e){} } else if(mode === 's' && sp){ try{ sp.resume(); }catch(e){} } else { pend = {id: curId, pos: lastPos, idx: lastIdx}; play(curId, curPl); } }
     paint();
   }
   /* Every second: note where the music is, and if it is meant to be playing but is not moving, get it going again.
@@ -599,18 +609,23 @@ const MUSIC = (() => {
     if(mode === 'f' && audio && !audio.paused){ lastPos = audio.currentTime || 0; lastIdx = 0; }
     if(mode === 'y' && ytReady && !fresh){ try{ const s = yt.getPlayerState(), p = Number(yt.getCurrentTime()) || 0;
       if(s === 1 && p !== wdPos){ wdPos = p; wdMove = now; lastPos = p; lastIdx = Math.max(0, Number(yt.getPlaylistIndex()) || 0); if(now - loadAt > 20000) stalls = 0; } else if(s === 0 || s === 2) wdMove = now; }catch(e){} }
+    const tube = mode === 'y' && ytReady, spot = mode === 's' && !!sp;
+    if(sayTill && now > sayTill){ sayTill = 0; if(playing){ err = ''; paint(); } }
+    // a Spotify album or playlist that has played its last song sits at the end of it (between two of its songs the gap is a fraction of a second): on to the next thing
+    if(spot && intent && spEndAt && now - spEndAt > 2500){ spEndAt = 0; advance(1); return; }
     if(mode || intent) note();
     size(now);
-    if(!intent || blocked || mode !== 'y' || !ytReady || document.hidden){ if(mode !== 'y') stalls = 0; return; }
+    if(!intent || blocked || !(tube || spot) || document.hidden){ if(mode !== 'y' && mode !== 's') stalls = 0; return; }
     const still = now - Math.max(wdMove, loadAt), pool = (list(curPl) || pls[0]).it.map(item).filter(playable);
     if(navigator.onLine === false){ if(still > 12000 && !offl){ offl = true; playing = false; err = 'This phone is offline. The music comes back when it reconnects.'; paint(); } return; }
     if(offl){ offl = false; err = ''; if(still > 3000){ pend = {id: curId, pos: lastPos, idx: lastIdx}; play(curId, curPl); } else paint(); return; }   // back online: pick it up where it was
-    if(fresh && !everOn && !tapped() && still > 6000){ block(); return; }   // nothing has played on this page yet, and it has not been tapped
+    if(fresh && !everOn && !tapped() && still > (spot ? 10000 : 6000)){ block(); return; }   // nothing has played on this page yet, and it has not been tapped (Spotify takes longer to start)
     if(still < (stalls === 0 ? 10000 : stalls === 1 ? 20000 : 30000)) return;
     stalls++; wdMove = now; const n = stalls;
-    if(n === 1){ try{ yt.playVideo(); }catch(e){} }
+    if(n === 1){ try{ if(spot) sp.resume(); else yt.playVideo(); }catch(e){} }
     else if(n === 2){ pend = {id: curId, pos: lastPos, idx: lastIdx}; play(curId, curPl); stalls = n; }
     else if(n === 3 && pool.length > 1){ advance(1); stalls = n; }
+    else if(spot){ stalls = 0; fail('Spotify didn’t start. Tap play on the Spotify player on the big screen.'); bigTill = Date.now() + 20000; smallTill = 0; }   // it grows so that is easy; a tap there starts it, and spUpdate takes it from there
     else { stalls = 0; fail('YouTube stopped responding. Press play to try again.'); }
   }
   /* Three sizes: small in the corner, medium on the right, big in the middle. The video button steps small → medium → big → small.
@@ -619,8 +634,9 @@ const MUSIC = (() => {
      This page cannot press Skip itself: YouTube only takes that tap on the video. */
   const VSZ = ['Video: small', 'Video: medium', 'Video: big'];
   function size(now){
-    const held = intent && mode === 'y' && ytReady && !document.hidden && navigator.onLine !== false && now - Math.max(wdMove, loadAt) > 4000;
-    const c = mode !== 'y' ? vsz : now < bigTill || (held && now > smallTill) ? 2 : vsz;
+    const spot = mode === 's' && !!sp;   // Spotify takes longer to start a song, so it gets 9 seconds before it counts as held up
+    const held = intent && (mode === 'y' && ytReady || spot) && !document.hidden && navigator.onLine !== false && now - Math.max(wdMove, loadAt) > (spot ? 9000 : 4000);
+    const c = $('mu-yt').hidden ? vsz : now < bigTill || (held && now > smallTill) ? 2 : vsz;
     if(c !== cur){ cur = c; big = c === 2; }
     $('mu-big').textContent = VSZ[cur];
     place();
@@ -643,16 +659,23 @@ const MUSIC = (() => {
       if(cur === 1){ const right = x + h * 16 / 9, m = Math.min(H * 0.4, W * 0.32 * 9 / 16, H - y - Math.max(30, H * 0.2)); if(m > h){ h = m; x = right - h * 16 / 9; } } }   // medium: grows left and down from the same top right corner, clear of the bottom HUD
     t.style.left = Math.round(x) + 'px'; t.style.top = Math.round(y) + 'px'; t.style.height = Math.round(h) + 'px'; t.classList.toggle('big', big);
   }
+  // Spotify's player comes in a short layout (152 high) and a tall one (352 and up, which also lists the songs of an album or playlist). It is drawn at one of them and scaled to fill the tile.
+  function spFit(){
+    const t = $('mu-yt'), b = $('mu-sp'); if(!b || t.hidden || t.dataset.sp !== '1') return;
+    const w = t.clientWidth, h = t.clientHeight; if(!w || !h) return;
+    const dh = h >= 300 ? 360 : 152, k = h / dh;
+    b.style.width = Math.round(w / k) + 'px'; b.style.height = dh + 'px'; b.style.transform = 'scale(' + k.toFixed(4) + ')';
+  }
   function resume(){   // music that was on when the last page closed
     if(!pend || !pendOn) return; const it = item(pend.id); if(!it) return;
     if(it.k === 'f' && !filesReady) return;   // the saved files are still being read: restore() asks again
     pendOn = false; play(pend.id, curPl);
   }
-  function setPlaying(p){ if(p){ err = ''; fails = 0; } playing = p; paint(); }
+  function setPlaying(p){ if(p){ if(!sayTill) err = ''; fails = 0; } playing = p; paint(); }
   function applyVol(){ try{ if(audio) audio.volume = vol / 100; }catch(e){} try{ if(ytReady) yt.setVolume(vol); }catch(e){} }
 
   /* YouTube: the player sits in a small tile in the corner of the screen */
-  const tile = on => { $('mu-yt').hidden = $('mu-slot').hidden = !on; if(!on){ big = false; bigTill = 0; cur = vsz; } place(); };
+  const tile = (on, spot) => { $('mu-yt').hidden = $('mu-slot').hidden = !on; $('mu-yt').dataset.sp = on && spot ? '1' : '0'; if(!on){ big = false; bigTill = 0; cur = vsz; } place(); spFit(); };
   function ytLoad(then){
     if(ytReady){ ytThen = null; then(); return; }
     ytThen = then; if(ytAsked) return; ytAsked = true;
@@ -685,9 +708,66 @@ const MUSIC = (() => {
   function playYt(it, from){   // from: pick it up where it was (a change of page, a reload, a stall)
     if(!HTTP){ fail('YouTube only plays when this page is opened from a web address.'); return; }
     if(audio){ try{ audio.pause(); }catch(e){} }
+    spStop();
     mode = 'y'; fresh = true; title = label(it); tile(true); intent = true;
     const at = from && from.pos > 2 ? from.pos : 0, ix = from ? from.idx || 0 : 0;
     ytLoad(() => { try{ loadAt = Date.now(); if(it.k === 'l') yt.loadPlaylist({list: it.r, listType: 'playlist', index: ix, startSeconds: at}); else if(at) yt.loadVideoById({videoId: it.r, startSeconds: at}); else yt.loadVideoById(it.r); }catch(e){ fail('YouTube didn’t load.'); } });
+  }
+  /* Spotify: its own player, in the same tile. This page can start it, pause it and jump inside a song, and is told how far in it is.
+     It cannot set its volume, and it cannot skip inside a Spotify album or playlist: those are taps on the player itself.
+     Whole songs need Spotify signed in in this browser; without that it plays 30-second previews. */
+  function spLoad(then){
+    if(sp){ spThen = null; then(); return; }
+    spThen = then; if(spAsked) return; spAsked = true;
+    const bad = () => { spAsked = false; spThen = null; try{ delete window.SpotifyIframeConfig; }catch(e){} if(mode === 's') fail('Spotify didn’t load. Check that this phone is online.'); };   // forgotten, so the next try asks for it afresh
+    const t = setTimeout(() => { if(!sp) bad(); }, 20000);
+    const make = api => {
+      if(sp) return; clearTimeout(t);
+      try{
+        api.createController($('mu-sp-el'), {width: '100%', height: '100%'}, c => {
+          sp = c; const f = document.querySelector('#mu-sp iframe'); if(f) f.removeAttribute('loading');   // Spotify asks for a lazy frame; this one has to load wherever the tile is
+          c.addListener('ready', () => { spWait = false; });
+          c.addListener('playback_update', e => spUpdate((e && e.data) || {}));
+          c.addListener('error', e => spError((e && e.data) || {}));
+          const g = spThen; spThen = null; if(g) g();
+        });
+      }catch(e){ spAsked = false; fail('Spotify didn’t load.'); }
+    };
+    window.onSpotifyIframeApiReady = make;
+    const s = document.createElement('script'); s.src = 'https://open.spotify.com/embed/iframe-api/v1';
+    s.onerror = () => { clearTimeout(t); s.remove(); bad(); };
+    document.head.appendChild(s);
+  }
+  // The player reports about once a second while it plays, and once when it pauses. Times are in seconds here.
+  function spUpdate(d){
+    if(spWait) return;   // the player is still swapping the last song for this one
+    const it = item(curId), dur = (Number(d.duration) || 0) / 1000, pos = (Number(d.position) || 0) / 1000, now = Date.now();
+    const going = !d.isPaused && !d.isBuffering && dur > 0, end = going && pos >= dur - 0.3;
+    if(mode !== 's'){ if(mode || !going || end || !it || it.k !== 's' || $('mu-yt').hidden) return; mode = 's'; fresh = true; }   // started by a tap on the player itself, after this page had given up on it
+    const was = spSt; spSt = {dur, pos};
+    if(d.isPaused){ spEndAt = 0; if(!fresh && (intent || playing)){ intent = false; setPlaying(false); note(); } return; }   // paused, here or on the player itself. (A song picked up part-way reports a pause before it starts, which is not one.)
+    if(!going) return;
+    if(end){ if(!spEndAt){ spEndAt = now; if(it && spOne(it)) advance(1); } return; }   // one song: on to the next thing. A list: Spotify plays its next song by itself, and watch() moves on if that was its last.
+    spEndAt = 0;
+    if(!(pos > 0) || (was && pos === was.pos)) return;   // loaded, not moving yet
+    fresh = false; intent = true; blocked = false; offl = false; everOn = true; wdMove = now; lastPos = pos; lastIdx = 0; if(now - loadAt > 20000) stalls = 0;
+    if(!playing || (err && !sayTill)) setPlaying(true);
+    if(!spPrev && dur < 31 && it && !/^(episode|show)\//.test(it.r)){ spPrev = true; say('Spotify is only playing 30-second previews. Sign in to Spotify in this browser to hear whole songs.', 9000); }
+  }
+  function spError(e){
+    if(mode !== 's') return; fails++;
+    const pool = (list(curPl) || pls[0]).it.map(item).filter(playable);
+    if(fails < 3 && pool.length > 1){ advance(1); return; }   // one bad entry should not stop the music
+    fail(e.code === 'invalid_uri' ? 'Spotify doesn’t know that link.' : 'Spotify couldn’t play that.');
+  }
+  function spStop(){ try{ if(sp) sp.pause(); }catch(e){} spSt = null; spEndAt = 0; }
+  function playSp(it, from){   // from: pick it up where it was. Only one song or episode can be; a Spotify album or playlist starts from its first song.
+    if(!HTTP){ fail('Spotify only plays when this page is opened from a web address.'); return; }
+    if(audio){ try{ audio.pause(); }catch(e){} }
+    if(ytReady){ try{ yt.stopVideo(); }catch(e){} }
+    mode = 's'; fresh = true; title = label(it); tile(true, true); intent = true; spSt = null; spEndAt = 0;
+    const at = from && from.pos > 2 && spOne(it) ? Math.floor(from.pos) : 0;
+    spLoad(() => { if(mode !== 's' || curId !== it.id) return; try{ loadAt = Date.now(); spWait = true; sp.loadUri('spotify:' + it.r.replace('/', ':'), false, at); sp.play(); }catch(e){ fail('Spotify didn’t load.'); } });
   }
   /* audio files the workout app saved on this phone */
   function player(){
@@ -704,6 +784,7 @@ const MUSIC = (() => {
   function playFile(it, from){   // a saved file, or a course track (k 'c') from the site
     const f = it.k === 'c' ? null : files.get(it.id); if(it.k !== 'c' && !f){ fail('That file isn’t on this phone.'); return; }
     if(ytReady){ try{ yt.stopVideo(); }catch(e){} }
+    spStop();
     tile(false); mode = 'f'; title = label(it);
     const a = player(); if(url && url.startsWith('blob:')) URL.revokeObjectURL(url);
     const my = url = f ? URL.createObjectURL(f) : new URL(it.r, location.href).href; a.src = my; applyVol(); intent = true;
@@ -721,11 +802,11 @@ const MUSIC = (() => {
     const it = item(id) || item(curId) || item((list(curPl) || pls[0]).it[0]) || lib[0];
     if(!it){ fail('No music yet.'); return; }
     curId = it.id; curPl = list(pl) && list(pl).it.includes(it.id) ? pl : list(curPl) && list(curPl).it.includes(it.id) ? curPl : (pls.find(p => p.it.includes(it.id)) || pls[0]).id; keep();
-    err = ''; playing = false; fails = fails || 0; blocked = false; offl = false;
+    err = ''; sayTill = 0; playing = false; fails = fails || 0; blocked = false; offl = false;
     const from = pend && pend.id === it.id ? pend : null; pend = null; pendOn = false;
     lastPos = from ? from.pos : 0; lastIdx = from ? from.idx || 0 : 0; wdPos = -1; loadAt = wdMove = Date.now(); stalls = 0;
     if(it.k === 'c'){ const r = recent.indexOf(it.id); if(r >= 0) recent.splice(r, 1); recent.push(it.id); if(recent.length > 12) recent.shift(); }
-    if(it.k === 'f' || it.k === 'c') playFile(it, from); else playYt(it, from);
+    if(it.k === 'f' || it.k === 'c') playFile(it, from); else if(it.k === 's') playSp(it, from); else playYt(it, from);
     paint();
   }
   function advance(dir){
@@ -739,6 +820,11 @@ const MUSIC = (() => {
   function step(dir){
     const it = item(curId); fails = 0;
     if(mode === 'y' && ytReady && it && it.k === 'l'){ try{ if(dir > 0) yt.nextVideo(); else yt.previousVideo(); return; }catch(e){} }
+    // A Spotify album or playlist: this page cannot skip inside it, so Next and Previous go to the other things in the playlist here.
+    // When it is the only thing, its own buttons are the way: the player grows for a while so they are easy to tap.
+    if(mode === 's' && it && it.k === 's' && !spOne(it) && (list(curPl) || pls[0]).it.map(item).filter(playable).length < 2){
+      bigTill = Date.now() + 15000; smallTill = 0; size(Date.now()); say('To skip a song inside a ' + kindOf(it) + ', tap Next on the Spotify player on the big screen.'); return;
+    }
     if(dir < 0 && mode === 'f' && audio && audio.currentTime > 4){ audio.currentTime = 0; return; }
     advance(dir);
   }
@@ -751,16 +837,29 @@ const MUSIC = (() => {
       if(d && t >= d - 1){ if(!live){ step(1); return; } t = Math.max(0, d - 2); }
       yt.seekTo(t, true); lastPos = t; wdMove = Date.now(); note();
     }catch(e){} }
+    if(mode === 's' && sp && spSt && !fresh){ try{
+      const d = spSt.dur, it = item(curId); let t = Math.max(0, spSt.pos + s);
+      if(d && t >= d - 1){ if(it && spOne(it)){ step(1); return; } t = Math.max(0, d - 1); }   // inside a Spotify album or playlist: to the end of this song, and Spotify plays its next one
+      sp.seek(Math.floor(t)); spSt.pos = t; lastPos = t; wdMove = Date.now(); note();
+    }catch(e){} }
   }
   function toggle(){
     fails = 0;
     if(blocked){ unblock(true); return; }
     if(mode === 'f' && audio && url){ if(audio.paused){ intent = true; const p = audio.play(); if(p && p.catch) p.catch(() => {}); } else { intent = false; audio.pause(); } return; }
     if(mode === 'y' && ytReady){ try{ const s = yt.getPlayerState(); if(s === 1 || s === 3){ intent = false; if(offl){ offl = false; err = ''; paint(); } yt.pauseVideo(); note(); } else { intent = true; loadAt = wdMove = Date.now(); stalls = 0; yt.playVideo(); } return; }catch(e){} }
+    if(mode === 's' && sp){ try{
+      if(playing || (fresh && intent)){ intent = false; if(offl){ offl = false; err = ''; } sp.pause(); playing = false; note(); }
+      else { intent = true; loadAt = wdMove = Date.now(); stalls = 0; sp.resume(); }   // after the end of a song or list, this starts it again from the top
+      paint(); return;
+    }catch(e){} }
     play(curId);   // nothing loaded yet: the last thing played (from where it stopped, if this page took it over), or the top of the list
   }
   function plPlay(pid){ const L = list(pid); if(!L) return; const pool = L.it.map(item).filter(playable); if(!pool.length){ err = 'Nothing in ' + L.n + ' can play here.'; paint(); return; } fails = 0; play(L.c ? pick(L, '') : pool[shuf ? Math.floor(Math.random() * pool.length) : 0].id, L.id); }
-  function setVol(d){ vol = Math.max(0, Math.min(100, Math.round((vol + d) / 10) * 10)); applyVol(); keep(); paint(); }
+  function setVol(d){
+    if(mode === 's'){ say('This can’t set Spotify’s volume. Use the volume buttons on the big screen phone.'); return; }
+    vol = Math.max(0, Math.min(100, Math.round((vol + d) / 10) * 10)); applyVol(); keep(); paint();
+  }
   function setShuf(v){ shuf = !!v; keep(); if(mode === 'y' && ytReady && (item(curId) || {}).k === 'l'){ try{ yt.setShuffle(shuf); }catch(e){} } paint(); }
   /* the panel */
   const setT = (el, t) => { if(el.textContent !== t) el.textContent = t; };
@@ -788,13 +887,14 @@ const MUSIC = (() => {
     $('mu-play').addEventListener('click', toggle); $('mu-prev').addEventListener('click', () => step(-1)); $('mu-next').addEventListener('click', () => step(1));
     $('mu-shuf').addEventListener('click', () => setShuf(!shuf)); $('mu-vd').addEventListener('click', () => setVol(-10)); $('mu-vu').addEventListener('click', () => setVol(10));
     $('mu-big').addEventListener('click', setBig); addEventListener('resize', place);
+    if('ResizeObserver' in window){ try{ new ResizeObserver(spFit).observe($('mu-yt')); }catch(e){} }
     document.addEventListener('pointerdown', e => { if(bigTill && e.target.id !== 'mu-big'){ bigTill = 0; size(Date.now()); } }, {passive: true});   // a tap beside the big video puts it back
     paint();
   }
   return {init, course, play, toggle, step, seekBy, plPlay, setVol, setShuf, setBig, get playing(){ return playing; }, get title(){ return title; }, get blocked(){ return blocked; },
-    get info(){ return {t: title, p: playing, v: vol, sh: shuf, e: err, pl: curPl, own, b: big ? 1 : 0, vs: cur, yt: mode === 'y' ? 1 : 0, pls: pls.map(o => [o.id, o.n, o.it.length])}; },
-    // for a video recording: the audio file's player (its sound can be recorded), and whether YouTube is playing (its sound cannot)
-    get el(){ return mode === 'f' ? audio : null; }, get vol(){ return vol; }, get tube(){ return mode === 'y' && playing; }};
+    get info(){ return {t: title, p: playing, v: vol, sh: shuf, e: err, pl: curPl, own, b: big ? 1 : 0, vs: cur, yt: $('mu-yt') && !$('mu-yt').hidden ? 1 : 0, pls: pls.map(o => [o.id, o.n, o.it.length])}; },
+    // for a video recording: the audio file's player (its sound can be recorded), and whether YouTube or Spotify is playing (their sound cannot), by name
+    get el(){ return mode === 'f' ? audio : null; }, get vol(){ return vol; }, get tube(){ return !playing ? '' : mode === 'y' ? 'YouTube' : mode === 's' ? 'Spotify' : ''; }};
 })();
 </script>
 <script>
@@ -1680,7 +1780,7 @@ const CARDIO = (() => {
       setT($('b-rec'), on ? '● Rec ' + t : c ? 'Saving…' : 'Record'); $('b-rec').dataset.on = on ? '1' : '0';
       setT($('rc-go'), on ? 'Stop and save' : c ? 'Saving…' : 'Record'); $('rc-go').disabled = !OK || !!(c && c.stopping); $('rc-go').setAttribute('aria-pressed', String(on));
       setT($('rc-stats'), 'Stats on video: ' + (stats ? 'on' : 'off')); $('rc-stats').setAttribute('aria-pressed', String(stats));
-      setT($('rc-line'), !OK ? 'This browser can’t record video. Use Chrome.' : on ? 'Recording · ' + t + ' · ' + size(c.meta.size) + (c.snd ? '' : ' · no sound: tap this screen once before recording') + (MUSIC.tube ? ' · YouTube music is not in the video' : '') : c ? 'Saving…' : msg || 'Not recording');
+      setT($('rc-line'), !OK ? 'This browser can’t record video. Use Chrome.' : on ? 'Recording · ' + t + ' · ' + size(c.meta.size) + (c.snd ? '' : ' · no sound: tap this screen once before recording') + (MUSIC.tube ? ' · ' + MUSIC.tube + ' music is not in the video' : '') : c ? 'Saving…' : msg || 'Not recording');
       const done = list.filter(r => r.done), s = JSON.stringify(done.map(r => [r.id, r.saved, r.size]));
       if(s === sig) return; sig = s; const box = $('rc-list'); box.replaceChildren();
       if(!done.length){ const p = document.createElement('p'); p.className = 'sn-hint'; p.style.margin = '0'; p.textContent = 'No videos yet.'; box.appendChild(p); }

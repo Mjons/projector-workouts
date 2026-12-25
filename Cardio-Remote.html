@@ -404,7 +404,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
       setT(b.children[1], rc.busy ? 'Saving…' : rc.on ? 'Stop and save · ' + clock(rc.t) : 'Record video'); b.dataset.on = rc.on ? '1' : '0'; b.disabled = !rc.ok || !!rc.busy;
       setT($('rec-stats'), rc.stats ? 'Stats on video' : 'Picture only'); $('rec-stats').setAttribute('aria-pressed', String(!rc.stats));
       setT($('rec-line'), !rc.ok ? 'The big screen’s browser can’t record video. Use Chrome there.'
-        : rc.on ? 'Recording on the big screen phone · ' + rc.mb + ' MB' + (!rc.snd ? ' · no sound: tap the big screen once, then record again' : rc.tube ? ' · sound effects are recorded, YouTube music can’t be' : '')
+        : rc.on ? 'Recording on the big screen phone · ' + rc.mb + ' MB' + (!rc.snd ? ' · no sound: tap the big screen once, then record again' : rc.tube ? ' · sound effects are recorded, ' + (rc.tube === 'Spotify' ? 'Spotify' : 'YouTube') + ' music can’t be' : '')
         : rc.busy ? 'Saving the video on the big screen phone…' : rc.msg || 'Films the big screen’s picture with its sound effects. The video is saved on the big screen phone.');
       $('rec-line').dataset.bad = rc.on && (!rc.snd || rc.tube) ? '1' : '0'; } }
     // who's riding
