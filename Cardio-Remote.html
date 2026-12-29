@@ -91,6 +91,12 @@ h2{margin:0 0 10px;font:700 .85rem var(--display);letter-spacing:.16em;text-tran
 #mu-pls button{flex:0 1 auto;min-height:40px;font-size:.92rem;text-transform:none;letter-spacing:.02em}
 #mu-pls button[data-cur="1"]{border-color:var(--amber);color:var(--amber)}
 .note{margin:0;color:var(--muted);font-size:.85rem;text-align:center}
+/* the jump bar: it stays at the top of the phone while the page scrolls, so nothing on this long page is more than a tap away */
+#jump{position:sticky;top:0;z-index:12;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 -12px;padding:max(6px,env(safe-area-inset-top)) 12px 6px;background:var(--ink);border-bottom:1px solid transparent}
+#jump.stuck{border-bottom-color:var(--line);box-shadow:0 10px 18px -8px #000c}
+#jump button{min-height:42px;padding:0 4px;border-radius:12px;font-size:.95rem}
+#jump button[aria-current="true"]{border-color:var(--amber);color:var(--amber)}
+#ui section,#ui .tabs{scroll-margin-top:calc(max(6px,env(safe-area-inset-top)) + 60px)}
 /* tabs: the two-player ride, or a one-player circuit */
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .tabs button{min-height:52px;padding:0 6px;font-size:.95rem;line-height:1.05}
@@ -149,6 +155,7 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
   </section>
   <div id="ui" class="off">
     <div style="display:grid;gap:12px">
+      <nav id="jump" aria-label="Jump to"><button type="button" data-j="ride">Ride</button><button type="button" data-j="mus">Music</button><button type="button" data-j="riders">Riders</button><button type="button" data-j="set">Settings</button></nav>
       <div class="tabs" role="group" aria-label="Ride">
         <button data-mode="duo">Bike + rower</button>
         <button data-mode="bike" hidden>Bike circuit</button>
@@ -211,6 +218,23 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
       <button id="go">Start ride</button>
       <div class="row"><button id="pz" hidden>Pause</button><button id="wardb">Wardrobe</button><button id="bob">Bobble heads</button><button id="tgts" class="circ-only">Targets on</button></div>
 
+      <section id="mus">
+        <h2>Music</h2>
+        <p id="mu-line">Nothing playing</p>
+        <div class="row" style="margin-bottom:8px"><button data-mu="prev">Prev</button><button data-mu="toggle" id="mu-play" style="background:var(--amber);color:var(--ink);border-color:transparent">Play</button><button data-mu="next">Next</button></div>
+        <div class="row" style="margin-bottom:8px"><button data-mu="seek" data-d="-10" aria-label="Back 10 seconds">−10 s</button><button data-mu="seek" data-d="30" aria-label="Forward 30 seconds">+30 s</button><button data-mu="seek" data-d="60" aria-label="Forward 60 seconds">+60 s</button></div>
+        <div class="row"><button data-mu="vol" data-d="-10">Vol −</button><span class="num" id="mu-vol">–</span><button data-mu="vol" data-d="10">Vol +</button><button data-mu="shuf" id="mu-shuf">Shuffle</button></div>
+        <div class="row" id="mu-vid" style="margin-top:8px" hidden><button data-mu="big" id="mu-big">Video: small</button></div>
+        <p class="hint" id="mu-vidh" style="margin:6px 0 0" hidden>Each press makes the video on the big screen small, medium, then big (big goes back after 30 seconds). During an advert it grows by itself; tap Skip on the big screen.</p>
+        <div id="mu-pls"></div>
+      </section>
+
+      <section>
+        <h2>Effort level</h2>
+        <div class="row no-row" style="margin-bottom:8px"><span class="lbl">Bike</span><button data-lvl="bike" data-d="-1">−</button><span class="num" id="lv-bike">–</span><button data-lvl="bike" data-d="1">+</button></div>
+        <div class="row no-bike"><span class="lbl">Rower</span><button data-lvl="row" data-d="-1">−</button><span class="num" id="lv-row">–</span><button data-lvl="row" data-d="1">+</button></div>
+      </section>
+
       <section id="recs" hidden>
         <h2>Video recording</h2>
         <div class="row"><button id="rec-go"><i></i><span>Record video</span></button><button id="rec-stats">Stats on video</button></div>
@@ -252,27 +276,10 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
         <div class="row" id="rivals"></div>
       </section>
 
-      <section>
-        <h2>Effort level</h2>
-        <div class="row no-row" style="margin-bottom:8px"><span class="lbl">Bike</span><button data-lvl="bike" data-d="-1">−</button><span class="num" id="lv-bike">–</span><button data-lvl="bike" data-d="1">+</button></div>
-        <div class="row no-bike"><span class="lbl">Rower</span><button data-lvl="row" data-d="-1">−</button><span class="num" id="lv-row">–</span><button data-lvl="row" data-d="1">+</button></div>
-      </section>
-
-      <section>
+      <section id="bsi">
         <h2>Big screen info</h2>
         <div class="row cams"><button data-ui="full">Full</button><button data-ui="min">Minimal</button><button data-ui="off">Off</button></div>
         <p class="hint" style="margin:6px 0 0">Off clears the picture while you ride. A tap on the big screen brings it back for a few seconds.</p>
-      </section>
-
-      <section>
-        <h2>Music</h2>
-        <p id="mu-line">Nothing playing</p>
-        <div class="row" style="margin-bottom:8px"><button data-mu="prev">Prev</button><button data-mu="toggle" id="mu-play" style="background:var(--amber);color:var(--ink);border-color:transparent">Play</button><button data-mu="next">Next</button></div>
-        <div class="row" style="margin-bottom:8px"><button data-mu="seek" data-d="-10" aria-label="Back 10 seconds">−10 s</button><button data-mu="seek" data-d="30" aria-label="Forward 30 seconds">+30 s</button><button data-mu="seek" data-d="60" aria-label="Forward 60 seconds">+60 s</button></div>
-        <div class="row"><button data-mu="vol" data-d="-10">Vol −</button><span class="num" id="mu-vol">–</span><button data-mu="vol" data-d="10">Vol +</button><button data-mu="shuf" id="mu-shuf">Shuffle</button></div>
-        <div class="row" id="mu-vid" style="margin-top:8px" hidden><button data-mu="big" id="mu-big">Video: small</button></div>
-        <p class="hint" id="mu-vidh" style="margin:6px 0 0" hidden>Each press makes the video on the big screen small, medium, then big (big goes back after 30 seconds). During an advert it grows by itself; tap Skip on the big screen.</p>
-        <div id="mu-pls"></div>
       </section>
 
       <section>
@@ -575,6 +582,17 @@ body.circ .duo-only{display:none!important} body.c-bike .no-bike, body.c-row .no
   $('wd-sur').addEventListener('click', () => send('surprise', {w: wdWho}));
   $('pz').addEventListener('click', () => send('pause', {on: !(st && st.paused)}));
   window.REMOTE = {get st(){ return st; }, get room(){ return room; }, send};
+  /* The jump bar. Ride is the top of the page; each other button scrolls its part to just under the bar. The lit one is the part you are in. */
+  { const J = $('jump'), T = {mus: $('mus'), riders: $('seats'), set: $('bsi')}, calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, how = calm ? 'auto' : 'smooth';
+    J.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-j]'); if(!b) return; const t = T[b.dataset.j];
+      if(t) t.scrollIntoView({behavior: how, block: 'start'}); else window.scrollTo({top: 0, behavior: how}); });
+    let due = 0;
+    const mark = () => { due = 0; const r = J.getBoundingClientRect(), line = Math.max(r.bottom + 28, window.innerHeight * .4); let cur = 'ride';   // a part is yours once its heading is well up the screen
+      for(const k of ['mus', 'riders', 'set']){ const t = T[k]; if(t && t.getBoundingClientRect().height > 0 && t.getBoundingClientRect().top <= line) cur = k; }
+      if(window.scrollY > 8 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = 'set';   // the end of the page
+      J.querySelectorAll('button').forEach(b => { const on = String(b.dataset.j === cur); if(b.getAttribute('aria-current') !== on) b.setAttribute('aria-current', on); });
+      J.classList.toggle('stuck', r.top <= 0.5 && window.scrollY > 4); };
+    addEventListener('scroll', () => { if(!due) due = requestAnimationFrame(mark); }, {passive: true}); addEventListener('resize', mark); mark(); setInterval(mark, 1500); }   // sections come and go with the ride
   if(window.ConnectGuide) window.ConnectGuide.remote({send, st: () => live() ? st : null});   /* the connect guide, mirrored from the big screen */
   if(window.HeartRate) window.HeartRate.remote({send, st: () => live() ? st : null});   /* heart rate: only whether one is coming in, and its switches (cardio/heart-rate.js) */
   connect();
