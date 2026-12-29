@@ -6,6 +6,8 @@
 // before anything that changes the account's locked data, so someone who only got into the email can't spoil the board.
 //
 // /api/draft is the one route that isn't about accounts: a signed-in coach describes a workout and Claude drafts it (worker/draft.js).
+// /api/post/ is the post box (post.js): locked messages between a coach's board and a client's phone, kept until the other side
+// has picked them up. It needs no account, and the server can't open what it holds.
 //
 // All routes are under /api/. Every call must carry the header "x-bt: 1" (a cross-site form can't), except /api/move, which the old
 // github.io pages post to across sites.
@@ -263,6 +265,30 @@ async function budget(env, k, n, max, secs) {   // like limit(), counting n at a
 }
 const num = v => Number(v) || 0;
 const BOX_ID = /^[A-Za-z0-9_-]{12}$/, BOX_WK = /^[A-Za-z0-9_-]{24}$/, BOX_MAX = 48000, BOX_DAYS = 14, BOX_LONG = 60;   // buddy rides (cardio/buddy.js)
+
+/* ---------- the post box (post.js): a coach's and a client's messages to each other, waiting for an app that is shut ----------
+   Every message is locked on the device that sends it; the server keeps the locked text and never a key that opens it.
+   A keyed box belongs to whoever holds its key (43 characters, worked out on both ends from the phone's own key): they may read it,
+   add to it and clear it. A board's box of join requests is written to by anyone holding the invite link, each note under a write
+   key of its own, and read and cleared only by the board, which signs the request with the private half of the key in its link. */
+const POST_KEY = /^[A-Za-z0-9_-]{43}$/, POST_K = /^[A-Za-z0-9_-]{1,40}(\/[A-Za-z0-9_-]{1,40})?$/, POST_ID = /^[a-z0-9]{8,16}$/, POST_PUB = /^[A-Za-z0-9_-]{87}$/;
+const POST_MAX = 200000, POST_DAYS = 60, POST_BOX = 120, POST_OUT = 1500000, POST_ASK = 45, POST_ROWS = 400;   // POST_ASK: boxes in one ask (two values each, and the database takes 100)
+// the shape every locked message has (see lockFor in Coach.html and lock in the workout pages): nothing else is kept
+function lockedOk(s) {
+  try {
+    const o = JSON.parse(s);
+    if (!o || typeof o !== 'object' || Array.isArray(o) || Object.keys(o).some(k => !['v', 'e', 'iv', 'ct'].includes(k))) return false;
+    return o.v === 1 && !!blob(o.iv, 32) && !!blob(o.ct, POST_MAX) && (o.e === undefined || !!blob(o.e, 100));
+  } catch (e) { return false; }
+}
+async function signedOk(pub, msg, sig) {   // P-256, as the board's key pair is
+  try {
+    const k = await crypto.subtle.importKey('raw', unb64u(pub), {name: 'ECDSA', namedCurve: 'P-256'}, false, ['verify']);
+    return await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, k, unb64u(sig), enc.encode(msg));
+  } catch (e) { return false; }
+}
+const postIn = (id, pub) => sha('post-in|' + id + '|' + pub), postKey = key => sha('post-key|' + key);
+const inList = (n, from) => Array.from({length: n}, (_, i) => '?' + (i + from)).join(', ');
 
 /* ---------- the routes ---------- */
 export async function api(req, env, ctx) {
@@ -761,6 +787,69 @@ const ROUTES = {
     return json({ok: true});
   },
 
+  /* the post box: leave a locked message, or take one back (data ''). ks: several names to clear at once. */
+  'POST post/put': async ({env, body, ip}) => {
+    const data = typeof body.data === 'string' ? body.data : null;
+    const ks = data === '' && Array.isArray(body.ks) ? body.ks.slice(0, 60) : [body.k];
+    if (data == null || data.length > POST_MAX || !ks.length || ks.some(k => typeof k !== 'string' || !POST_K.test(k)) || (data && !lockedOk(data))) return fail(400, 'Bad request.');
+    let box, kh = '';
+    if (body.to) {   // a join request for a board: under this phone's own write key
+      const id = String(body.to.id || ''), pub = String(body.to.pub || ''), wk = String(body.wk || '');
+      if (!POST_ID.test(id) || !POST_PUB.test(pub) || !POST_KEY.test(wk)) return fail(400, 'Bad request.');
+      box = await postIn(id, pub); kh = await sha('post-wk|' + wk);
+    } else {
+      const key = String(body.key || ''); if (!POST_KEY.test(key)) return fail(400, 'Bad request.');
+      box = await postKey(key);
+    }
+    if (!await limit(env, 'pop:' + ip, 1500, 3600)) return slow();
+    if (!data) {
+      await env.DB.prepare('DELETE FROM post WHERE box = ?1 AND kh = ?2 AND k IN (' + inList(ks.length, 3) + ')').bind(box, kh, ...ks).run();
+      return json({ok: true});
+    }
+    const k = ks[0], t = now();
+    const have = await env.DB.prepare('SELECT 1 AS x FROM post WHERE box = ? AND k = ? AND kh = ?').bind(box, k, kh).first();
+    if (!have) {   // a full box makes room by letting its oldest go
+      const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM post WHERE box = ?').bind(box).first()).n;
+      if (n >= POST_BOX) await env.DB.prepare('DELETE FROM post WHERE rowid IN (SELECT rowid FROM post WHERE box = ?1 ORDER BY at LIMIT ?2)').bind(box, n - POST_BOX + 1).run();
+    }
+    // sent again unchanged (a waiting phone does, each time it opens): it keeps its place in the line and only lives longer
+    await env.DB.prepare('INSERT INTO post (box, k, kh, data, at, exp) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(box, k, kh) DO UPDATE SET at = CASE WHEN post.data = ?4 THEN post.at ELSE ?5 END, data = ?4, exp = ?6')
+      .bind(box, k, kh, data, t, t + POST_DAYS * 864e5).run();
+    return json({ok: true});
+  },
+  /* the post box: read what is waiting. keys: keyed boxes, each with the time of the newest message already held (since).
+     With id, pub, ts and sig instead: a board reading its join requests, and clearing the ones it has dealt with (drop). */
+  'POST post/list': async ({env, body, ip}) => {
+    const t = now();
+    if (body.id !== undefined) {
+      const id = String(body.id || ''), pub = String(body.pub || ''), ts = Number(body.ts), sig = String(body.sig || '');
+      if (!POST_ID.test(id) || !POST_PUB.test(pub) || !Number.isFinite(ts) || !blob(sig, 100)) return fail(400, 'Bad request.');
+      if (!await limit(env, 'pol:' + ip, 900, 3600)) return slow();
+      if (Math.abs(t - ts) > 864e5) return fail(400, 'This device’s clock looks wrong. Set the date and time, then try again.');
+      if (!await signedOk(pub, 'bt-post|' + id + '|' + ts, sig)) return fail(403, 'Not allowed.');
+      const box = await postIn(id, pub);
+      const drop = (Array.isArray(body.drop) ? body.drop : []).filter(k => typeof k === 'string' && POST_K.test(k)).slice(0, 60);
+      if (drop.length) await env.DB.prepare('DELETE FROM post WHERE box = ?1 AND k IN (' + inList(drop.length, 2) + ')').bind(box, ...drop).run();
+      const rows = (await env.DB.prepare('SELECT k, data, at FROM post WHERE box = ? AND exp > ? ORDER BY at LIMIT ?').bind(box, t, POST_BOX).all()).results;
+      return json({items: rows});
+    }
+    const keys = Array.isArray(body.keys) ? body.keys : [];
+    if (!keys.length || keys.length > POST_ASK || keys.some(q => !q || typeof q !== 'object' || !POST_KEY.test(String(q.key || '')))) return fail(400, 'Bad request.');
+    if (!await limit(env, 'pol:' + ip, 900, 3600)) return slow();
+    const boxes = await Promise.all(keys.map(q => postKey(q.key))), idx = new Map(boxes.map((b, i) => [b, i]));
+    const since = keys.map(q => Math.max(0, Math.round(Number(q.since) || 0)));
+    const rows = (await env.DB.prepare('SELECT box, k, data, at FROM post WHERE exp > ?1 AND (' + boxes.map((_, i) => '(box = ?' + (2 * i + 2) + ' AND at > ?' + (2 * i + 3) + ')').join(' OR ') + ') ORDER BY at LIMIT ' + (POST_ROWS + 1))
+      .bind(t, ...boxes.flatMap((b, i) => [b, since[i]])).all()).results;
+    // a long or heavy answer comes in parts: the asker asks again with the newest time it now holds. The cut never falls between two
+    // messages of the same moment, or the second would be passed over.
+    let n = 0, size = 0;
+    while (n < rows.length && n < POST_ROWS && (n === 0 || size + rows[n].data.length <= POST_OUT)) size += rows[n++].data.length;
+    const more = n < rows.length;
+    if (more) { let m = n; while (m > 0 && rows[m - 1].at === rows[n].at) m--; if (m > 0) n = m; }
+    const items = rows.slice(0, n).map(r => ({i: idx.get(r.box), k: r.k, data: r.data, at: r.at}));
+    return json(more ? {items, more: true} : {items});
+  },
+
   /* usage counts: a batch from track.js */
   'POST ev': async ({req, env, body, ip}) => {
     const dev = typeof body.dev === 'string' && EV_DEV.test(body.dev) ? body.dev : null;
@@ -954,4 +1043,5 @@ export async function nightly(env) {
   // usage counts older than 400 days, and households not seen in that long (the table may not be there before its migration has run)
   try { await env.DB.batch([env.DB.prepare('DELETE FROM events WHERE at < ?').bind(t - EV_KEEP), env.DB.prepare('DELETE FROM houses WHERE last < ?').bind(t - EV_KEEP)]); } catch (e) {}
   try { await env.DB.prepare('DELETE FROM boxes WHERE exp < ?').bind(t).run(); } catch (e) {}   // buddy rides' locked cards, 14 days after the last write
+  try { await env.DB.prepare('DELETE FROM post WHERE exp < ?').bind(t).run(); } catch (e) {}   // the post box: messages nobody picked up in 60 days
 }

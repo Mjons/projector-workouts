@@ -6,6 +6,7 @@
 <script src="account.js"></script>
 <script src="feedback.js"></script>
 <script src="track.js"></script>
+<script src="post.js"></script>
 <script src="cardio/buddy.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
@@ -2623,7 +2624,7 @@ const Intake = (() => {
     + '4. ' + c + '’s guidance is not medical advice. If I’m unsure whether an exercise is safe for me, I will ask my doctor first.\n\n'
     + '5. My training space and my own equipment are my responsibility.';
   const PRIVACY = c => [
-    'Where it’s kept: on your phones, your big screen and ' + c + '’s board. No company server holds it.',
+    'Where it’s kept: on your phones, your big screen and ' + c + '’s board. Messages between you and ' + c + ' (your request to join with these answers, notes, weigh-ins, plans and workouts) also wait on burntout.app’s server until the other one’s app picks them up, locked so we can’t read them. Meal photos don’t go there.',
     'What ' + c + ' sees: your workouts, streak and weights; the meals, weigh-ins and notes you send; your health and About-you answers; and you, live on camera, only when you say Yes.',
     'Locked on the way, so only you and ' + c + ' can open them: meals, weigh-ins, notes, your health and About-you answers, and everything ' + c + ' sends you.',
     'Not locked: your live workout status, recent workouts, streak and weights pass between your phone and big screen through public relays, guarded by your pairing code. Anyone with your pairing code can see them.',
@@ -7676,7 +7677,8 @@ registerProcessor('pw-gate', G);`;
    Snapped in the app (the camera opens from a file picker, so nothing lands in the camera roll), shrunk, and locked with this phone's
    meal key (AES-GCM) before it leaves. The key travels only inside the coach link, after the #, which no server ever sees; the relays carry
    locked bytes they can't read. The photo waits in the relays (kept messages) and in this app's own storage until the coach taps Got it;
-   then it is deleted from both. Unseen photos are deleted after 7 days. */
+   then it is deleted from both. Unseen photos are deleted after 7 days.
+   Notes, form answers and weigh-ins travel the same way, and also wait on burntout.app's server (the post box, below). */
 const Meals = (() => {
   const off = {key: () => '', paint(){}};
   if(ROLE !== 'remote' || COACH || BUILDER || !window.crypto || !crypto.subtle || typeof indexedDB === 'undefined') return off;
@@ -7708,7 +7710,34 @@ const Meals = (() => {
   }
   const pubOn = (c, t, s, retain) => { if(c.connected){ try{ c.publish(t, s, {qos: 1, retain}); }catch(e){} } };
   const pub = (t, s, retain) => conns.forEach(c => pubOn(c, t, s, retain));
-  const clear = rec => { for(let i = 0; i < rec.n; i++) pub(base + rec.id + '/c' + i, '', true); pub(base + rec.id + '/m', '', true); };
+  const clear = rec => { for(let i = 0; i < rec.n; i++) pub(base + rec.id + '/c' + i, '', true); pub(base + rec.id + '/m', '', true); postClear([rec]); };
+  /* The post box (post.js): a note, a form or a weigh-in for the coach also waits on burntout.app's server, locked as it is on the
+     relays, because a relay may not keep it until the coach's board is next open. It goes up once each time the app opens while it
+     waits, and the coach's "seen" comes back the same way. Photos are too big for the post box: they wait on the relays and here. */
+  const postOn = () => !!window.BTPost && BTPost.on;
+  const small = rec => (rec.k === 'n' || rec.k === 'f' || rec.k === 'w') && rec.n <= 3;
+  const u64 = s => s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), s64 = s => s.replace(/-/g, '+').replace(/_/g, '/');
+  const up = new Set(), pTry = new Map(); let pAck = 0, pBusy = false, pAgain = false;
+  function postClear(recs){ const ks = recs.filter(small).map(r => r.k + '/' + r.id); if(postOn() && ks.length) BTPost.key('meal', key).then(b => BTPost.clear(b, ks)).catch(() => {}); }
+  async function post(){
+    if(!postOn()) return; if(pBusy){ pAgain = true; return; } pBusy = true;
+    try{
+      const k0 = key, t = Date.now(); let recs = (await all()).filter(small);
+      if(recs.length && !document.hidden && t - pAck > 60000){ pAck = t;   // has the coach seen any? Asked first, so one that was seen isn't sent again
+        const box = await BTPost.key('mealok', k0), items = await BTPost.list([{key: box}]) || [];
+        for(const x of items){
+          try{ const o = JSON.parse(x.data), ck = await crypto.subtle.importKey('raw', keyBytes(), 'AES-GCM', false, ['decrypt']);
+            const a = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: B64.from(s64(o.iv))}, ck, B64.from(s64(o.ct)))));
+            if(a && a.t === 'got') await onAck(base + x.k + '/ok', JSON.stringify({at: Number(a.at) || t, by: typeof a.by === 'string' ? a.by : ''})); }catch(e){}
+        }
+        if(items.length){ BTPost.clear(box, items.map(x => x.k)); recs = (await all()).filter(small); }
+      }
+      const box = await BTPost.key('meal', k0);
+      for(const rec of recs){ if(key !== k0) break; if(up.has(rec.id) || t - (pTry.get(rec.id) || 0) < 15000) continue; pTry.set(rec.id, t);
+        if(await BTPost.put(box, rec.k + '/' + rec.id, JSON.stringify({v: 1, iv: u64(rec.iv), ct: u64(rec.chunks.join(''))})) !== 'later') up.add(rec.id); }
+    }catch(e){}
+    pBusy = false; if(pAgain){ pAgain = false; post(); }
+  }
   function send1(c, rec){ rec.chunks.forEach((x, i) => pubOn(c, base + rec.id + '/c' + i, x, true)); pubOn(c, base + rec.id + '/m', JSON.stringify(Object.assign({v: 1, id: rec.id, kid: rec.kid, iv: rec.iv, n: rec.n, at: rec.at}, rec.k ? {k: rec.k} : null)), true); }
   async function resend(c){   // after a reconnect, or if a relay forgot: put back whatever the coach hasn't seen yet
     const now = Date.now();
@@ -7745,7 +7774,7 @@ const Meals = (() => {
     const ct = B64.to(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, k, body)));
     const chunks = []; for(let i = 0; i < ct.length; i += CH) chunks.push(ct.slice(i, i + CH));
     const rec = Object.assign({id: at.toString(36) + Math.random().toString(36).slice(2, 6), at, kid, iv: B64.to(iv), n: chunks.length, chunks}, show);
-    await put(rec); connect(); conns.forEach(c => send1(c, rec)); paint(); return rec;
+    await put(rec); connect(); conns.forEach(c => send1(c, rec)); post(); paint(); return rec;
   }
   // the notes shared with the coach (see Notes): the whole list each time, and only its newest copy waits for the coach
   async function sendNotes(ns){ for(const r of await all()) if(r.k === 'n'){ clear(r); await del(r.id); } return lockSend({kind: 'n', ns}, {meal: 'Notes', who: '', thumb: '', k: 'n'}); }
@@ -7797,13 +7826,14 @@ const Meals = (() => {
       busy = false; paint(); });
     el('wt-in').addEventListener('keydown', e => { if(e.key === 'Enter') el('wt-send').click(); });
     paint(); all().then(a => { if(a.length){ connect(); } }).catch(() => {});
+    setTimeout(post, 1500); setInterval(post, 20000); document.addEventListener('visibilitychange', () => { if(!document.hidden) post(); });
   }
   setTimeout(wire, 0);
   // A new key when the coach goes: photos still waiting for them are taken back, and new ones can't be opened with the old key.
   async function reset(){
     const recs = await all().catch(() => []);
     for(const r of recs) await del(r.id).catch(() => {});
-    if(recs.length){ connect(); setTimeout(() => recs.forEach(clear), 3000); }
+    if(recs.length){ connect(); setTimeout(() => recs.forEach(clear), 3000); postClear(recs); }   // off the server while the old key still names their box
     const r = new Uint8Array(32); crypto.getRandomValues(r); key = url64(r); LS.set('pw.mkey', key); LS.set('pw.mkeyShared', '');
     kidP = crypto.subtle.digest('SHA-256', keyBytes()).then(h => Array.from(new Uint8Array(h).slice(0, 4), b => b.toString(16).padStart(2, '0')).join(''));
     seen = []; LS.set('pw.mealsSeen', []); if(draft){ URL.revokeObjectURL(draft.thumbUrl); draft = null; } paint();
@@ -7821,7 +7851,7 @@ $('#coach-share').addEventListener('click', async () => {
   try{ await navigator.clipboard.writeText(url); toast('Coach link copied. Send it to your coach.'); }catch(e){ toast('Copy the coach link under the button.'); }
 });
 /* ---------- Joining a coach from their invite link ----------
-   The link carries the coach board's id, its public key and the coach's name: nothing secret. Join leaves a note on the relays, locked so only
+   The link carries the coach board's id, its public key and the coach's name: nothing secret. Join leaves a note on the relays and on burntout.app’s server (the post box, post.js), locked so only
    that board can open it, holding this household's pairing code, names and this phone's meal key. The note waits there (the app puts it back
    on each open, in case a relay forgot) until the coach taps Accept or Decline. The answer comes back locked with the meal key. */
 const CoachJoin = (() => {
@@ -7842,7 +7872,7 @@ const CoachJoin = (() => {
   let st = cleanSt(LS.get('pw.coach', null)), ask = null, checked = false, leaveAsk = 0, left = '', early = [];
   let outbox = (Array.isArray(LS.get('pw.coachOut', null)) ? LS.get('pw.coachOut', null) : []).filter(o => o && typeof o.t === 'string' && /^pwc1\//.test(o.t) && typeof o.p === 'string').slice(-6);
   const save = () => LS.set('pw.coach', st), saveOut = () => LS.set('pw.coachOut', outbox);
-  const queue = (t, p) => { outbox.push({t, p}); outbox = outbox.slice(-6); saveOut(); };
+  const queue = (t, p, ck, wk) => { outbox.push(wk ? {t, p, ck, wk} : {t, p}); outbox = outbox.slice(-6); saveOut(); };   // ck, wk: the board's key and this note's write key, for the post box
   // The household's coach, shared through the settings so every phone follows it: 'when|board id|key|name', or 'when|' for none.
   // The newest choice wins: a phone that joins, leaves or is taken off the board stamps it; the others follow.
   const myT = () => Number(LS.get('pw.coachT', 0)) || 0, stamp = t => LS.set('pw.coachT', t);
@@ -7862,7 +7892,7 @@ const CoachJoin = (() => {
   const T = () => 'pwc1/' + st.id;
   const need = () => outbox.length > 0 || !!st && (st.st === 'wait' || st.st === 'on');   // while with a coach: listen for what they send
   // what's queued goes out on a live connection (a phone with a coach stays connected), or when one opens
-  const flushOut = c => outbox.slice().forEach(o => { try{ c.publish(o.t, o.p, {qos: 1, retain: true}, err => { if(!err){ outbox = outbox.filter(x => x !== o); saveOut(); later(); } }); }catch(e){} });
+  const flushOut = c => outbox.slice().forEach(o => { try{ c.publish(o.t, o.p, {qos: 1, retain: true}, err => { if(!err && !(o.wk && postOn())){ outbox = outbox.filter(x => x !== o); saveOut(); later(); } }); }catch(e){} });   // one for the post box stays until the server has it
   function connect(){
     if(conns.length){ conns.forEach(c => { if(c.connected) flushOut(c); }); return; }
     if(!need() || typeof mqtt === 'undefined' || !mqtt.connect) return;
@@ -7879,7 +7909,36 @@ const CoachJoin = (() => {
   }
   function drop(){ const c0 = conns; conns = []; setTimeout(() => c0.forEach(c => { try{ c.end(); }catch(e){} }), 1500); }
   const later = () => { if(conns.length && !need()) drop(); };
-  const unretain = t => conns.forEach(c => { if(c.connected){ try{ c.publish(t, '', {qos: 1, retain: true}); }catch(e){} } });
+  const unretain = t => { conns.forEach(c => { if(c.connected){ try{ c.publish(t, '', {qos: 1, retain: true}); }catch(e){} } }); postClear(t); };
+  /* The post box (post.js): a relay may not keep a message for an app that is shut, so the note, and whatever the coach sends back,
+     also wait on burntout.app's server, locked as they are on the relays. The relays stay the live path. The note goes up once each
+     time the app opens while it waits. The coach's messages are asked for on opening, on coming back into view, every half minute
+     while waiting and every few minutes after that; each one read is cleared from the server, as it is from the relays. */
+  const postOn = () => !!window.BTPost && BTPost.on;
+  const wkOf = (id, nid, mk) => postOn() ? BTPost.key('in', id, nid, mk) : Promise.resolve('');
+  let pNote = '', pTry = 0, pList = 0, pBusy = false;
+  function postClear(t){
+    if(!postOn() || !st || !st.rid) return; const b = T() + '/out/' + st.rid; if(t !== b && t.indexOf(b + '/') !== 0) return;
+    const k = t === b ? 'a' : t.slice(b.length + 1); BTPost.key('out', st.id, st.rid, st.mk).then(key => BTPost.clear(key, [k])).catch(() => {});
+  }
+  async function post(now){
+    if(!postOn() || pBusy) return; pBusy = true;
+    try{
+      const P = BTPost, t = Date.now();
+      for(const o of outbox.slice()){   // a goodbye, or a note taken back
+        const m = /^pwc1\/([a-z0-9]{8,16})\/in\/([a-z0-9]{6,24})$/.exec(o.t); if(!o.wk || !m || t - (o.at || 0) < 15000) continue;
+        o.at = t; if(await P.note({id: m[1], pub: o.ck}, o.wk, m[2], o.p) !== 'later'){ outbox = outbox.filter(x => x !== o); saveOut(); later(); }
+      }
+      // the coach's messages first: a phone that was answered while it was shut must not ask again
+      if(st && (st.st === 'wait' || st.st === 'on') && !document.hidden && t - pList > (now ? 8000 : st.st === 'wait' ? 30000 : 180000)){ pList = t; const s = st;
+        const items = await P.list([{key: await P.key('out', s.id, s.rid, s.mk)}]);
+        for(const x of items || []) if(st && st.id === s.id && st.rid === s.rid) await onAnswer('pwc1/' + s.id + '/out/' + s.rid + (x.k === 'a' ? '' : '/' + x.k), x.data);
+      }
+      if(st && st.st === 'wait' && pNote !== st.nid && t - pTry > 15000){ pTry = t; const s = st;
+        if(await P.note({id: s.id, pub: s.ck}, await wkOf(s.id, s.nid, s.mk), s.nid, s.note) === 'ok') pNote = s.nid; }
+    }catch(e){}
+    pBusy = false;
+  }
   async function onAnswer(t, p){
     const mine = () => !!st && (t === T() + '/out/' + st.rid || t.indexOf(T() + '/out/' + st.rid + '/') === 0);
     if(!p || !mine()) return;
@@ -7907,7 +7966,7 @@ const CoachJoin = (() => {
     } else if(st.st === 'on' && a.t === 'off'){
       unretain(t); const cn = st.cn; await forget(); stamp(Date.now()); left = cn + ' took you off their board.';
       later(); paint(); share(); toast(left);
-    }
+    } else if(st.st === 'on' && a.t === 'ok') unretain(t);   // an Accept already taken: nothing to do but clear it
   }
   /* Days the coach planned. They go into the household's own calendar like any other edit, so the client can still move them.
      Each day keeps the stamp of the coach's last word on it: a copy that arrives late never undoes a newer one. */
@@ -7930,8 +7989,8 @@ const CoachJoin = (() => {
   // no coach: the meal key changes, so photos from now on can't be opened by the old one, and anything still waiting for them is taken back
   async function forget(){ st = null; save(); checked = false; early = []; await Meals.reset(); try{ Notes.forget(); }catch(e){ LS.set('pw.notes', []); } try{ Form.forget(); }catch(e){} paint(); }
   async function leaveNote(old){
-    if(old.st === 'on' || old.st === 'wait'){ try{ queue('pwc1/' + old.id + '/in/' + rnd(12), await lock(old.ck, {v: 1, t: 'leave', room: ROOM, mk: old.mk, at: Date.now()})); }catch(e){} }
-    if(old.st === 'wait' && NID.test(old.nid || '')) queue('pwc1/' + old.id + '/in/' + old.nid, '');
+    if(old.st === 'on' || old.st === 'wait'){ try{ const nid = rnd(12); queue('pwc1/' + old.id + '/in/' + nid, await lock(old.ck, {v: 1, t: 'leave', room: ROOM, mk: old.mk, at: Date.now()}), old.ck, await wkOf(old.id, nid, old.mk)); }catch(e){} }
+    if(old.st === 'wait' && NID.test(old.nid || '')){ let wk = ''; try{ wk = await wkOf(old.id, old.nid, old.mk); }catch(e){} queue('pwc1/' + old.id + '/in/' + old.nid, '', old.ck, wk); }
   }
   async function join(inv, auto, who, fm){
     if(st && st.st !== 'no' && st.id !== inv.id){ const old = st; if(!auto) await leaveNote(old); await forget(); }
@@ -7940,7 +7999,7 @@ const CoachJoin = (() => {
     const nid = rnd(12), rid = rnd(12), note = await lock(inv.ck, {v: 1, t: 'join', room: ROOM, nm, mk, rid, at: Date.now(), fm: fm || undefined});
     drop(); checked = false; left = '';
     st = {id: inv.id, ck: inv.ck, cn: inv.cn, st: 'wait', nid, rid, mk, note, clr: [], auto: auto ? 1 : 0, at: Date.now()}; save();
-    Meals.markShared(); Meals.paint(); setTimeout(connect, 1600); paint();
+    Meals.markShared(); Meals.paint(); setTimeout(connect, 1600); paint(); pNote = ''; pTry = 0; pList = 0; setTimeout(post, 600);
     if(!auto) toast('Sent to ' + inv.cn + '. It says here when they accept.');
   }
   async function leave(){
@@ -8012,7 +8071,8 @@ const CoachJoin = (() => {
       if(/[#&]join=/.test(location.hash)){ try{ const h = location.hash.replace(/^#/, '').split('&').filter(x => !/^(join|ck|cn)=/.test(x)).join('&'); history.replaceState(null, '', location.pathname + location.search + (h ? '#' + h : '')); }catch(e){} }
       if(inv) offer(inv); };
     paint(); connect(); fromHash(); addEventListener('hashchange', fromHash);
-    setInterval(() => { follow(); share(); if(!conns.length) connect(); }, 4000);
+    setInterval(() => { follow(); share(); if(!conns.length) connect(); post(); }, 4000);
+    setTimeout(() => post(true), 1500); document.addEventListener('visibilitychange', () => { if(!document.hidden) post(true); });
   }
   setTimeout(wire, 0);
   return {state: () => st, has: () => !!st && st.st !== 'no'};

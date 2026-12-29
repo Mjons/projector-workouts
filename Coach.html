@@ -482,6 +482,7 @@ body[data-v="menu"] #bd-col{display:none}
 <script src="account.js"></script>
 <script src="feedback.js"></script>
 <script src="track.js"></script>
+<script src="post.js"></script>
 <script>
 (() => {
   'use strict';
@@ -864,7 +865,7 @@ body[data-v="menu"] #bd-col{display:none}
       + '4. ' + c + '’s guidance is not medical advice. If I’m unsure whether an exercise is safe for me, I will ask my doctor first.\n\n'
       + '5. My training space and my own equipment are my responsibility.';
     const PRIVACY = c => [
-      'Where it’s kept: on your phones, your big screen and ' + c + '’s board. No company server holds it.',
+      'Where it’s kept: on your phones, your big screen and ' + c + '’s board. Messages between you and ' + c + ' (your request to join with these answers, notes, weigh-ins, plans and workouts) also wait on burntout.app’s server until the other one’s app picks them up, locked so we can’t read them. Meal photos don’t go there.',
       'What ' + c + ' sees: your workouts, streak and weights; the meals, weigh-ins and notes you send; your health and About-you answers; and you, live on camera, only when you say Yes.',
       'Locked on the way, so only you and ' + c + ' can open them: meals, weigh-ins, notes, your health and About-you answers, and everything ' + c + ' sends you.',
       'Not locked: your live workout status, recent workouts, streak and weights pass between your phone and big screen through public relays, guarded by your pairing code. Anyone with your pairing code can see them.',
@@ -991,6 +992,7 @@ body[data-v="menu"] #bd-col{display:none}
       c.publish(b + 'ok', JSON.stringify({at: Date.now(), by: me.slice(0, 30)}), {qos: 1, retain: true});   // tells their phone to delete its copy
       for(let i = 0; i < x.meta.n; i++) c.publish(b + 'c' + i, '', {qos: 1, retain: true}); c.publish(b + 'm', '', {qos: 1, retain: true});
     }catch(e){} });
+    postGot(room, id, x.meta, me).catch(() => {});
     meals[room].delete(id); paint();
   }
   // the viewer
@@ -1162,11 +1164,11 @@ body[data-v="menu"] #bd-col{display:none}
     const k = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', cat(bits, er)), 'AES-GCM', false, ['decrypt']);
     return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64u(o.iv)}, k, unb64u(o.ct))));
   }
-  async function onJoin(topic, s){
+  async function onJoin(topic, s, sv){
     const m = JT.exec(topic); if(!m || !prof || m[1] !== prof.id) return; const nid = m[2];
     if(!s){ if(joins.delete(nid)) paint(); return; }
     if(joins.has(nid) || joins.size >= 20) return;
-    let n = null; try{ n = await openNote(s); }catch(e){ return; }
+    let n = null; try{ n = await openNote(s); }catch(e){ if(sv) postDrop.add(nid); return; }   // not a note for this board: off the server
     if(n && n.t === 'leave'){   // they left: off the board, if the note carries one of their own keys
       const c = clients.find(k => k.room === roomOf(n.room)); if(c && typeof n.mk === 'string' && c.keys.includes(n.mk)){ drop1(c.room); toast(nameOf(c) + ' left your board.'); }
       pubAll('pwc1/' + prof.id + '/in/' + nid, '', true); return;
@@ -1182,9 +1184,80 @@ body[data-v="menu"] #bd-col{display:none}
     const k = await crypto.subtle.importKey('raw', unb64u(mk), 'AES-GCM', false, ['encrypt']), iv = crypto.getRandomValues(new Uint8Array(12));
     return JSON.stringify({v: 1, iv: b64u(iv), ct: b64u(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, k, new TextEncoder().encode(JSON.stringify(obj)))))});
   }
-  const pubAll = (t, s, retain) => conns.forEach(c => { if(c.connected){ try{ c.publish(t, s, {qos: 1, retain}); }catch(e){} } });
+  const pubAll = (t, s, retain) => { conns.forEach(c => { if(c.connected){ try{ c.publish(t, s, {qos: 1, retain}); }catch(e){} } }); if(retain) postOut(t, s); };
+  /* ---- the post box (post.js): a relay may not keep a message for an app that is shut, so what goes to a client's phone, and the join
+     notes that come in, also wait on burntout.app's server, locked as they are on the relays. The relays stay the live path.
+     Out: each message for a phone goes into that phone's box, under a key worked out from the phone's own key. In: the board asks for
+     its join notes when it opens, when it comes back into view and once a minute, and clears each one it has answered. ---- */
+  const ridKeys = new Map();   // a phone's reply id -> its key, for an answer to a phone that isn't on the board (declined, or just taken off)
+  const keyOfRid = rid => { for(const c of clients) for(const p of c.ph || []) if(p.r === rid) return p.k; return ridKeys.get(rid) || ''; };
+  const postQ = [], postDrop = new Set(); let postBusy = false, postInBusy = false, postTry = 0;
+  function postOut(t, s){
+    const P = window.BTPost; if(!P || !P.on || !prof) return;
+    const base = 'pwc1/' + prof.id + '/';
+    if(t.indexOf(base + 'in/') === 0){ if(!s){ postDrop.add(t.slice(base.length + 3)); setTimeout(postIn, 400); } return; }   // answered: off the server
+    if(t.indexOf(base + 'out/') !== 0 || !s) return;
+    const rest = t.slice(base.length + 4), i = rest.indexOf('/'), rid = i < 0 ? rest : rest.slice(0, i), mk = keyOfRid(rid); if(!mk) return;
+    const id = prof.id, k = i < 0 ? 'a' : rest.slice(i + 1); postSend(async P => P.put(await P.key('out', id, rid, mk), k, s));
+  }
+  function postSend(fn){ postQ.push(fn); if(postQ.length > 200) postQ.shift(); postFlush(); }
+  async function postFlush(){   // one at a time, in order; what the server couldn't take is tried again while the board is open
+    const P = window.BTPost; if(postBusy || !P) return; postBusy = true;
+    try{ while(postQ.length){ if(await postQ[0](P) === 'later') break; postQ.shift(); } }catch(e){ postQ.shift(); }
+    postBusy = false;
+  }
+  /* What a client sends back by the post box: their notes, form answers and weigh-ins, each in the box of the phone that sent it (the
+     board holds that phone's key). Read here like a meal from the relays, and on Got it the phone is told there too and the server's
+     copy goes. Meal photos are too big for the post box and still come by the relays alone. */
+  const mealSince = new Map(), b64s = s => s.replace(/-/g, '+').replace(/_/g, '/'); let mealBusy = false;
+  async function postMeals(){
+    const P = window.BTPost; if(!P || !P.on || mealBusy) return; mealBusy = true;
+    try{
+      const all = []; clients.forEach(c => (c.keys || []).forEach(mk => all.push({room: c.room, mk})));
+      for(let i = 0; i < all.length; i += 40){
+        const part = all.slice(i, i + 40), keys = await Promise.all(part.map(x => P.key('meal', x.mk)));
+        for(let turn = 0; turn < 6; turn++){
+          const items = await P.list(keys.map(k => ({key: k, since: mealSince.get(k) || 0}))); if(!items) break;
+          for(const x of items){
+            const src = part[x.i], m = /^([nfw])\/([a-z0-9]{6,24})$/.exec(x.k); if(!src) continue;
+            mealSince.set(keys[x.i], Math.max(mealSince.get(keys[x.i]) || 0, x.at));
+            if(!m || !clients.some(c => c.room === src.room)) continue;
+            try{ const o = JSON.parse(x.data);
+              onMeal(src.room, m[2], 'm', NaN, JSON.stringify({v: 1, id: m[2], kid: await kidOf(src.mk), iv: b64s(o.iv), n: 1, at: x.at, k: m[1]}));
+              onMeal(src.room, m[2], 'c', 0, b64s(o.ct)); }catch(e){}
+          }
+          if(!items.more) break;
+        }
+      }
+    }catch(e){}
+    mealBusy = false;
+  }
+  async function postGot(room, id, meta, by){
+    const P = window.BTPost, c = clients.find(k => k.room === room), kind = meta.k; if(!P || !P.on || !c || !/^[nfw]$/.test(kind || '')) return;
+    let mk = ''; for(const k of c.keys || []) if(await kidOf(k) === meta.kid){ mk = k; break; } if(!mk) return;
+    const ack = await lockFor(mk, {v: 1, t: 'got', at: Date.now(), by: String(by || '').slice(0, 30)});
+    postSend(async P => P.put(await P.key('mealok', mk), id, ack)); postSend(async P => P.clear(await P.key('meal', mk), [kind + '/' + id]));
+  }
+  const postPoll = () => { postTry = Date.now(); postIn(); postMeals(); };
+  async function postIn(){
+    const P = window.BTPost; if(!P || !P.on || !prof || postInBusy) return; postInBusy = true; postTry = Date.now();
+    try{
+      const drop = Array.from(postDrop), items = await P.notes(prof, drop);
+      if(items){
+        drop.forEach(k => postDrop.delete(k));
+        const here = new Set(items.map(x => x.k)); let gone = false;
+        joins.forEach((j, nid) => { if(j.sv && !here.has(nid)){ joins.delete(nid); gone = true; } });   // they took their request back
+        for(const x of items){ if(postDrop.has(x.k)) continue; await onJoin('pwc1/' + prof.id + '/in/' + x.k, x.data, true); const j = joins.get(x.k); if(j) j.sv = 1; }
+        if(gone) paint();
+      }
+    }catch(e){}
+    postInBusy = false; if(postDrop.size) setTimeout(postIn, 3000);
+  }
+  setInterval(() => { if(postQ.length) postFlush(); if(!document.hidden && Date.now() - postTry > 60000) postPoll(); }, 5000);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden && Date.now() - postTry > 10000) postPoll(); });
+  setTimeout(postPoll, 1200);
   async function answer(j, yes, quiet){
-    joins.delete(j.nid);
+    joins.delete(j.nid); ridKeys.set(j.rid, j.mk);
     if(yes){
       const have = clients.find(c => c.room === j.room);
       if(have){ if(!have.keys.includes(j.mk)){ have.keys.push(j.mk); have.keys = have.keys.slice(-6); } have.ph = have.ph.filter(p => p.r !== j.rid).concat([{r: j.rid, k: j.mk}]).slice(-6); }
@@ -1197,7 +1270,7 @@ body[data-v="menu"] #bd-col{display:none}
     paint();
   }
   // taken off the board: each of their phones that joined by invite is told, and lets go of this coach
-  function tellOff(c){ if(!prof) return; (c.ph || []).forEach(async p => { try{ pubAll('pwc1/' + prof.id + '/out/' + p.r, await lockFor(p.k, {v: 1, t: 'off', at: Date.now()}), true); }catch(e){} }); }
+  function tellOff(c){ if(!prof) return; (c.ph || []).forEach(async p => { ridKeys.set(p.r, p.k); try{ pubAll('pwc1/' + prof.id + '/out/' + p.r, await lockFor(p.k, {v: 1, t: 'off', at: Date.now()}), true); }catch(e){} }); }
   function drop1(room){ clients = clients.filter(k => k.room !== room); save(); delete HS[room]; saveHS(); if(calling === room) end(); if(plRoom === room) plRoom = ''; if(lwRoom === room) lwRoom = ''; if(view === 'client' && cpRoom === room) toBoard(); if(cards[room]){ cards[room].remove(); delete cards[room]; } paint(); }
   function paintJoins(){
     const jb = $('joins'), list = Array.from(joins.values()).sort((a, b) => a.at - b.at), sig = list.map(j => j.nid).join(',');
