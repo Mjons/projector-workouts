@@ -1100,16 +1100,29 @@ body[data-v="menu"] #bd-col{display:none}
   })();
   // the last ten sessions, as the client's big screen names them
   const s40 = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
-  const cleanHist = (a, n) => Array.isArray(a) ? a.filter(h => h && typeof h.at === 'number').slice(0, n || 60).map(h => ({at: h.at, ty: h.ty === 's' || h.ty === 'c' ? h.ty : h.ty === 'w' ? 'w' : /stretch/i.test(h.tg || '') ? 's' : 'w', ti: s40(h.ti, 40), tg: s40(h.tg, 24), w: s40(h.w, 40), min: Math.max(0, Math.round(Number(h.min) || 0)), full: !!h.full,
-    ok: h.ok === 1 ? 1 : h.ok === 0 ? 0 : null, pc: typeof h.pc === 'number' && h.pc >= 0 && h.pc <= 100 ? Math.round(h.pc) : null})) : null;
+  const cleanHist = (a, n, own) => Array.isArray(a) ? a.filter(h => h && typeof h.at === 'number').slice(0, n || 60).map(h => ({at: h.at, ty: h.ty === 's' || h.ty === 'c' ? h.ty : h.ty === 'w' ? 'w' : /stretch/i.test(h.tg || '') ? 's' : 'w', ti: s40(h.ti, 40), tg: s40(h.tg, 24), w: s40(h.w, 40), min: Math.max(0, Math.round(Number(h.min) || 0)), full: !!h.full,
+    ok: h.ok === 1 ? 1 : h.ok === 0 ? 0 : null, pc: typeof h.pc === 'number' && h.pc >= 0 && h.pc <= 100 ? Math.round(h.pc) : null, ...(own && h.x === 1 ? {x: 1} : null)})) : null;
   /* The board keeps its own copy of each client's sessions, so the history grows past the 60 their screen keeps while the board is in use. */
   const HMAX = 240;
-  const loadHS = () => { const o = LS.get('pw.coachHist', {}), r = {}; if(o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(k => { const h = cleanHist(o[k], HMAX); if(h && h.length) r[k] = h; }); return r; };
+  const loadHS = () => { const o = LS.get('pw.coachHist', {}), r = {}; if(o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(k => { const h = cleanHist(o[k], HMAX, true); if(h && h.length) r[k] = h; }); return r; };
   let HS = loadHS();
-  const saveHS = () => { const r = {}; clients.forEach(c => { if(HS[c.room]) r[c.room] = HS[c.room]; }); HS = r; LS.set('pw.coachHist', HS); };
-  function keepHist(room, h){
-    if(!h || !h.length) return;
-    const by = new Map(); (HS[room] || []).forEach(x => by.set(x.at, x)); h.forEach(x => by.set(x.at, x));   // what just came in wins
+  const saveHS = () => { const r = {}, t = {}; clients.forEach(c => { if(HS[c.room]) r[c.room] = HS[c.room]; if(HST[c.room]) t[c.room] = HST[c.room]; }); HS = r; HST = t; LS.set('pw.coachHist', HS); LS.set('pw.coachHistT', HST); };
+  /* A session the client added by hand is theirs to take back. Their screen then stops sending it, so the board marks its own copy gone (x: 1)
+     and stops showing it. It is marked, not deleted: the coach's account joins histories, and a deleted line would come back from there.
+     Only their own hand-added lines are ever marked, so a session done on the screen is never lost this way. Their list reaches back 61 days
+     (less when it is full), so an older line is left alone. HST is the newest stamp of theirs this board has had, by room: an older copy of
+     their data, as a relay that missed the last one still holds, can neither mark a line nor bring a marked one back. */
+  const HAND = 'Added by hand', LIVE = 1e12;
+  let HST = (() => { const o = LS.get('pw.coachHistT', {}); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; })();
+  const seen = room => (HS[room] || []).filter(x => !x.x);
+  function keepHist(room, h, t){
+    if(!h) return;
+    const t0 = Number(HST[room]) || 0, fresh = typeof t === 'number' && t > LIVE && t >= t0; if(!h.length && !fresh) return;
+    const by = new Map(); (HS[room] || []).forEach(x => by.set(x.at, x));
+    h.forEach(x => { const o = by.get(x.at); if(!(o && o.x && !fresh)) by.set(x.at, x); });   // what just came in wins
+    if(fresh){ const has = new Set(h.map(x => x.at)), low = Math.max(t - 61 * DAY, h.length >= HMAX ? h[h.length - 1].at : 0);
+      by.forEach((x, at) => { if(!x.x && x.tg === HAND && at >= low && !has.has(at)) by.set(at, Object.assign({}, x, {x: 1})); });
+      if(t > t0){ HST[room] = t; LS.set('pw.coachHistT', HST); } }
     const m = Array.from(by.values()).sort((a, b) => b.at - a.at).slice(0, HMAX);
     if(JSON.stringify(m) === JSON.stringify(HS[room] || [])) return;
     HS[room] = m; saveHS();
@@ -1122,7 +1135,7 @@ body[data-v="menu"] #bd-col{display:none}
     let m; try{ m = JSON.parse(String(payload)); }catch(e){ return; } if(!m || typeof m !== 'object') return;
     const x = L(m0[1]), now = Date.now(), fresh = !(pkt && pkt.retain);
     if(m0[2] === 'data'){ if(!x.data || (typeof m.t === 'number' && m.t >= (x.data.t || 0))) x.data = {t: m.t || 0, p1: m.cfg && m.cfg.p1, p2: m.cfg && m.cfg.p2, pl: m.cfg && m.cfg.pl, look: m.cfg && m.cfg.look, eq: m.cfg && (m.cfg.equip === 'bw' || m.cfg.equip === 'db') ? m.cfg.equip : '', logs: Array.isArray(m.logs) ? m.logs.slice(0, 40) : [], hist: cleanHist(m.hist, HMAX), plan: m.plan && typeof m.plan === 'object' && !Array.isArray(m.plan) ? m.plan : null,
-      mn: Array.isArray(m.mn) ? m.mn.filter(x => Array.isArray(x) && typeof x[0] === 'string' && /^[A-Za-z0-9]{1,8}$/.test(x[0]) && typeof x[1] === 'string').slice(0, 80).map(x => [x[0], x[1].slice(0, 40), x[2] === 's' ? 's' : 'w']) : null, stk: m.stk && typeof m.stk === 'object' ? Streak.clean(m.stk) : null, fd: null, lf: m.lf && typeof m.lf === 'object' ? Lift.clean(m.lf) : null}; if(clients.some(c => c.room === m0[1])) keepHist(m0[1], cleanHist(m.hist, HMAX)); return; }
+      mn: Array.isArray(m.mn) ? m.mn.filter(x => Array.isArray(x) && typeof x[0] === 'string' && /^[A-Za-z0-9]{1,8}$/.test(x[0]) && typeof x[1] === 'string').slice(0, 80).map(x => [x[0], x[1].slice(0, 40), x[2] === 's' ? 's' : 'w']) : null, stk: m.stk && typeof m.stk === 'object' ? Streak.clean(m.stk) : null, fd: null, lf: m.lf && typeof m.lf === 'object' ? Lift.clean(m.lf) : null}; if(clients.some(c => c.room === m0[1])) keepHist(m0[1], cleanHist(m.hist, HMAX), m.t); return; }
     if(m0[2] === 'cardio/state'){ if(fresh){ x.cd = m; x.cdAt = now; } return; }
     if(m.cardio){ if(fresh){ x.here = now; x.cdAt = Math.max(x.cdAt, now - 1); } return; }   // the big screen is in cardio
     if(m.gone){ if(fresh || !x.stAt){ x.st = null; x.stAt = 0; } return; }
@@ -1271,7 +1284,7 @@ body[data-v="menu"] #bd-col{display:none}
   }
   // taken off the board: each of their phones that joined by invite is told, and lets go of this coach
   function tellOff(c){ if(!prof) return; (c.ph || []).forEach(async p => { ridKeys.set(p.r, p.k); try{ pubAll('pwc1/' + prof.id + '/out/' + p.r, await lockFor(p.k, {v: 1, t: 'off', at: Date.now()}), true); }catch(e){} }); }
-  function drop1(room){ clients = clients.filter(k => k.room !== room); save(); delete HS[room]; saveHS(); if(calling === room) end(); if(plRoom === room) plRoom = ''; if(lwRoom === room) lwRoom = ''; if(view === 'client' && cpRoom === room) toBoard(); if(cards[room]){ cards[room].remove(); delete cards[room]; } paint(); }
+  function drop1(room){ clients = clients.filter(k => k.room !== room); save(); delete HS[room]; delete HST[room]; saveHS(); if(calling === room) end(); if(plRoom === room) plRoom = ''; if(lwRoom === room) lwRoom = ''; if(view === 'client' && cpRoom === room) toBoard(); if(cards[room]){ cards[room].remove(); delete cards[room]; } paint(); }
   function paintJoins(){
     const jb = $('joins'), list = Array.from(joins.values()).sort((a, b) => a.at - b.at), sig = list.map(j => j.nid).join(',');
     jb.hidden = !list.length; if(jb.dataset.sig === sig) return; jb.dataset.sig = sig;
@@ -1559,7 +1572,7 @@ body[data-v="menu"] #bd-col{display:none}
   // recent sessions on a card: three, or ten once More is tapped
   const wide = new Set();
   function histHtml(room, d, now){
-    const h = HS[room] && HS[room].length ? HS[room] : (d && d.hist) || [], st = d && d.stk ? Streak.now(d.stk, d.logs, d.plan, now) : null; if(!h.length && !st) return '';
+    const hs = seen(room), h = hs.length ? hs : (d && d.hist) || [], st = d && d.stk ? Streak.now(d.stk, d.logs, d.plan, now) : null; if(!h.length && !st) return '';
     const top = st ? '<div class="stk">' + (st.n ? '🔥 ' : '') + esc(st.n || st.best ? Streak.say(st) : 'No streak yet') + (st.best > st.n ? ' · best ' + st.best : '') + '</div>' : '';
     if(!h.length) return top;
     const m0 = new Date(now); m0.setHours(0, 0, 0, 0); m0.setDate(m0.getDate() - (m0.getDay() + 6) % 7);   // this week starts on Monday, as in their app
@@ -1761,7 +1774,7 @@ body[data-v="menu"] #bd-col{display:none}
      the last 2 days, to send praise. The board paints before this part has run, so only functions and var here. ---- */
   var QUIET_D = 5, GOOD_MS = 2 * 864e5, MILE_D = [5, 10, 15, 20, 30, 40, 50, 75, 100], MILE_W = [4, 8, 12, 26, 52], ndAll = false;
   var NEEDS_FIRST = false;   // true: clients who need you sort above those working out right now
-  function sessOf(c){ const d = L(c.room).data; return HS[c.room] && HS[c.room].length ? HS[c.room] : (d && d.hist) || []; }
+  function sessOf(c){ const d = L(c.room).data, hs = seen(c.room); return hs.length ? hs : (d && d.hist) || []; }
   function awayTill(c, now){ return c.sz && c.sz >= dkey(new Date(now)) ? c.sz : ''; }
   // {k: the key Done keeps ('' when it clears by itself), s: the short reason for their card, t: the row, tab: where it opens, meals}
   function needsOf(c, now){
@@ -2712,7 +2725,7 @@ body[data-v="menu"] #bd-col{display:none}
     onStatus: (signed, open) => { paintAcct0(signed, open); if(view === 'menu' && mnPg === 'wk') drPaint(); fbiCheck(signed); if(signed && open) rosterSoon(); }
   });
   if(window.BTTrack){ window.BTTrack.start({app: 'coach', role: 'board'}); const t7 = Date.now() - 7 * 864e5;
-    window.BTTrack.once('open', {clients: clients.length, act7: clients.filter(c => (HS[c.room] || []).some(x => x && x.at >= t7)).length, wk: wks.length}); }
+    window.BTTrack.once('open', {clients: clients.length, act7: clients.filter(c => seen(c.room).some(x => x && x.at >= t7)).length, wk: wks.length}); }
   window.BOARD = {get clients(){ return clients; }, live, statusOf, call, end, get view(){ return cur(); }, openClient, setTab, openMenu, back, dirty, tour: Tours, Tour, save, formSweep, needsOf, goodOf};
   // opened from a coach link's "Add to my coach board": the room arrives in the address
   { const m = /[#&]add=([a-z0-9-]{4,24})/i.exec(location.hash || ''); if(m){ add(location.hash, ''); try{ history.replaceState(null, '', location.pathname); }catch(e){} } }
